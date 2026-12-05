@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 import 'package:vca_tasks/src/presentation/task_labels.dart';
 
@@ -43,6 +44,34 @@ void main() {
         assigneeLabel(_task(assignedTo: 'profil-2'), currentUserId: null),
         'Un membre du cercle',
       );
+    });
+  });
+
+  group('payerLabel', () {
+    Task expense({String? paidBy, String? payerName}) => Task(
+          id: 't-2',
+          careRecipientId: 'proche-1',
+          title: 'Pharmacie',
+          type: TaskType.depense,
+          dueAt: null,
+          paidBy: paidBy,
+          payerName: payerName,
+        );
+
+    test('sans payeur, moi, un membre nommé, un membre sans pseudo lisible', () {
+      expect(payerLabel(expense(), currentUserId: 'moi'), 'Pas encore désigné');
+      expect(payerLabel(expense(paidBy: 'moi', payerName: 'Alice'), currentUserId: 'moi'), 'Toi');
+      expect(payerLabel(expense(paidBy: 'profil-2', payerName: ' Bob '), currentUserId: 'moi'), 'Bob');
+      expect(payerLabel(expense(paidBy: 'profil-2', payerName: ' '), currentUserId: 'moi'),
+          'Un membre du cercle');
+    });
+
+    test('un payeur proposé suit les mêmes règles, jamais son identifiant', () {
+      expect(payerChoiceLabel(const Payer(profileId: 'moi'), currentUserId: 'moi'), 'Toi');
+      expect(payerChoiceLabel(const Payer(profileId: 'p', displayName: 'Mia'), currentUserId: 'moi'),
+          'Mia');
+      expect(payerChoiceLabel(const Payer(profileId: 'p'), currentUserId: 'moi'),
+          'Un membre du cercle');
     });
   });
 }

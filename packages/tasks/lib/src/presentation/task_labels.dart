@@ -1,3 +1,4 @@
+import '../domain/entities/payer.dart';
 import '../domain/entities/task.dart';
 
 /// Libellé du type de tâche, tel qu'il s'affiche dans le planning.
@@ -35,6 +36,23 @@ String assigneeLabel(Task task, {required String? currentUserId}) {
   if (assignedTo == null) return "Personne pour l'instant";
   if (assignedTo == currentUserId) return 'Toi';
   final name = task.assigneeName?.trim() ?? '';
+  return name.isEmpty ? 'Un membre du cercle' : name;
+}
+
+/// Le payeur d'une dépense, comme le responsable : « Toi », son pseudo, ou un
+/// libellé neutre quand la base cache le profil. Jamais l'identifiant.
+String payerLabel(Task task, {required String? currentUserId}) {
+  final paidBy = task.paidBy;
+  if (paidBy == null) return 'Pas encore désigné';
+  if (paidBy == currentUserId) return 'Toi';
+  final name = task.payerName?.trim() ?? '';
+  return name.isEmpty ? 'Un membre du cercle' : name;
+}
+
+/// Un membre proposé comme payeur, avec les mêmes règles que [payerLabel].
+String payerChoiceLabel(Payer payer, {required String? currentUserId}) {
+  if (payer.profileId == currentUserId) return 'Toi';
+  final name = payer.displayName?.trim() ?? '';
   return name.isEmpty ? 'Un membre du cercle' : name;
 }
 

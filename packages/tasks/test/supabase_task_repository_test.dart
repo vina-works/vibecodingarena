@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_tasks/src/data/repositories/supabase_task_repository.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 
 Map<String, dynamic> _row({
@@ -90,6 +91,24 @@ void main() {
 
     final hidden = taskFromRow({..._row(), 'assigned_to': 'profil-2', 'assignee': null});
     expect([hidden.assignedTo, hidden.assigneeName], ['profil-2', null]);
+  });
+
+  test('lit le payeur et son pseudo, ou rien quand il manque ou que la base le cache', () {
+    final paid = taskFromRow({..._row(type: 'depense'), 'paid_by': 'profil-mia', 'payer': {'display_name': 'Mia'}});
+    expect([paid.paidBy, paid.payerName], ['profil-mia', 'Mia']);
+
+    final plain = taskFromRow(_row(type: 'depense'));
+    expect([plain.paidBy, plain.payerName], [null, null]);
+
+    final hidden = taskFromRow({..._row(type: 'depense'), 'paid_by': 'profil-mia', 'payer': null});
+    expect([hidden.paidBy, hidden.payerName], ['profil-mia', null]);
+  });
+
+  test("lit un payeur possible depuis circle_members, même quand la base cache son pseudo", () {
+    expect(payerFromRow({'profile_id': 'profil-mia', 'profiles': {'display_name': 'Mia'}}),
+        const Payer(profileId: 'profil-mia', displayName: 'Mia'));
+    expect(payerFromRow({'profile_id': 'profil-mia', 'profiles': null}),
+        const Payer(profileId: 'profil-mia'));
   });
 
   test("l'ajout n'écrit ni statut, ni responsable, ni source : la base les pose", () {

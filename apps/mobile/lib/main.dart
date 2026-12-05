@@ -28,14 +28,15 @@ Future<void> main() async {
   final client = Supabase.instance.client;
   final auth = AuthController(composeAuth(client, redirectTo: _redirectUrl()));
   await auth.init();
+  final tasks = TasksFeature(client);
   runApp(App(
     auth: auth,
     features: FamilyFeatures(
       circle: CircleFeature(client),
-      tasks: TasksFeature(client),
+      tasks: tasks,
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
-      dictation: DictationFeature(client),
+      dictation: DictationFeature(client, createTask: tasks.createTask),
     ),
   ));
 }

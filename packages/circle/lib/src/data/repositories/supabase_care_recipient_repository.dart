@@ -17,7 +17,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
   Future<Result<List<CareRecipient>>> listMyCareRecipients() => _guard(_listError, (uid) async {
         final memberships = await _client.from('circle_members').select('care_recipient_id').eq('profile_id', uid);
         final ids = [for (final row in memberships) row['care_recipient_id'] as String];
-        final query = _client.from('care_recipients').select('id, full_name');
+        final query = _client.from('care_recipients').select(_columns);
         final rows = await (ids.isEmpty
                 ? query.eq('created_by', uid)
                 : query.or('created_by.eq.$uid,id.in.(${ids.join(',')})'))
@@ -39,12 +39,12 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
   /// (`created_by` rend son créateur membre au sens de `is_in_circle`), puis la
   /// ligne `principal` dans `circle_members`, que `circle_members_insert` accepte alors.
   @override
-  Future<Result<CareRecipient>> createCareRecipient({required String fullName}) =>
+  Future<Result<CareRecipient>> createCareRecipient({required String fullName, String? city}) =>
       _guard(_createError, (uid) async {
         final row = await _client
             .from('care_recipients')
-            .insert({'full_name': fullName, 'created_by': uid})
-            .select('id, full_name')
+            .insert({'full_name': fullName, 'created_by': uid, 'city': ?city})
+            .select(_columns)
             .single();
         final careRecipient = careRecipientFromRow(row);
         try {
@@ -59,6 +59,22 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
           throw const _Partial();
         }
         return careRecipient;
+      });
+
+  /// La politique `care_recipients_update` ne refuse pas une fiche hors du cercle :
+  /// elle la cache, et l'update ne touche aucune ligne, sans erreur. Sans ligne
+  /// rendue, on répond donc « pas le droit », jamais un faux « enregistré ».
+  @override
+  Future<Result<CareRecipient>> updateCareRecipientCity({required String careRecipientId, required String? city}) =>
+      _guard(_updateCityError, (_) async {
+        final row = await _client
+            .from('care_recipients')
+            .update({'city': city})
+            .eq('id', careRecipientId)
+            .select(_columns)
+            .maybeSingle();
+        if (row == null) throw const _Hidden();
+        return careRecipientFromRow(row);
       });
 
   /// Le nom vient de `profiles` par la clé étrangère `profile_id`. Quand la RLS de
@@ -81,6 +97,8 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       return Result.ok(await run(uid));
     } on _Partial {
       return const Result.err(_partialError);
+    } on _Hidden {
+      return const Result.err(_forbidden);
     } on PostgrestException catch (e) {
       if (e.code == '42501') return const Result.err(_forbidden);
       return Result.err(fallback);
@@ -94,11 +112,21 @@ class _Partial implements Exception {
   const _Partial();
 }
 
+/// L'update n'a touché aucune ligne : la RLS cache la fiche à ce compte.
+class _Hidden implements Exception {
+  const _Hidden();
+}
+
+/// Les colonnes de `care_recipients` que lit [careRecipientFromRow].
+const _columns = 'id, full_name, city';
+
 const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
 const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu se charger. Réessaie.");
 const _linkedError = AppError(AppErrorCode.unexpected, "Ton accueil n'a pas pu se charger. Réessaie.");
 const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
+const _updateCityError =
+    AppError(AppErrorCode.unexpected, "La ville de ton proche n'a pas pu être enregistrée. Réessaie.");
 const _membersError =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
 const _partialError = AppError(
@@ -107,8 +135,12 @@ const _partialError = AppError(
 );
 
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
-CareRecipient careRecipientFromRow(Map<String, dynamic> row) =>
-    CareRecipient(id: row['id'] as String, fullName: row['full_name'] as String);
+/// `city` peut manquer : `linkedCareRecipient` ne la demande pas.
+CareRecipient careRecipientFromRow(Map<String, dynamic> row) => CareRecipient(
+      id: row['id'] as String,
+      fullName: row['full_name'] as String,
+      city: row['city'] as String?,
+    );
 
 /// Transforme une ligne de `public.circle_members`, avec son profil joint, en [CircleMember].
 /// Un rôle inconnu lève une erreur, que `_guard` change en message pour l'utilisateur.
