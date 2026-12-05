@@ -234,20 +234,38 @@ Future<void> _pumpWebApp(WidgetTester tester, Size size) async {
 }
 
 void main() {
-  testWidgets('parcours complet desktop (1280 px) entre les 4 espaces',
+  testWidgets(
+      'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
       (tester) async {
     await _pumpWebApp(tester, const Size(1280, 800));
 
+    expect(find.text('Simone - Espace partenaire'), findsOneWidget);
     expect(find.text('Bienvenue Sarah'), findsOneWidget);
-    expect(find.text('Atelier chant'), findsOneWidget);
-
-    await tester.tap(find.text('Suivi proche'));
-    await tester.pumpAndSettle();
-    expect(find.text('Propositions et accompagnements'), findsOneWidget);
-
-    await tester.tap(find.text('Espace structure'));
-    await tester.pumpAndSettle();
+    expect(find.text('Suivi proche'), findsNothing);
     expect(find.text('Inscrire ma structure'), findsWidgets);
+
+    Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
+    expect(Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
+        const Color(0xFFF6F1E7));
+    expect(scaffold.body, isNotNull);
+
+    await tester.tap(find.byTooltip('Changer le thème'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thème sombre'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
+      const Color(0xFF1A2321),
+    );
+
+    await tester.tap(find.byTooltip('Changer le thème'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Contraste élevé'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
+      const Color(0xFFFFFDF7),
+    );
 
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
@@ -258,16 +276,18 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
   });
 
-  testWidgets('rendu mobile navigateur (375 px) sans débordement',
+  testWidgets('rendu mobile navigateur (375 px) sans onglets famille ni débordement',
       (tester) async {
     await _pumpWebApp(tester, const Size(375, 812));
 
     expect(tester.takeException(), isNull);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Suivi proche'), findsNothing);
+    expect(find.text('Inscrire ma structure'), findsWidgets);
 
-    await tester.tap(find.text('Structure'));
+    await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Inscrire ma structure'), findsWidgets);
+    expect(find.text('Rappel atelier'), findsOneWidget);
   });
 }
