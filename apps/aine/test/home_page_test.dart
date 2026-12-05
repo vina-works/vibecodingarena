@@ -14,6 +14,9 @@ class _FakeBackend implements AuthRepository {
   final String? displayName;
   bool signedIn = true;
 
+  /// Simule une déconnexion impossible, par exemple sans réseau.
+  AppError? signOutFailure;
+
   @override
   Future<Result<Profile?>> currentProfile() async => Result.ok(
         signedIn
@@ -43,6 +46,8 @@ class _FakeBackend implements AuthRepository {
 
   @override
   Future<Result<void>> signOut() async {
+    final failure = signOutFailure;
+    if (failure != null) return Result.err(failure);
     signedIn = false;
     return const Result.ok(null);
   }
@@ -89,6 +94,18 @@ void main() {
     expect(backend.signedIn, isFalse);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.text('Bonjour Mamie Jeanne'), findsNothing);
+  });
+
+  testWidgets('une déconnexion impossible est expliquée sur l\'accueil',
+      (tester) async {
+    const message = 'Pas de connexion internet. Réessaie dans un moment.';
+    final backend = await _launch(tester, displayName: 'Mamie Jeanne');
+    backend.signOutFailure =
+        const AppError(AppErrorCode.unexpected, message);
+    await tester.tap(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bonjour Mamie Jeanne'), findsOneWidget);
+    expect(find.text(message), findsOneWidget);
   });
 
   testWidgets('le texte est agrandi et le bouton de déconnexion est large',

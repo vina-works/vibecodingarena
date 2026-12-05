@@ -41,6 +41,22 @@ class HomePage extends StatelessWidget {
                     icon: const Icon(Icons.logout, size: 32),
                     label: const Text('Se déconnecter'),
                   ),
+                  // Sans réseau, la déconnexion échoue : sans ce message,
+                  // le bouton semblerait ne rien faire.
+                  if (controller.error case final error?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
