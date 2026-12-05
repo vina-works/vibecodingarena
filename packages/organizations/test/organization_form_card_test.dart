@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+class _FakeOrgRepository implements OrganizationRepository {
+  Organization? current;
+
+  @override
+  Future<Result<Organization?>> getMyOrganization() async => Result.ok(current);
+
+  @override
+  Future<Result<Organization>> saveMyOrganization({
+    required String name,
+    required OrganizationType type,
+    required String address,
+  }) async {
+    current = Organization(
+      id: 'org-1',
+      name: name,
+      type: type,
+      address: address,
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    return Result.ok(current!);
+  }
+}
+
+void main() {
+  testWidgets('affiche une erreur et conserve les champs saisis', (tester) async {
+    final repo = _FakeOrgRepository();
+    final ctrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(repo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: OrganizationFormCard(controller: ctrl),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nom de la structure'),
+      'A',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Adresse'),
+      '12 rue Nationale, Lille',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Inscrire ma structure'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Le nom de la structure doit faire entre 2 et 120 caractères.'),
+      findsOneWidget,
+    );
+    expect(find.text('12 rue Nationale, Lille'), findsOneWidget);
+  });
+
+  testWidgets('enregistre une structure et affiche la confirmation',
+      (tester) async {
+    final repo = _FakeOrgRepository();
+    final ctrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(repo),
+    );
+    Organization? savedOrg;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: OrganizationFormCard(
+              controller: ctrl,
+              onSaved: (org) => savedOrg = org,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nom de la structure'),
+      'Club des Lilas',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Adresse'),
+      '12 rue Nationale, Lille',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Inscrire ma structure'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Structure enregistrée.'), findsOneWidget);
+    expect(find.text('Modifier ma structure'), findsOneWidget);
+    expect(savedOrg?.name, 'Club des Lilas');
+  });
+}
