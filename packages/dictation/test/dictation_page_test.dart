@@ -10,6 +10,7 @@ import 'package:vca_shared/vca_shared.dart';
 class _FakeRecorder implements AudioRecorder {
   Result<void> startResult = const Result.ok(null);
   int starts = 0;
+  int stops = 0;
 
   @override
   Future<Result<void>> start() async {
@@ -18,7 +19,10 @@ class _FakeRecorder implements AudioRecorder {
   }
 
   @override
-  Future<Result<String>> stop() async => const Result.ok('/tmp/dictee.m4a');
+  Future<Result<String>> stop() async {
+    stops++;
+    return const Result.ok('/tmp/dictee.m4a');
+  }
 }
 
 class _FakeDictate {
@@ -124,5 +128,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_failure.message), findsOneWidget);
     expect(dictate.calls, isEmpty);
+  });
+
+  testWidgets("quitter l'écran pendant l'enregistrement ferme le micro", (tester) async {
+    final recorder = _FakeRecorder();
+    await tester.pumpWidget(_app(recorder, _FakeDictate()));
+    await tester.tap(find.widgetWithText(FilledButton, 'Dicter'));
+    await tester.pump();
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    expect(recorder.stops, 1);
   });
 }

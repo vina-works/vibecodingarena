@@ -80,6 +80,8 @@ class DictationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Quitter l'écran en pleine dictée ne doit pas laisser le micro ouvert.
+    if (step == DictationStep.recording) recorder.stop();
     super.dispose();
   }
 }
