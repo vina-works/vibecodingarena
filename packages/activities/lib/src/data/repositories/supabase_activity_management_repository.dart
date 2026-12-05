@@ -16,8 +16,8 @@ class SupabaseActivityManagementRepository
 
   static const _activitySelect =
       'id, organization_id, title, description, starts_at, ends_at, location, '
-      'capacity, theme, photos, created_at, '
-      'organizations(name, type), registrations(status)';
+      'capacity, theme, photos, step_free, companion_welcome, cancelled_at, '
+      'created_at, organizations(name, type), registrations(status)';
 
   static const _registrationSelect =
       'id, activity_id, care_recipient_id, registered_by, task_id, status, '
@@ -82,6 +82,8 @@ class SupabaseActivityManagementRepository
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   }) {
     return _guard(() async {
       _requireUser();
@@ -96,7 +98,58 @@ class SupabaseActivityManagementRepository
             'location': location,
             'capacity': capacity,
             'theme': theme,
+            'step_free': stepFree,
+            'companion_welcome': companionWelcome,
           })
+          .select(_activitySelect)
+          .single();
+      return _mapActivity(row);
+    });
+  }
+
+  @override
+  Future<Result<ManagedActivity>> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  }) {
+    return _guard(() async {
+      _requireUser();
+      final row = await _client
+          .from('activities')
+          .update({
+            'title': title,
+            'description': description,
+            'starts_at': startsAt.toUtc().toIso8601String(),
+            'ends_at': endsAt.toUtc().toIso8601String(),
+            'location': location,
+            'capacity': capacity,
+            'theme': theme,
+            'step_free': stepFree,
+            'companion_welcome': companionWelcome,
+          })
+          .eq('id', activityId)
+          .select(_activitySelect)
+          .single();
+      return _mapActivity(row);
+    });
+  }
+
+  @override
+  Future<Result<ManagedActivity>> cancelActivity(String activityId) {
+    return _guard(() async {
+      _requireUser();
+      final row = await _client
+          .from('activities')
+          .update({'cancelled_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('id', activityId)
           .select(_activitySelect)
           .single();
       return _mapActivity(row);
@@ -427,6 +480,8 @@ class SupabaseActivityManagementRepository
       }
     }
 
+    final cancelledRaw = row['cancelled_at'] as String?;
+
     return ManagedActivity(
       id: row['id'] as String,
       organizationId: row['organization_id'] as String,
@@ -441,6 +496,11 @@ class SupabaseActivityManagementRepository
       registeredCount: activeCount,
       theme: row['theme'] as String,
       photos: _stringList(row['photos']),
+      stepFree: (row['step_free'] as bool?) ?? false,
+      companionWelcome: (row['companion_welcome'] as bool?) ?? true,
+      cancelledAt: cancelledRaw != null
+          ? DateTime.parse(cancelledRaw).toLocal()
+          : null,
       createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     );
   }

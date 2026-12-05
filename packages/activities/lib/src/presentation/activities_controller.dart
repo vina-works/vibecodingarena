@@ -103,6 +103,8 @@ class ActivitiesController extends ChangeNotifier {
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   }) async {
     return _runBusy(() async {
       final res = await _useCases.createActivity(
@@ -114,6 +116,8 @@ class ActivitiesController extends ChangeNotifier {
         location: location,
         capacity: capacity,
         theme: theme,
+        stepFree: stepFree,
+        companionWelcome: companionWelcome,
       );
       return res.when(
         ok: (created) {
@@ -122,6 +126,74 @@ class ActivitiesController extends ChangeNotifier {
           catalog = [...catalog, created]
             ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
           info = 'Activité publiée.';
+          return true;
+        },
+        err: (e) {
+          error = e.message;
+          return false;
+        },
+      );
+    });
+  }
+
+  Future<bool> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  }) async {
+    return _runBusy(() async {
+      final res = await _useCases.updateActivity(
+        activityId: activityId,
+        title: title,
+        description: description,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        location: location,
+        capacity: capacity,
+        theme: theme,
+        stepFree: stepFree,
+        companionWelcome: companionWelcome,
+      );
+      return res.when(
+        ok: (updated) {
+          organizationActivities = organizationActivities
+              .map((a) => a.id == updated.id ? updated : a)
+              .toList()
+            ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+          catalog = catalog
+              .map((a) => a.id == updated.id ? updated : a)
+              .toList()
+            ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+          info = 'Activité mise à jour.';
+          return true;
+        },
+        err: (e) {
+          error = e.message;
+          return false;
+        },
+      );
+    });
+  }
+
+  Future<bool> cancelActivity(String activityId) async {
+    return _runBusy(() async {
+      final res = await _useCases.cancelActivity(activityId);
+      return res.when(
+        ok: (cancelled) {
+          organizationActivities = organizationActivities
+              .map((a) => a.id == cancelled.id ? cancelled : a)
+              .toList();
+          catalog = catalog
+              .map((a) => a.id == cancelled.id ? cancelled : a)
+              .toList();
+          info = 'Activité annulée.';
           return true;
         },
         err: (e) {
