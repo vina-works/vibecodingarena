@@ -114,3 +114,15 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
+
+## Entraide et activités (domaine)
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un profil rattaché porte son `organization_id`. | `org`, `entité`, `partenaire` dans le code |
+| **Personne aidée** | `CareRecipient`, `care_recipients`, `care_recipient_id` | Le proche âgé au centre du cercle familial. | `senior`, `patient`, `bénéficiaire` dans le code |
+| **Cercle familial** | `CircleMember`, `circle_members` | Les proches liés à une personne aidée, avec le rôle `principal` ou `membre`. | `groupe`, `famille` dans un identifiant |
+| **Tâche** | `Task`, `tasks`, `task_id` | Une action du planning partagé (`rdv`, `course`, `depense`, `accompagnement`), avec un statut (`a_faire`, `en_attente`, `pris_en_charge`, `fait`). | `todo`, `event` |
+| **Activité** | `Activity`, `activities`, `activity_id` | Une animation publiée par une structure, avec horaire (`starts_at`, `ends_at`), lieu, places (`capacity`), thème et photos (`photos`). | `atelier`, `événement` dans le code |
+| **Inscription** | `Registration`, `registrations` | La participation d'une personne aidée à une activité : proposée (`proposee`), acceptée (`acceptee`, liée à une tâche `accompagnement`) ou refusée (`refusee`). | `participation`, `booking` |
+| **Journal EHPAD** | `JournalEntry`, `journal_entries` | Une nouvelle publiée par un EHPAD pour informer le cercle familial d'un résident. | `news`, `post` |
