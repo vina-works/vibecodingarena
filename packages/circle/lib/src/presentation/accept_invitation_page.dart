@@ -85,7 +85,7 @@ class _AcceptInvitationPageState extends State<AcceptInvitationPage> {
       ok: (p) => switch (_outcome ?? p.status) {
         InvitationStatus.valid => [
             Text(
-              "${p.inviterName ?? 'Un proche'} t'invite à rejoindre le cercle de ${p.careRecipientName}",
+              "${p.inviterName ?? 'Un proche'} t'invite à rejoindre le cercle de ${p.careRecipientName ?? 'ton proche'}",
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (_error case final error?)

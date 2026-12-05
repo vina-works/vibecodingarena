@@ -132,4 +132,10 @@ void main() {
       ..preview = const InvitationPreview(status: InvitationStatus.valid, careRecipientName: 'Rose'));
     expect(find.text("Un proche t'invite à rejoindre le cercle de Rose"), findsOneWidget);
   });
+
+  testWidgets("sans aucun nom, le titre ne montre jamais « null »", (tester) async {
+    await _page(tester, FakeInvitationAcceptanceRepository()
+      ..preview = const InvitationPreview(status: InvitationStatus.valid));
+    expect(find.text("Un proche t'invite à rejoindre le cercle de ton proche"), findsOneWidget);
+  });
 }
