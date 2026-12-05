@@ -111,6 +111,14 @@ void main() {
           proposalTitleTooLongError);
     });
 
+    test("une tâche passée en dépense sans montant", () async {
+      await expectRefused(
+          const Proposals(
+              tasks: [ProposedTask(title: 'Coiffeur', type: ProposedTaskType.depense)],
+              expenses: []),
+          missingExpenseAmountError);
+    });
+
     for (final (label, amount) in [('vide', null), ('nul', 0.0), ('négatif', -3.0)]) {
       test('un montant $label', () async {
         await expectRefused(
@@ -119,6 +127,21 @@ void main() {
             missingExpenseAmountError);
       });
     }
+  });
+
+  test("une tâche passée en dépense garde son montant, les autres types l'ignorent", () async {
+    final adder = _FakeAdder();
+    await makeAddProposals(adder: adder)(
+        careRecipientId: 'proche-1',
+        proposals: const Proposals(tasks: [
+          ProposedTask(title: 'Coiffeur', type: ProposedTaskType.depense, amount: 18),
+          ProposedTask(title: 'Pain', type: ProposedTaskType.course, amount: 2),
+        ], expenses: []));
+
+    expect(adder.added.map((a) => (a.title, a.type, a.amount)), [
+      ('Coiffeur', ProposedTaskType.depense, 18.0),
+      ('Pain', ProposedTaskType.course, null),
+    ]);
   });
 
   test('un échec partiel dit lesquelles restent à enregistrer', () async {

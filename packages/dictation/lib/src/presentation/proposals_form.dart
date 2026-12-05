@@ -26,16 +26,17 @@ class _TaskDraft {
   _TaskDraft(ProposedTask task)
       : title = TextEditingController(text: task.title),
         note = TextEditingController(text: task.note),
+        amount = TextEditingController(text: task.amount == null ? '' : amountText(task.amount!)),
         type = task.type,
         dueAt = task.dueAt?.toLocal();
 
   final TextEditingController title;
   final TextEditingController note;
+
+  /// Montant, montré seulement quand la tâche est de type `depense`.
+  final TextEditingController amount;
   ProposedTaskType type;
   DateTime? dueAt;
-
-  ProposedTask toProposal() =>
-      ProposedTask(title: title.text, type: type, dueAt: dueAt, note: note.text);
 }
 
 class _ExpenseDraft {
@@ -59,7 +60,7 @@ class _ProposalsFormState extends State<ProposalsForm> {
   /// Tous les brouillons créés, retirés compris : leurs champs se libèrent à la
   /// fermeture de l'écran, pas pendant que la liste se redessine.
   late final List<TextEditingController> _controllers = [
-    for (final t in _tasks) ...[t.title, t.note],
+    for (final t in _tasks) ...[t.title, t.note, t.amount],
     for (final e in _expenses) ...[e.title, e.amount],
   ];
 
@@ -103,16 +104,22 @@ class _ProposalsFormState extends State<ProposalsForm> {
     final taskOf = Map<ProposedTask, _TaskDraft>.identity();
     final expenseOf = Map<ProposedExpense, _ExpenseDraft>.identity();
     for (final draft in _tasks) {
-      taskOf[draft.toProposal()] = draft;
+      double? amount;
+      if (draft.type == ProposedTaskType.depense) {
+        switch (parseProposedAmount(draft.amount.text)) {
+          case Err(:final error):
+            return _showError(error);
+          case Ok(:final value):
+            amount = value;
+        }
+      }
+      taskOf[ProposedTask(title: draft.title.text, type: draft.type, dueAt: draft.dueAt,
+          note: draft.note.text, amount: amount)] = draft;
     }
     for (final draft in _expenses) {
       switch (parseProposedAmount(draft.amount.text)) {
         case Err(:final error):
-          setState(() {
-            _error = error.message;
-            _success = null;
-          });
-          return;
+          return _showError(error);
         case Ok(:final value):
           expenseOf[ProposedExpense(title: draft.title.text, amount: value, date: draft.date)] =
               draft;
@@ -155,6 +162,11 @@ class _ProposalsFormState extends State<ProposalsForm> {
       }
     });
   }
+
+  void _showError(AppError error) => setState(() {
+        _error = error.message;
+        _success = null;
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +230,12 @@ class _ProposalsFormState extends State<ProposalsForm> {
               ],
               onChanged: (type) => setState(() => draft.type = type ?? draft.type),
             ),
+            if (draft.type == ProposedTaskType.depense)
+              TextField(
+                controller: draft.amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Montant en euros'),
+              ),
             _dateRow(
               label: dueAtLabel(draft.dueAt),
               changeLabel: "Changer l'échéance",

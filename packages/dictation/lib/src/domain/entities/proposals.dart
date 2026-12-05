@@ -14,7 +14,8 @@ enum ProposedTaskType {
 /// Une tâche tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie
 /// avant tout ajout au planning (FAM-10).
 class ProposedTask {
-  const ProposedTask({required this.title, required this.type, this.dueAt, this.note = ''});
+  const ProposedTask(
+      {required this.title, required this.type, this.dueAt, this.note = '', this.amount});
 
   final String title;
   final ProposedTaskType type;
@@ -24,6 +25,10 @@ class ProposedTask {
 
   /// Vide quand il n'y en a pas, comme pour une tâche.
   final String note;
+
+  /// Montant en euros, quand l'aidant passe la tâche en type `depense`.
+  /// Ignoré pour les autres types.
+  final double? amount;
 }
 
 /// Une dépense tirée d'une dictée, pas encore enregistrée.

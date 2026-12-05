@@ -187,6 +187,24 @@ void main() {
     expect(taxi.date, isNull);
   });
 
+  testWidgets('passer une tâche en dépense demande son montant', (tester) async {
+    final dictate = _FakeDictate();
+    final add = _FakeAdd();
+    await tester.pumpWidget(_app(_FakeRecorder(), dictate, add));
+    await _dictate(tester, dictate, _proposals);
+    expect(find.widgetWithText(TextField, 'Montant en euros'), findsOneWidget);
+
+    await _tapText(tester, 'Course');
+    await _tapText(tester, 'Dépense');
+    expect(find.widgetWithText(TextField, 'Montant en euros'), findsNWidgets(2));
+    await tester.enterText(find.widgetWithText(TextField, 'Montant en euros').first, '7,90');
+    await _save(tester);
+
+    final pharmacy = add.calls.single.tasks[1];
+    expect(pharmacy.type, ProposedTaskType.depense);
+    expect(pharmacy.amount, 7.9);
+  });
+
   testWidgets("l'échéance choisie dans le calendrier part avec la tâche", (tester) async {
     final dictate = _FakeDictate();
     final add = _FakeAdd();

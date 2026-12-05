@@ -60,8 +60,13 @@ AddProposals makeAddProposals({required TaskAdder adder}) =>
           return const Result.err(proposalTitleTooLongError);
         }
       }
-      for (final expense in proposals.expenses) {
-        final amount = expense.amount;
+      // Une tâche passée en type `depense` est une dépense : même exigence de montant.
+      final amounts = [
+        for (final task in proposals.tasks)
+          if (task.type == ProposedTaskType.depense) task.amount,
+        for (final expense in proposals.expenses) expense.amount,
+      ];
+      for (final amount in amounts) {
         if (amount == null || !amount.isFinite || amount <= 0) {
           return const Result.err(missingExpenseAmountError);
         }
@@ -73,7 +78,8 @@ AddProposals makeAddProposals({required TaskAdder adder}) =>
       final remainingExpenses = <ProposedExpense>[];
       for (final task in proposals.tasks) {
         final result = await adder.addTask(careRecipientId: careRecipientId,
-            title: task.title.trim(), type: task.type, dueAt: task.dueAt, note: task.note.trim());
+            title: task.title.trim(), type: task.type, dueAt: task.dueAt, note: task.note.trim(),
+            amount: task.type == ProposedTaskType.depense ? task.amount : null);
         switch (result) {
           case Ok():
             added++;
