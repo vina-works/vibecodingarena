@@ -3,16 +3,18 @@
 --
 -- circle_members exige un profil : on ne peut pas y ranger une adresse seule.
 -- Une invitation garde donc l'adresse, un jeton à usage unique et une
--- expiration. Le lien envoyé par e-mail porte le jeton ; l'invité, connecté
--- avec cette même adresse, l'échange contre sa place dans le cercle.
+-- expiration. Le lien porte le jeton ; l'invité connecté l'échange contre sa
+-- place dans le cercle.
 --
--- Choix (écrits dans la PR, à valider par Terence) :
--- - inviter : tout membre qui a accepté, ou le créateur de la personne aidée ;
---   un invité qui n'a pas encore accepté n'invite pas ;
--- - rôle invité : toujours `membre` (seul l'aidant principal nomme un principal,
---   voir circle_members_guard_role) ;
--- - expiration : 7 jours ; renvoyer une invitation remplace la précédente ;
--- - seul le hash du jeton est stocké : une fuite de la table ne donne aucun lien.
+-- Arbitrages de Terence sur l'issue (2026-12-05) :
+-- - Q2 : seul l'aidant principal invite (le créateur, ou un `principal` qui a accepté) ;
+-- - Q3 : un lien vaut 7 jours ;
+-- - Q4 : qui peut inviter peut aussi annuler une invitation ;
+-- - Q5 : tout le cercle qui a accepté voit les invitations ;
+-- - Q7 : le lien vaut pour quiconque l'ouvre, une seule fois ; l'adresse sert
+--   à l'envoi et à l'affichage ;
+-- - l'invité devient `membre`, jamais `principal` ;
+-- - seule l'empreinte du jeton est stockée : une fuite de la table ne donne aucun lien.
 
 create table if not exists public.circle_invitations (
   id                uuid primary key default gen_random_uuid(),
@@ -58,6 +60,32 @@ $$;
 revoke all on function public.has_joined_circle(uuid) from public, anon;
 grant execute on function public.has_joined_circle(uuid) to authenticated;
 
+-- L'aidant principal : le créateur de la personne aidée, ou un `principal` qui a
+-- accepté. Même règle que circle_members_guard_role.
+create or replace function public.is_circle_principal(target_care_recipient uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.circle_members
+    where care_recipient_id = target_care_recipient
+      and profile_id = (select auth.uid())
+      and role = 'principal'
+      and joined_at is not null
+  )
+  or exists (
+    select 1 from public.care_recipients
+    where id = target_care_recipient
+      and created_by = (select auth.uid())
+  );
+$$;
+
+revoke all on function public.is_circle_principal(uuid) from public, anon;
+grant execute on function public.is_circle_principal(uuid) to authenticated;
+
 -- Lecture sans le hash ; aucune écriture directe : tout passe par les fonctions.
 revoke all on public.circle_invitations from anon, authenticated;
 grant select (id, care_recipient_id, email, role, invited_by, created_at, expires_at,
@@ -86,8 +114,8 @@ declare
   raw_token text;
   new_id uuid;
 begin
-  if caller is null or not public.has_joined_circle(target_care_recipient) then
-    raise exception 'only a circle member can invite' using errcode = '42501';
+  if caller is null or not public.is_circle_principal(target_care_recipient) then
+    raise exception 'only the principal caregiver can invite' using errcode = '42501';
   end if;
 
   if char_length(address) > 254 or address !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
@@ -109,14 +137,6 @@ begin
     raise exception 'already a circle member' using errcode = '23505';
   end if;
 
-  -- Un seul lien vaut à la fois pour une adresse et une personne aidée.
-  update public.circle_invitations
-     set revoked_at = now()
-   where care_recipient_id = target_care_recipient
-     and email = address
-     and accepted_at is null
-     and revoked_at is null;
-
   raw_token := encode(extensions.gen_random_bytes(32), 'hex');
 
   insert into public.circle_invitations (care_recipient_id, email, token_hash, invited_by)
@@ -130,9 +150,31 @@ $$;
 revoke all on function public.create_circle_invitation(uuid, text) from public, anon;
 grant execute on function public.create_circle_invitation(uuid, text) to authenticated;
 
--- Échange le jeton contre une place acceptée dans le cercle. L'adresse du
--- compte connecté doit être celle de l'invitation : un lien transféré à un
--- autre compte ne le fait pas entrer.
+-- Annule une invitation pas encore acceptée (Q4). Rend false si elle n'existe
+-- pas, est déjà acceptée ou annulée, ou si l'appelant n'est pas principal.
+create or replace function public.revoke_circle_invitation(target_invitation uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.circle_invitations
+     set revoked_at = now()
+   where id = target_invitation
+     and accepted_at is null
+     and revoked_at is null
+     and public.is_circle_principal(care_recipient_id);
+  return found;
+end;
+$$;
+
+revoke all on function public.revoke_circle_invitation(uuid) from public, anon;
+grant execute on function public.revoke_circle_invitation(uuid) to authenticated;
+
+-- Échange le jeton contre une place acceptée dans le cercle. Le lien vaut pour
+-- quiconque l'ouvre, connecté (Q7) : l'adresse n'est pas comparée. Chaque refus
+-- a son message, pour que l'app dise pourquoi.
 create or replace function public.accept_circle_invitation(invitation_token text)
 returns uuid
 language plpgsql
@@ -141,7 +183,6 @@ set search_path = ''
 as $$
 declare
   caller uuid := (select auth.uid());
-  caller_email text;
   invitation public.circle_invitations%rowtype;
 begin
   if caller is null then
@@ -151,21 +192,19 @@ begin
   select * into invitation
     from public.circle_invitations
    where token_hash = extensions.digest(coalesce(invitation_token, ''), 'sha256')
-     and accepted_at is null
-     and revoked_at is null
    for update;
 
   if not found then
     raise exception 'invitation not found' using errcode = 'P0002';
   end if;
-
+  if invitation.accepted_at is not null then
+    raise exception 'invitation already used' using errcode = 'P0001';
+  end if;
+  if invitation.revoked_at is not null then
+    raise exception 'invitation revoked' using errcode = 'P0001';
+  end if;
   if invitation.expires_at <= now() then
     raise exception 'invitation expired' using errcode = 'P0001';
-  end if;
-
-  select lower(email) into caller_email from auth.users where id = caller;
-  if caller_email is distinct from invitation.email then
-    raise exception 'invitation for another email' using errcode = '42501';
   end if;
 
   -- Une ligne en attente peut déjà exister : on la passe acceptée, sans
