@@ -1,0 +1,31 @@
+# Tri des PR par risque. Lu par .github/factory/risk.dart, appliqué par .github/workflows/risk.yml.
+# Le risque dépend de la nature du changement, pas seulement du chemin. Le niveau le plus élevé l'emporte.
+# En cas de doute, le script choisit le niveau supérieur et écrit pourquoi.
+
+# 1) Chemins toujours high : le capteur, la sécurité, les consignes des agents.
+high_paths:
+  - "supabase/migrations/**"
+  - "packages/auth/**"
+  - "supabase/functions/**"   # Edge Functions : appels externes et secrets
+  - "**/*policy*"
+  - ".github/**"
+  - "apps/*/acceptance/**"
+  - "CODEOWNERS"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - ".claude/**"
+
+# 2) Règles de nature, codées dans risk.dart :
+#   low    : uniquement des fichiers ajoutés dans domain/ et leurs tests
+#   low    : presentation/ uniquement, sans nouvel import réseau (Supabase, http)
+#   low    : tests ou docs uniquement
+#   high   : fichier supprimé ou renommé (symbole public retiré)
+#   high   : déclaration retirée ou modifiée dans domain/ ou dans l'API publique lib/vca_*.dart
+#   high   : pubspec.yaml modifié (dépendance ajoutée ou montée)
+#   medium : corps modifié dans domain/ ou data/, signatures inchangées
+#   medium : tout le reste
+
+# 3) Plafonds de taille (lignes ajoutées + supprimées, hors pubspec.lock et fichiers générés).
+size:
+  low_max_lines: 200
+  medium_max_lines: 500

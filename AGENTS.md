@@ -73,7 +73,7 @@ Dépendances : `presentation -> domain <- data`. Le domain ne connaît personne.
 5. `packages/shared` reste en Dart pur et ne connaît aucune feature.
 6. Les erreurs attendues se retournent en `Result<T>` avec un `AppError`, on ne lève pas d'exception pour la validation, l'auth ou la base.
 7. Toute autorisation est aussi vérifiée côté base (RLS). Le front n'est jamais la seule barrière.
-8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import.
+8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import. Une seule exception : toute feature peut lire le nom d'une personne (`display_name`, `full_name`) dans `profiles`, la table de `auth`, par une jointure. Elle n'y lit rien d'autre et n'y écrit jamais. Une donnée métier d'une autre feature va dans une table de cette feature (exemple : le rattachement à une structure, hors de `profiles`).
 
 Si votre code fait échouer ces tests, c'est votre code qui a tort : corrigez la structure, ne contournez pas la règle.
 
@@ -131,9 +131,24 @@ dart run tool/check.dart              # tout : analyse, packages, apps, acceptan
 cd packages/auth && flutter test      # un package
 cd packages/shared && dart test       # le noyau (Dart pur)
 npx supabase test db                  # sécurité de la base (pgTAP)
+cd supabase/functions && deno test    # Edge Functions (Deno)
 ```
 
 Les tests ne touchent jamais le réseau : des faux repositories (voir `packages/auth/test/auth_usecases_test.dart`) et un faux backend en mémoire pour les scénarios. Les tests doivent passer en local avant tout push. Un test n'est jamais désactivé ni ignoré pour obtenir une CI verte.
+
+### Tests d'abord
+
+Tout changement de comportement commence par un test qui échoue.
+
+1. Écrire le test qui décrit le comportement attendu : use case, écran, data, politique RLS ou bug à corriger. Il va dans `test/` du package ou de l'app, ou dans `supabase/tests/`, jamais dans `acceptance/`.
+2. Le lancer et le voir échouer pour la bonne raison (pas une erreur de compilation ou d'import).
+3. Écrire le code le plus simple qui le fait passer, puis nettoyer, tests verts.
+
+- Un bug se corrige d'abord par un test qui le reproduit.
+- Une règle de sécurité de la base s'écrit d'abord en test pgTAP qui échoue.
+- Exceptions : texte, style, renommage, documentation, et configuration sans effet sur le comportement. Rien d'observable ne change, aucun test nouveau n'est exigé. Un seuil, une option ou une règle qui change ce que fait le code n'en fait pas partie.
+- La PR le prouve dans « Preuves » : le test, et comment on l'a vu échouer.
+- La CI (job `tests` de `guard.yml`) refuse une PR qui change `lib/` d'un package ou d'une app sans toucher son `test/`, ou une migration sans toucher `supabase/tests/`. Pour une exception, seul un humain pose le label `sans-test` ; un agent ne le pose jamais, il demande en **need human answer**.
 
 ## Ce qui ne se code pas
 

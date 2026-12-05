@@ -7,6 +7,12 @@ environment:
 
 workspace:
   - apps/mobile
+  - apps/aine
   - packages/shared
   - packages/auth
+  - packages/circle
+  - packages/tasks
+  - packages/activities
+  - packages/journal
+  - packages/dictation
   - packages/organizations
