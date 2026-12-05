@@ -8,7 +8,28 @@ String taskTypeLabel(TaskType type) => switch (type) {
       TaskType.accompagnement => 'Accompagnement',
     };
 
-const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
+/// Libellé du statut, en texte seul : la couleur viendra avec FAM-06.
+String taskStatusLabel(TaskStatus status) => switch (status) {
+      TaskStatus.aFaire => 'À faire',
+      TaskStatus.enAttente => 'En attente',
+      TaskStatus.prisEnCharge => 'Pris en charge',
+      TaskStatus.fait => 'Fait',
+    };
+
+/// Montant en euros à la française, par exemple « 1 234,50 € », arrondi au centime.
+/// Les espaces sont insécables pour que le montant ne se coupe pas en fin de ligne.
+String amountLabel(double? amount) {
+  if (amount == null || !amount.isFinite) return 'Montant à préciser';
+  final cents = (amount * 100).round();
+  final sign = cents < 0 ? '-' : '';
+  final euros = (cents.abs() ~/ 100)
+      .toString()
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ' ');
+  final rest = (cents.abs() % 100).toString().padLeft(2, '0');
+  return '$sign$euros,$rest €';
+}
+
+const _months =['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
     'septembre', 'octobre', 'novembre', 'décembre'];
 
 /// Échéance en heure locale, par exemple « le 9 décembre 2026 à 14 h 30 ».

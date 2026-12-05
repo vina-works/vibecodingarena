@@ -17,7 +17,7 @@ class SupabaseTaskRepository implements TaskRepository {
     try {
       final rows = await _client
           .from('tasks')
-          .select('id, care_recipient_id, title, type, due_at')
+          .select('id, care_recipient_id, title, type, due_at, status, amount')
           .eq('care_recipient_id', careRecipientId)
           .order('due_at', ascending: true, nullsFirst: false);
       return Result.ok([for (final row in rows) taskFromRow(row)]);
@@ -46,6 +46,10 @@ Task taskFromRow(Map<String, dynamic> row) {
   if (type == null) {
     throw FormatException('Type de tâche inconnu : ${row['type']}');
   }
+  final status = TaskStatus.fromDbName(row['status'] as String?);
+  if (status == null) {
+    throw FormatException('Statut de tâche inconnu : ${row['status']}');
+  }
   final dueAt = row['due_at'] as String?;
   return Task(
     id: row['id'] as String,
@@ -53,5 +57,20 @@ Task taskFromRow(Map<String, dynamic> row) {
     title: row['title'] as String,
     type: type,
     dueAt: dueAt == null ? null : DateTime.parse(dueAt),
+    status: status,
+    amount: _amountFromRow(row['amount']),
   );
+}
+
+/// `tasks.amount` est un `numeric` : PostgREST le rend en nombre JSON, parfois
+/// en texte. Postgres accepte aussi `NaN`, qu'on traite comme un montant inconnu.
+double? _amountFromRow(Object? value) {
+  final amount = switch (value) {
+    null => null,
+    final num n => n.toDouble(),
+    final String s => double.tryParse(s) ??
+        (throw FormatException('Montant illisible : $s')),
+    _ => throw FormatException('Montant illisible : $value'),
+  };
+  return amount != null && amount.isFinite ? amount : null;
 }
