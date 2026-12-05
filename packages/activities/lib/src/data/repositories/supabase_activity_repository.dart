@@ -15,8 +15,8 @@ class SupabaseActivityRepository implements ActivityRepository {
     try {
       final rows = await _client
           .from('activities')
-          .select('id, title, theme, starts_at, location, capacity')
-          .gte('starts_at', from.toUtc().toIso8601String())
+          .select('id, title, theme, starts_at, ends_at, location, capacity')
+          .or(upcomingFilter(from))
           .order('starts_at', ascending: true);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
     } catch (_) {
@@ -32,8 +32,8 @@ class SupabaseActivityRepository implements ActivityRepository {
     try {
       final rows = await _client
           .from('activities')
-          .select('id, title, theme, starts_at, location, capacity, photos')
-          .lt('starts_at', before.toUtc().toIso8601String())
+          .select('id, title, theme, starts_at, ends_at, location, capacity, photos')
+          .or(pastFilter(before))
           .order('starts_at', ascending: false);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
     } catch (_) {
@@ -44,6 +44,19 @@ class SupabaseActivityRepository implements ActivityRepository {
   }
 }
 
+/// Pas encore terminée à [now] : même règle que [Activity.isOverAt], le début
+/// faisant foi quand la fin manque.
+String upcomingFilter(DateTime now) {
+  final at = now.toUtc().toIso8601String();
+  return 'ends_at.gte.$at,and(ends_at.is.null,starts_at.gte.$at)';
+}
+
+/// L'inverse exact de [upcomingFilter] : aucune activité dans les deux listes ni dans aucune.
+String pastFilter(DateTime now) {
+  final at = now.toUtc().toIso8601String();
+  return 'ends_at.lt.$at,and(ends_at.is.null,starts_at.lt.$at)';
+}
+
 /// Transforme une ligne de `public.activities` en [Activity]. Lève une erreur
 /// sur une ligne illisible : le repository la change en [AppError].
 /// Une ligne lue sans la colonne `photos` donne une liste vide.
@@ -52,6 +65,7 @@ Activity activityFromRow(Map<String, dynamic> row) => Activity(
       title: row['title'] as String,
       theme: row['theme'] as String,
       startsAt: DateTime.parse(row['starts_at'] as String),
+      endsAt: switch (row['ends_at']) { final String endsAt => DateTime.parse(endsAt), _ => null },
       location: row['location'] as String,
       capacity: row['capacity'] as int,
       photos: [for (final photo in (row['photos'] as List?) ?? const []) photo as String],

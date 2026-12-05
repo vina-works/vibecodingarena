@@ -27,6 +27,21 @@ void main() {
       expect(repo.lastFrom, _now);
     });
 
+    test('garde une activité commencée jusqu\'à sa fin, et l\'écarte une fois terminée', () async {
+      final repo = FakeActivityRepository(Result.ok([
+        activity('Terminée', _now.subtract(const Duration(hours: 2)),
+            endsAt: _now.subtract(const Duration(minutes: 1))),
+        activity('Demain', DateTime.utc(2026, 12, 6, 14), endsAt: DateTime.utc(2026, 12, 6, 16)),
+        activity('Finit maintenant', _now.subtract(const Duration(hours: 1)), endsAt: _now),
+        activity('En cours', _now.subtract(const Duration(minutes: 30)),
+            endsAt: _now.add(const Duration(hours: 1))),
+      ]));
+
+      final res = await makeListActivities(repository: repo, now: () => _now)();
+
+      expect(_titles(res), ['Finit maintenant', 'En cours', 'Demain']);
+    });
+
     test('transmet l\'erreur du repository', () async {
       const error = AppError(AppErrorCode.unexpected, "Les activités n'ont pas pu se charger. Réessaie.");
       final repo = FakeActivityRepository(const Result.err(error));

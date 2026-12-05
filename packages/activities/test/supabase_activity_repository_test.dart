@@ -18,6 +18,29 @@ void main() {
     expect(a.startsAt, DateTime.utc(2026, 12, 9, 13, 30));
     expect(a.capacity, 15);
     expect(a.photos, isEmpty);
+    expect(a.endsAt, isNull);
+  });
+
+  test('lit la fin d\'une ligne', () {
+    final a = activityFromRow({
+      'id': 'a-1',
+      'title': 'Loto',
+      'theme': 'Jeux',
+      'starts_at': '2026-12-01T13:30:00+00:00',
+      'ends_at': '2026-12-01T15:00:00+00:00',
+      'location': 'Salle des fêtes',
+      'capacity': 30,
+    });
+
+    expect(a.endsAt, DateTime.utc(2026, 12, 1, 15));
+  });
+
+  test('filtre sur la fin, et sur le début quand la fin manque', () {
+    final now = DateTime.utc(2026, 12, 5, 10);
+    const at = '2026-12-05T10:00:00.000Z';
+
+    expect(upcomingFilter(now), 'ends_at.gte.$at,and(ends_at.is.null,starts_at.gte.$at)');
+    expect(pastFilter(now), 'ends_at.lt.$at,and(ends_at.is.null,starts_at.lt.$at)');
   });
 
   test('lit les photos d\'une ligne', () {
