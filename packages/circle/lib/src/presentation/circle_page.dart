@@ -92,7 +92,13 @@ class _CirclePageState extends State<CirclePage> {
   Future<void> _load() async {
     final request = ++_request;
     final list = await widget.listMyCareRecipients();
-    if (mounted && request == _request) setState(() => _list = list);
+    if (!mounted || request != _request) return;
+    setState(() => _list = list);
+    // Un seul proche : inutile de le faire choisir, surtout après un rechargement
+    // de la page, qui oublie le choix d'avant.
+    if (_selectedId != null) return;
+    final careRecipients = list.when(ok: (l) => l, err: (_) => const <CareRecipient>[]);
+    if (careRecipients.length == 1) _select(careRecipients.single.id);
   }
 
   void _retry() {
