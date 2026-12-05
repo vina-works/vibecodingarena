@@ -244,7 +244,6 @@ void main() {
     expect(find.text('Annulée'), findsOneWidget);
     expect(actRepo.activities.single.isCancelled, isTrue);
   });
-<<<<<<< HEAD
 
   testWidgets('affiche le tableau de bord et filtre à venir / passées / annulées',
       (tester) async {
