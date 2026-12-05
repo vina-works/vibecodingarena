@@ -12,7 +12,8 @@
 -- - plus de 20 éléments, ou un tableau à plusieurs dimensions.
 --
 -- Le doublon reste vérifié par l'app seule (décision consignée sur #145) :
--- l'app compare sans casse ni accents (interestKey), ce qu'une contrainte ne
+-- l'app compare par la clé de comparaison (comparisonKey, packages/shared :
+-- sans casse, accents, espaces, tirets ni apostrophes), ce qu'une contrainte ne
 -- reproduit pas sans une extension (unaccent) et une copie de la règle à
 -- tenir en phase avec le Dart.
 

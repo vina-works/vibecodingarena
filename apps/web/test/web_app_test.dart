@@ -1,0 +1,273 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_notifications/vca_notifications.dart';
+import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_web/app.dart';
+
+class _FakeAuthRepo implements AuthRepository {
+  Profile? signedInProfile;
+
+  @override
+  Future<Result<Profile?>> currentProfile() async => Result.ok(signedInProfile);
+
+  @override
+  Stream<void> get passwordRecoveryStarted => const Stream.empty();
+
+  @override
+  Future<Result<void>> requestPasswordReset(String email) async =>
+      const Result.ok(null);
+
+  @override
+  Future<Result<Profile>> signIn({
+    required String email,
+    required String password,
+  }) async {
+    signedInProfile = Profile(
+      id: 'u1',
+      email: email,
+      displayName: 'Sarah',
+      role: AppRole.user,
+    );
+    return Result.ok(signedInProfile!);
+  }
+
+  @override
+  Future<Result<void>> signOut() async {
+    signedInProfile = null;
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<Result<Profile?>> signUp({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async =>
+      const Result.ok(null);
+
+  @override
+  Future<Result<void>> updatePassword(String newPassword) async =>
+      const Result.ok(null);
+}
+
+class _FakeOrgRepo implements OrganizationRepository {
+  @override
+  Future<Result<Organization?>> getMyOrganization() async =>
+      const Result.ok(null);
+
+  @override
+  Future<Result<Organization>> saveMyOrganization({
+    required String name,
+    required OrganizationType type,
+    required String address,
+  }) async {
+    return Result.ok(
+      Organization(
+        id: 'org-1',
+        name: name,
+        type: type,
+        address: address,
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+    );
+  }
+}
+
+class _FakeActivityRepo implements ActivityManagementRepository {
+  final _activities = [
+    ManagedActivity(
+      id: 'act-1',
+      organizationId: 'org-1',
+      organizationName: 'Club des Lilas',
+      organizationType: 'association',
+      title: 'Atelier chant',
+      description: 'Chorale conviviale',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Salle polyvalente',
+      capacity: 15,
+      registeredCount: 2,
+      theme: 'Chant',
+      photos: const [],
+      createdAt: DateTime.utc(2026, 12, 5),
+    ),
+  ];
+
+  @override
+  Future<Result<ManagedActivity>> addActivityPhoto({
+    required String activityId,
+    required String photoUrl,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> createActivity({
+    required String organizationId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<CareRecipientSummary>> createQuickCareRecipient({
+    required String fullName,
+  }) async =>
+      Result.ok(CareRecipientSummary(id: 'cr-1', fullName: fullName));
+
+  @override
+  Future<Result<void>> deleteActivity(String activityId) async =>
+      const Result.ok(null);
+
+  @override
+  Future<Result<List<ManagedActivity>>> listByOrganization(
+    String organizationId,
+  ) async =>
+      Result.ok(_activities);
+
+  @override
+  Future<Result<List<ManagedActivity>>> listCatalog({
+    String? search,
+    String? theme,
+  }) async =>
+      Result.ok(_activities);
+
+  @override
+  Future<Result<List<CareRecipientSummary>>> listMyCareRecipients() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<List<RegistrationRecord>>> listMyRegistrations() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<List<RegistrationRecord>>> listRegistrationsForActivity(
+    String activityId,
+  ) async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<RegistrationRecord>> proposeActivity({
+    required String activityId,
+    required String careRecipientId,
+  }) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<RegistrationRecord>> respondToProposal({
+    required RegistrationRecord registration,
+    required bool accepted,
+  }) async =>
+      throw UnimplementedError();
+}
+
+class _FakeNotifRepo implements NotificationRepository {
+  @override
+  Future<Result<List<AppNotification>>> listNotifications() async => Result.ok([
+        AppNotification(
+          id: 'n1',
+          title: 'Rappel atelier',
+          message: 'Atelier chant demain.',
+          severity: NotificationSeverity.info,
+          audience: NotificationAudience.family,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      ]);
+}
+
+Future<void> _pumpWebApp(WidgetTester tester, Size size) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final auth = AuthController(AuthUseCases.fromRepository(_FakeAuthRepo()));
+  await auth.init();
+
+  final orgs = OrganizationController(
+    OrganizationsUseCases.fromRepository(_FakeOrgRepo()),
+  );
+  final acts = ActivitiesController(
+    ActivitiesUseCases.fromRepository(_FakeActivityRepo()),
+  );
+  final notifs = NotificationsController(
+    NotificationsUseCases.fromRepository(_FakeNotifRepo()),
+  );
+
+  await tester.pumpWidget(
+    WebApp(
+      auth: auth,
+      organizations: orgs,
+      activities: acts,
+      notifications: notifs,
+    ),
+  );
+  await tester.pumpAndSettle();
+
+  expect(find.text('Connexion'), findsOneWidget);
+  await tester.enterText(
+    find.widgetWithText(TextField, 'E-mail'),
+    'sarah@example.test',
+  );
+  await tester.enterText(
+    find.widgetWithText(TextField, 'Mot de passe'),
+    'motdepasse1',
+  );
+  await tester.tap(find.text('Se connecter'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('parcours complet desktop (1280 px) entre les 4 espaces',
+      (tester) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+
+    expect(find.text('Bienvenue Sarah'), findsOneWidget);
+    expect(find.text('Atelier chant'), findsOneWidget);
+
+    await tester.tap(find.text('Suivi proche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Propositions et accompagnements'), findsOneWidget);
+
+    await tester.tap(find.text('Espace structure'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inscrire ma structure'), findsWidgets);
+
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rappel atelier'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Se déconnecter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connexion'), findsOneWidget);
+  });
+
+  testWidgets('rendu mobile navigateur (375 px) sans débordement',
+      (tester) async {
+    await _pumpWebApp(tester, const Size(375, 812));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tester.tap(find.text('Structure'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Inscrire ma structure'), findsWidgets);
+  });
+}
