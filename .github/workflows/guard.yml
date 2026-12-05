@@ -56,4 +56,5 @@ jobs:
         run: dart run .github/factory/tests_with_code.dart HEAD^1
       - name: Exemption posée
         if: ${{ contains(github.event.pull_request.labels.*.name, 'sans-test') }}
-        run: echo "Label « sans-test » posé par un humain : vérification des tests sautée."
+        run: |
+          echo "Label « sans-test » posé par un humain : vérification des tests sautée."
