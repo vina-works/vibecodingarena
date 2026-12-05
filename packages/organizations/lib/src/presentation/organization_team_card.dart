@@ -21,7 +21,9 @@ class _OrganizationTeamCardState extends State<OrganizationTeamCard> {
   @override
   void initState() {
     super.initState();
-    widget.controller.loadStaff();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.loadStaff();
+    });
   }
 
   @override

@@ -54,4 +54,40 @@ void main() {
     expect(find.text('carol@mairie.fr'), findsOneWidget);
     expect(find.text("Collègue a rejoint l'équipe."), findsOneWidget);
   });
+
+  testWidgets('affiche liste vide et erreur de saisie invalide', (tester) async {
+    final repo = FakeOrganizationRepository();
+    final ctrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(repo),
+    );
+    await ctrl.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: OrganizationTeamCard(controller: ctrl),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aucun membre listé pour le moment.'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-mail du collègue'),
+      'invalide',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Ajouter'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Saisis une adresse e-mail valide pour ajouter un collègue.'),
+      findsOneWidget,
+    );
+  });
 }
