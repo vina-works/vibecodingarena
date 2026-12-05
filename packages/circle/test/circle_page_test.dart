@@ -6,12 +6,20 @@ import 'package:vca_circle/src/domain/entities/care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/create_care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_my_care_recipients.dart';
+import 'package:vca_circle/src/domain/usecases/update_care_recipient_city.dart';
 import 'package:vca_circle/src/presentation/circle_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_care_recipient_repository.dart';
 
 const _simone = CareRecipient(id: 'proche-1', fullName: 'Simone');
+const _marcel = CareRecipient(id: 'proche-2', fullName: 'Marcel', city: 'Lille');
+
+final _nameField = find.widgetWithText(TextField, 'Nom de ton proche');
+final _newCityField = find.widgetWithText(TextField, 'Ville de ton proche (facultatif)');
+final _cityField = find.widgetWithText(TextField, 'Ville de ton proche');
+
+String _text(WidgetTester tester, Finder field) => tester.widget<TextField>(field).controller!.text;
 
 Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => MaterialApp(
       home: Scaffold(
@@ -20,6 +28,7 @@ Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => Materia
           listMyCareRecipients: makeListMyCareRecipients(repository: repo),
           createCareRecipient: makeCreateCareRecipient(repository: repo),
           listCircleMembers: makeListCircleMembers(repository: repo),
+          updateCareRecipientCity: makeUpdateCareRecipientCity(repository: repo),
         ),
       ),
     );
@@ -34,7 +43,7 @@ void main() {
     await tester.pump();
 
     expect(selected, ['proche-1']);
-    expect(tester.widget<ListTile>(find.byType(ListTile)).selected, isTrue);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
   });
 
   testWidgets('crée un proche : il apparaît, il est choisi, et un message le confirme', (tester) async {
@@ -44,15 +53,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Tu n'as pas encore de proche. Crée son cercle ci-dessous."), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), ' Simone ');
+    await tester.enterText(_nameField, ' Simone ');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
 
     expect(repo.lastFullName, 'Simone');
+    expect(repo.lastCity, isNull);
     expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
     expect(find.text('Le cercle de Simone est créé.'), findsOneWidget);
     expect(selected, ['proche-1']);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(_text(tester, _nameField), isEmpty);
+  });
+
+  testWidgets('crée un proche avec sa ville : elle est enregistrée et montrée', (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_nameField, 'Simone');
+    await tester.enterText(_newCityField, ' Arras ');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+
+    expect(repo.lastCity, 'Arras');
+    expect(find.descendant(of: find.widgetWithText(ListTile, 'Simone'), matching: find.text('Arras')), findsOneWidget);
+    expect(_text(tester, _newCityField), isEmpty);
+    expect(_text(tester, _cityField), 'Arras');
+  });
+
+  testWidgets('refuse une ville trop courte à la création, en gardant ce qui est saisi', (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_nameField, 'Simone');
+    await tester.enterText(_newCityField, 'A');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('La ville de ton proche fait entre 2 et 100 caractères.'), findsOneWidget);
+    expect(repo.createCalls, 0);
+    expect(_text(tester, _nameField), 'Simone');
+    expect(_text(tester, _newCityField), 'A');
   });
 
   testWidgets('refuse un nom vide avec un message, sans rien créer', (tester) async {
@@ -61,7 +103,7 @@ void main() {
     await tester.pumpWidget(_app(repo, selected));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), '   ');
+    await tester.enterText(_nameField, '   ');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
 
@@ -78,13 +120,110 @@ void main() {
     // Création à moitié faite : la personne aidée existe, la réponse est une erreur.
     repo.careRecipients.add(_simone);
     repo.createError = const AppError(AppErrorCode.unexpected, 'Ne le recrée pas.');
-    await tester.enterText(find.byType(TextField), 'Simone');
+    await tester.enterText(_nameField, 'Simone');
+    await tester.enterText(_newCityField, 'Arras');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
     expect(find.text('Ne le recrée pas.'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Simone');
+    expect(_text(tester, _nameField), 'Simone');
+    expect(_text(tester, _newCityField), 'Arras');
+  });
+
+  group('ville du proche choisi', () {
+    testWidgets('pas de champ de ville tant qu\'aucun proche n\'est choisi', (tester) async {
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel]), []));
+      await tester.pumpAndSettle();
+
+      expect(_cityField, findsNothing);
+    });
+
+    testWidgets('modifie la ville : enregistrée, confirmée, et montrée dans la liste', (tester) async {
+      final repo = FakeCareRecipientRepository(careRecipients: [_marcel]);
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+      expect(_text(tester, _cityField), 'Lille');
+
+      await tester.enterText(_cityField, ' Roubaix ');
+      await tester.tap(find.text('Enregistrer la ville'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastUpdateCareRecipientId, 'proche-2');
+      expect(repo.lastCity, 'Roubaix');
+      expect(find.text('Ville enregistrée.'), findsOneWidget);
+      expect(_text(tester, _cityField), 'Roubaix');
+      expect(find.descendant(of: find.widgetWithText(ListTile, 'Marcel'), matching: find.text('Roubaix')), findsOneWidget);
+    });
+
+    testWidgets('vider le champ efface la ville', (tester) async {
+      final repo = FakeCareRecipientRepository(careRecipients: [_marcel]);
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(_cityField, '');
+      await tester.tap(find.text('Enregistrer la ville'));
+      await tester.pumpAndSettle();
+
+      expect(repo.updateCityCalls, 1);
+      expect(repo.lastCity, isNull);
+      expect(find.text('Ville effacée.'), findsOneWidget);
+      expect(find.descendant(of: find.widgetWithText(ListTile, 'Marcel'), matching: find.text('Lille')), findsNothing);
+    });
+
+    testWidgets('une ville trop courte est refusée avec un message, sans appel', (tester) async {
+      final repo = FakeCareRecipientRepository(careRecipients: [_marcel]);
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(_cityField, 'L');
+      await tester.tap(find.text('Enregistrer la ville'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('La ville de ton proche fait entre 2 et 100 caractères.'), findsOneWidget);
+      expect(repo.updateCityCalls, 0);
+      expect(_text(tester, _cityField), 'L');
+    });
+
+    testWidgets('une erreur de la base s\'affiche en phrase et garde la saisie', (tester) async {
+      final repo = FakeCareRecipientRepository(
+        careRecipients: [_marcel],
+        updateCityError: const AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça."),
+      );
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(_cityField, 'Roubaix');
+      await tester.tap(find.text('Enregistrer la ville'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Tu n'as pas le droit de faire ça."), findsOneWidget);
+      expect(find.text('Ville enregistrée.'), findsNothing);
+      expect(_text(tester, _cityField), 'Roubaix');
+    });
+
+    testWidgets('changer de proche repart de la ville enregistrée', (tester) async {
+      final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_cityField, 'Brouillon');
+      await tester.tap(find.text('Simone'));
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, _cityField), isEmpty);
+    });
   });
 
   testWidgets('montre le chargement, puis l\'erreur en phrase, et réessaie', (tester) async {
