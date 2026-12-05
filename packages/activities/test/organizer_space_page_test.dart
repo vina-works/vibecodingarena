@@ -345,7 +345,8 @@ void main() {
     expect(find.text('Repas partagé'), findsOneWidget);
     expect(find.text('Atelier mémoire'), findsNothing);
 
-    await tester.ensureVisible(find.text('Sortie annulée'));
+    await tester.tap(find.text('Annulées (1)'));
+    await tester.pumpAndSettle();
     expect(find.text('Sortie annulée'), findsOneWidget);
     expect(find.text('Atelier mémoire'), findsNothing);
   });
