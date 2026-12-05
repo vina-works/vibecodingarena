@@ -4,17 +4,19 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les inscriptions de sa propre personne aidée.
 begin;
-select plan(11);
+select plan(12);
 
--- Données posées en superutilisateur : Alice (structure), Bob (cercle de Lucien),
--- Dora (cercle de Marthe, une autre personne aidée).
+-- Données posées en superutilisateur : Alice (EHPAD des Peupliers), Bob (cercle de
+-- Lucien), Dora (cercle de Marthe, résidente de l'EHPAD d'Alice). En superutilisateur,
+-- la structure et le rattachement d'Alice se posent en direct ; un compte, lui, passe
+-- par create_organization.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('12000000-0000-0000-0000-0000000000a1', 'alice-insc@example.test', '{"display_name":"Alice"}'),
   ('12000000-0000-0000-0000-0000000000b2', 'bob-insc@example.test', '{"display_name":"Bob"}'),
   ('12000000-0000-0000-0000-0000000000d4', 'dora-insc@example.test', '{"display_name":"Dora"}');
 
 insert into public.organizations (id, name, type, address) values
-  ('22000000-0000-0000-0000-000000000001', 'Club des Peupliers', 'association', '5 rue des Écoles, Douai');
+  ('22000000-0000-0000-0000-000000000001', 'EHPAD des Peupliers', 'ehpad', '5 rue des Écoles, Douai');
 
 update public.profiles
   set organization_id = '22000000-0000-0000-0000-000000000001'
@@ -26,9 +28,10 @@ insert into public.activities (id, organization_id, title, starts_at, ends_at, l
   ('32000000-0000-0000-0000-000000000002', '22000000-0000-0000-0000-000000000001', 'Belote',
    '2027-02-12 15:00:00+01', '2027-02-12 17:00:00+01', 'Foyer', 20, 'Jeux');
 
-insert into public.care_recipients (id, full_name, created_by) values
-  ('42000000-0000-0000-0000-000000000001', 'Lucien', '12000000-0000-0000-0000-0000000000b2'),
-  ('42000000-0000-0000-0000-000000000002', 'Marthe', '12000000-0000-0000-0000-0000000000d4');
+insert into public.care_recipients (id, full_name, created_by, ehpad_id) values
+  ('42000000-0000-0000-0000-000000000001', 'Lucien', '12000000-0000-0000-0000-0000000000b2', null),
+  ('42000000-0000-0000-0000-000000000002', 'Marthe', '12000000-0000-0000-0000-0000000000d4',
+   '22000000-0000-0000-0000-000000000001');
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('42000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-0000000000b2', 'principal', now()),
@@ -113,7 +116,9 @@ select is(
   'l''update a bien passé l''inscription à acceptee, liée à la tâche de Lucien'
 );
 
--- 6. Alice (structure) garde le droit d'inscrire à son activité, mais seulement en proposee.
+-- 6. Alice (structure) garde le droit d'inscrire une de ses résidentes à son activité,
+--    mais seulement en proposee. Marthe est résidente : seul le statut peut faire
+--    échouer le premier insert.
 set local request.jwt.claims = '{"sub":"12000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 select throws_ok(
@@ -128,12 +133,22 @@ select lives_ok(
   $$insert into public.registrations (activity_id, care_recipient_id, registered_by, status) values
     ('32000000-0000-0000-0000-000000000001', '42000000-0000-0000-0000-000000000002',
      '12000000-0000-0000-0000-0000000000a1', 'proposee')$$,
-  'une structure peut toujours proposer son activité'
+  'une structure peut toujours proposer son activité à une de ses résidentes'
+);
+
+-- 7. Alice ne peut pas inscrire Lucien, qui n'est pas son résident, même en proposee
+--    (correctif de sécurité de #38 : sans ce lien, la structure lirait ensuite sa fiche).
+select throws_ok(
+  $$insert into public.registrations (activity_id, care_recipient_id, registered_by, status) values
+    ('32000000-0000-0000-0000-000000000002', '42000000-0000-0000-0000-000000000001',
+     '12000000-0000-0000-0000-0000000000a1', 'proposee')$$,
+  '42501', null,
+  'une structure ne peut pas inscrire une personne aidée qui n''est pas sa résidente'
 );
 
 reset role;
 
--- 7. Bilan pour Marthe : une seule inscription, la proposition d'Alice, sans tâche.
+-- 8. Bilan pour Marthe : une seule inscription, la proposition d'Alice, sans tâche.
 select is(
   (select string_agg(status || ' / ' || coalesce(task_id::text, 'aucune'), ', ')
    from public.registrations where care_recipient_id = '42000000-0000-0000-0000-000000000002'),
