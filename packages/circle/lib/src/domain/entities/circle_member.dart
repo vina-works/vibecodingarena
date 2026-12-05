@@ -27,6 +27,6 @@ class CircleMember {
   /// Le pseudo du profil, même règle que [fullName].
   final String? displayName;
 
-  /// Le nom à montrer : le nom complet, sinon le pseudo, sinon null.
-  String? get name => fullName ?? displayName;
+  /// Le nom à montrer : le pseudo, choix produit de Terence (le nom complet n'est rempli par aucun écran).
+  String? get name => displayName;
 }

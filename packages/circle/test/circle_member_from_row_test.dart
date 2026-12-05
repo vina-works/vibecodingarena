@@ -10,10 +10,10 @@ void main() {
     final m = _row('principal', {'full_name': ' Yann ', 'display_name': 'yannou'});
     expect(
       (m.role, m.profileId, m.fullName, m.displayName, m.name),
-      (CircleMemberRole.principal, 'p1', 'Yann', 'yannou', 'Yann'),
+      (CircleMemberRole.principal, 'p1', 'Yann', 'yannou', 'yannou'),
     );
 
-    // Sans nom complet, le pseudo sert de nom.
+    // Le pseudo sert de nom, rempli ou non le nom complet.
     expect(_row('membre', {'full_name': null, 'display_name': 'Bob'}).name, 'Bob');
   });
 
