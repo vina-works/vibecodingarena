@@ -10,3 +10,4 @@ workspace:
   - packages/shared
   - packages/auth
   - packages/organizations
+  - packages/activities

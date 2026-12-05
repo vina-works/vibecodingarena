@@ -1,0 +1,369 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/src/domain/entities/activity.dart';
+import 'package:vca_activities/src/domain/entities/care_recipient_summary.dart';
+import 'package:vca_activities/src/domain/entities/registration.dart';
+import 'package:vca_activities/src/domain/repositories/activity_repository.dart';
+import 'package:vca_activities/src/domain/usecases/add_activity_photo.dart';
+import 'package:vca_activities/src/domain/usecases/create_activity.dart';
+import 'package:vca_activities/src/domain/usecases/create_quick_care_recipient.dart';
+import 'package:vca_activities/src/domain/usecases/list_catalog_activities.dart';
+import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
+import 'package:vca_activities/src/domain/usecases/respond_to_proposal.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+class FakeActivityRepository implements ActivityRepository {
+  int createCalls = 0;
+  int photoCalls = 0;
+  int proposeCalls = 0;
+  int respondCalls = 0;
+  String? lastSearch;
+  String? lastTheme;
+
+  final List<Activity> activities = [];
+  final List<Registration> registrations = [];
+  final List<CareRecipientSummary> careRecipients = [];
+
+  @override
+  Future<Result<Activity>> addActivityPhoto({
+    required String activityId,
+    required String photoUrl,
+  }) async {
+    photoCalls++;
+    final idx = activities.indexWhere((a) => a.id == activityId);
+    final act = activities[idx];
+    final updated = Activity(
+      id: act.id,
+      organizationId: act.organizationId,
+      organizationName: act.organizationName,
+      organizationType: act.organizationType,
+      title: act.title,
+      description: act.description,
+      startsAt: act.startsAt,
+      endsAt: act.endsAt,
+      location: act.location,
+      capacity: act.capacity,
+      registeredCount: act.registeredCount,
+      theme: act.theme,
+      photos: [...act.photos, photoUrl],
+      createdAt: act.createdAt,
+    );
+    activities[idx] = updated;
+    return Result.ok(updated);
+  }
+
+  @override
+  Future<Result<Activity>> createActivity({
+    required String organizationId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+  }) async {
+    createCalls++;
+    final act = Activity(
+      id: 'act-${activities.length + 1}',
+      organizationId: organizationId,
+      organizationName: 'Club des Lilas',
+      organizationType: 'association',
+      title: title,
+      description: description,
+      startsAt: startsAt,
+      endsAt: endsAt,
+      location: location,
+      capacity: capacity,
+      registeredCount: 0,
+      theme: theme,
+      photos: const [],
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    activities.add(act);
+    return Result.ok(act);
+  }
+
+  @override
+  Future<Result<CareRecipientSummary>> createQuickCareRecipient({
+    required String fullName,
+  }) async {
+    final cr = CareRecipientSummary(
+      id: 'cr-${careRecipients.length + 1}',
+      fullName: fullName,
+    );
+    careRecipients.add(cr);
+    return Result.ok(cr);
+  }
+
+  @override
+  Future<Result<void>> deleteActivity(String activityId) async {
+    activities.removeWhere((a) => a.id == activityId);
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<Result<List<Activity>>> listByOrganization(
+    String organizationId,
+  ) async {
+    return Result.ok(
+      activities.where((a) => a.organizationId == organizationId).toList(),
+    );
+  }
+
+  @override
+  Future<Result<List<Activity>>> listCatalog({
+    String? search,
+    String? theme,
+  }) async {
+    lastSearch = search;
+    lastTheme = theme;
+    return Result.ok(activities);
+  }
+
+  @override
+  Future<Result<List<CareRecipientSummary>>> listMyCareRecipients() async =>
+      Result.ok(careRecipients);
+
+  @override
+  Future<Result<List<Registration>>> listMyRegistrations() async =>
+      Result.ok(registrations);
+
+  @override
+  Future<Result<List<Registration>>> listRegistrationsForActivity(
+    String activityId,
+  ) async {
+    return Result.ok(
+      registrations.where((r) => r.activityId == activityId).toList(),
+    );
+  }
+
+  @override
+  Future<Result<Registration>> proposeActivity({
+    required String activityId,
+    required String careRecipientId,
+  }) async {
+    proposeCalls++;
+    final reg = Registration(
+      id: 'reg-${registrations.length + 1}',
+      activityId: activityId,
+      activityTitle: 'Atelier chant',
+      activityStartsAt: DateTime.utc(2026, 12, 10, 14),
+      activityEndsAt: DateTime.utc(2026, 12, 10, 16),
+      activityLocation: 'Salle polyvalente',
+      activityPhotos: const [],
+      careRecipientId: careRecipientId,
+      careRecipientName: 'Simone',
+      registeredBy: 'user-1',
+      status: RegistrationStatus.proposee,
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    registrations.add(reg);
+    return Result.ok(reg);
+  }
+
+  @override
+  Future<Result<Registration>> respondToProposal({
+    required Registration registration,
+    required bool accepted,
+  }) async {
+    respondCalls++;
+    final updated = Registration(
+      id: registration.id,
+      activityId: registration.activityId,
+      activityTitle: registration.activityTitle,
+      activityStartsAt: registration.activityStartsAt,
+      activityEndsAt: registration.activityEndsAt,
+      activityLocation: registration.activityLocation,
+      activityPhotos: registration.activityPhotos,
+      careRecipientId: registration.careRecipientId,
+      careRecipientName: registration.careRecipientName,
+      registeredBy: registration.registeredBy,
+      taskId: accepted ? 'task-1' : registration.taskId,
+      status: accepted
+          ? RegistrationStatus.acceptee
+          : RegistrationStatus.refusee,
+      createdAt: registration.createdAt,
+    );
+    final idx = registrations.indexWhere((r) => r.id == registration.id);
+    if (idx >= 0) registrations[idx] = updated;
+    return Result.ok(updated);
+  }
+}
+
+AppErrorCode? _code<T>(Result<T> r) =>
+    r.when(ok: (_) => null, err: (e) => e.code);
+
+void main() {
+  final start = DateTime.utc(2026, 12, 10, 14);
+  final end = DateTime.utc(2026, 12, 10, 16);
+
+  group('createActivity', () {
+    test('refuse un titre trop court sans appeler le repository', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'A',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Lille',
+        capacity: 10,
+        theme: 'Chant',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.createCalls, 0);
+    });
+
+    test('refuse une heure de fin antérieure au début', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier chant',
+        description: '',
+        startsAt: end,
+        endsAt: start,
+        location: 'Lille',
+        capacity: 10,
+        theme: 'Chant',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.createCalls, 0);
+    });
+
+    test('refuse une capacité hors bornes', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier chant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Lille',
+        capacity: 0,
+        theme: 'Chant',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.createCalls, 0);
+    });
+
+    test('crée une activité quand tout est valide', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: '  Atelier chant  ',
+        description: '  Chorale  ',
+        startsAt: start,
+        endsAt: end,
+        location: '  Salle A  ',
+        capacity: 15,
+        theme: '  Chant  ',
+      );
+      expect(res.isOk, isTrue);
+      expect(repo.createCalls, 1);
+      expect(repo.activities.single.title, 'Atelier chant');
+      expect(repo.activities.single.remainingSeats, 15);
+    });
+  });
+
+  group('addActivityPhoto', () {
+    test('refuse une URL invalide', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeAddActivityPhoto(repository: repo)(
+        activityId: 'act-1',
+        photoUrl: 'ftp://example.test/photo.jpg',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.photoCalls, 0);
+    });
+
+    test('ajoute une URL https valide', () async {
+      final repo = FakeActivityRepository();
+      await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier chant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle A',
+        capacity: 10,
+        theme: 'Chant',
+      );
+      final res = await makeAddActivityPhoto(repository: repo)(
+        activityId: 'act-1',
+        photoUrl: '  https://example.test/photo.jpg  ',
+      );
+      expect(res.isOk, isTrue);
+      expect(repo.activities.single.photos, ['https://example.test/photo.jpg']);
+    });
+  });
+
+  group('propose et réponse de l\'aîné', () {
+    test('refuse un proche sans nom', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeCreateQuickCareRecipient(repository: repo)(
+        fullName: '   ',
+      );
+      expect(_code(res), AppErrorCode.validation);
+    });
+
+    test('refuse une proposition sans identifiant', () async {
+      final repo = FakeActivityRepository();
+      final res = await makeProposeActivity(repository: repo)(
+        activityId: '',
+        careRecipientId: 'cr-1',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.proposeCalls, 0);
+    });
+
+    test('passe de proposee à acceptee et lie taskId', () async {
+      final repo = FakeActivityRepository();
+      final proposed = await makeProposeActivity(repository: repo)(
+        activityId: 'act-1',
+        careRecipientId: 'cr-1',
+      );
+      final reg = proposed.when(ok: (r) => r, err: (_) => throw StateError(''));
+      expect(reg.status, RegistrationStatus.proposee);
+      expect(reg.taskId, isNull);
+
+      final accepted = await makeRespondToProposal(repository: repo)(
+        registration: reg,
+        accepted: true,
+      );
+      final accReg =
+          accepted.when(ok: (r) => r, err: (_) => throw StateError(''));
+      expect(accReg.status, RegistrationStatus.acceptee);
+      expect(accReg.taskId, 'task-1');
+    });
+
+    test('passe de proposee à refusee sans créer de tâche', () async {
+      final repo = FakeActivityRepository();
+      final proposed = await makeProposeActivity(repository: repo)(
+        activityId: 'act-1',
+        careRecipientId: 'cr-1',
+      );
+      final reg = proposed.when(ok: (r) => r, err: (_) => throw StateError(''));
+
+      final declined = await makeRespondToProposal(repository: repo)(
+        registration: reg,
+        accepted: false,
+      );
+      final decReg =
+          declined.when(ok: (r) => r, err: (_) => throw StateError(''));
+      expect(decReg.status, RegistrationStatus.refusee);
+      expect(decReg.taskId, isNull);
+    });
+  });
+
+  group('listCatalogActivities', () {
+    test('nettoie les filtres vides avant délégation', () async {
+      final repo = FakeActivityRepository();
+      await makeListCatalogActivities(repository: repo)(
+        search: '   ',
+        theme: ' Chant ',
+      );
+      expect(repo.lastSearch, isNull);
+      expect(repo.lastTheme, 'Chant');
+    });
+  });
+}

@@ -1,0 +1,44 @@
+/// Activité publiée par une structure partenaire.
+class Activity {
+  const Activity({
+    required this.id,
+    required this.organizationId,
+    required this.organizationName,
+    required this.organizationType,
+    required this.title,
+    required this.description,
+    required this.startsAt,
+    required this.endsAt,
+    required this.location,
+    required this.capacity,
+    required this.registeredCount,
+    required this.theme,
+    required this.photos,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String organizationId;
+  final String organizationName;
+  final String organizationType;
+  final String title;
+  final String description;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final String location;
+  final int capacity;
+  final int registeredCount;
+  final String theme;
+  final List<String> photos;
+  final DateTime createdAt;
+
+  int get remainingSeats =>
+      (capacity - registeredCount).clamp(0, capacity);
+
+  String get organizationTypeLabel => switch (organizationType) {
+        'ccas' => 'CCAS',
+        'ehpad' => 'EHPAD',
+        'mairie' => 'Mairie',
+        _ => 'Association',
+      };
+}
