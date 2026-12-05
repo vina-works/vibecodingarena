@@ -26,6 +26,7 @@ class OrganizerActivityDetailDialog extends StatefulWidget {
 class _OrganizerActivityDetailDialogState
     extends State<OrganizerActivityDetailDialog> {
   final _photoUrlCtrl = TextEditingController();
+  final _attendanceNoteCtrl = TextEditingController();
   late ManagedActivity _activity;
   List<RegistrationRecord> _registrations = const [];
   bool _loadingRegs = true;
@@ -40,7 +41,27 @@ class _OrganizerActivityDetailDialogState
   @override
   void dispose() {
     _photoUrlCtrl.dispose();
+    _attendanceNoteCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _markAttendance(
+    RegistrationRecord reg,
+    AttendanceStatus attendance,
+  ) async {
+    final updated = await widget.controller.markAttendance(
+      registrationId: reg.id,
+      attendance: attendance,
+      note: _attendanceNoteCtrl.text,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        _registrations = _registrations
+            .map((item) => item.id == updated.id ? updated : item)
+            .toList();
+        _attendanceNoteCtrl.clear();
+      });
+    }
   }
 
   Future<void> _fetchRegistrations() async {
@@ -141,35 +162,176 @@ class _OrganizerActivityDetailDialogState
         ),
       );
     }
-    return ListView.separated(
-      itemCount: _registrations.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        final reg = _registrations[index];
-        final (bg, fg) = switch (reg.status) {
-          RegistrationStatus.acceptee => (
-              Colors.green.shade100,
-              Colors.green.shade900,
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final ctrl = widget.controller;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _attendanceNoteCtrl,
+              enabled: !ctrl.busy,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                labelText: 'Mot aux familles (optionnel)',
+                hintText: 'Ex. Très en forme aujourd\'hui !',
+                counterText: '',
+              ),
             ),
-          RegistrationStatus.proposee => (
-              Colors.amber.shade100,
-              Colors.amber.shade900,
+            if (ctrl.error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  ctrl.error!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            if (ctrl.info != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  ctrl.info!,
+                  style: TextStyle(color: theme.colorScheme.primary),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.separated(
+                itemCount: _registrations.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final reg = _registrations[index];
+                  final cs = theme.colorScheme;
+                  final (bg, fg) = switch (reg.status) {
+                    RegistrationStatus.acceptee => (
+                        cs.primaryContainer,
+                        cs.onPrimaryContainer,
+                      ),
+                    RegistrationStatus.proposee => (
+                        cs.tertiaryContainer,
+                        cs.onTertiaryContainer,
+                      ),
+                    RegistrationStatus.refusee => (
+                        cs.surfaceContainerHighest,
+                        cs.onSurfaceVariant,
+                      ),
+                  };
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    reg.careRecipientName,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    'Inscrit le ${formatDate(reg.createdAt)}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Chip(
+                              backgroundColor: bg,
+                              label: Text(
+                                reg.status.label,
+                                style: TextStyle(color: fg, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (reg.attendance != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Wrap(
+                              spacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Chip(
+                                  avatar: Icon(
+                                    reg.attendance == AttendanceStatus.venu
+                                        ? Icons.check_circle
+                                        : Icons.cancel_outlined,
+                                    size: 16,
+                                  ),
+                                  label: Text(reg.attendance!.label),
+                                ),
+                                if (reg.attendanceNote != null)
+                                  Text(
+                                    reg.attendanceNote!,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (reg.status != RegistrationStatus.refusee)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                reg.attendance == AttendanceStatus.venu
+                                    ? FilledButton.icon(
+                                        onPressed: ctrl.busy
+                                            ? null
+                                            : () => _markAttendance(
+                                                  reg,
+                                                  AttendanceStatus.venu,
+                                                ),
+                                        icon: const Icon(Icons.check, size: 18),
+                                        label: const Text('Venu'),
+                                      )
+                                    : OutlinedButton.icon(
+                                        onPressed: ctrl.busy
+                                            ? null
+                                            : () => _markAttendance(
+                                                  reg,
+                                                  AttendanceStatus.venu,
+                                                ),
+                                        icon: const Icon(Icons.check, size: 18),
+                                        label: const Text('Venu'),
+                                      ),
+                                reg.attendance == AttendanceStatus.pasVenu
+                                    ? FilledButton.icon(
+                                        onPressed: ctrl.busy
+                                            ? null
+                                            : () => _markAttendance(
+                                                  reg,
+                                                  AttendanceStatus.pasVenu,
+                                                ),
+                                        icon: const Icon(Icons.close, size: 18),
+                                        label: const Text('Pas venu'),
+                                      )
+                                    : OutlinedButton.icon(
+                                        onPressed: ctrl.busy
+                                            ? null
+                                            : () => _markAttendance(
+                                                  reg,
+                                                  AttendanceStatus.pasVenu,
+                                                ),
+                                        icon: const Icon(Icons.close, size: 18),
+                                        label: const Text('Pas venu'),
+                                      ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
-          RegistrationStatus.refusee => (
-              Colors.grey.shade200,
-              Colors.grey.shade800,
-            ),
-        };
-        return ListTile(
-          title: Text(reg.careRecipientName),
-          subtitle: Text('Inscrit le ${formatDate(reg.createdAt)}'),
-          trailing: Chip(
-            backgroundColor: bg,
-            label: Text(
-              reg.status.label,
-              style: TextStyle(color: fg, fontSize: 12),
-            ),
-          ),
+          ],
         );
       },
     );
