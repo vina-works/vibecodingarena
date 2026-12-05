@@ -11,10 +11,10 @@ import '../integration_test/support/finders.dart';
 
 Widget _page(Widget body) => MaterialApp(home: Scaffold(body: body));
 
-Widget _section(String title) => Column(
+Widget _section(String title, {VoidCallback? onEdit}) => Column(
       children: [
         Text(title),
-        TextButton(onPressed: () {}, child: const Text('Modifier')),
+        TextButton(onPressed: onEdit ?? () {}, child: const Text('Modifier')),
       ],
     );
 
@@ -80,6 +80,11 @@ void main() {
       expectCleanFrenchText(tester);
     });
 
+    testWidgets('ignore les RichText, ceux que dessinent les icônes', (tester) async {
+      await tester.pumpWidget(_page(RichText(text: const TextSpan(text: '\u{2728}'))));
+      expectCleanFrenchText(tester);
+    });
+
     testWidgets('échoue sur un Text avec un tiret cadratin', (tester) async {
       await tester.pumpWidget(_page(const Text('Planning \u2014 semaine')));
       expect(() => expectCleanFrenchText(tester), throwsA(isA<TestFailure>()));
@@ -113,10 +118,15 @@ void main() {
 
   group('périmètres', () {
     testWidgets('inSection garde le bouton de la bonne section', (tester) async {
-      await tester.pumpWidget(_page(Column(children: [_section('La ville'), _section('Le cercle')])));
+      final taps = <String>[];
+      await tester.pumpWidget(_page(Column(children: [
+        _section('La ville', onEdit: () => taps.add('ville')),
+        _section('Le cercle', onEdit: () => taps.add('cercle')),
+      ])));
       expect(find.text('Modifier'), findsNWidgets(2));
       expect(inSection('La ville', find.text('Modifier')), findsOneWidget);
       await tester.tap(inSection('Le cercle', find.text('Modifier')));
+      expect(taps, ['cercle']);
     });
 
     testWidgets('inCardOf garde la carte dont le titre est donné', (tester) async {

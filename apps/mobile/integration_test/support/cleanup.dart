@@ -41,8 +41,8 @@ Future<String> activityIdByTitle(SupabaseClient client, String title) async {
 String _single(List<Map<String, dynamic>> rows, String kind, String name) {
   if (rows.length != 1) {
     throw StateError(rows.isEmpty
-        ? 'Aucun(e) $kind « $name » visible par le compte de test. Vérifie les données du distant.'
-        : '${rows.length} $kind « $name » visibles par le compte de test : le nom doit être unique.');
+        ? 'Le compte de test ne voit rien sous le nom « $name » ($kind). Vérifie les données du distant.'
+        : 'Le compte de test voit ${rows.length} lignes sous le nom « $name » ($kind) : le nom doit être unique.');
   }
   return rows.single['id'] as String;
 }
