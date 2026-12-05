@@ -61,7 +61,7 @@ void main() {
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
   });
 
-  testWidgets("avec un seul proche, il est choisi tout de suite, même après un rechargement", (tester) async {
+  testWidgets("avec un seul proche, il est choisi tout de suite", (tester) async {
     final selected = <String?>[];
     await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone]), selected));
     await tester.pumpAndSettle();
