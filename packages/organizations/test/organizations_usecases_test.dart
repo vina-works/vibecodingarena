@@ -1,14 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_organizations/src/domain/entities/organization.dart';
+import 'package:vca_organizations/src/domain/entities/organization_member.dart';
 import 'package:vca_organizations/src/domain/repositories/organization_repository.dart';
+import 'package:vca_organizations/src/domain/usecases/add_organization_staff.dart';
 import 'package:vca_organizations/src/domain/usecases/get_my_organization.dart';
+import 'package:vca_organizations/src/domain/usecases/list_organization_staff.dart';
 import 'package:vca_organizations/src/domain/usecases/save_my_organization.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 class FakeOrganizationRepository implements OrganizationRepository {
   int getCalls = 0;
   int saveCalls = 0;
+  int addStaffCalls = 0;
   Organization? stored;
+  final List<OrganizationMember> staff = [];
 
   @override
   Future<Result<Organization?>> getMyOrganization() async {
@@ -31,6 +36,25 @@ class FakeOrganizationRepository implements OrganizationRepository {
       createdAt: DateTime.utc(2026, 12, 5),
     );
     return Result.ok(stored!);
+  }
+
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() async =>
+      Result.ok(List.of(staff));
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) async {
+    addStaffCalls++;
+    final member = OrganizationMember(
+      profileId: 'u-${staff.length + 1}',
+      displayName: 'Collègue',
+      email: email,
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    staff.add(member);
+    return Result.ok(member);
   }
 }
 
@@ -105,6 +129,32 @@ void main() {
       expect(repo.stored?.name, 'Club des Lilas');
       expect(repo.stored?.address, '12 rue Nationale, Lille');
       expect(repo.stored?.type, OrganizationType.association);
+    });
+  });
+
+  group('organizationStaff', () {
+    test('addOrganizationStaff refuse un e-mail invalide sans appeler le repository',
+        () async {
+      final repo = FakeOrganizationRepository();
+      final res = await makeAddOrganizationStaff(repository: repo)(
+        email: 'pas-un-email',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.addStaffCalls, 0);
+    });
+
+    test('nettoie l\'e-mail et liste le collègue ajouté', () async {
+      final repo = FakeOrganizationRepository();
+      final addRes = await makeAddOrganizationStaff(repository: repo)(
+        email: '  Carol@Mairie.FR ',
+      );
+      expect(addRes.isOk, isTrue);
+      expect(repo.addStaffCalls, 1);
+
+      final listRes = await makeListOrganizationStaff(repository: repo)();
+      final members =
+          listRes.when(ok: (m) => m, err: (_) => throw StateError(''));
+      expect(members.single.email, 'carol@mairie.fr');
     });
   });
 }

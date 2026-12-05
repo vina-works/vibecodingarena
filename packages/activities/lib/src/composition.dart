@@ -4,11 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
+import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
+import 'domain/usecases/cancel_activity.dart';
 import 'domain/usecases/create_activity.dart';
 import 'domain/usecases/create_quick_care_recipient.dart';
+import 'domain/usecases/csv_activity_parser.dart';
 import 'domain/usecases/delete_activity.dart';
 import 'domain/usecases/list_activities.dart';
 import 'domain/usecases/list_activity_registrations.dart';
@@ -22,6 +25,7 @@ import 'domain/usecases/mark_attendance.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/propose_managed_activity.dart';
 import 'domain/usecases/respond_to_proposal.dart';
+import 'domain/usecases/update_activity.dart';
 import 'domain/usecases/upload_activity_photo.dart';
 import 'presentation/activities_page.dart';
 
@@ -49,12 +53,16 @@ class ActivitiesFeature {
       );
 }
 
+typedef ParseCsvActivities = CsvParseResult Function(String rawCsv);
+
 /// Câblage complet pour la gestion structure et catalogue Web.
 class ActivitiesUseCases {
   const ActivitiesUseCases({
     required this.listCatalog,
     required this.listByOrganization,
     required this.createActivity,
+    required this.updateActivity,
+    required this.cancelActivity,
     required this.deleteActivity,
     required this.addActivityPhoto,
     required this.uploadActivityPhoto,
@@ -65,11 +73,14 @@ class ActivitiesUseCases {
     required this.proposeActivity,
     required this.respondToProposal,
     required this.markAttendance,
+    this.parseCsv = parseActivitiesCsv,
   });
 
   final ListCatalogActivities listCatalog;
   final ListOrganizationActivities listByOrganization;
   final CreateActivity createActivity;
+  final UpdateActivity updateActivity;
+  final CancelActivity cancelActivity;
   final DeleteActivity deleteActivity;
   final AddActivityPhoto addActivityPhoto;
   final UploadActivityPhoto uploadActivityPhoto;
@@ -80,6 +91,7 @@ class ActivitiesUseCases {
   final ProposeManagedActivity proposeActivity;
   final RespondToProposal respondToProposal;
   final MarkAttendance markAttendance;
+  final ParseCsvActivities parseCsv;
 
   factory ActivitiesUseCases.fromRepository(
     ActivityManagementRepository repository,
@@ -90,6 +102,8 @@ class ActivitiesUseCases {
           repository: repository,
         ),
         createActivity: makeCreateActivity(repository: repository),
+        updateActivity: makeUpdateActivity(repository: repository),
+        cancelActivity: makeCancelActivity(repository: repository),
         deleteActivity: makeDeleteActivity(repository: repository),
         addActivityPhoto: makeAddActivityPhoto(repository: repository),
         uploadActivityPhoto: makeUploadActivityPhoto(repository: repository),

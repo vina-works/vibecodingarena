@@ -27,6 +27,22 @@ class _FakeOrgRepository implements OrganizationRepository {
     );
     return Result.ok(current!);
   }
+
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) async =>
+      Result.ok(
+        OrganizationMember(
+          profileId: 'u-2',
+          email: email,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
 }
 
 void main() {
@@ -86,6 +102,7 @@ void main() {
     expect(find.text('Atelier chant'), findsOneWidget);
     expect(find.text('Inscrits et photos'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Inscrits et photos'));
     await tester.tap(find.text('Inscrits et photos'));
     await tester.pumpAndSettle();
     expect(find.text('Inscrits'), findsOneWidget);
@@ -103,6 +120,7 @@ void main() {
     await tester.tap(find.text('Fermer'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip('Supprimer'));
     await tester.tap(find.byTooltip('Supprimer'));
     await tester.pumpAndSettle();
     expect(find.text('Aucune activité publiée pour le moment.'), findsOneWidget);
@@ -155,6 +173,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Inscrits et photos'));
     await tester.tap(find.text('Inscrits et photos'));
     await tester.pumpAndSettle();
 
@@ -173,5 +192,274 @@ void main() {
     await tester.tap(find.text('Pas venu'));
     await tester.pumpAndSettle();
     expect(actRepo.registrations.single.attendance, AttendanceStatus.pasVenu);
+  });
+
+  testWidgets(
+      'gère les options plain-pied / accompagnant, édition et annulation',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Thé dansant',
+      description: 'Orchestre',
+      startsAt: DateTime.utc(2026, 12, 13, 15),
+      endsAt: DateTime.utc(2026, 12, 13, 17),
+      location: 'Salle des fêtes',
+      capacity: 40,
+      theme: 'Sortie',
+    );
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip("Modifier l'activité"));
+    await tester.tap(find.byTooltip("Modifier l'activité"));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, "Titre de l'activité"),
+      'Thé dansant du CCAS',
+    );
+    await tester.ensureVisible(find.text('Plain-pied, sans marche'));
+    await tester.tap(find.text('Plain-pied, sans marche'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thé dansant du CCAS'), findsOneWidget);
+    expect(find.text('Plain-pied, sans marche'), findsOneWidget);
+    expect(actRepo.activities.single.stepFree, isTrue);
+
+    await tester.ensureVisible(find.byTooltip("Annuler l'activité"));
+    await tester.tap(find.byTooltip("Annuler l'activité"));
+    await tester.pumpAndSettle();
+    expect(find.text('Annulée'), findsOneWidget);
+    expect(actRepo.activities.single.isCancelled, isTrue);
+  });
+
+  testWidgets('affiche le tableau de bord et filtre à venir / passées / annulées',
+      (tester) async {
+    final now = DateTime.now();
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Mairie de Lille',
+        type: OrganizationType.mairie,
+        address: 'Place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    actRepo.activities.addAll([
+      ManagedActivity(
+        id: 'act-future',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Atelier mémoire',
+        description: '',
+        startsAt: now.add(const Duration(days: 3)),
+        endsAt: now.add(const Duration(days: 3, hours: 2)),
+        location: 'Salle Garibaldi',
+        capacity: 12,
+        registeredCount: 9,
+        theme: 'Jeux',
+        photos: const [],
+        createdAt: now,
+      ),
+      ManagedActivity(
+        id: 'act-past',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Repas partagé',
+        description: '',
+        startsAt: now.subtract(const Duration(days: 5)),
+        endsAt: now.subtract(const Duration(days: 5)).add(const Duration(hours: 2)),
+        location: 'Mairie',
+        capacity: 20,
+        registeredCount: 14,
+        theme: 'Sortie',
+        photos: const [],
+        createdAt: now.subtract(const Duration(days: 10)),
+      ),
+      ManagedActivity(
+        id: 'act-cancelled',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Sortie annulée',
+        description: '',
+        startsAt: now.add(const Duration(days: 7)),
+        endsAt: now.add(const Duration(days: 7, hours: 2)),
+        location: 'Parc',
+        capacity: 10,
+        registeredCount: 2,
+        theme: 'Sortie',
+        photos: const [],
+        cancelledAt: now,
+        createdAt: now,
+      ),
+    ]);
+
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tableau de bord'), findsOneWidget);
+    expect(find.text('9 inscrits sur 12'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+
+    await tester.tap(find.text('À venir (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atelier mémoire'), findsOneWidget);
+    expect(find.text('Repas partagé'), findsNothing);
+    expect(find.text('Sortie annulée'), findsNothing);
+
+    await tester.tap(find.text('Passées (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repas partagé'), findsOneWidget);
+    expect(find.text('Atelier mémoire'), findsNothing);
+
+    await tester.tap(find.text('Annulées (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sortie annulée'), findsOneWidget);
+    expect(find.text('Atelier mémoire'), findsNothing);
+  });
+
+  testWidgets('permet de prévisualiser et importer un programme CSV en lot',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Importer CSV'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Contenu CSV'),
+      'titre;theme;debut;fin;lieu;places\n'
+      'Gym douce;Sport doux;14/12/2026 10:00;14/12/2026 11:00;Gymnase;20\n'
+      'Ligne invalide;Chant;14/12/2026 10:00;14/12/2026 11:00;Mairie;0',
+    );
+    await tester.tap(find.text("Analyser l'aperçu"));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 activité(s) prête(s), 1 erreur(s)'), findsOneWidget);
+    expect(find.text('Gym douce (Sport doux)'), findsOneWidget);
+
+    await tester.tap(find.text('Importer (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 activité(s) importée(s).'), findsOneWidget);
+    expect(actRepo.activities.length, 1);
+    expect(actRepo.activities.single.title, 'Gym douce');
+  });
+
+  testWidgets('ouvre la boîte de dialogue Équipe de la structure',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Équipe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Équipe de la structure'), findsOneWidget);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Équipe de la structure'), findsNothing);
   });
 }

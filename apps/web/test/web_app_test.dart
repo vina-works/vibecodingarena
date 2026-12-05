@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -54,9 +55,10 @@ class _FakeAuthRepo implements AuthRepository {
 }
 
 class _FakeOrgRepo implements OrganizationRepository {
+  Organization? current;
+
   @override
-  Future<Result<Organization?>> getMyOrganization() async =>
-      const Result.ok(null);
+  Future<Result<Organization?>> getMyOrganization() async => Result.ok(current);
 
   @override
   Future<Result<Organization>> saveMyOrganization({
@@ -64,16 +66,31 @@ class _FakeOrgRepo implements OrganizationRepository {
     required OrganizationType type,
     required String address,
   }) async {
-    return Result.ok(
-      Organization(
-        id: 'org-1',
-        name: name,
-        type: type,
-        address: address,
-        createdAt: DateTime.utc(2026, 12, 5),
-      ),
+    current = Organization(
+      id: 'org-1',
+      name: name,
+      type: type,
+      address: address,
+      createdAt: DateTime.utc(2026, 12, 5),
     );
+    return Result.ok(current!);
   }
+
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) async =>
+      Result.ok(
+        OrganizationMember(
+          profileId: 'u-2',
+          email: email,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
 }
 
 class _FakeActivityRepo implements ActivityManagementRepository {
@@ -122,7 +139,28 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> cancelActivity(String activityId) async =>
       Result.ok(_activities.first);
 
   @override
@@ -199,7 +237,46 @@ class _FakeNotifRepo implements NotificationRepository {
       ]);
 }
 
-Future<void> _pumpWebApp(WidgetTester tester, Size size) async {
+class _FakeJournalRepo implements JournalRepository {
+  @override
+  Future<Result<JournalEntry>> createJournalEntry({
+    required String ehpadId,
+    required String careRecipientId,
+    required String content,
+    String? mood,
+    String? meal,
+    required DateTime entryDate,
+  }) async =>
+      Result.ok(
+        JournalEntry(
+          id: 'e1',
+          careRecipientId: careRecipientId,
+          content: content,
+          mood: mood,
+          meal: meal,
+          entryDate: entryDate,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
+
+  @override
+  Future<Result<List<EhpadResident>>> listEhpadResidents({
+    required String ehpadId,
+  }) async =>
+      const Result.ok([EhpadResident(id: 'cr-1', fullName: 'Robert')]);
+
+  @override
+  Future<Result<List<JournalEntry>>> listJournalEntries({
+    required String careRecipientId,
+  }) async =>
+      const Result.ok([]);
+}
+
+Future<void> _pumpWebApp(
+  WidgetTester tester,
+  Size size, {
+  Organization? initialOrg,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -208,14 +285,18 @@ Future<void> _pumpWebApp(WidgetTester tester, Size size) async {
   final auth = AuthController(AuthUseCases.fromRepository(_FakeAuthRepo()));
   await auth.init();
 
+  final orgRepo = _FakeOrgRepo()..current = initialOrg;
   final orgs = OrganizationController(
-    OrganizationsUseCases.fromRepository(_FakeOrgRepo()),
+    OrganizationsUseCases.fromRepository(orgRepo),
   );
   final acts = ActivitiesController(
     ActivitiesUseCases.fromRepository(_FakeActivityRepo()),
   );
   final notifs = NotificationsController(
     NotificationsUseCases.fromRepository(_FakeNotifRepo()),
+  );
+  final journal = EhpadJournalController(
+    JournalUseCases.fromRepository(_FakeJournalRepo()),
   );
 
   await tester.pumpWidget(
@@ -224,6 +305,7 @@ Future<void> _pumpWebApp(WidgetTester tester, Size size) async {
       organizations: orgs,
       activities: acts,
       notifications: notifs,
+      journal: journal,
     ),
   );
   await tester.pumpAndSettle();
@@ -297,5 +379,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Rappel atelier'), findsOneWidget);
+  });
+
+  testWidgets('affiche onglet Journal EHPAD uniquement pour une structure EHPAD',
+      (tester) async {
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: Organization(
+        id: 'ehpad-1',
+        name: 'EHPAD des Ormes',
+        type: OrganizationType.ehpad,
+        address: '3 rue des Ormes, Lens',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+    );
+
+    expect(find.text('Journal EHPAD'), findsOneWidget);
+    await tester.tap(find.text('Journal EHPAD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
   });
 }
