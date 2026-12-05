@@ -29,6 +29,8 @@ List<Zone> missingTests(Map<String, String> changed) {
   for (final entry in changed.entries) {
     // Supprimer du code n'appelle pas de test nouveau.
     if (entry.value.startsWith('D')) continue;
+    // Un renommage pur (contenu identique) ne change aucun comportement : exempté par AGENTS.md.
+    if (entry.value == 'R100') continue;
     final zone = zoneOf(entry.key);
     if (zone == null) continue;
     final tested = changed.keys.any((p) => p.startsWith(zone.tests));
@@ -57,6 +59,8 @@ void selfTest() {
   check('migration sans pgTAP', {'supabase/migrations/1_x.sql': 'A'}, ['supabase/migrations/']);
   check('migration avec pgTAP', {'supabase/migrations/1_x.sql': 'A', 'supabase/tests/database/x.test.sql': 'A'}, []);
   check('suppression seule', {'packages/tasks/lib/src/old.dart': 'D'}, []);
+  check('renommage pur', {'packages/tasks/lib/src/new.dart': 'R100'}, []);
+  check('renommage avec changement', {'packages/tasks/lib/src/new.dart': 'R087'}, ['packages/tasks/lib/']);
   check('docs et pubspec', {'docs/glossary.md': 'M', 'packages/tasks/pubspec.yaml': 'M'}, []);
 }
 
