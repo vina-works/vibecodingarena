@@ -36,8 +36,12 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.18.3
+  vca_activities: any
   vca_auth: any
+  vca_circle: any
+  vca_journal: any
   vca_shared: any
+  vca_tasks: any
 
 dev_dependencies:
   flutter_test:

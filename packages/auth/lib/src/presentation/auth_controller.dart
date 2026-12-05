@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:vca_shared/vca_shared.dart';
+
 import '../composition.dart';
 import '../domain/entities/profile.dart';
 
@@ -10,6 +12,7 @@ class AuthController extends ChangeNotifier {
 
   final AuthUseCases _useCases;
   StreamSubscription<void>? _recoverySub;
+  StreamSubscription<AppError>? _linkFailedSub;
 
   Profile? profile;
   String? error;
@@ -28,6 +31,11 @@ class AuthController extends ChangeNotifier {
       info = null;
       notifyListeners();
     });
+    _linkFailedSub = _useCases.linkFailed.listen((failure) {
+      error = failure.message;
+      info = null;
+      notifyListeners();
+    });
     final res = await _useCases.getCurrentProfile();
     profile = res.when(ok: (p) => p, err: (_) => null);
     ready = true;
@@ -37,6 +45,7 @@ class AuthController extends ChangeNotifier {
   @override
   void dispose() {
     _recoverySub?.cancel();
+    _linkFailedSub?.cancel();
     super.dispose();
   }
 

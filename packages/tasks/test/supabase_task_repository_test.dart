@@ -1,0 +1,107 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_tasks/src/data/repositories/supabase_task_repository.dart';
+import 'package:vca_tasks/src/domain/entities/task.dart';
+
+Map<String, dynamic> _row({
+  String type = 'rdv',
+  String? dueAt,
+  String? status = 'a_faire',
+  Object? amount,
+}) =>
+    {
+      'id': 't-1',
+      'care_recipient_id': 'proche-1',
+      'title': 'Cardiologue',
+      'type': type,
+      'due_at': dueAt,
+      'status': status,
+      'amount': amount,
+    };
+
+// Seule la lecture d'une ligne se teste ici : la requête passe par le réseau,
+// et la RLS est vérifiée par les tests pgTAP de la base.
+void main() {
+  test('lit une ligne de public.tasks', () {
+    final task = taskFromRow(_row(dueAt: '2026-12-09T13:30:00+00:00'));
+
+    expect([task.id, task.careRecipientId, task.title], ['t-1', 'proche-1', 'Cardiologue']);
+    expect(task.type, TaskType.rdv);
+    expect(task.dueAt, DateTime.utc(2026, 12, 9, 13, 30));
+    expect(task.status, TaskStatus.aFaire);
+    expect(task.amount, isNull);
+  });
+
+  test('accepte une tâche sans échéance', () {
+    expect(taskFromRow(_row(type: 'depense')).dueAt, isNull);
+  });
+
+  test('refuse un type inconnu', () {
+    expect(() => taskFromRow(_row(type: 'inconnu')), throwsFormatException);
+  });
+
+  test('lit chaque statut de la base', () {
+    final statuses = [
+      for (final s in ['a_faire', 'en_attente', 'pris_en_charge', 'fait'])
+        taskFromRow(_row(status: s)).status,
+    ];
+
+    expect(statuses, [
+      TaskStatus.aFaire,
+      TaskStatus.enAttente,
+      TaskStatus.prisEnCharge,
+      TaskStatus.fait,
+    ]);
+  });
+
+  test('refuse un statut inconnu ou absent', () {
+    expect(() => taskFromRow(_row(status: 'annule')), throwsFormatException);
+    expect(() => taskFromRow(_row(status: null)), throwsFormatException);
+  });
+
+  test('lit le montant, en nombre entier, décimal ou en texte', () {
+    expect(taskFromRow(_row(type: 'depense', amount: 45)).amount, 45.0);
+    expect(taskFromRow(_row(type: 'depense', amount: 23.5)).amount, 23.5);
+    expect(taskFromRow(_row(type: 'depense', amount: '12.40')).amount, 12.4);
+  });
+
+  test('traite NaN comme un montant inconnu, refuse un montant illisible', () {
+    expect(taskFromRow(_row(type: 'depense', amount: 'NaN')).amount, isNull);
+    expect(() => taskFromRow(_row(type: 'depense', amount: 'douze')), throwsFormatException);
+    expect(() => taskFromRow(_row(type: 'depense', amount: true)), throwsFormatException);
+  });
+
+  test('lit le responsable, son pseudo et la note', () {
+    final task = taskFromRow({
+      ..._row(),
+      'assigned_to': 'profil-2',
+      'note': 'Prendre la carte vitale.',
+      'assignee': {'display_name': 'Bob'},
+    });
+
+    expect(
+      [task.assignedTo, task.assigneeName, task.note],
+      ['profil-2', 'Bob', 'Prendre la carte vitale.'],
+    );
+  });
+
+  test('sans responsable ni note, ou quand la base cache le profil', () {
+    final plain = taskFromRow(_row());
+    expect([plain.assignedTo, plain.assigneeName, plain.note], [null, null, '']);
+
+    final hidden = taskFromRow({..._row(), 'assigned_to': 'profil-2', 'assignee': null});
+    expect([hidden.assignedTo, hidden.assigneeName], ['profil-2', null]);
+  });
+
+  test("l'ajout n'écrit ni statut, ni responsable, ni source : la base les pose", () {
+    expect(
+      taskInsertRow(careRecipientId: 'proche-1', title: 'Taxi', type: TaskType.depense,
+          dueAt: DateTime.utc(2026, 12, 9, 13, 30).toLocal(), note: 'Aller-retour', amount: 12.5,
+          createdBy: 'moi'),
+      {'care_recipient_id': 'proche-1', 'title': 'Taxi', 'type': 'depense',
+          'due_at': '2026-12-09T13:30:00.000Z', 'note': 'Aller-retour', 'amount': 12.5, 'created_by': 'moi'},
+    );
+    // Sans échéance ni montant, ces colonnes ne partent pas : la base garde null.
+    expect(taskInsertRow(careRecipientId: 'p', title: 't', type: TaskType.rdv, note: '', createdBy: 'm').keys,
+        ['care_recipient_id', 'title', 'type', 'note', 'created_by']);
+  });
+}
