@@ -42,13 +42,3 @@ List<Activity> filterByWord(List<Activity> activities, String word) {
         a,
   ];
 }
-
-const _accents = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a', 'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e',
-  'ë': 'e', 'î': 'i', 'ï': 'i', 'í': 'i', 'ì': 'i', 'ô': 'o', 'ö': 'o', 'ó': 'o', 'ò': 'o',
-  'õ': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u', 'ÿ': 'y', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
-};
-
-/// Minuscules sans accents : « Théâtre » et « theatre » se retrouvent.
-String normalizeForSearch(String text) =>
-    text.toLowerCase().split('').map((c) => _accents[c] ?? c).join();

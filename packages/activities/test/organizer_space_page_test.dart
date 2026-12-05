@@ -85,6 +85,29 @@ void main() {
 
     expect(find.text('Atelier chant'), findsOneWidget);
     expect(find.text('Inscrits et photos'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Inscrits et photos'));
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inscrits'), findsOneWidget);
+
+    await tester.tap(find.text('Photos'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ou coller une adresse URL'),
+      'https://example.test/chant.jpg',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Ajouter'));
+    await tester.pumpAndSettle();
+    expect(actRepo.activities.single.photos, ['https://example.test/chant.jpg']);
+
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip('Supprimer'));
+    await tester.tap(find.byTooltip('Supprimer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune activité publiée pour le moment.'), findsOneWidget);
   });
 
   testWidgets('permet de pointer Venu / Pas venu et joindre un mot aux familles',

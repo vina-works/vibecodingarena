@@ -10,6 +10,7 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
     this.listError,
     this.createError,
     this.updateCityError,
+    this.updateInterestsError,
   }) : careRecipients = [...careRecipients];
 
   final List<CareRecipient> careRecipients;
@@ -18,10 +19,14 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   int createCalls = 0;
   String? lastFullName;
   String? lastCity;
+  List<String>? lastInterests;
 
   AppError? updateCityError;
   int updateCityCalls = 0;
   String? lastUpdateCareRecipientId;
+
+  AppError? updateInterestsError;
+  int updateInterestsCalls = 0;
 
   /// Les membres de chaque cercle, par identifiant de personne aidée.
   final Map<String, List<CircleMember>> circleMembers = {};
@@ -45,13 +50,16 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   }
 
   @override
-  Future<Result<CareRecipient>> createCareRecipient({required String fullName, String? city}) async {
+  Future<Result<CareRecipient>> createCareRecipient(
+      {required String fullName, String? city, List<String> interests = const []}) async {
     createCalls++;
     lastFullName = fullName;
     lastCity = city;
+    lastInterests = interests;
     final error = createError;
     if (error != null) return Result.err(error);
-    final created = CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName, city: city);
+    final created =
+        CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName, city: city, interests: interests);
     careRecipients.add(created);
     return Result.ok(created);
   }
@@ -65,7 +73,24 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
     if (error != null) return Result.err(error);
     final index = careRecipients.indexWhere((c) => c.id == careRecipientId);
     if (index < 0) return const Result.err(AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça."));
-    final updated = CareRecipient(id: careRecipientId, fullName: careRecipients[index].fullName, city: city);
+    final current = careRecipients[index];
+    final updated = CareRecipient(id: careRecipientId, fullName: current.fullName, city: city, interests: current.interests);
+    careRecipients[index] = updated;
+    return Result.ok(updated);
+  }
+
+  @override
+  Future<Result<CareRecipient>> updateCareRecipientInterests(
+      {required String careRecipientId, required List<String> interests}) async {
+    updateInterestsCalls++;
+    lastUpdateCareRecipientId = careRecipientId;
+    lastInterests = interests;
+    final error = updateInterestsError;
+    if (error != null) return Result.err(error);
+    final index = careRecipients.indexWhere((c) => c.id == careRecipientId);
+    if (index < 0) return const Result.err(AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça."));
+    final current = careRecipients[index];
+    final updated = CareRecipient(id: careRecipientId, fullName: current.fullName, city: current.city, interests: interests);
     careRecipients[index] = updated;
     return Result.ok(updated);
   }

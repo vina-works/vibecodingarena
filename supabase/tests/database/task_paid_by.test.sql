@@ -113,6 +113,9 @@ update public.tasks set paid_by = '27000000-0000-0000-0000-0000000000d4'
  where id = '57000000-0000-0000-0000-000000000001';
 
 reset role;
+-- Sans compte : on retire aussi le jeton de Zoé, sinon auth.uid() la désigne
+-- encore et le trigger la traite comme un appelant hors du cercle (#117).
+set local request.jwt.claims = '';
 
 select is(
   (select paid_by from public.tasks where id = '57000000-0000-0000-0000-000000000001'),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/src/presentation/participant_photos_dialog.dart';
 import 'package:vca_activities/vca_activities.dart';
 
 import 'activities_usecases_test.dart';
@@ -102,5 +103,51 @@ void main() {
       find.text('Gym douce du matin pour les seniors du quartier'),
       findsOneWidget,
     );
+
+    await tester.tap(find.text('Chant'));
+    await tester.pumpAndSettle();
+    expect(repo.lastTheme, 'Chant');
+
+    await tester.tap(find.text('Tous'));
+    await tester.pumpAndSettle();
+    expect(repo.lastTheme, isNull);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Rechercher une activité ou un lieu'),
+      'gym',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Chercher'));
+    await tester.pumpAndSettle();
+    expect(repo.lastSearch, 'gym');
+  });
+
+  testWidgets('galerie photos participants vide et non vide', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ParticipantPhotosDialog(
+            activityTitle: 'Atelier',
+            photos: [],
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text("Aucune photo publiée pour le moment par l'association."),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ParticipantPhotosDialog(
+            activityTitle: 'Atelier',
+            photos: ['data:image/png;base64,not_valid'],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Photos : Atelier'), findsOneWidget);
   });
 }

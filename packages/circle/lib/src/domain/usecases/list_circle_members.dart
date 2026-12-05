@@ -31,11 +31,4 @@ int _compare(CircleMember a, CircleMember b) {
 }
 
 /// `compareTo` compare des codes de caractères : sans ce repli, « Émile » passerait après « Zoé ».
-const _accents = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', //
-  'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o', 'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', //
-  'ú': 'u', 'ÿ': 'y', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
-};
-
-String? _sortKey(String? name) =>
-    name?.toLowerCase().split('').map((c) => _accents[c] ?? c).join();
+String? _sortKey(String? name) => name == null ? null : normalizeForSearch(name);

@@ -32,8 +32,10 @@ Activity activity(String title, DateTime startsAt,
         String location = 'Salle des fêtes',
         int capacity = 12,
         List<String> photos = const [],
-        DateTime? endsAt}) =>
+        DateTime? endsAt,
+        String? organizationAddress}) =>
     Activity(
+      organizationAddress: organizationAddress,
       id: title,
       title: title,
       theme: theme,
