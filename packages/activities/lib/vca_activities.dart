@@ -4,6 +4,7 @@ library;
 export 'src/composition.dart'
     show ActivitiesFeature, ActivitiesUseCases, composeActivities;
 export 'src/domain/entities/care_recipient_summary.dart';
+export 'src/domain/entities/csv_activity_row.dart';
 export 'src/domain/entities/managed_activity.dart';
 export 'src/domain/entities/registration_record.dart';
 export 'src/domain/repositories/activity_management_repository.dart';

@@ -4,6 +4,7 @@ import 'package:vca_organizations/vca_organizations.dart';
 import '../domain/entities/managed_activity.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
+import 'import_csv_activities_dialog.dart';
 import 'organizer_activity_detail_dialog.dart';
 import 'publish_activity_dialog.dart';
 
@@ -84,6 +85,18 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
       builder: (_) => OrganizerActivityDetailDialog(
         controller: widget.activitiesController,
         activity: activity,
+      ),
+    );
+  }
+
+  Future<void> _openCsvImportDialog(Organization org) async {
+    widget.activitiesController.error = null;
+    widget.activitiesController.info = null;
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => ImportCsvActivitiesDialog(
+        controller: widget.activitiesController,
+        organizationId: org.id,
       ),
     );
   }
@@ -177,6 +190,11 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                                     setState(() => _editingOrg = true),
                                 icon: const Icon(Icons.edit_outlined),
                                 label: const Text('Modifier ma structure'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _openCsvImportDialog(org),
+                                icon: const Icon(Icons.table_view_outlined),
+                                label: const Text('Importer CSV'),
                               ),
                               FilledButton.icon(
                                 onPressed: () => _openPublishDialog(org),
