@@ -43,7 +43,8 @@ create unique index if not exists circle_invitations_one_pending_per_email
 alter table public.circle_invitations enable row level security;
 
 revoke all on public.circle_invitations from anon, authenticated;
--- Toutes les colonnes sauf token_hash : le jeton ne sort jamais de la base.
+-- Toutes les colonnes sauf token_hash : le jeton ne sort jamais de la base. Un
+-- `select *` échoue donc en 42501 : la couche data liste ses colonnes.
 grant select (id, care_recipient_id, email, invited_by, created_at, expires_at,
               accepted_at, accepted_by, revoked_at, email_sent_at)
   on public.circle_invitations to authenticated;

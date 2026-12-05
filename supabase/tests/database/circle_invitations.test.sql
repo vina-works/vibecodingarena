@@ -3,12 +3,12 @@
 -- et révoque, le jeton n'est jamais lisible, le cercle qui a accepté lit.
 -- Lancer : npx supabase test db
 begin;
-select plan(35);
+select plan(42);
 
 -- Données posées en superutilisateur. Paul a créé Rose et en est le principal,
 -- Léa est principal (a accepté), Mia est membre (a accepté), Ivan est invité à
 -- l'ancienne (n'a pas accepté). Zoé n'est pas dans le cercle de Rose : elle a
--- créé Jean.
+-- créé Jean. Léa a aussi créé Marc, sans ligne dans son cercle.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('19000000-0000-0000-0000-0000000000a1', 'paul-inv@example.test', '{"display_name":"Paul"}'),
   ('19000000-0000-0000-0000-0000000000e5', 'lea-inv@example.test', '{"display_name":"Léa"}'),
@@ -18,7 +18,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
 
 insert into public.care_recipients (id, full_name, created_by) values
   ('49000000-0000-0000-0000-000000000001', 'Rose', '19000000-0000-0000-0000-0000000000a1'),
-  ('49000000-0000-0000-0000-000000000002', 'Jean', '19000000-0000-0000-0000-0000000000d4');
+  ('49000000-0000-0000-0000-000000000002', 'Jean', '19000000-0000-0000-0000-0000000000d4'),
+  ('49000000-0000-0000-0000-000000000003', 'Marc', '19000000-0000-0000-0000-0000000000e5');
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('49000000-0000-0000-0000-000000000001', '19000000-0000-0000-0000-0000000000a1', 'principal', now()),
@@ -30,6 +31,17 @@ insert into public.circle_members (care_recipient_id, profile_id, role, joined_a
 -- Garde les jetons rendus par create_circle_invitation, sous une étiquette.
 create temp table created_invitations (label text, id uuid, token text, expires_at timestamptz);
 grant all on created_invitations to authenticated;
+
+-- Supabase accorde par défaut l'exécution et l'écriture à anon et authenticated :
+-- les fonctions lèveraient quand même 42501, ces tests prouvent le retrait du droit.
+select ok(not has_function_privilege('anon', 'public.create_circle_invitation(uuid, text)', 'execute'),
+  'anon n''a pas le droit d''exécuter create_circle_invitation');
+select ok(not has_function_privilege('anon', 'public.revoke_circle_invitation(uuid)', 'execute'),
+  'anon n''a pas le droit d''exécuter revoke_circle_invitation');
+select ok(not has_function_privilege('authenticated', 'public.is_circle_principal(uuid)', 'execute'),
+  'is_circle_principal reste interne');
+select ok(not has_table_privilege('authenticated', 'public.circle_invitations', 'insert'),
+  'un compte connecté n''a pas le droit d''insérer une invitation');
 
 -- Visiteur non connecté.
 set local role anon;
@@ -146,6 +158,21 @@ select lives_ok(
     select 'bob', * from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', 'bob@example.test')$$,
   'un principal qui a accepté crée une invitation');
+
+-- Léa a créé Marc sans s'inscrire dans son cercle : le créateur suffit.
+select lives_ok(
+  $$insert into created_invitations
+    select 'marc', * from public.create_circle_invitation(
+      '49000000-0000-0000-0000-000000000003', 'nina@example.test')$$,
+  'le créateur sans ligne dans le cercle crée une invitation');
+select is(
+  (select count(*)::int from public.circle_invitations
+    where care_recipient_id = '49000000-0000-0000-0000-000000000003'),
+  1, 'le créateur sans ligne dans le cercle lit les invitations');
+select lives_ok(
+  format('select public.revoke_circle_invitation(%L)',
+         (select id from created_invitations where label = 'marc')),
+  'le créateur sans ligne dans le cercle révoque une invitation');
 
 -- Mia lit les invitations et ne révoque pas.
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
