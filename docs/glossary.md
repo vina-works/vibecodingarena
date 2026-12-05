@@ -99,6 +99,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Enregistreur** | `AudioRecorder` | Le micro du téléphone, ouvert le temps d'une dictée. Il range l'audio sur l'appareil pour la transcription. | `micro` dans un identifiant |
 | **Extraction** | `ItemExtractor`, Edge Function `extract-items` | Le passage du texte d'une dictée aux propositions. Elle n'écrit rien en base. | `analyse`, `parsing` pour la notion |
 | **Proposition** | `Proposals`, `ProposedTask`, `ProposedTaskType`, `ProposedExpense` | Une tâche ou une dépense tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie avant l'ajout (FAM-10). Une tâche proposée garde les types et champs d'une tâche ; une dépense proposée a un titre, un montant et une date facultative. | `suggestion`, `brouillon`, `draft` |
+| **Enregistrement des propositions** | `AddProposals`, `makeAddProposals`, `ProposalsAdding`, `TaskAdder` ; bouton « Enregistrer » | L'aidant a corrigé ou retiré des propositions, puis les ajoute au planning : une tâche par proposition retenue, la dépense devenant une tâche `depense` avec son montant. Tout est vérifié avant la première écriture ; si une partie échoue, l'écran dit lesquelles restent à enregistrer. `TaskAdder` passe par l'ajout d'une tâche (`CreateTask`). | `valider`, `importer`, `sauvegarder` dans un identifiant |
 
 ## Homonymes
 
@@ -130,7 +131,7 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
 | D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
 
-| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exporte pas `TaskType` : à unifier quand une feature exposera le type. |
+| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exportait pas `TaskType`. Il l'exporte depuis FAM-10 : reste à unifier, dans une PR à part. |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
 

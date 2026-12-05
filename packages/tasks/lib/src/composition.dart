@@ -28,6 +28,10 @@ class TasksFeature {
   late final CreateTask _createTask =
       makeCreateTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
 
+  /// « Ajouter une tâche », pour les features qui ajoutent au planning sans
+  /// passer par l'écran des tâches (la dictée, FAM-10).
+  CreateTask get createTask => _createTask;
+
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,
         listTasks: _listTasks,

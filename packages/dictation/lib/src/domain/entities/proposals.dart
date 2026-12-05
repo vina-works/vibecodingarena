@@ -32,8 +32,9 @@ class ProposedExpense {
 
   final String title;
 
-  /// Montant en euros, jamais négatif.
-  final double amount;
+  /// Montant en euros. L'extraction en donne toujours un ; il devient null
+  /// quand l'aidant vide le champ, et l'ajout est alors refusé.
+  final double? amount;
 
   /// Jour de la dépense. Null quand la dictée n'en donne pas.
   final DateTime? date;

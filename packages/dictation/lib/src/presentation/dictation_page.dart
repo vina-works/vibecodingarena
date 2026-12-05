@@ -2,23 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../domain/entities/proposals.dart';
 import '../domain/repositories/audio_recorder.dart';
+import '../domain/usecases/add_proposals.dart';
 import '../domain/usecases/dictate_and_extract.dart';
 import 'dictation_controller.dart';
+import 'proposals_form.dart';
 
 /// Écran « Ajout par dictée » : l'aidant dicte un message, l'écran montre le
-/// texte transcrit et les propositions. Leur vérification et leur ajout viennent
-/// avec FAM-10.
+/// texte transcrit et les propositions. L'aidant les corrige, en retire, puis
+/// les enregistre dans le planning.
 class DictationPage extends StatefulWidget {
   const DictationPage({
     super.key,
     required this.careRecipientId,
     required this.recorder,
     required this.dictateAndExtract,
+    required this.addProposals,
   });
 
   final String careRecipientId;
   final AudioRecorder recorder;
   final DictateAndExtract dictateAndExtract;
+  final AddProposals addProposals;
 
   @override
   State<DictationPage> createState() => _DictationPageState();
@@ -85,32 +89,15 @@ class _DictationPageState extends State<DictationPage> {
       const SizedBox(height: 16),
       if (proposals.tasks.isEmpty && proposals.expenses.isEmpty)
         const Text("Je n'ai trouvé ni tâche ni dépense dans ton message."),
-      if (proposals.tasks.isNotEmpty) Text('Tâches proposées', style: title),
-      for (final task in proposals.tasks)
-        ListTile(title: Text(task.title), subtitle: Text(proposedTaskLabel(task))),
-      if (proposals.expenses.isNotEmpty) Text('Dépenses proposées', style: title),
-      for (final expense in proposals.expenses)
-        ListTile(title: Text(expense.title), subtitle: Text(euroLabel(expense.amount))),
+      if (proposals.tasks.isNotEmpty || proposals.expenses.isNotEmpty)
+        ProposalsForm(
+          key: ObjectKey(dictation),
+          careRecipientId: widget.careRecipientId,
+          proposals: proposals,
+          addProposals: widget.addProposals,
+        ),
       const SizedBox(height: 16),
       Center(child: _button('Dicter un autre message', Icons.mic, _controller.retry)),
     ]);
   }
 }
-
-/// Type et échéance d'une tâche proposée, par exemple « Rendez-vous, le 9/12/2026 à 14h30 ».
-String proposedTaskLabel(ProposedTask task) {
-  final type = switch (task.type) {
-    ProposedTaskType.rdv => 'Rendez-vous',
-    ProposedTaskType.course => 'Course',
-    ProposedTaskType.depense => 'Dépense',
-    ProposedTaskType.accompagnement => 'Accompagnement',
-  };
-  final due = task.dueAt?.toLocal();
-  if (due == null) return '$type, sans échéance';
-  final minutes = due.minute.toString().padLeft(2, '0');
-  return '$type, le ${due.day}/${due.month}/${due.year} à ${due.hour}h$minutes';
-}
-
-/// Montant en euros à la française, par exemple « 23,50 € ». L'espace est
-/// insécable pour que le symbole ne passe pas seul à la ligne.
-String euroLabel(double amount) => '${amount.toStringAsFixed(2).replaceAll('.', ',')} €';
