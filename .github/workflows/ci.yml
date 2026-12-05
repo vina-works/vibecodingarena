@@ -1,0 +1,44 @@
+# Le capteur de la factory : une PR n'est fusionnable que si ces deux jobs sont verts.
+# Les noms des jobs (check, db) sont ceux que le ruleset de main exigera.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+      - run: flutter pub get
+      # Analyse, tests de chaque package et app, test d'architecture, scénarios d'acceptance.
+      - run: dart run tool/check.dart
+
+  db:
+    name: db
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      # Seule la base est démarrée : les migrations s'appliquent, puis les tests pgTAP de la RLS.
+      - run: supabase db start
+      - run: supabase test db
