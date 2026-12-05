@@ -1,44 +1,39 @@
-/// Activité publiée par une structure partenaire.
+/// Une animation publiée par une structure (voir « Activité » dans le glossaire).
 class Activity {
   const Activity({
     required this.id,
-    required this.organizationId,
-    required this.organizationName,
-    required this.organizationType,
     required this.title,
-    required this.description,
+    required this.theme,
     required this.startsAt,
-    required this.endsAt,
     required this.location,
     required this.capacity,
-    required this.registeredCount,
-    required this.theme,
-    required this.photos,
-    required this.createdAt,
+    this.photos = const [],
+    this.endsAt,
   });
 
   final String id;
-  final String organizationId;
-  final String organizationName;
-  final String organizationType;
   final String title;
-  final String description;
-  final DateTime startsAt;
-  final DateTime endsAt;
-  final String location;
-  final int capacity;
-  final int registeredCount;
   final String theme;
+
+  /// Début de l'activité.
+  final DateTime startsAt;
+
+  /// Fin de l'activité. Null si on ne la connaît pas : le début fait alors foi.
+  final DateTime? endsAt;
+
+  final String location;
+
+  /// Nombre de places prévues par la structure, pas les places restantes.
+  final int capacity;
+
+  /// Adresses des photos publiées après l'activité, dans l'ordre de publication.
+  /// Vide tant que la structure n'en a publié aucune.
   final List<String> photos;
-  final DateTime createdAt;
 
-  int get remainingSeats =>
-      (capacity - registeredCount).clamp(0, capacity);
+  /// Terminée à [now] : sa fin (ou, à défaut, son début) est avant [now].
+  /// Une activité commencée reste donc à venir jusqu'à sa fin.
+  bool isOverAt(DateTime now) => (endsAt ?? startsAt).isBefore(now);
 
-  String get organizationTypeLabel => switch (organizationType) {
-        'ccas' => 'CCAS',
-        'ehpad' => 'EHPAD',
-        'mairie' => 'Mairie',
-        _ => 'Association',
-      };
+  /// Commencée mais pas terminée à [now]. Jamais vrai sans fin connue.
+  bool isOngoingAt(DateTime now) => endsAt != null && !startsAt.isAfter(now) && !isOverAt(now);
 }

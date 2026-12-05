@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/entities/activity.dart';
+import '../domain/entities/managed_activity.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 import 'propose_activity_dialog.dart';
@@ -34,7 +34,7 @@ class _ActivitiesCatalogPageState extends State<ActivitiesCatalogPage> {
     widget.controller.loadCatalog(search: _searchCtrl.text);
   }
 
-  Future<void> _openPropose(Activity activity) async {
+  Future<void> _openPropose(ManagedActivity activity) async {
     widget.controller.error = null;
     widget.controller.info = null;
     await showDialog<bool>(
@@ -209,7 +209,7 @@ class _ActivityCard extends StatelessWidget {
     required this.onPropose,
   });
 
-  final Activity activity;
+  final ManagedActivity activity;
   final VoidCallback onPropose;
 
   @override

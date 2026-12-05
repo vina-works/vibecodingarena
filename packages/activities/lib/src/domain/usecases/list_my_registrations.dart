@@ -1,12 +1,13 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/registration.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/registration_record.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef ListMyRegistrations = Future<Result<List<Registration>>> Function();
+typedef ListMyRegistrations = Future<Result<List<RegistrationRecord>>>
+    Function();
 
 ListMyRegistrations makeListMyRegistrations({
-  required ActivityRepository repository,
+  required ActivityManagementRepository repository,
 }) {
   return () => repository.listMyRegistrations();
 }

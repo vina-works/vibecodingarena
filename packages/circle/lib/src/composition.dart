@@ -1,0 +1,29 @@
+import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'data/repositories/supabase_care_recipient_repository.dart';
+import 'domain/usecases/create_care_recipient.dart';
+import 'domain/usecases/list_circle_members.dart';
+import 'domain/usecases/list_my_care_recipients.dart';
+import 'presentation/circle_page.dart';
+
+/// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
+/// L'app ne voit que cette classe : sa signature ne change pas sans accord de l'orchestrateur.
+class CircleFeature {
+  CircleFeature(this.client);
+
+  final SupabaseClient client;
+
+  late final _repository = SupabaseCareRecipientRepository(client);
+  late final ListMyCareRecipients _listMyCareRecipients = makeListMyCareRecipients(repository: _repository);
+  late final CreateCareRecipient _createCareRecipient = makeCreateCareRecipient(repository: _repository);
+
+  late final ListCircleMembers _listCircleMembers = makeListCircleMembers(repository: _repository);
+
+  Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
+        onCareRecipientSelected: onCareRecipientSelected,
+        listMyCareRecipients: _listMyCareRecipients,
+        createCareRecipient: _createCareRecipient,
+        listCircleMembers: _listCircleMembers,
+      );
+}

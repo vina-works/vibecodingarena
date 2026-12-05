@@ -1,0 +1,120 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+import '../../domain/entities/care_recipient.dart';
+import '../../domain/entities/circle_member.dart';
+import '../../domain/repositories/care_recipient_repository.dart';
+
+class SupabaseCareRecipientRepository implements CareRecipientRepository {
+  SupabaseCareRecipientRepository(this._client);
+
+  final SupabaseClient _client;
+
+  /// La RLS laisse aussi voir à une structure les personnes aidées qu'elle
+  /// accueille : on ne garde que celles dont l'utilisateur est dans le cercle,
+  /// au sens de `is_in_circle` (créateur ou ligne de `circle_members`).
+  @override
+  Future<Result<List<CareRecipient>>> listMyCareRecipients() => _guard(_listError, (uid) async {
+        final memberships = await _client.from('circle_members').select('care_recipient_id').eq('profile_id', uid);
+        final ids = [for (final row in memberships) row['care_recipient_id'] as String];
+        final query = _client.from('care_recipients').select('id, full_name');
+        final rows = await (ids.isEmpty
+                ? query.eq('created_by', uid)
+                : query.or('created_by.eq.$uid,id.in.(${ids.join(',')})'))
+            .order('full_name', ascending: true);
+        return [for (final row in rows) careRecipientFromRow(row)];
+      });
+
+  /// Deux insertions, dans l'ordre que la RLS impose : la personne aidée d'abord
+  /// (`created_by` rend son créateur membre au sens de `is_in_circle`), puis la
+  /// ligne `principal` dans `circle_members`, que `circle_members_insert` accepte alors.
+  @override
+  Future<Result<CareRecipient>> createCareRecipient({required String fullName}) =>
+      _guard(_createError, (uid) async {
+        final row = await _client
+            .from('care_recipients')
+            .insert({'full_name': fullName, 'created_by': uid})
+            .select('id, full_name')
+            .single();
+        final careRecipient = careRecipientFromRow(row);
+        try {
+          await _client.from('circle_members').insert({
+            'care_recipient_id': careRecipient.id,
+            'profile_id': uid,
+            'role': 'principal',
+            'joined_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        } catch (_) {
+          // La personne aidée existe déjà : la redemander créerait un doublon.
+          throw const _Partial();
+        }
+        return careRecipient;
+      });
+
+  /// Le nom vient de `profiles` par la clé étrangère `profile_id`. Quand la RLS de
+  /// `profiles` cache le profil d'un autre membre, PostgREST renvoie `profiles: null` :
+  /// le membre reste dans la liste, sans nom.
+  @override
+  Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId}) =>
+      _guard(_membersError, (_) async {
+        final rows = await _client
+            .from('circle_members')
+            .select('id, profile_id, role, profiles(full_name, display_name)')
+            .eq('care_recipient_id', careRecipientId);
+        return [for (final row in rows) circleMemberFromRow(row)];
+      });
+
+  Future<Result<T>> _guard<T>(AppError fallback, Future<T> Function(String uid) run) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return const Result.err(_signedOut);
+    try {
+      return Result.ok(await run(uid));
+    } on _Partial {
+      return const Result.err(_partialError);
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') return const Result.err(_forbidden);
+      return Result.err(fallback);
+    } catch (_) {
+      return Result.err(fallback);
+    }
+  }
+}
+
+class _Partial implements Exception {
+  const _Partial();
+}
+
+const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
+const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
+const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu se charger. Réessaie.");
+const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
+const _membersError =
+    AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
+const _partialError = AppError(
+  AppErrorCode.unexpected,
+  "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
+);
+
+/// Transforme une ligne de `public.care_recipients` en [CareRecipient].
+CareRecipient careRecipientFromRow(Map<String, dynamic> row) =>
+    CareRecipient(id: row['id'] as String, fullName: row['full_name'] as String);
+
+/// Transforme une ligne de `public.circle_members`, avec son profil joint, en [CircleMember].
+/// Un rôle inconnu lève une erreur, que `_guard` change en message pour l'utilisateur.
+CircleMember circleMemberFromRow(Map<String, dynamic> row) {
+  final role = CircleMemberRole.fromName(row['role'] as String?);
+  if (role == null) throw FormatException('Rôle de membre inconnu : ${row['role']}');
+  final profile = row['profiles'] as Map<String, dynamic>?;
+  return CircleMember(
+    id: row['id'] as String,
+    profileId: row['profile_id'] as String,
+    role: role,
+    fullName: _nonBlank(profile?['full_name'] as String?),
+    displayName: _nonBlank(profile?['display_name'] as String?),
+  );
+}
+
+String? _nonBlank(String? text) {
+  final trimmed = text?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}

@@ -7,9 +7,12 @@ import 'new_password_page.dart';
 
 /// Affiche la connexion ou l'accueil selon la session.
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key, required this.controller});
+  const AuthGate({super.key, required this.controller, this.homeBuilder});
 
   final AuthController controller;
+
+  /// Écran affiché une fois connecté. Par défaut, l'accueil simple de la feature auth.
+  final Widget Function(BuildContext context, AuthController controller)? homeBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +28,7 @@ class AuthGate extends StatelessWidget {
         if (controller.profile == null) {
           return LoginPage(controller: controller);
         }
-        return HomePage(controller: controller);
+        return homeBuilder?.call(context, controller) ?? HomePage(controller: controller);
       },
     );
   }

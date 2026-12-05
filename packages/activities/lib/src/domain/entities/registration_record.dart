@@ -16,9 +16,9 @@ enum RegistrationStatus {
       );
 }
 
-/// Inscription d'une personne aidée à une activité.
-class Registration {
-  const Registration({
+/// Détail d'une inscription d'une personne aidée à une activité.
+class RegistrationRecord {
+  const RegistrationRecord({
     required this.id,
     required this.activityId,
     required this.activityTitle,

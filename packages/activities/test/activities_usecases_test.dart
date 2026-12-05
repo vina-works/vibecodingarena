@@ -1,18 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vca_activities/src/domain/entities/activity.dart';
 import 'package:vca_activities/src/domain/entities/care_recipient_summary.dart';
-import 'package:vca_activities/src/domain/entities/registration.dart';
-import 'package:vca_activities/src/domain/repositories/activity_repository.dart';
+import 'package:vca_activities/src/domain/entities/managed_activity.dart';
+import 'package:vca_activities/src/domain/entities/registration_record.dart';
+import 'package:vca_activities/src/domain/repositories/activity_management_repository.dart';
 import 'package:vca_activities/src/domain/usecases/add_activity_photo.dart';
 import 'package:vca_activities/src/domain/usecases/create_activity.dart';
 import 'package:vca_activities/src/domain/usecases/create_quick_care_recipient.dart';
 import 'package:vca_activities/src/domain/usecases/list_catalog_activities.dart';
-import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
+import 'package:vca_activities/src/domain/usecases/propose_managed_activity.dart';
 import 'package:vca_activities/src/domain/usecases/respond_to_proposal.dart';
 import 'package:vca_activities/src/domain/usecases/upload_activity_photo.dart';
 import 'package:vca_shared/vca_shared.dart';
 
-class FakeActivityRepository implements ActivityRepository {
+class FakeActivityRepository implements ActivityManagementRepository {
   int createCalls = 0;
   int photoCalls = 0;
   int proposeCalls = 0;
@@ -20,19 +20,19 @@ class FakeActivityRepository implements ActivityRepository {
   String? lastSearch;
   String? lastTheme;
 
-  final List<Activity> activities = [];
-  final List<Registration> registrations = [];
+  final List<ManagedActivity> activities = [];
+  final List<RegistrationRecord> registrations = [];
   final List<CareRecipientSummary> careRecipients = [];
 
   @override
-  Future<Result<Activity>> addActivityPhoto({
+  Future<Result<ManagedActivity>> addActivityPhoto({
     required String activityId,
     required String photoUrl,
   }) async {
     photoCalls++;
     final idx = activities.indexWhere((a) => a.id == activityId);
     final act = activities[idx];
-    final updated = Activity(
+    final updated = ManagedActivity(
       id: act.id,
       organizationId: act.organizationId,
       organizationName: act.organizationName,
@@ -53,7 +53,7 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<Activity>> uploadActivityPhoto({
+  Future<Result<ManagedActivity>> uploadActivityPhoto({
     required String activityId,
     required List<int> bytes,
     required String fileName,
@@ -66,7 +66,7 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<Activity>> createActivity({
+  Future<Result<ManagedActivity>> createActivity({
     required String organizationId,
     required String title,
     required String description,
@@ -77,7 +77,7 @@ class FakeActivityRepository implements ActivityRepository {
     required String theme,
   }) async {
     createCalls++;
-    final act = Activity(
+    final act = ManagedActivity(
       id: 'act-${activities.length + 1}',
       organizationId: organizationId,
       organizationName: 'Club des Lilas',
@@ -116,7 +116,7 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<List<Activity>>> listByOrganization(
+  Future<Result<List<ManagedActivity>>> listByOrganization(
     String organizationId,
   ) async {
     return Result.ok(
@@ -125,7 +125,7 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<List<Activity>>> listCatalog({
+  Future<Result<List<ManagedActivity>>> listCatalog({
     String? search,
     String? theme,
   }) async {
@@ -139,11 +139,11 @@ class FakeActivityRepository implements ActivityRepository {
       Result.ok(List.of(careRecipients));
 
   @override
-  Future<Result<List<Registration>>> listMyRegistrations() async =>
+  Future<Result<List<RegistrationRecord>>> listMyRegistrations() async =>
       Result.ok(List.of(registrations));
 
   @override
-  Future<Result<List<Registration>>> listRegistrationsForActivity(
+  Future<Result<List<RegistrationRecord>>> listRegistrationsForActivity(
     String activityId,
   ) async {
     return Result.ok(
@@ -152,7 +152,7 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<Registration>> proposeActivity({
+  Future<Result<RegistrationRecord>> proposeActivity({
     required String activityId,
     required String careRecipientId,
   }) async {
@@ -162,7 +162,7 @@ class FakeActivityRepository implements ActivityRepository {
     final crMatched =
         careRecipients.where((c) => c.id == careRecipientId).toList();
     final cr = crMatched.isNotEmpty ? crMatched.first : null;
-    final reg = Registration(
+    final reg = RegistrationRecord(
       id: 'reg-${registrations.length + 1}',
       activityId: activityId,
       activityTitle: act?.title ?? 'Atelier chant',
@@ -181,12 +181,12 @@ class FakeActivityRepository implements ActivityRepository {
   }
 
   @override
-  Future<Result<Registration>> respondToProposal({
-    required Registration registration,
+  Future<Result<RegistrationRecord>> respondToProposal({
+    required RegistrationRecord registration,
     required bool accepted,
   }) async {
     respondCalls++;
-    final updated = Registration(
+    final updated = RegistrationRecord(
       id: registration.id,
       activityId: registration.activityId,
       activityTitle: registration.activityTitle,
@@ -374,7 +374,7 @@ void main() {
 
     test('refuse une proposition sans identifiant', () async {
       final repo = FakeActivityRepository();
-      final res = await makeProposeActivity(repository: repo)(
+      final res = await makeProposeManagedActivity(repository: repo)(
         activityId: '',
         careRecipientId: 'cr-1',
       );
@@ -384,7 +384,7 @@ void main() {
 
     test('passe de proposee à acceptee et lie taskId', () async {
       final repo = FakeActivityRepository();
-      final proposed = await makeProposeActivity(repository: repo)(
+      final proposed = await makeProposeManagedActivity(repository: repo)(
         activityId: 'act-1',
         careRecipientId: 'cr-1',
       );
@@ -404,7 +404,7 @@ void main() {
 
     test('passe de proposee à refusee sans créer de tâche', () async {
       final repo = FakeActivityRepository();
-      final proposed = await makeProposeActivity(repository: repo)(
+      final proposed = await makeProposeManagedActivity(repository: repo)(
         activityId: 'act-1',
         careRecipientId: 'cr-1',
       );

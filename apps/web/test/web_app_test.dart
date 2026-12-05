@@ -76,9 +76,9 @@ class _FakeOrgRepo implements OrganizationRepository {
   }
 }
 
-class _FakeActivityRepo implements ActivityRepository {
+class _FakeActivityRepo implements ActivityManagementRepository {
   final _activities = [
-    Activity(
+    ManagedActivity(
       id: 'act-1',
       organizationId: 'org-1',
       organizationName: 'Club des Lilas',
@@ -97,14 +97,14 @@ class _FakeActivityRepo implements ActivityRepository {
   ];
 
   @override
-  Future<Result<Activity>> addActivityPhoto({
+  Future<Result<ManagedActivity>> addActivityPhoto({
     required String activityId,
     required String photoUrl,
   }) async =>
       Result.ok(_activities.first);
 
   @override
-  Future<Result<Activity>> uploadActivityPhoto({
+  Future<Result<ManagedActivity>> uploadActivityPhoto({
     required String activityId,
     required List<int> bytes,
     required String fileName,
@@ -113,7 +113,7 @@ class _FakeActivityRepo implements ActivityRepository {
       Result.ok(_activities.first);
 
   @override
-  Future<Result<Activity>> createActivity({
+  Future<Result<ManagedActivity>> createActivity({
     required String organizationId,
     required String title,
     required String description,
@@ -136,13 +136,13 @@ class _FakeActivityRepo implements ActivityRepository {
       const Result.ok(null);
 
   @override
-  Future<Result<List<Activity>>> listByOrganization(
+  Future<Result<List<ManagedActivity>>> listByOrganization(
     String organizationId,
   ) async =>
       Result.ok(_activities);
 
   @override
-  Future<Result<List<Activity>>> listCatalog({
+  Future<Result<List<ManagedActivity>>> listCatalog({
     String? search,
     String? theme,
   }) async =>
@@ -153,25 +153,25 @@ class _FakeActivityRepo implements ActivityRepository {
       const Result.ok([]);
 
   @override
-  Future<Result<List<Registration>>> listMyRegistrations() async =>
+  Future<Result<List<RegistrationRecord>>> listMyRegistrations() async =>
       const Result.ok([]);
 
   @override
-  Future<Result<List<Registration>>> listRegistrationsForActivity(
+  Future<Result<List<RegistrationRecord>>> listRegistrationsForActivity(
     String activityId,
   ) async =>
       const Result.ok([]);
 
   @override
-  Future<Result<Registration>> proposeActivity({
+  Future<Result<RegistrationRecord>> proposeActivity({
     required String activityId,
     required String careRecipientId,
   }) async =>
       throw UnimplementedError();
 
   @override
-  Future<Result<Registration>> respondToProposal({
-    required Registration registration,
+  Future<Result<RegistrationRecord>> respondToProposal({
+    required RegistrationRecord registration,
     required bool accepted,
   }) async =>
       throw UnimplementedError();

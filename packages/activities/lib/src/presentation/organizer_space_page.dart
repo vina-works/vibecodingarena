@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
-import '../domain/entities/activity.dart';
+import '../domain/entities/managed_activity.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 import 'organizer_activity_detail_dialog.dart';
@@ -69,7 +69,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     );
   }
 
-  Future<void> _openActivityDetail(Activity activity) async {
+  Future<void> _openActivityDetail(ManagedActivity activity) async {
     widget.activitiesController.error = null;
     widget.activitiesController.info = null;
     await showDialog<void>(

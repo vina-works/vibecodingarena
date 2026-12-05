@@ -1,0 +1,50 @@
+# Pose risk:low, risk:medium ou risk:high sur chaque PR, d'après .github/factory/risk.dart.
+# Le label fait foi pour le routage de la factory : low peut s'auto-fusionner, medium et high non.
+name: risk
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  risk:
+    name: risk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dart-lang/setup-dart@v1
+      - name: Classer la PR
+        id: classify
+        # Le checkout d'une PR est son commit de fusion avec la tête de main : HEAD^1 est
+        # cette tête. base.sha, lui, date de l'ouverture de la PR et ferait compter les
+        # commits arrivés sur main depuis.
+        run: |
+          dart run .github/factory/risk.dart HEAD^1 > risk.txt
+          cat risk.txt
+          echo "level=$(head -1 risk.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: Poser le label et expliquer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LEVEL: ${{ steps.classify.outputs.level }}
+        run: |
+          for l in low medium high; do
+            [ "$l" = "$LEVEL" ] || gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label "risk:$l" 2>/dev/null || true
+          done
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label "risk:$LEVEL"
+          {
+            echo "<!-- factory-risk -->"
+            echo "**thought**: risque \`$LEVEL\`, posé par \`.github/factory/risk.dart\`."
+            echo
+            tail -n +2 risk.txt
+          } > comment.md
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --body-file comment.md 2>/dev/null \
+            || gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file comment.md

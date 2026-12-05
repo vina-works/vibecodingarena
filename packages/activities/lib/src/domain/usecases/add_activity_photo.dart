@@ -1,14 +1,16 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/activity.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/managed_activity.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef AddActivityPhoto = Future<Result<Activity>> Function({
+typedef AddActivityPhoto = Future<Result<ManagedActivity>> Function({
   required String activityId,
   required String photoUrl,
 });
 
-AddActivityPhoto makeAddActivityPhoto({required ActivityRepository repository}) {
+AddActivityPhoto makeAddActivityPhoto({
+  required ActivityManagementRepository repository,
+}) {
   return ({
     required String activityId,
     required String photoUrl,

@@ -1,9 +1,9 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/activity.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/managed_activity.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef CreateActivity = Future<Result<Activity>> Function({
+typedef CreateActivity = Future<Result<ManagedActivity>> Function({
   required String organizationId,
   required String title,
   required String description,
@@ -14,7 +14,9 @@ typedef CreateActivity = Future<Result<Activity>> Function({
   required String theme,
 });
 
-CreateActivity makeCreateActivity({required ActivityRepository repository}) {
+CreateActivity makeCreateActivity({
+  required ActivityManagementRepository repository,
+}) {
   return ({
     required String organizationId,
     required String title,
@@ -32,7 +34,10 @@ CreateActivity makeCreateActivity({required ActivityRepository repository}) {
 
     if (organizationId.trim().isEmpty) {
       return const Result.err(
-        AppError(AppErrorCode.validation, 'Inscris ta structure avant de publier.'),
+        AppError(
+          AppErrorCode.validation,
+          'Inscris ta structure avant de publier.',
+        ),
       );
     }
     if (cleanTitle.length < 2 || cleanTitle.length > 120) {
@@ -55,7 +60,7 @@ CreateActivity makeCreateActivity({required ActivityRepository repository}) {
       return const Result.err(
         AppError(
           AppErrorCode.validation,
-          'La fin de l\'activité doit suivre son début.',
+          "La fin de l'activité doit suivre son début.",
         ),
       );
     }

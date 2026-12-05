@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/entities/registration.dart';
+import '../domain/entities/registration_record.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 import 'participant_photos_dialog.dart';
@@ -116,7 +116,7 @@ class _RegistrationCard extends StatelessWidget {
     required this.onOpenPhotos,
   });
 
-  final Registration registration;
+  final RegistrationRecord registration;
   final bool busy;
   final VoidCallback onAccept;
   final VoidCallback onDecline;

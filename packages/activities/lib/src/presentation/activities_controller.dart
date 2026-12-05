@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../composition.dart';
-import '../domain/entities/activity.dart';
 import '../domain/entities/care_recipient_summary.dart';
-import '../domain/entities/registration.dart';
+import '../domain/entities/managed_activity.dart';
+import '../domain/entities/registration_record.dart';
 
 const List<String> activityThemes = [
   'Chant',
@@ -19,10 +19,10 @@ class ActivitiesController extends ChangeNotifier {
 
   final ActivitiesUseCases _useCases;
 
-  List<Activity> catalog = const [];
-  List<Activity> organizationActivities = const [];
+  List<ManagedActivity> catalog = const [];
+  List<ManagedActivity> organizationActivities = const [];
   List<CareRecipientSummary> careRecipients = const [];
-  List<Registration> myRegistrations = const [];
+  List<RegistrationRecord> myRegistrations = const [];
 
   String searchQuery = '';
   String? selectedTheme;
@@ -152,7 +152,7 @@ class ActivitiesController extends ChangeNotifier {
     });
   }
 
-  Future<Activity?> addActivityPhoto({
+  Future<ManagedActivity?> addActivityPhoto({
     required String activityId,
     required String photoUrl,
   }) async {
@@ -161,7 +161,7 @@ class ActivitiesController extends ChangeNotifier {
     info = null;
     notifyListeners();
 
-    Activity? updated;
+    ManagedActivity? updated;
     final res = await _useCases.addActivityPhoto(
       activityId: activityId,
       photoUrl: photoUrl,
@@ -183,7 +183,7 @@ class ActivitiesController extends ChangeNotifier {
     return updated;
   }
 
-  Future<Activity?> uploadActivityPhoto({
+  Future<ManagedActivity?> uploadActivityPhoto({
     required String activityId,
     required List<int> bytes,
     required String fileName,
@@ -194,7 +194,7 @@ class ActivitiesController extends ChangeNotifier {
     info = null;
     notifyListeners();
 
-    Activity? updated;
+    ManagedActivity? updated;
     final res = await _useCases.uploadActivityPhoto(
       activityId: activityId,
       bytes: bytes,
@@ -218,7 +218,7 @@ class ActivitiesController extends ChangeNotifier {
     return updated;
   }
 
-  Future<List<Registration>> loadActivityRegistrations(
+  Future<List<RegistrationRecord>> loadActivityRegistrations(
     String activityId,
   ) async {
     final res = await _useCases.listRegistrationsForActivity(activityId);
@@ -279,7 +279,7 @@ class ActivitiesController extends ChangeNotifier {
   }
 
   Future<bool> respondToProposal({
-    required Registration registration,
+    required RegistrationRecord registration,
     required bool accepted,
   }) async {
     return _runBusy(() async {

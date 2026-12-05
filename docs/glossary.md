@@ -52,6 +52,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
+| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile. | aucun |
 | **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
 | **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
 | **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`. Il ne connaît aucune feature. | `core`, `common`, `utils` |
@@ -85,6 +86,20 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Passerelle** | Envoy, `127.0.0.1:8000` | Le point d'entrée de l'API Supabase sur le serveur. Seul Caddy y accède. | `gateway`, `kong` (ancienne pile) |
 | **Serveur tenkko** | alias SSH `tenkko` | Le serveur Scaleway qui héberge Supabase, l'image de l'app et Caddy. | `VPS` |
 
+## Planning
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Indication de statut** | `TaskStatusIndication`, `Task.statusIndication` ; pastille `TaskStatusBadge` | Ce que le planning montre du statut d'une tâche : rouge « Personne » (`a_faire` sans responsable), jaune « En attente », vert « Pris en charge », neutre « À faire » (`a_faire` avec responsable) ou « Fait ». Toujours une couleur et un libellé. Calculée, jamais stockée. | `urgence`, `couleur` pour la notion |
+| **Prise en charge** | `TakeTask`, `makeTakeTask`, `TaskRepository.takeTask` ; bouton « Je m'en occupe » | Un membre se désigne responsable d'une tâche sans responsable (`assigned_to`) ; elle passe en `pris_en_charge`. | `assigner`, `réserver` |
+| **Ajout d'une tâche** | `CreateTask`, `makeCreateTask`, `TaskRepository.createTask`, `CreateTaskPage` ; bouton « Ajouter une tâche » | Un membre du cercle ajoute une tâche au planning de la personne aidée : titre, type, échéance, note, et montant pour une dépense. Elle naît en `a_faire`, sans responsable. | `insérer`, `nouvelle tâche` dans un identifiant |
+| **Marquer faite** | `CompleteTask`, `makeCompleteTask`, `TaskRepository.completeTask` ; bouton « Fait » | Un membre passe une tâche en `fait`, avec une note facultative qui remplace la note de la tâche. | `terminer`, `clore`, `valider` |
+| **Dictée** | `packages/dictation` (`vca_dictation`), `Dictation`, `DictateAndExtract`, `makeDictateAndExtract` | Un message vocal de l'aidant, transcrit sur le téléphone : l'audio ne le quitte jamais. Seul le texte part à l'extraction. | `mémo vocal`, `voice`, `enregistrement` pour la notion |
+| **Transcription** | `Transcriber` | Le passage de l'audio d'une dictée au texte, en français, sur l'appareil. | `speech-to-text`, `reconnaissance vocale` dans un identifiant |
+| **Enregistreur** | `AudioRecorder` | Le micro du téléphone, ouvert le temps d'une dictée. Il range l'audio sur l'appareil pour la transcription. | `micro` dans un identifiant |
+| **Extraction** | `ItemExtractor`, Edge Function `extract-items` | Le passage du texte d'une dictée aux propositions. Elle n'écrit rien en base. | `analyse`, `parsing` pour la notion |
+| **Proposition** | `Proposals`, `ProposedTask`, `ProposedTaskType`, `ProposedExpense` | Une tâche ou une dépense tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie avant l'ajout (FAM-10). Une tâche proposée garde les types et champs d'une tâche ; une dépense proposée a un titre, un montant et une date facultative. | `suggestion`, `brouillon`, `draft` |
+
 ## Homonymes
 
 | Réf. | Mot | Sens à employer |
@@ -112,6 +127,9 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | Réf. | Notion | Formes | Où | Cible |
 |---|---|---|---|---|
 | D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
+| D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
+
+| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exporte pas `TaskType` : à unifier quand une feature exposera le type. |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
 
@@ -119,10 +137,11 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
-| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un profil rattaché porte son `organization_id`. | `org`, `entité`, `partenaire` dans le code |
+| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un profil rattaché porte son `organization_id`, posé uniquement par `create_organization`, qui crée la structure et y rattache son créateur. | `org`, `entité`, `partenaire` dans le code |
 | **Personne aidée** | `CareRecipient`, `care_recipients`, `care_recipient_id` | Le proche âgé au centre du cercle familial. | `senior`, `patient`, `bénéficiaire` dans le code |
 | **Cercle familial** | `CircleMember`, `circle_members` | Les proches liés à une personne aidée, avec le rôle `principal` ou `membre`. | `groupe`, `famille` dans un identifiant |
 | **Tâche** | `Task`, `tasks`, `task_id` | Une action du planning partagé (`rdv`, `course`, `depense`, `accompagnement`), avec un statut (`a_faire`, `en_attente`, `pris_en_charge`, `fait`). | `todo`, `event` |
 | **Activité** | `Activity`, `activities`, `activity_id` | Une animation publiée par une structure, avec horaire (`starts_at`, `ends_at`), lieu, places (`capacity`), thème et photos (`photos`). | `atelier`, `événement` dans le code |
 | **Inscription** | `Registration`, `registrations` | La participation d'une personne aidée à une activité : proposée (`proposee`), acceptée (`acceptee`, liée à une tâche `accompagnement`) ou refusée (`refusee`). | `participation`, `booking` |
+| **Résident** | `care_recipients.ehpad_id`, `is_my_resident` | Une personne aidée hébergée par un EHPAD. Une structure n'inscrit à ses activités et ne suit dans son journal que ses résidents ; la famille, elle, inscrit son proche à toute activité. | `pensionnaire` |
 | **Journal EHPAD** | `JournalEntry`, `journal_entries` | Une nouvelle publiée par un EHPAD pour informer le cercle familial d'un résident. | `news`, `post` |

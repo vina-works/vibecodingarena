@@ -1,18 +1,18 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/registration.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/registration_record.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef RespondToProposal = Future<Result<Registration>> Function({
-  required Registration registration,
+typedef RespondToProposal = Future<Result<RegistrationRecord>> Function({
+  required RegistrationRecord registration,
   required bool accepted,
 });
 
 RespondToProposal makeRespondToProposal({
-  required ActivityRepository repository,
+  required ActivityManagementRepository repository,
 }) {
   return ({
-    required Registration registration,
+    required RegistrationRecord registration,
     required bool accepted,
   }) async {
     return repository.respondToProposal(

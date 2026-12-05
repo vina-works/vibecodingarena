@@ -1,0 +1,62 @@
+# Une PR de ticket ne modifie jamais les scénarios ni le capteur (AGENTS.md, « Branches et PR »).
+# Seules les branches factory/* (setup du harness, relues par Terence) y ont droit.
+name: guard
+
+on:
+  pull_request:
+    # labeled et unlabeled : poser ou retirer « sans-test » relance la vérification des tests.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Chemins protégés
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        # Le checkout d'une PR est son commit de fusion : HEAD^1 est la tête actuelle de main.
+        # pull_request.base.sha peut dater d'avant les derniers commits de main ; une branche
+        # qui a fusionné main se verrait alors reprocher les fichiers .github/ venus de main.
+        run: |
+          case "$HEAD_REF" in
+            factory/*) echo "Branche factory : chemins protégés autorisés."; exit 0 ;;
+          esac
+          touched=$(git diff --name-only HEAD^1 HEAD \
+            | grep -E '^(apps/[^/]+/acceptance/|\.github/|CODEOWNERS$)' || true)
+          if [ -n "$touched" ]; then
+            echo "::error::Cette PR modifie des chemins protégés :"
+            echo "$touched"
+            echo "Une PR de ticket ne touche ni acceptance/, ni .github/, ni CODEOWNERS."
+            echo "Retire ces changements et pose la question sur l'issue en « need human answer »."
+            exit 1
+          fi
+          echo "Aucun chemin protégé modifié."
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dart-lang/setup-dart@v1
+      - name: Le script se vérifie lui-même
+        run: dart run .github/factory/tests_with_code.dart --self-test
+      # Tout code modifié s'accompagne de tests modifiés (AGENTS.md, « Tests d'abord »).
+      # Le checkout d'une PR est son commit de fusion : HEAD^1 est la tête de main.
+      - name: Code modifié avec ses tests
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'sans-test') }}
+        run: dart run .github/factory/tests_with_code.dart HEAD^1
+      - name: Exemption posée
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'sans-test') }}
+        run: |
+          echo "Label « sans-test » posé par un humain : vérification des tests sautée."

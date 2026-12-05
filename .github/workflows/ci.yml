@@ -1,0 +1,109 @@
+# Le capteur de la factory : une PR n'est fusionnable que si ces jobs sont verts.
+# Les noms des jobs (check, db, functions) sont ceux que le ruleset de main exigera.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+      - run: flutter pub get
+      # Analyse, tests de chaque package et app, test d'architecture, scénarios d'acceptance.
+      - run: dart run tool/check.dart
+
+  # Couverture des lignes que la PR ajoute ou modifie dans lib/, seuil dans .github/factory/coverage.dart.
+  coverage:
+    name: coverage
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+      - run: flutter pub get
+      # Le checkout d'une PR est son commit de fusion avec la tête de main : HEAD^1 est cette tête.
+      - name: Mesurer
+        id: measure
+        run: |
+          set +e
+          dart run .github/factory/coverage.dart HEAD^1 > coverage.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat coverage.md
+      - name: Commenter la PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          { echo "<!-- factory-coverage -->"; cat coverage.md; } > comment.md
+          # Le commentaire se retrouve par son marqueur : le job risk commente avec le même compte.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate             --jq '[.[] | select(.body | startswith("<!-- factory-coverage -->"))] | last | .id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file comment.md
+          fi
+      - name: Seuil
+        run: exit ${{ steps.measure.outputs.code }}
+
+  db:
+    name: db
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      # Seule la base est démarrée : les migrations s'appliquent, puis les tests pgTAP de la RLS.
+      - run: supabase db start
+      - run: supabase test db
+
+  functions:
+    name: functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      # Lint puis tests Deno des Edge Functions. Sans dossier ni test, le job sort proprement.
+      - run: |
+          if [ ! -d supabase/functions ]; then
+            echo "Pas de dossier supabase/functions : rien à vérifier."
+            exit 0
+          fi
+          cd supabase/functions
+          deno lint
+          if [ -z "$(find . -type f \( -name '*_test.ts' -o -name '*.test.ts' \) -print -quit)" ]; then
+            echo "Aucun test Deno dans supabase/functions : deno test est sauté."
+            exit 0
+          fi
+          deno test

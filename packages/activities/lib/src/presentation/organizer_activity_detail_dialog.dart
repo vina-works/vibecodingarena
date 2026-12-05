@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../domain/entities/activity.dart';
-import '../domain/entities/registration.dart';
+import '../domain/entities/managed_activity.dart';
+import '../domain/entities/registration_record.dart';
 import 'activities_controller.dart';
 import 'activity_photo_image.dart';
 import 'date_format.dart';
@@ -16,7 +16,7 @@ class OrganizerActivityDetailDialog extends StatefulWidget {
   });
 
   final ActivitiesController controller;
-  final Activity activity;
+  final ManagedActivity activity;
 
   @override
   State<OrganizerActivityDetailDialog> createState() =>
@@ -26,8 +26,8 @@ class OrganizerActivityDetailDialog extends StatefulWidget {
 class _OrganizerActivityDetailDialogState
     extends State<OrganizerActivityDetailDialog> {
   final _photoUrlCtrl = TextEditingController();
-  late Activity _activity;
-  List<Registration> _registrations = const [];
+  late ManagedActivity _activity;
+  List<RegistrationRecord> _registrations = const [];
   bool _loadingRegs = true;
 
   @override

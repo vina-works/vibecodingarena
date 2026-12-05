@@ -1,9 +1,9 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/activity.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/managed_activity.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef UploadActivityPhoto = Future<Result<Activity>> Function({
+typedef UploadActivityPhoto = Future<Result<ManagedActivity>> Function({
   required String activityId,
   required List<int> bytes,
   required String fileName,
@@ -13,7 +13,7 @@ typedef UploadActivityPhoto = Future<Result<Activity>> Function({
 const int _maxPhotoBytes = 5 * 1024 * 1024;
 
 UploadActivityPhoto makeUploadActivityPhoto({
-  required ActivityRepository repository,
+  required ActivityManagementRepository repository,
 }) {
   return ({
     required String activityId,

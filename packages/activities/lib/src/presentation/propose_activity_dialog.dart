@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../domain/entities/activity.dart';
+import '../domain/entities/managed_activity.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 
@@ -13,7 +13,7 @@ class ProposeActivityDialog extends StatefulWidget {
   });
 
   final ActivitiesController controller;
-  final Activity activity;
+  final ManagedActivity activity;
 
   @override
   State<ProposeActivityDialog> createState() => _ProposeActivityDialogState();

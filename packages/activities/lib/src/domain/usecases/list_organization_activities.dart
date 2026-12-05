@@ -1,14 +1,14 @@
 import 'package:vca_shared/vca_shared.dart';
 
-import '../entities/activity.dart';
-import '../repositories/activity_repository.dart';
+import '../entities/managed_activity.dart';
+import '../repositories/activity_management_repository.dart';
 
-typedef ListOrganizationActivities = Future<Result<List<Activity>>> Function(
-  String organizationId,
-);
+typedef ListOrganizationActivities = Future<Result<List<ManagedActivity>>>
+    Function(String organizationId);
 
 ListOrganizationActivities makeListOrganizationActivities({
-  required ActivityRepository repository,
+  required ActivityManagementRepository repository,
 }) {
-  return (String organizationId) => repository.listByOrganization(organizationId);
+  return (String organizationId) =>
+      repository.listByOrganization(organizationId);
 }
