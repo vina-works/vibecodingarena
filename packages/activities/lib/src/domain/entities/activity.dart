@@ -9,6 +9,7 @@ class Activity {
     required this.capacity,
     this.photos = const [],
     this.endsAt,
+    this.organizationAddress,
   });
 
   final String id;
@@ -22,6 +23,10 @@ class Activity {
   final DateTime? endsAt;
 
   final String location;
+
+  /// Adresse de la structure qui organise l'activité. Null quand on ne l'a pas lue :
+  /// seule la liste des activités à venir la charge, pour les suggestions.
+  final String? organizationAddress;
 
   /// Nombre de places prévues par la structure, pas les places restantes.
   final int capacity;
