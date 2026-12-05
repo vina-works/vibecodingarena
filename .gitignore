@@ -49,3 +49,7 @@ app.*.map.json
 !.env.example
 supabase/.temp/
 supabase/.branches/
+
+# Configuration locale : comptes de test e2e, pile distante
+config/e2e.json
+config/remote.json
