@@ -5,14 +5,23 @@ import 'package:vca_shared/vca_shared.dart';
 
 /// Faux repository en mémoire : les tests ne touchent jamais le réseau.
 class FakeCareRecipientRepository implements CareRecipientRepository {
-  FakeCareRecipientRepository({List<CareRecipient> careRecipients = const [], this.listError, this.createError})
-      : careRecipients = [...careRecipients];
+  FakeCareRecipientRepository({
+    List<CareRecipient> careRecipients = const [],
+    this.listError,
+    this.createError,
+    this.updateCityError,
+  }) : careRecipients = [...careRecipients];
 
   final List<CareRecipient> careRecipients;
   AppError? listError;
   AppError? createError;
   int createCalls = 0;
   String? lastFullName;
+  String? lastCity;
+
+  AppError? updateCityError;
+  int updateCityCalls = 0;
+  String? lastUpdateCareRecipientId;
 
   /// Les membres de chaque cercle, par identifiant de personne aidée.
   final Map<String, List<CircleMember>> circleMembers = {};
@@ -36,14 +45,29 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   }
 
   @override
-  Future<Result<CareRecipient>> createCareRecipient({required String fullName}) async {
+  Future<Result<CareRecipient>> createCareRecipient({required String fullName, String? city}) async {
     createCalls++;
     lastFullName = fullName;
+    lastCity = city;
     final error = createError;
     if (error != null) return Result.err(error);
-    final created = CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName);
+    final created = CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName, city: city);
     careRecipients.add(created);
     return Result.ok(created);
+  }
+
+  @override
+  Future<Result<CareRecipient>> updateCareRecipientCity({required String careRecipientId, required String? city}) async {
+    updateCityCalls++;
+    lastUpdateCareRecipientId = careRecipientId;
+    lastCity = city;
+    final error = updateCityError;
+    if (error != null) return Result.err(error);
+    final index = careRecipients.indexWhere((c) => c.id == careRecipientId);
+    if (index < 0) return const Result.err(AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça."));
+    final updated = CareRecipient(id: careRecipientId, fullName: careRecipients[index].fullName, city: city);
+    careRecipients[index] = updated;
+    return Result.ok(updated);
   }
 
   @override

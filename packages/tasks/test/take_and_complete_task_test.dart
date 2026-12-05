@@ -15,10 +15,46 @@ void main() {
     return _outcome(await makeTakeTask(repository: repo, currentUserId: () => me)(task));
   }
 
-  Future<Object?> complete(Task task, String note) async {
+  Future<Object?> complete(Task task, String note, {String? paidBy, String? me = 'moi'}) async {
     repo = FakeTaskRepository(Result.ok([task]));
-    return _outcome(await makeCompleteTask(repository: repo)(task, note: note));
+    final completeTask = makeCompleteTask(repository: repo, currentUserId: () => me);
+    return _outcome(await completeTask(task, note: note, paidBy: paidBy));
   }
+
+  const pharmacie = Task(
+    id: 't-2',
+    careRecipientId: 'proche-1',
+    title: 'Pharmacie',
+    type: TaskType.depense,
+    dueAt: null,
+    amount: 12.5,
+  );
+
+  test('« Fait » sur une dépense pose le profil connecté comme payeur par défaut', () async {
+    final task = await complete(pharmacie, '') as Task;
+    expect([task.status, task.paidBy, repo.lastPaidBy], [TaskStatus.fait, 'moi', 'moi']);
+  });
+
+  test('« Fait » sur une dépense enregistre le payeur choisi', () async {
+    final task = await complete(pharmacie, '', paidBy: 'profil-mia') as Task;
+    expect([task.paidBy, repo.lastPaidBy], ['profil-mia', 'profil-mia']);
+  });
+
+  test('« Fait » sur une dépense sans payeur choisi refuse sans session, sans appeler la base',
+      () async {
+    expect(await complete(pharmacie, '', me: null), notSignedInError);
+    expect(repo.updates, 0);
+  });
+
+  test("« Fait » sur une tâche qui n'est pas une dépense ne pose aucun payeur", () async {
+    final task = await complete(cardiologue(), '', paidBy: 'profil-mia') as Task;
+    expect([task.status, task.paidBy, repo.lastPaidBy], [TaskStatus.fait, null, null]);
+  });
+
+  test("« Fait » sur une tâche qui n'est pas une dépense n'a pas besoin de session", () async {
+    final task = await complete(cardiologue(), '', me: null) as Task;
+    expect(task.status, TaskStatus.fait);
+  });
 
   test("« Je m'en occupe » me désigne responsable et passe la tâche en pris_en_charge", () async {
     final task = await take(cardiologue()) as Task;
