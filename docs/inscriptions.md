@@ -1,6 +1,6 @@
 # Inscriptions et tâche d'accompagnement
 
-Ce document explique ce que fait la base quand une inscription à une activité est acceptée (FAM-14, ticket #24). Le code est dans `supabase/migrations/20261205160000_registration_creates_accompaniment_task.sql`, les tests dans `supabase/tests/database/registration_accompaniment.test.sql`.
+Ce document explique ce que fait la base quand une inscription à une activité est acceptée (FAM-14, ticket #24). Le code est dans `supabase/migrations/20261205160000_registration_creates_accompaniment_task.sql` (créateur de la tâche revu par `20261205180000_accompaniment_task_created_by_accepter.sql`), les tests dans `supabase/tests/database/registration_accompaniment.test.sql`.
 
 ## Ce qui se passe
 
@@ -9,7 +9,7 @@ Ce document explique ce que fait la base quand une inscription à une activité 
    - titre : « Accompagnement : » suivi du titre de l'activité ;
    - date : le début de l'activité ;
    - note : le lieu de l'activité ;
-   - créateur : la personne qui a proposé l'inscription.
+   - créateur : le membre du cercle qui accepte. Pour un appel serveur sans compte (seed, migration), c'est la personne qui a proposé l'inscription.
 3. La tâche est liée à l'inscription par `registrations.task_id`.
 4. Une inscription `refusee` ne crée rien.
 

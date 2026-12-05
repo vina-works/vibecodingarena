@@ -87,7 +87,7 @@ select results_eq(
     null::uuid,
     '11000000-0000-0000-0000-0000000000b2'::uuid
   )$$,
-  'la tâche est un accompagnement de Lucienne, au titre et à l''heure de l''activité, sans responsable, créé par l''auteur de la proposition'
+  'la tâche est un accompagnement de Lucienne, au titre et à l''heure de l''activité, sans responsable, créé par le membre qui accepte'
 );
 
 -- 3. Une inscription refusée ne crée aucune tâche : seule l'acceptation de l'atelier chant en a créé une.
@@ -245,9 +245,9 @@ select results_eq(
     '41000000-0000-0000-0000-000000000002'::uuid,
     'Accompagnement : Gym douce'::text,
     '2027-01-16 10:00:00+01'::timestamptz,
-    '11000000-0000-0000-0000-0000000000a1'::uuid
+    '11000000-0000-0000-0000-0000000000b2'::uuid
   )$$,
-  'la proposition d''une structure acceptée par le cercle crée la tâche, au nom de l''auteur de la proposition'
+  'la proposition d''une structure acceptée par le cercle crée la tâche, au nom du membre qui accepte'
 );
 
 select is(
