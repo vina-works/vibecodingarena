@@ -3,12 +3,14 @@
 -- un rôle dans le cercle.
 -- Lancer : npx supabase test db
 begin;
-select plan(10);
+select plan(12);
 
 -- Données posées en superutilisateur : Paul a créé Rose et en est le principal,
 -- Mia est membre (a accepté), Ivan est invité (n'a pas encore accepté), Zoé
--- n'est dans aucun cercle.
+-- n'est dans aucun cercle. Hugo est invité comme principal mais n'a pas accepté :
+-- tant qu'il n'a pas accepté, il ne change aucun rôle.
 insert into auth.users (id, email, raw_user_meta_data) values
+  ('13000000-0000-0000-0000-0000000000e5', 'hugo-role@example.test', '{"display_name":"Hugo"}'),
   ('13000000-0000-0000-0000-0000000000a1', 'paul-role@example.test', '{"display_name":"Paul"}'),
   ('13000000-0000-0000-0000-0000000000b2', 'mia-role@example.test', '{"display_name":"Mia"}'),
   ('13000000-0000-0000-0000-0000000000c3', 'ivan-role@example.test', '{"display_name":"Ivan"}'),
@@ -20,19 +22,41 @@ insert into public.care_recipients (id, full_name, created_by) values
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000a1', 'principal', now()),
   ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000b2', 'membre', now()),
-  ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000c3', 'membre', null);
+  ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000c3', 'membre', null),
+  ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000e5', 'principal', null);
 
 set local role authenticated;
 
+-- Hugo, principal invité qui n'a pas accepté.
+set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
+
+-- 0. Hugo ne change pas le rôle de Mia avant d'avoir accepté.
+select throws_ok(
+  $$update public.circle_members set role = 'principal'
+     where care_recipient_id = '43000000-0000-0000-0000-000000000001'
+       and profile_id = '13000000-0000-0000-0000-0000000000b2'$$,
+  '42501', 'only the principal caregiver can change a role',
+  'un principal qui n''a pas accepté ne change aucun rôle'
+);
+
 -- Mia, membre qui a accepté.
 set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+-- 0 bis. Mia ne se promeut pas par un upsert sur sa propre ligne.
+select throws_ok(
+  $$insert into public.circle_members (care_recipient_id, profile_id, role)
+    values ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000b2', 'membre')
+    on conflict (care_recipient_id, profile_id) do update set role = 'principal'$$,
+  '42501', 'only the principal caregiver can change a role',
+  'un membre ne se promeut pas par un upsert'
+);
 
 -- 1. Mia ne se promeut pas elle-même.
 select throws_ok(
   $$update public.circle_members set role = 'principal'
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000b2'$$,
-  '42501', null,
+  '42501', 'only the principal caregiver can change a role',
   'un membre ne se promeut pas principal'
 );
 
@@ -41,7 +65,7 @@ select throws_ok(
   $$update public.circle_members set role = 'principal'
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000c3'$$,
-  '42501', null,
+  '42501', 'only the principal caregiver can change a role',
   'un membre ne promeut pas un autre membre'
 );
 
@@ -50,7 +74,7 @@ select throws_ok(
   $$update public.circle_members set role = 'membre'
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000a1'$$,
-  '42501', null,
+  '42501', 'only the principal caregiver can change a role',
   'un membre ne change pas le rôle du principal'
 );
 
@@ -58,7 +82,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000d4', 'principal')$$,
-  '42501', null,
+  '42501', 'only the principal caregiver can change a role',
   'un membre n''invite pas quelqu''un comme principal'
 );
 
@@ -77,7 +101,7 @@ select throws_ok(
   $$update public.circle_members set role = 'principal', joined_at = now()
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000c3'$$,
-  '42501', null,
+  '42501', 'only the principal caregiver can change a role',
   'un invité ne se promeut pas principal'
 );
 
