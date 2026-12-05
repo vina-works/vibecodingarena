@@ -63,9 +63,8 @@ p { margin: 0; }
 .hero-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 68% 40%; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(31, 42, 46, 0.92) 0%, rgba(31, 42, 46, 0.78) 34%, rgba(31, 42, 46, 0.25) 62%, rgba(31, 42, 46, 0) 80%); }
 .hero-contenu { position: relative; }
-.pastille-info { display: inline-flex; align-items: center; gap: 10px; border: 2px solid #fff; border-radius: 999px; padding: 6px 16px 6px 10px; font-weight: 700; font-size: 1rem; }
-.point { width: 12px; height: 12px; border-radius: 50%; background: var(--sauge); box-shadow: 0 0 0 4px rgba(168, 195, 160, 0.35); }
-.hero h1 { color: #fff; font-size: clamp(2.6rem, 5.6vw, 5rem); line-height: 1.02; margin: 22px 0; max-width: 11ch; }
+
+.hero h1 { color: #fff; font-size: clamp(2.6rem, 5.6vw, 5rem); line-height: 1.02; margin: 0 0 22px; max-width: 11ch; }
 .chapo { font-size: 1.5rem; max-width: 34ch; color: #fff; }
 .badges { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }
 .badge { display: block; border-radius: 10px; cursor: not-allowed; }
