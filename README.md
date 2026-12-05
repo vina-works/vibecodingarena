@@ -7,6 +7,7 @@ Application Flutter avec Supabase auto-hébergé sur tenkko. Architecture et con
 - `apps/` : les front ends Flutter. Aujourd'hui `apps/mobile` (première app mobile). Une app web et une seconde app mobile viendront à côté.
 - `packages/` : le code partagé. `shared` (noyau) et une feature par package (`auth`).
 - `supabase/` : le backend (migrations, RLS, tests, modèles d'e-mail).
+- `docs/design/` : design system Simone et planches de maquettes UI ([guide d'entrée](docs/design/README.md)).
 
 Détail et règles : `AGENTS.md`.
 
