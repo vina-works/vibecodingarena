@@ -10,22 +10,29 @@
 -- tentative refusée, le cercle est remis en place : chaque scénario part du
 -- même cercle, même si la politique laissait passer une suppression.
 begin;
-select plan(18);
+select plan(20);
 
 -- Données posées en superutilisateur : Paul a créé Rose sans être inscrit dans
 -- son cercle. Léa en est la principale (a accepté), Mia et Noé sont membres
--- (ont accepté), Ivan est invité (n'a pas encore accepté), Hugo est invité
--- comme principal mais n'a pas accepté.
+-- (ont accepté), Ana est aussi principale (a accepté), Ivan est invité (n'a pas
+-- encore accepté), Hugo est invité comme principal mais n'a pas accepté. Mia a
+-- créé Jean, sa propre mère, et en est la principale : être principal ailleurs
+-- ne donne aucun droit dans le cercle de Rose.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('10600000-0000-0000-0000-0000000000a1', 'paul-depart@example.test', '{"display_name":"Paul"}'),
   ('10600000-0000-0000-0000-0000000000b2', 'mia-depart@example.test', '{"display_name":"Mia"}'),
   ('10600000-0000-0000-0000-0000000000c3', 'ivan-depart@example.test', '{"display_name":"Ivan"}'),
   ('10600000-0000-0000-0000-0000000000d4', 'lea-depart@example.test', '{"display_name":"Léa"}'),
   ('10600000-0000-0000-0000-0000000000e5', 'hugo-depart@example.test', '{"display_name":"Hugo"}'),
-  ('10600000-0000-0000-0000-0000000000f6', 'noe-depart@example.test', '{"display_name":"Noé"}');
+  ('10600000-0000-0000-0000-0000000000f6', 'noe-depart@example.test', '{"display_name":"Noé"}'),
+  ('10600000-0000-0000-0000-0000000000f7', 'ana-depart@example.test', '{"display_name":"Ana"}');
 
 insert into public.care_recipients (id, full_name, created_by) values
-  ('40600000-0000-0000-0000-000000000001', 'Rose', '10600000-0000-0000-0000-0000000000a1');
+  ('40600000-0000-0000-0000-000000000001', 'Rose', '10600000-0000-0000-0000-0000000000a1'),
+  ('40600000-0000-0000-0000-000000000002', 'Jean', '10600000-0000-0000-0000-0000000000b2');
+
+insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
+  ('40600000-0000-0000-0000-000000000002', '10600000-0000-0000-0000-0000000000b2', 'principal', now());
 
 -- Remet le cercle de Rose dans son état de départ. Appelée sans jeton : les
 -- triggers du cercle ne s'appliquent pas à un appel serveur.
@@ -34,6 +41,7 @@ create function pg_temp.reset_circle() returns void language sql as $$
     ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000d4', 'principal', now()),
     ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000b2', 'membre', now()),
     ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000f6', 'membre', now()),
+    ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000f7', 'principal', now()),
     ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000c3', 'membre', null),
     ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000e5', 'principal', null)
   on conflict (care_recipient_id, profile_id) do nothing;
@@ -65,7 +73,7 @@ select is(pg_temp.rows_of('10600000-0000-0000-0000-0000000000d4'), 1,
   'un membre ne retire pas l''aidant principal');
 do $$ begin perform pg_temp.reset_circle(); end $$;
 
--- 2. Mia ne retire pas Noé, un autre membre.
+-- 2. Mia, principale du cercle de Jean, ne retire pas Noé du cercle de Rose.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
@@ -131,6 +139,22 @@ reset role;
 set local request.jwt.claims = '';
 select is(pg_temp.rows_of('10600000-0000-0000-0000-0000000000b2'), 0,
   'l''aidant principal retire un membre');
+
+-- 5 bis. Léa retire Ana, une autre principale qui a accepté.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000f7'$$,
+  'la principale lance le retrait d''Ana'
+);
+
+reset role;
+set local request.jwt.claims = '';
+select is(pg_temp.rows_of('10600000-0000-0000-0000-0000000000f7'), 0,
+  'un aidant principal retire un autre principal');
 
 -- 6. Paul, créateur de Rose sans ligne dans le cercle, retire Hugo.
 set local role authenticated;
