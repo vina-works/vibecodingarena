@@ -262,7 +262,8 @@ drop policy if exists "care_recipients_select" on public.care_recipients;
 create policy "care_recipients_select"
   on public.care_recipients for select to authenticated
   using (
-    public.is_in_circle(id)
+    created_by = (select auth.uid())
+    or public.is_in_circle(id)
     or ehpad_id = public.my_organization_id()
     or public.is_registered_in_my_org(id)
   );
