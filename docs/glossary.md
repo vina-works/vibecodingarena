@@ -1,0 +1,116 @@
+# Glossaire du domaine
+
+Ce fichier fixe **un seul terme par notion**, dans le code comme dans le produit. Quand on cherche « tout ce qui touche à un profil », on cherche **un** mot, et on trouve tout. C'est la parade contre le code écrit deux fois sous deux noms.
+
+Il décrit l'état du code **au 5 décembre 2026** : l'authentification, les profils et les rôles, plus le vocabulaire d'architecture du monorepo. Le produit lui-même (ce qu'on fait dans l'arène) n'a pas encore de notion nommée : voir « À trancher ». Le glossaire ne remplace ni `supabase/migrations/` ni `packages/shared`, qui restent la source des valeurs stockées : en cas d'écart, ils font foi et on corrige le glossaire.
+
+## Comment l'utiliser
+
+1. **Avant de nommer** une classe, une table, une colonne, un écran ou un libellé : chercher la notion ici. Si elle existe, reprendre son terme, sa forme de code et rien d'autre. Une ligne **à trancher** : garder la forme actuelle du code, sans introduire l'autre.
+2. **Une notion nouvelle** entre dans ce fichier **dans la même PR** que le code qui la crée.
+3. **Un doublon trouvé en route** (deux noms pour une notion) : ne pas le corriger au passage, une PR fait une tâche. L'ajouter à [Doublons à unifier](#doublons-à-unifier), avec son emplacement, et le signaler sur une issue.
+4. **Un mot à deux sens** : l'ajouter à [Homonymes](#homonymes), avec le sens à utiliser dans chaque contexte.
+5. Le terme retenu n'est **jamais inventé** : il vient de la base (`supabase/migrations/`), de `packages/shared` ou du code le plus utilisé. Quand rien ne tranche, la ligne est marquée **à trancher** : c'est un arbitrage produit (`AGENTS.md`, « Ce qui ne se code pas »), pas un choix d'agent.
+
+### Lire les tables
+
+| Colonne | Sens |
+|---|---|
+| **Terme** | Le mot du produit, de la documentation et des messages à l'utilisateur (français). |
+| **Code** | L'identifiant tel qu'il existe aujourd'hui, côté Dart et côté SQL. Tout nouveau nom d'identifiant reste en anglais. |
+| **Définition** | Ce que c'est, en une phrase, sans jargon. |
+| **Ne pas dire** | Les variantes qui existent déjà ou qui circulent : à ne plus introduire. |
+
+Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « Homonymes » et `A-xx` à « À trancher ».
+
+---
+
+## Comptes et accès
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Compte** | `auth.users` (géré par Supabase Auth) | Ce qui permet de se connecter : une adresse e-mail et un mot de passe. Le code applicatif ne lit ni n'écrit cette table. | `user` pour la ligne de cette table (HOM-02) |
+| **Profil** | `Profile`, `profiles`, `profile_id` | Les données de l'application attachées à un compte : e-mail, pseudo, rôle. Une ligne par compte, créée automatiquement à l'inscription. | `account`, `utilisateur` (HOM-03) |
+| **Pseudo** | `displayName` (Dart), `display_name` (SQL) ; libellé « Pseudo » à l'écran | Le nom affiché du profil, facultatif, de 1 à 60 caractères. | `username`, `nom`, `name` (D-01) |
+| **E-mail** | `email` | L'adresse du compte, aussi copiée dans le profil. | `mail`, `courriel` |
+| **Rôle** | `AppRole`, `public.app_role`, `profiles.role` | Ce que le profil a le droit de faire : `user`, `client`, `moderator` ou `admin`. Un seul rôle par profil, `user` par défaut. | `type`, `niveau` |
+| **Permission** | `Permission`, `permissionsByRole`, `can(role, permission)` | Un droit précis (`viewOwnProfile`, `editOwnProfile`, `viewAllProfiles`, `changeRoles`). Elles sont listées par rôle, sans hiérarchie : un rôle plus haut n'hérite de rien. | `droit` dans le code (réservé à l'oral), `scope` |
+| **Administrateur** | `AppRole.admin`, `'admin'` | Le seul rôle qui peut changer le rôle d'un autre profil, jamais le sien. | `superuser`, `root` |
+| **Modérateur** | `AppRole.moderator`, `'moderator'` | Peut lire tous les profils, rien de plus pour l'instant (A-03). | `mod` |
+| **Changement de rôle** | `set_user_role(target, new_role)`, `Permission.changeRoles` | L'unique chemin pour modifier un rôle : une fonction SQL réservée aux administrateurs. La colonne `role` n'est jamais modifiable directement. | `update role`, `promote` dans un texte client |
+| **Inscription** | `signUp`, `makeSignUp` | Créer un compte, ce qui crée aussi son profil. Un e-mail de confirmation peut être exigé. | `register`, `signup` en un mot dans un identifiant |
+| **Connexion** | `signIn`, `makeSignIn` | Ouvrir une session avec e-mail et mot de passe. | `login` dans un nouvel identifiant (la page existante s'appelle `LoginPage`) |
+| **Déconnexion** | `signOut`, `makeSignOut` | Fermer la session. | `logout` |
+| **Session** | `Session` (Supabase), `AuthGate` | La connexion en cours d'un appareil. Elle décide de l'écran affiché : connexion, nouveau mot de passe ou accueil. | aucun |
+| **Mot de passe oublié** | `requestPasswordReset`, `makeRequestPasswordReset` | La demande d'un e-mail de récupération. Elle répond « envoyé » même si l'adresse est inconnue, pour ne pas révéler quels comptes existent. | `reset password` à l'écran |
+| **Récupération** | `passwordRecoveryStarted`, `AuthController.recovering` | L'état où l'utilisateur est arrivé par le lien reçu par e-mail et doit choisir un nouveau mot de passe. | aucun |
+| **Nouveau mot de passe** | `updatePassword`, `makeUpdatePassword`, `NewPasswordPage` | L'étape finale de la récupération : un mot de passe d'au moins 8 caractères, saisi deux fois. | aucun |
+| **Accueil** | `HomePage` | L'écran affiché une fois connecté. | `dashboard` tant que ce n'en est pas un |
+
+## Architecture du code
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
+| **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
+| **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
+| **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`. Il ne connaît aucune feature. | `core`, `common`, `utils` |
+| **API publique** | `lib/vca_<nom>.dart` | Le seul fichier d'un package qu'on a le droit d'importer. Jamais `src/`. | `index.dart` (ancien nom) |
+| **Couche** | `domain`, `data`, `presentation` | Une des trois parties d'une feature. Sens des dépendances : presentation vers domain, data vers domain. | `layer` dans un identifiant |
+| **Entité** | `Profile` | Un objet métier en Dart pur, dans `domain/entities/`. | `model`, `dto` |
+| **Contrat de repository** | `AuthRepository` | L'interface que `data/` doit implémenter, dans `domain/repositories/`. | `service`, `api` |
+| **Repository** | `SupabaseAuthRepository` | L'implémentation d'un contrat, dans `data/`. Elle seule parle à Supabase. | `datasource`, `client` (HOM-01) |
+| **Use case** | `makeSignIn`, `makeSignUp`… | Une fonction `makeXxx({repository})` qui retourne une fonction ; un fichier par use case. C'est la seule chose que la presentation appelle. | `service`, `interactor`, `action` |
+| **Composition** | `composition.dart`, `composeAuth`, `AuthUseCases` | Le câblage : le seul fichier qui connaît les use cases et la data. | `injection`, `di`, `container` |
+| **Contrôleur** | `AuthController` | Un `ChangeNotifier` qui tient l'état d'un écran et appelle les use cases. | `bloc`, `viewmodel`, `provider` |
+| **Résultat** | `Result<T>`, `Ok`, `Err` | Le retour de tout use case : une valeur ou une erreur attendue. On ne lève pas d'exception pour la validation, l'auth ou la base. | `Either`, `try/catch` pour un cas attendu |
+| **Erreur attendue** | `AppError`, `AppErrorCode` (`validation`, `unauthenticated`, `forbidden`, `notFound`, `conflict`, `unexpected`) | Une erreur affichable, avec un message en français pour l'utilisateur. | `Exception`, `Failure` |
+| **Environnement** | `Env` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SITE_URL`) | La configuration injectée au build par `--dart-define`, jamais écrite dans le dépôt. | `config`, `.env` pour le front |
+| **Scénario d'acceptation** | `apps/<app>/acceptance/` | Un test écrit et validé par un humain, qui décrit ce que l'utilisateur voit et fait. Une PR de ticket ne le modifie pas. | `e2e`, `test d'intégration` |
+| **Test d'architecture** | `apps/mobile/test/architecture_test.dart` | Le test qui refuse toute dépendance interdite, avec un message qui dit quoi faire. | `lint d'imports` |
+
+## Backend et déploiement
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Backend** | `supabase/` | La base Postgres, l'authentification et l'API, hébergés par nous. Rien chez Supabase Cloud. | `serveur`, `API` seul |
+| **Migration** | `supabase/migrations/<horodatage>_<nom>.sql` | Un fichier SQL qui change le schéma ou la sécurité. Une migration appliquée ne se modifie jamais : on en écrit une nouvelle. | `patch`, `script SQL` |
+| **RLS** | `enable row level security`, `policy` | La sécurité par ligne dans Postgres. C'est la dernière barrière : le front masque, la base refuse. | `permissions` côté base, `ACL` |
+| **Test de sécurité** | `supabase/tests/database/*.test.sql` (pgTAP) | Un test qui vérifie ce que la base accepte ou refuse, lancé par `npx supabase test db`. | aucun |
+| **Clé publishable** | `SUPABASE_PUBLISHABLE_KEY`, `publishableKey` | La clé publique, qui a sa place dans l'app. | `anon key` dans un nouveau texte (nom hérité de l'ancienne clé `ANON_KEY`) |
+| **Clé secrète** | `service_role`, `sb_secret_...` | La clé qui contourne la RLS. Jamais dans le dépôt, jamais dans une app. | aucun |
+| **Pile locale** | `npx supabase start`, ports 544xx | La copie du backend sur la machine du développeur. Boîte mail de test : Mailpit (54424). | `emulateur`, `mock` |
+| **Pile tenkko** | `~/vibecodingarena/supabase` sur le serveur `tenkko` | Le backend auto-hébergé en ligne, derrière Caddy. | `prod` (aucun autre environnement n'existe encore) |
+| **Domaine unique** | `vca.tenkko.fr` | Un seul nom pour l'app et l'API Supabase. Caddy route `/auth/v1`, `/rest/v1`… vers la passerelle et le reste vers l'app. | `api.`, `app.` comme sous-domaines |
+| **Passerelle** | Envoy, `127.0.0.1:8000` | Le point d'entrée de l'API Supabase sur le serveur. Seul Caddy y accède. | `gateway`, `kong` (ancienne pile) |
+| **Serveur tenkko** | alias SSH `tenkko` | Le serveur Scaleway qui héberge Supabase, l'image de l'app et Caddy. | `VPS` |
+
+## Homonymes
+
+| Réf. | Mot | Sens à employer |
+|---|---|---|
+| HOM-01 | **client** | Quatre sens dans le dépôt. (1) Le rôle `client` (`AppRole.client`) : un profil de type client. (2) `SupabaseClient`, l'objet du SDK qui parle à l'API : toujours préciser « client Supabase ». (3) Le front end d'un utilisateur : dire « app ». (4) Le « client » d'un produit : pas encore défini (A-02). Pas de variable `client` seule hors du SDK. |
+| HOM-02 | **user** | Le rôle `user` (`AppRole.user`, `'user'`) est le rôle par défaut d'un profil. `auth.users` est la table des comptes de Supabase. Dans un texte pour l'utilisateur, dire « toi » (tutoiement) ou « compte », jamais « user ». |
+| HOM-03 | **compte / profil** | Le **compte** (`auth.users`) sert à se connecter ; le **profil** (`profiles`) porte les données de l'application et le rôle. Le code applicatif ne manipule que le profil. |
+| HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
+| HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
+
+## À trancher
+
+Un arbitrage produit, pas un choix d'agent. En attendant, garder la forme actuelle et ne pas introduire l'autre.
+
+| Réf. | Question | Aujourd'hui |
+|---|---|---|
+| A-01 | **Le vocabulaire du produit** : le dépôt ne nomme encore aucune notion de l'arène (défi, partie, joueur, classement…). Quels termes, au singulier, et lesquels sont des tables ? | Aucune notion produit dans le code. Ne rien inventer : demander, puis ajouter la ligne dans la PR qui crée la notion. |
+| A-02 | **Le sens de « client »** : le rôle existe (`client`) mais il a les mêmes permissions qu'`user`. Qui est-ce dans le produit ? | Rôle conservé, sans permission propre. |
+| A-03 | **Le périmètre du modérateur** : il lit tous les profils. Que peut-il modifier ou masquer ? | Lecture seule des profils. |
+
+## Doublons à unifier
+
+Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
+
+| Réf. | Notion | Formes | Où | Cible |
+|---|---|---|---|---|
+| D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
+
+*Aucun autre doublon repéré au 5 décembre 2026.*
