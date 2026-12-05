@@ -15,6 +15,7 @@ import 'care_recipient_city_section.dart';
 import 'care_recipient_interests_field.dart';
 import 'care_recipient_interests_section.dart';
 import 'circle_members_section.dart';
+import 'sos_phone_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
 /// choisi et le formulaire pour en créer un.
@@ -31,6 +32,7 @@ class CirclePage extends StatefulWidget {
     this.updateCareRecipientInterests,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
+    this.sosPhone,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -53,6 +55,9 @@ class CirclePage extends StatefulWidget {
   /// Transmises à la section des membres : voir [CircleMembersSection].
   final ListPendingInvitations? listPendingInvitations;
   final RevokeCircleInvitation? revokeCircleInvitation;
+
+  /// Sans lui, le réglage du bouton SOS ne s'affiche pas.
+  final SosPhoneAccess? sosPhone;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -195,6 +200,15 @@ class _CirclePageState extends State<CirclePage> {
             listPendingInvitations: widget.listPendingInvitations,
             revokeCircleInvitation: widget.revokeCircleInvitation,
           ),
+          if (widget.sosPhone case final sosPhone?) ...[
+            const SizedBox(height: 24),
+            SosPhoneSection(
+              key: ValueKey(('sos', selected.id)),
+              careRecipientId: selected.id,
+              careRecipientName: selected.fullName,
+              access: sosPhone,
+            ),
+          ],
         ],
         const SizedBox(height: 24),
         Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),

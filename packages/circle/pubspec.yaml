@@ -10,9 +10,11 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.3
+  vca_auth: any
   vca_shared: any
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  http: any

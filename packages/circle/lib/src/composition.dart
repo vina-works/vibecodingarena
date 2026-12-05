@@ -1,23 +1,28 @@
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_auth/vca_auth.dart';
 
 import 'data/repositories/supabase_care_recipient_repository.dart';
 import 'data/repositories/supabase_circle_invitation_repository.dart';
 import 'data/repositories/supabase_elder_account_repository.dart';
 import 'data/repositories/supabase_invitation_acceptance_repository.dart';
+import 'data/repositories/supabase_phone_sharing_repository.dart';
 import 'domain/usecases/accept_circle_invitation.dart';
 import 'domain/usecases/create_care_recipient.dart';
 import 'domain/usecases/create_elder_account.dart';
 import 'domain/usecases/get_linked_care_recipient.dart';
+import 'domain/usecases/get_my_phone_sharing.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_pending_invitations.dart';
 import 'domain/usecases/preview_circle_invitation.dart';
 import 'domain/usecases/revoke_circle_invitation.dart';
+import 'domain/usecases/set_phone_shared_with_elder.dart';
 import 'domain/usecases/update_care_recipient_city.dart';
 import 'domain/usecases/update_care_recipient_interests.dart';
 import 'presentation/accept_invitation_page.dart';
 import 'presentation/circle_page.dart';
+import 'presentation/sos_phone_section.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 /// L'app ne voit que cette classe : sa signature ne change pas sans accord de l'orchestrateur.
@@ -41,6 +46,19 @@ class CircleFeature {
   late final ListPendingInvitations _listPendingInvitations = makeListPendingInvitations(repository: _invitations);
   late final RevokeCircleInvitation _revokeCircleInvitation = makeRevokeCircleInvitation(repository: _invitations);
 
+  /// Le numéro vient de la feature auth (`profiles`, règle 8) ; le choix de le
+  /// partager, de ce cercle (`circle_members`).
+  late final SosPhoneAccess _sosPhone = () {
+    final phone = composeMyPhone(client);
+    final sharing = SupabasePhoneSharingRepository(client);
+    return SosPhoneAccess(
+      getMyPhone: phone.getMyPhone,
+      updateMyPhone: phone.updateMyPhone,
+      getMyPhoneSharing: makeGetMyPhoneSharing(repository: sharing),
+      setPhoneSharedWithElder: makeSetPhoneSharedWithElder(repository: sharing),
+    );
+  }();
+
   Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
         onCareRecipientSelected: onCareRecipientSelected,
         listMyCareRecipients: _listMyCareRecipients,
@@ -52,6 +70,7 @@ class CircleFeature {
         updateCareRecipientInterests: _updateCareRecipientInterests,
         listPendingInvitations: _listPendingInvitations,
         revokeCircleInvitation: _revokeCircleInvitation,
+        sosPhone: _sosPhone,
       );
 }
 
