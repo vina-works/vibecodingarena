@@ -171,8 +171,10 @@ select is(
   'Alice voit les inscrits à son activité'
 );
 
+-- Le nom seul, par la fonction : la fiche reste fermée à la structure (#84).
 select is(
-  (select full_name from public.care_recipients where id = '40000000-0000-0000-0000-000000000001'),
+  (select full_name from public.registered_care_recipient_names('30000000-0000-0000-0000-000000000001')
+   where care_recipient_id = '40000000-0000-0000-0000-000000000001'),
   'Simone',
   'Alice voit le nom du proche inscrit à son activité'
 );
@@ -280,10 +282,13 @@ select throws_ok(
   'Dave ne peut pas inscrire à son activité une personne aidée qui ne lui est pas liée'
 );
 
+-- Ni la fiche, ni le nom par la fonction (#84) : la fiche est fermée à toute structure.
 select is(
-  (select count(*)::int from public.care_recipients where id = '40000000-0000-0000-0000-000000000001'),
+  (select count(*)::int from public.care_recipients where id = '40000000-0000-0000-0000-000000000001')
+  + (select count(*)::int from public.registered_care_recipient_names()
+     where care_recipient_id = '40000000-0000-0000-0000-000000000001'),
   0,
-  'Dave ne lit pas la fiche de Simone'
+  'Dave ne lit ni la fiche ni le nom de Simone'
 );
 
 -- 7.3 Erin publie dans le journal de Simone, qui n'est pas chez elle.
@@ -486,16 +491,19 @@ select throws_ok(
   'Carol ne lie pas une inscription à la tâche d''un autre cercle'
 );
 
--- 9.2 Bob refuse l'activité d'Alice pour Simone : Alice ne lit plus sa fiche.
+-- 9.2 Bob refuse l'activité d'Alice pour Simone : Alice ne lit plus ni sa fiche,
+--     ni son nom par la fonction (#84), qui le rendait tant que l'inscription tenait.
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 update public.registrations set status = 'refusee'
   where id = '50000000-0000-0000-0000-000000000001';
 
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(
-  (select count(*)::int from public.care_recipients where id = '40000000-0000-0000-0000-000000000001'),
+  (select count(*)::int from public.care_recipients where id = '40000000-0000-0000-0000-000000000001')
+  + (select count(*)::int from public.registered_care_recipient_names()
+     where care_recipient_id = '40000000-0000-0000-0000-000000000001'),
   0,
-  'Alice ne lit plus la fiche de Simone une fois l''inscription refusée'
+  'Alice ne lit plus ni la fiche ni le nom de Simone une fois l''inscription refusée'
 );
 
 -- 9.3 La politique restrictive tient seule : si une migration remplace

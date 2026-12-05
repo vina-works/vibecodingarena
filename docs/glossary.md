@@ -96,6 +96,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Marquer faite** | `CompleteTask`, `makeCompleteTask`, `TaskRepository.completeTask` ; bouton « Fait » | Un membre passe une tâche en `fait`, avec une note facultative qui remplace la note de la tâche. | `terminer`, `clore`, `valider` |
 | **Dictée** | `packages/dictation` (`vca_dictation`), `Dictation`, `DictateAndExtract`, `makeDictateAndExtract` | Un message vocal de l'aidant, transcrit sur le téléphone : l'audio ne le quitte jamais. Seul le texte part à l'extraction. | `mémo vocal`, `voice`, `enregistrement` pour la notion |
 | **Transcription** | `Transcriber` | Le passage de l'audio d'une dictée au texte, en français, sur l'appareil. | `speech-to-text`, `reconnaissance vocale` dans un identifiant |
+| **Enregistreur** | `AudioRecorder` | Le micro du téléphone, ouvert le temps d'une dictée. Il range l'audio sur l'appareil pour la transcription. | `micro` dans un identifiant |
 | **Extraction** | `ItemExtractor`, Edge Function `extract-items` | Le passage du texte d'une dictée aux propositions. Elle n'écrit rien en base. | `analyse`, `parsing` pour la notion |
 | **Proposition** | `Proposals`, `ProposedTask`, `ProposedTaskType`, `ProposedExpense` | Une tâche ou une dépense tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie avant l'ajout (FAM-10). Une tâche proposée garde les types et champs d'une tâche ; une dépense proposée a un titre, un montant et une date facultative. | `suggestion`, `brouillon`, `draft` |
 
