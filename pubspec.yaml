@@ -12,3 +12,4 @@ workspace:
   - packages/circle
   - packages/tasks
   - packages/activities
+  - packages/journal

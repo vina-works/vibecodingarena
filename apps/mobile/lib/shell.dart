@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
 /// Les features branchées dans l'app Famille. Chaque feature est tenue par son package.
 class FamilyFeatures {
-  const FamilyFeatures({required this.circle, required this.tasks, required this.activities});
+  const FamilyFeatures({
+    required this.circle,
+    required this.tasks,
+    required this.activities,
+    required this.journal,
+  });
 
   final CircleFeature circle;
   final TasksFeature tasks;
   final ActivitiesFeature activities;
+  final JournalFeature journal;
 }
 
-/// Écran principal une fois connecté : trois onglets, Cercle, Planning et Activités.
+/// Écran principal une fois connecté : quatre onglets, Cercle, Planning, Activités et Journal.
 ///
 /// Il reçoit des fonctions qui construisent les pages, pour se tester sans client Supabase.
 class FamilyShell extends StatefulWidget {
@@ -21,6 +28,7 @@ class FamilyShell extends StatefulWidget {
     required this.circlePage,
     required this.tasksPage,
     required this.activitiesPage,
+    required this.journalPage,
     required this.onSignOut,
   });
 
@@ -30,12 +38,14 @@ class FamilyShell extends StatefulWidget {
           circlePage: (onSelected) => features.circle.page(onCareRecipientSelected: onSelected),
           tasksPage: (id) => features.tasks.page(careRecipientId: id),
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
+          journalPage: (id) => features.journal.page(careRecipientId: id),
           onSignOut: onSignOut,
         );
 
   final Widget Function(ValueChanged<String?> onCareRecipientSelected) circlePage;
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
+  final Widget Function(String careRecipientId) journalPage;
 
   /// Null pendant une opération en cours : le bouton est alors désactivé.
   final VoidCallback? onSignOut;
@@ -47,7 +57,7 @@ class FamilyShell extends StatefulWidget {
 class _FamilyShellState extends State<FamilyShell> {
   int _tab = 0;
 
-  /// La personne aidée choisie dans l'onglet Cercle. Planning et Activités en dépendent.
+  /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
   String? _careRecipientId;
 
   @override
@@ -57,6 +67,7 @@ class _FamilyShellState extends State<FamilyShell> {
       widget.circlePage((id) => setState(() => _careRecipientId = id)),
       id == null ? const _NoCareRecipient() : widget.tasksPage(id),
       id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
+      id == null ? const _NoCareRecipient() : widget.journalPage(id),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -77,6 +88,7 @@ class _FamilyShellState extends State<FamilyShell> {
           NavigationDestination(icon: Icon(Icons.people_outline), label: 'Cercle'),
           NavigationDestination(icon: Icon(Icons.event_note_outlined), label: 'Planning'),
           NavigationDestination(icon: Icon(Icons.local_activity_outlined), label: 'Activités'),
+          NavigationDestination(icon: Icon(Icons.article_outlined), label: 'Journal'),
         ],
       ),
     );
