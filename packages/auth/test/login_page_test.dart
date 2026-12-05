@@ -88,4 +88,17 @@ void main() {
     expect(find.text('Adresse e-mail invalide.'), findsOneWidget);
     expect(_text(tester, 'Mot de passe'), isEmpty);
   });
+
+  testWidgets('mot de passe oublié : le message de confirmation apparaît et '
+      "l'e-mail est gardé", (tester) async {
+    await _launch(tester);
+    await tester.tap(find.text('Mot de passe oublié ?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'E-mail'), 'a@b.fr');
+    await tester.tap(find.text('Envoyer le lien'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining("Si un compte existe avec cette adresse"), findsOneWidget);
+    expect(_text(tester, 'E-mail'), 'a@b.fr');
+  });
 }
