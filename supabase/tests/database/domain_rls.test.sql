@@ -2,7 +2,7 @@
 -- circle_members, tasks, activities, registrations, journal_entries).
 -- Lancer : npx supabase test db
 begin;
-select plan(17);
+select plan(18);
 
 -- Trois utilisateurs : Alice (association), Bob (famille de Simone), Carol (tiers).
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -96,9 +96,13 @@ select is(
   'Bob ne peut pas ajouter de photo sur l''activité d''Alice'
 );
 
--- 4. Bob crée la personne aidée Simone et son cercle, puis propose l'activité.
-insert into public.care_recipients (id, full_name, created_by) values
-  ('40000000-0000-0000-0000-000000000001', 'Simone', '10000000-0000-0000-0000-0000000000b2');
+-- 4. Bob crée la personne aidée Simone (avec RETURNING, comme PostgREST) et son cercle, puis propose l'activité.
+select lives_ok(
+  $$insert into public.care_recipients (id, full_name, created_by) values
+    ('40000000-0000-0000-0000-000000000001', 'Simone', '10000000-0000-0000-0000-0000000000b2')
+    returning id$$,
+  'Bob peut créer une personne aidée et lire le retour RETURNING'
+);
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-0000000000b2', 'principal', now());
