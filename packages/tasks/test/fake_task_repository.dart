@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 import 'package:vca_tasks/src/domain/repositories/task_repository.dart';
 
@@ -45,10 +46,33 @@ class FakeTaskRepository implements TaskRepository {
   Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) =>
       _update(taskId, TaskStatus.prisEnCharge, assignedTo: assigneeId);
 
+  String? lastPaidBy;
+
   @override
-  Future<Result<Task>> completeTask({required String taskId, String? note}) {
+  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy}) {
     lastNote = note;
-    return _update(taskId, TaskStatus.fait, note: note);
+    lastPaidBy = paidBy;
+    return _update(taskId, TaskStatus.fait, note: note, paidBy: paidBy);
+  }
+
+  /// Rendue par [listPayers] : par défaut, le profil `moi` et Mia.
+  Result<List<Payer>> payers = const Result.ok([
+    Payer(profileId: 'moi', displayName: 'Moi'),
+    Payer(profileId: 'profil-mia', displayName: 'Mia'),
+  ]);
+  int payerLoads = 0;
+
+  /// Le pseudo que la base rendrait par la jointure sur `paid_by`.
+  String? _payerName(String profileId) => switch (payers) {
+        Ok(:final value) => value.where((p) => p.profileId == profileId).firstOrNull?.displayName,
+        _ => null,
+      };
+
+  @override
+  Future<Result<List<Payer>>> listPayers({required String careRecipientId}) async {
+    payerLoads++;
+    lastCareRecipientId = careRecipientId;
+    return payers;
   }
 
   /// Rendue par [createTask] à la place d'un ajout.
@@ -70,7 +94,8 @@ class FakeTaskRepository implements TaskRepository {
     return Result.ok(task);
   }
 
-  Future<Result<Task>> _update(String id, TaskStatus status, {String? assignedTo, String? note}) async {
+  Future<Result<Task>> _update(String id, TaskStatus status,
+      {String? assignedTo, String? note, String? paidBy}) async {
     updates++;
     await gate?.future;
     if (updateError case final error?) return Result.err(error);
@@ -88,6 +113,8 @@ class FakeTaskRepository implements TaskRepository {
       assignedTo: assignedTo ?? t.assignedTo,
       assigneeName: t.assigneeName,
       note: note ?? t.note,
+      paidBy: paidBy ?? t.paidBy,
+      payerName: paidBy == null ? t.payerName : _payerName(paidBy),
     );
     result = Result.ok(tasks);
     return Result.ok(tasks[i]);

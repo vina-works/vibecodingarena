@@ -1,5 +1,6 @@
 import 'package:vca_shared/vca_shared.dart';
 
+import '../entities/payer.dart';
 import '../entities/task.dart';
 
 /// Contrat que la couche data doit implémenter. Le domain ne connaît pas Supabase.
@@ -14,8 +15,14 @@ abstract interface class TaskRepository {
   Future<Result<Task>> takeTask({required String taskId, required String assigneeId});
 
   /// Passe la tâche en `fait`, si elle ne l'est pas déjà. [note] remplace la
-  /// note de la tâche ; `null` la laisse telle quelle. Retourne la tâche enregistrée.
-  Future<Result<Task>> completeTask({required String taskId, String? note});
+  /// note de la tâche ; `null` la laisse telle quelle. [paidBy] pose le payeur
+  /// d'une dépense ; `null` n'y touche pas. La base refuse un payeur hors du
+  /// cercle. Retourne la tâche enregistrée.
+  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy});
+
+  /// Membres du cercle de la personne aidée qui peuvent être désignés payeur :
+  /// ceux qui ont accepté leur invitation.
+  Future<Result<List<Payer>>> listPayers({required String careRecipientId});
 
   /// Ajoute une tâche au planning de la personne aidée, au nom de [createdBy].
   /// La base pose le statut (`a_faire`) et refuse (RLS) un membre d'un autre

@@ -4,6 +4,7 @@ import 'package:vca_shared/vca_shared.dart';
 import '../domain/entities/task.dart';
 import '../domain/usecases/complete_task.dart';
 import '../domain/usecases/create_task.dart';
+import '../domain/usecases/list_payers.dart';
 import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
 import '../domain/usecases/take_task.dart';
@@ -26,6 +27,7 @@ class TasksPage extends StatefulWidget {
     this.currentUserId,
     this.takeTask,
     this.completeTask,
+    this.listPayers,
     this.createTask,
   });
 
@@ -41,6 +43,10 @@ class TasksPage extends StatefulWidget {
   /// Actions du détail. Sans elles, le détail reste en lecture seule.
   final TakeTask? takeTask;
   final CompleteTask? completeTask;
+
+  /// Payeurs à proposer quand une dépense est marquée faite. Sans lui, le
+  /// profil connecté est le payeur, sans choix.
+  final ListPayers? listPayers;
 
   /// « Ajouter une tâche ». Sans lui, le planning n'affiche pas le bouton.
   final CreateTask? createTask;
@@ -197,6 +203,7 @@ class _TasksPageState extends State<TasksPage> {
           currentUserId: widget.currentUserId?.call(),
           takeTask: widget.takeTask,
           completeTask: widget.completeTask,
+          listPayers: widget.listPayers,
           onTaskChanged: _replace,
         ),
       ),
