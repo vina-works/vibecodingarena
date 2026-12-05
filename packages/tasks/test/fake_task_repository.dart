@@ -51,6 +51,25 @@ class FakeTaskRepository implements TaskRepository {
     return _update(taskId, TaskStatus.fait, note: note);
   }
 
+  /// Rendue par [createTask] à la place d'un ajout.
+  AppError? createError;
+  int creations = 0;
+  String? lastCreatedBy;
+
+  /// Ajoute la tâche en fin de liste, sans trier : c'est au planning de la ranger.
+  @override
+  Future<Result<Task>> createTask({required String careRecipientId, required String title,
+      required TaskType type, DateTime? dueAt, required String note, double? amount,
+      required String createdBy}) async {
+    creations++;
+    lastCreatedBy = createdBy;
+    if (createError case final error?) return Result.err(error);
+    final task = Task(id: 'cree-$creations', careRecipientId: careRecipientId, title: title,
+        type: type, dueAt: dueAt, amount: amount, note: note);
+    result = Result.ok([...(result as Ok<List<Task>>).value, task]);
+    return Result.ok(task);
+  }
+
   Future<Result<Task>> _update(String id, TaskStatus status, {String? assignedTo, String? note}) async {
     updates++;
     await gate?.future;

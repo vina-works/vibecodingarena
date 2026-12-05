@@ -10,6 +10,7 @@ Widget _shell() => MaterialApp(
         ),
         tasksPage: (id) => Text('planning de $id'),
         activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
         onSignOut: () {},
       ),
     );
@@ -31,5 +32,18 @@ void main() {
     await tester.tap(find.text('Activités'));
     await tester.pumpAndSettle();
     expect(find.text('activités de proche-1'), findsOneWidget);
+  });
+
+  testWidgets('Journal attend un proche, puis reçoit celui choisi dans Cercle', (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Journal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Crée ou choisis d\'abord un proche dans l\'onglet Cercle.'), findsOneWidget);
+    await tester.tap(find.text('Cercle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Journal'));
+    await tester.pumpAndSettle();
+    expect(find.text('journal de proche-1'), findsOneWidget);
   });
 }
