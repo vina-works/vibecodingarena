@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/usecases/complete_task.dart';
+import 'package:vca_tasks/src/domain/usecases/list_payers.dart';
 import 'package:vca_tasks/src/domain/usecases/list_tasks.dart';
 import 'package:vca_tasks/src/domain/usecases/list_tasks_of_type.dart';
 import 'package:vca_tasks/src/domain/usecases/take_task.dart';
@@ -16,8 +18,14 @@ import 'fake_task_repository.dart';
 const _take = "Je m'en occupe";
 
 /// Ouvre le détail de [task] depuis le planning, comme dans l'app.
-Future<FakeTaskRepository> _open(WidgetTester tester, Task task, {bool actions = true}) async {
+Future<FakeTaskRepository> _open(WidgetTester tester, Task task,
+    {bool actions = true, Result<List<Payer>>? payers}) async {
   final repo = FakeTaskRepository(Result.ok([task]));
+  if (payers != null) repo.payers = payers;
+  // Le détail d'une dépense a deux lignes de plus : un écran haut garde les
+  // boutons visibles sans faire défiler la liste.
+  tester.view.physicalSize = Size(tester.view.physicalSize.width, 3600);
+  addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(MaterialApp(
     key: UniqueKey(),
     home: Scaffold(
@@ -27,15 +35,35 @@ Future<FakeTaskRepository> _open(WidgetTester tester, Task task, {bool actions =
         listTasksOfType: makeListTasksOfType(repository: repo),
         currentUserId: () => 'moi',
         takeTask: actions ? makeTakeTask(repository: repo, currentUserId: () => 'moi') : null,
-        completeTask: actions ? makeCompleteTask(repository: repo) : null,
+        completeTask:
+            actions ? makeCompleteTask(repository: repo, currentUserId: () => 'moi') : null,
+        listPayers: actions ? makeListPayers(repository: repo) : null,
       ),
     ),
   ));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Cardiologue'));
+  await tester.tap(find.text(task.title));
   await tester.pumpAndSettle();
   return repo;
 }
+
+/// Une dépense « Pharmacie » prise en charge par un autre membre, pas encore
+/// faite : « Toi » n'apparaît que dans le choix du payeur.
+const _pharmacie = Task(
+  id: 't-2',
+  careRecipientId: 'proche-1',
+  title: 'Pharmacie',
+  type: TaskType.depense,
+  dueAt: null,
+  status: TaskStatus.prisEnCharge,
+  assignedTo: 'profil-2',
+  amount: 12.5,
+);
+
+const _whoPaid = 'Qui a payé ?';
+
+DropdownButtonFormField<String> _payerField(WidgetTester tester) =>
+    tester.widget<DropdownButtonFormField<String>>(find.byType(DropdownButtonFormField<String>));
 
 String? _field(WidgetTester tester, String label) =>
     (tester.widget<ListTile>(find.widgetWithText(ListTile, label)).subtitle! as Text).data;
@@ -101,6 +129,66 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Fait'), findsOneWidget);
+  });
+
+  testWidgets("« Fait » sur une tâche qui n'est pas une dépense ne demande pas de payeur",
+      (tester) async {
+    final repo = await _open(tester, cardiologue(status: TaskStatus.prisEnCharge, assignedTo: 'moi'));
+    expect(find.widgetWithText(ListTile, 'Payeur'), findsNothing);
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+    expect(find.text(_whoPaid), findsNothing);
+    expect(repo.payerLoads, 0);
+  });
+
+  testWidgets('« Fait » sur une dépense propose les membres du cercle, moi par défaut',
+      (tester) async {
+    final repo = await _open(tester, _pharmacie);
+    expect(_field(tester, 'Payeur'), 'Pas encore désigné');
+
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+    expect(find.text(_whoPaid), findsOneWidget);
+    expect(_payerField(tester).initialValue, 'moi');
+    expect(find.text('Toi'), findsOneWidget);
+
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.lastPaidBy, 'moi');
+    expect(_field(tester, 'Statut'), 'Fait');
+    expect(_field(tester, 'Payeur'), 'Toi');
+  });
+
+  testWidgets('« Fait » sur une dépense enregistre le membre choisi comme payeur', (tester) async {
+    final repo = await _open(tester, _pharmacie);
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Toi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mia').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(repo.lastPaidBy, 'profil-mia');
+    expect(_field(tester, 'Payeur'), 'Mia');
+  });
+
+  testWidgets("si le cercle ne se charge pas, l'erreur s'affiche et je reste le payeur",
+      (tester) async {
+    final repo = await _open(tester, _pharmacie,
+        payers: const Result.err(
+            AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger.")));
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+    expect(find.text("Les membres du cercle n'ont pas pu se charger. Tu restes le payeur."),
+        findsOneWidget);
+    expect(_payerField(tester).initialValue, 'moi');
+
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.lastPaidBy, 'moi');
   });
 
   testWidgets("pendant l'envoi les boutons sont désactivés, puis l'erreur s'affiche", (tester) async {
