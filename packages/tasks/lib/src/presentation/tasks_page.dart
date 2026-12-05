@@ -3,9 +3,11 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/task.dart';
 import '../domain/usecases/complete_task.dart';
+import '../domain/usecases/create_task.dart';
 import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
 import '../domain/usecases/take_task.dart';
+import 'create_task_page.dart';
 import 'task_detail_page.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
@@ -24,6 +26,7 @@ class TasksPage extends StatefulWidget {
     this.currentUserId,
     this.takeTask,
     this.completeTask,
+    this.createTask,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -38,6 +41,9 @@ class TasksPage extends StatefulWidget {
   /// Actions du détail. Sans elles, le détail reste en lecture seule.
   final TakeTask? takeTask;
   final CompleteTask? completeTask;
+
+  /// « Ajouter une tâche ». Sans lui, le planning n'affiche pas le bouton.
+  final CreateTask? createTask;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -112,6 +118,18 @@ class _TasksPageState extends State<TasksPage> {
             onSelectionChanged: (selection) => _select(selection.single),
           ),
         ),
+        if (_view == _View.planning && widget.createTask != null && widget.careRecipientId != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _openCreate,
+                icon: const Icon(Icons.add),
+                label: const Text('Ajouter une tâche'),
+              ),
+            ),
+          ),
         Expanded(child: _content()),
       ],
     );
@@ -183,6 +201,22 @@ class _TasksPageState extends State<TasksPage> {
         ),
       ),
     );
+  }
+
+  /// Au retour du formulaire, le planning se recharge : la nouvelle tâche s'y
+  /// range par échéance, comme la base l'a enregistrée.
+  Future<void> _openCreate() async {
+    final created = await Navigator.of(context).push<Task>(
+      MaterialPageRoute(
+        builder: (_) => CreateTaskPage(
+          careRecipientId: widget.careRecipientId!,
+          createTask: widget.createTask!,
+        ),
+      ),
+    );
+    if (created == null || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Tâche ajoutée.')));
+    _retry();
   }
 
   /// Une action du détail remplace la ligne sur place : au retour, le planning
