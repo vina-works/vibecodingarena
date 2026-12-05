@@ -172,8 +172,10 @@ select is(
   'Alice voit les inscrits à son activité'
 );
 
+-- Le nom seul, par la fonction : la fiche reste fermée à la structure (#84).
 select is(
-  (select full_name from public.care_recipients where id = '40000000-0000-0000-0000-000000000001'),
+  (select full_name from public.registered_care_recipient_names('30000000-0000-0000-0000-000000000001')
+   where care_recipient_id = '40000000-0000-0000-0000-000000000001'),
   'Simone',
   'Alice voit le nom du proche inscrit à son activité'
 );
