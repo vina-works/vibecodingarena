@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'auth_controller.dart';
+import 'auth_form_shell.dart';
+
+enum _Mode { signIn, signUp, forgot }
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.controller});
@@ -15,7 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
-  bool _signUp = false;
+  _Mode _mode = _Mode.signIn;
 
   @override
   void dispose() {
@@ -25,14 +28,35 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  void _setMode(_Mode mode) {
+    widget.controller.error = null;
+    widget.controller.info = null;
+    setState(() => _mode = mode);
+  }
+
   void _submit() {
     final c = widget.controller;
-    if (_signUp) {
-      c.signUp(_email.text, _password.text, _name.text);
-    } else {
-      c.signIn(_email.text, _password.text);
+    switch (_mode) {
+      case _Mode.signIn:
+        c.signIn(_email.text, _password.text);
+      case _Mode.signUp:
+        c.signUp(_email.text, _password.text, _name.text);
+      case _Mode.forgot:
+        c.requestPasswordReset(_email.text);
     }
   }
+
+  String get _title => switch (_mode) {
+        _Mode.signIn => 'Connexion',
+        _Mode.signUp => 'Créer un compte',
+        _Mode.forgot => 'Mot de passe oublié',
+      };
+
+  String get _submitLabel => switch (_mode) {
+        _Mode.signIn => 'Se connecter',
+        _Mode.signUp => "S'inscrire",
+        _Mode.forgot => 'Envoyer le lien',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -40,78 +64,69 @@ class _LoginPageState extends State<LoginPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final c = widget.controller;
-        return Scaffold(
-          body: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      _signUp ? 'Créer un compte' : 'Connexion',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 16),
-                    if (_signUp) ...[
-                      TextField(
-                        controller: _name,
-                        decoration: const InputDecoration(labelText: 'Pseudo'),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    TextField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(labelText: 'E-mail'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _password,
-                      obscureText: true,
-                      autofillHints: const [AutofillHints.password],
-                      decoration:
-                          const InputDecoration(labelText: 'Mot de passe'),
-                      onSubmitted: (_) => _submit(),
-                    ),
-                    const SizedBox(height: 16),
-                    if (c.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          c.error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    if (c.info != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(c.info!),
-                      ),
-                    FilledButton(
-                      onPressed: c.busy ? null : _submit,
-                      child: Text(_signUp ? "S'inscrire" : 'Se connecter'),
-                    ),
-                    TextButton(
-                      onPressed: c.busy
-                          ? null
-                          : () => setState(() => _signUp = !_signUp),
-                      child: Text(
-                        _signUp
-                            ? "J'ai déjà un compte"
-                            : "Pas encore de compte ? S'inscrire",
-                      ),
-                    ),
-                  ],
+        final showPassword = _mode != _Mode.forgot;
+        return AuthFormShell(
+          title: _title,
+          error: c.error,
+          info: c.info,
+          children: [
+            if (_mode == _Mode.forgot)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text(
+                  "Saisis ton adresse e-mail. Tu recevras un lien pour choisir "
+                  'un nouveau mot de passe.',
                 ),
               ),
+            if (_mode == _Mode.signUp) ...[
+              TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Pseudo'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: 'E-mail'),
+              onSubmitted: showPassword ? null : (_) => _submit(),
             ),
-          ),
+            if (showPassword) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _password,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                decoration: const InputDecoration(labelText: 'Mot de passe'),
+                onSubmitted: (_) => _submit(),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: c.busy ? null : _submit,
+              child: Text(_submitLabel),
+            ),
+            if (_mode == _Mode.signIn)
+              TextButton(
+                onPressed: c.busy ? null : () => _setMode(_Mode.forgot),
+                child: const Text('Mot de passe oublié ?'),
+              ),
+            TextButton(
+              onPressed: c.busy
+                  ? null
+                  : () => _setMode(
+                        _mode == _Mode.signIn ? _Mode.signUp : _Mode.signIn,
+                      ),
+              child: Text(
+                switch (_mode) {
+                  _Mode.signIn => "Pas encore de compte ? S'inscrire",
+                  _Mode.signUp => "J'ai déjà un compte",
+                  _Mode.forgot => 'Retour à la connexion',
+                },
+              ),
+            ),
+          ],
         );
       },
     );

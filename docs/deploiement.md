@@ -34,6 +34,8 @@ docker compose pull && docker compose up -d
 docker compose ps
 ```
 
+Les e-mails (récupération, confirmation) exigent un SMTP réel : renseigner `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` dans `.env`. Les modèles français de `supabase/templates/` se branchent avec `GOTRUE_MAILER_TEMPLATES_RECOVERY` et `GOTRUE_MAILER_TEMPLATES_CONFIRMATION` (adresse où le conteneur `auth` peut lire les fichiers). Ajouter l'adresse de l'app dans `ADDITIONAL_REDIRECT_URLS`, sinon le lien de récupération est refusé.
+
 ## 2. Appliquer les migrations
 
 Depuis ce dépôt, avec un tunnel SSH vers Postgres (ne jamais exposer le port 5432 sur Internet) :

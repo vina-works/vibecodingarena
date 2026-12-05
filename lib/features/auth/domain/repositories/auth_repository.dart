@@ -16,4 +16,14 @@ abstract interface class AuthRepository {
   });
 
   Future<Result<void>> signOut();
+
+  /// Envoie l'e-mail de récupération. Retourne `ok` même si l'adresse est
+  /// inconnue, pour ne pas révéler quels comptes existent.
+  Future<Result<void>> requestPasswordReset(String email);
+
+  /// Change le mot de passe de la session courante (ouverte par le lien de récupération).
+  Future<Result<void>> updatePassword(String newPassword);
+
+  /// Émet quand l'utilisateur ouvre un lien de récupération et doit choisir un nouveau mot de passe.
+  Stream<void> get passwordRecoveryStarted;
 }

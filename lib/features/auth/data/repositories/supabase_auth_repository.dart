@@ -7,9 +7,13 @@ import '../../domain/entities/profile.dart';
 import '../../domain/repositories/auth_repository.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client);
+  SupabaseAuthRepository(this._client, {this.redirectTo});
 
   final SupabaseClient _client;
+
+  /// Adresse où le lien de l'e-mail de récupération ramène l'utilisateur.
+  /// Doit figurer dans la liste des redirections autorisées côté Supabase.
+  final String? redirectTo;
 
   @override
   Future<Result<Profile?>> currentProfile() async {
@@ -58,6 +62,42 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<Result<void>> signOut() => _guard(() => _client.auth.signOut());
+
+  @override
+  Future<Result<void>> requestPasswordReset(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(email, redirectTo: redirectTo);
+      return const Result.ok(null);
+    } on AuthException catch (e) {
+      if (e.code == 'over_email_send_rate_limit' || e.statusCode == '429') {
+        return const Result.err(
+          AppError(
+            AppErrorCode.conflict,
+            'Trop de demandes. Patiente quelques minutes avant de réessayer.',
+          ),
+        );
+      }
+      // Adresse inconnue ou autre refus : même réponse que le succès,
+      // pour ne pas révéler quels comptes existent.
+      return const Result.ok(null);
+    } catch (_) {
+      return const Result.err(
+        AppError(AppErrorCode.unexpected, 'Une erreur est survenue, réessaie.'),
+      );
+    }
+  }
+
+  @override
+  Future<Result<void>> updatePassword(String newPassword) {
+    return _guard(() async {
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
+    });
+  }
+
+  @override
+  Stream<void> get passwordRecoveryStarted => _client.auth.onAuthStateChange
+      .where((state) => state.event == AuthChangeEvent.passwordRecovery)
+      .map((_) {});
 
   /// La RLS limite la lecture : chacun ne voit que son propre profil.
   Future<Profile?> _loadProfile(String userId) async {
@@ -109,6 +149,14 @@ class SupabaseAuthRepository implements AuthRepository {
       'weak_password' => const AppError(
           AppErrorCode.validation,
           'Mot de passe trop faible.',
+        ),
+      'same_password' => const AppError(
+          AppErrorCode.validation,
+          "Choisis un mot de passe différent de l'ancien.",
+        ),
+      'session_not_found' || 'session_expired' => const AppError(
+          AppErrorCode.unauthenticated,
+          'Le lien a expiré. Redemande un e-mail de récupération.',
         ),
       _ => const AppError(
           AppErrorCode.unauthenticated,

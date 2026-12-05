@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,7 +19,7 @@ Future<void> main() async {
     publishableKey: Env.supabasePublishableKey,
   );
 
-  final auth = AuthController(composeAuth(Supabase.instance.client));
+  final auth = AuthController(composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()));
   await auth.init();
   runApp(App(auth: auth));
 }
@@ -43,4 +44,10 @@ class _MissingConfig extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Où le lien de récupération ramène l'utilisateur.
+String? _redirectUrl() {
+  if (Env.siteUrl.isNotEmpty) return Env.siteUrl;
+  return kIsWeb ? Uri.base.origin : null;
 }

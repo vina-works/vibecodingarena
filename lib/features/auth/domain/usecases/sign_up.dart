@@ -2,10 +2,7 @@ import '../../../../shared/errors.dart';
 import '../../../../shared/result.dart';
 import '../entities/profile.dart';
 import '../repositories/auth_repository.dart';
-
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-const minPasswordLength = 8;
-const maxDisplayNameLength = 60;
+import '../validation.dart';
 
 typedef SignUp = Future<Result<Profile?>> Function({
   required String email,
@@ -20,18 +17,9 @@ SignUp makeSignUp({required AuthRepository repository}) {
     String? displayName,
   }) async {
     final cleanEmail = email.trim();
-    if (!_emailPattern.hasMatch(cleanEmail)) {
-      return const Result.err(
-        AppError(AppErrorCode.validation, 'Adresse e-mail invalide.'),
-      );
-    }
+    if (!isValidEmail(cleanEmail)) return const Result.err(invalidEmail);
     if (password.length < minPasswordLength) {
-      return const Result.err(
-        AppError(
-          AppErrorCode.validation,
-          'Le mot de passe doit faire au moins $minPasswordLength caractères.',
-        ),
-      );
+      return const Result.err(passwordTooShort);
     }
     final cleanName = displayName?.trim();
     if (cleanName != null && cleanName.length > maxDisplayNameLength) {

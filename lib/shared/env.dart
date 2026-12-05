@@ -6,6 +6,10 @@ abstract final class Env {
   static const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// Adresse publique de l'app, utilisée dans les liens des e-mails.
+  /// Facultatif sur le web (on prend l'adresse de la page).
+  static const siteUrl = String.fromEnvironment('SITE_URL');
+
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }
