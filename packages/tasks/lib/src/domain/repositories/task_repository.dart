@@ -17,8 +17,12 @@ abstract interface class TaskRepository {
   /// Passe la tâche en `fait`, si elle ne l'est pas déjà. [note] remplace la
   /// note de la tâche ; `null` la laisse telle quelle. [paidBy] pose le payeur
   /// d'une dépense ; `null` n'y touche pas. La base refuse un payeur hors du
-  /// cercle. Retourne la tâche enregistrée.
-  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy});
+  /// cercle. [assigneeId] pose le responsable dans la même écriture, seulement
+  /// si la tâche n'en a toujours pas : un responsable posé entre-temps est
+  /// gardé et la tâche passe quand même en `fait`. `null` n'y touche pas.
+  /// Retourne la tâche enregistrée.
+  Future<Result<Task>> completeTask(
+      {required String taskId, String? note, String? paidBy, String? assigneeId});
 
   /// Membres du cercle de la personne aidée qui peuvent être désignés payeur :
   /// ceux qui ont accepté leur invitation.
