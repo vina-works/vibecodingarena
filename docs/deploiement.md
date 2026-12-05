@@ -2,79 +2,103 @@
 
 Tout tourne sur le serveur Scaleway `tenkko` (alias SSH `tenkko`), derrière Caddy. Rien n'est hébergé chez Supabase Cloud.
 
+## État
+
+- Pile Supabase installée dans `~/vibecodingarena/supabase` sur tenkko, démarrée, tous les conteneurs sains. Passerelle sur `127.0.0.1:8000`, pooler Postgres sur `127.0.0.1:5432` et `6543`. Aucun port n'est ouvert sur Internet.
+- Migration `20261205100000_profiles_and_roles` appliquée.
+- Domaine unique : `vca.tenkko.fr` (l'app et l'API Supabase). Enregistrement DNS `A` vers l'IP de tenkko.
+- Image de l'app construite avec `SUPABASE_URL=https://vca.tenkko.fr`, lancée sur `127.0.0.1:8084`.
+- Reste à faire : DNS, import du `Caddyfile` (sudo), SMTP.
+
 ## Prérequis sur le serveur
 
-L'utilisateur `terence` doit pouvoir lancer Docker. À faire une fois, avec un compte qui a sudo :
-
-```
-sudo usermod -aG docker terence
-```
-
-Puis se reconnecter en SSH. Les ports 8080 à 8083 de 127.0.0.1 sont déjà pris par d'autres services : ne pas les réutiliser.
+L'utilisateur `terence` doit pouvoir lancer Docker (groupe `docker`, déjà fait). Les ports 8080 à 8083 de 127.0.0.1 sont pris par d'autres services : ne pas les réutiliser. Prévoir l'app sur `127.0.0.1:8084`.
 
 ## 1. Supabase auto-hébergé
+
+Installation (déjà faite, à refaire sur un autre serveur) :
 
 ```
 ssh tenkko
 mkdir -p ~/vibecodingarena && cd ~/vibecodingarena
-git clone --depth 1 https://github.com/supabase/supabase supabase-src
-cp -r supabase-src/docker supabase-docker && cd supabase-docker
-cp .env.example .env
-sh ./utils/generate-keys.sh        # génère les secrets : à lire, puis à ranger dans le gestionnaire de mots de passe
+git clone --depth 1 --filter=blob:none --sparse https://github.com/supabase/supabase supabase-src
+(cd supabase-src && git sparse-checkout set docker)
+cp supabase-src/docker/setup.sh . && sh setup.sh -y --skip-deps --project-dir supabase
 ```
 
-Dans `.env`, régler au minimum :
+Le script génère les secrets dans `supabase/.env`. Pour les relire : `sh run.sh secrets`. Les ranger dans Vaultwarden, ne jamais les coller dans un ticket, une PR ou un chat.
 
-- `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY`, `DASHBOARD_PASSWORD` (issus du script, jamais ceux par défaut)
-- `SITE_URL` = adresse publique de l'app, `API_EXTERNAL_URL` et `SUPABASE_PUBLIC_URL` = adresse publique de l'API
-- `KONG_HTTP_PORT=8090` et lier Kong à `127.0.0.1` dans `docker-compose.yml` pour que seul Caddy y accède
+Docker contourne le pare-feu : dans `docker-compose.yml`, préfixer chaque port publié par `127.0.0.1:` (passerelle `api-gw`, et `supavisor` pour 5432 et 6543). Vérifier ensuite avec `ss -tlnp` que seuls 22, 80 et 443 écoutent hors de 127.0.0.1.
 
 ```
-docker compose pull && docker compose up -d
-docker compose ps
+cd ~/vibecodingarena/supabase
+sh run.sh start      # docker compose up -d --wait
+sh run.sh status
 ```
 
-Les e-mails (récupération, confirmation) exigent un SMTP réel : renseigner `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` dans `.env`. Les modèles français de `supabase/templates/` se branchent avec `GOTRUE_MAILER_TEMPLATES_RECOVERY` et `GOTRUE_MAILER_TEMPLATES_CONFIRMATION` (adresse où le conteneur `auth` peut lire les fichiers). Ajouter l'adresse de l'app dans `ADDITIONAL_REDIRECT_URLS`, sinon le lien de récupération est refusé.
+Régler dans `.env` puis `sh run.sh recreate` :
+
+- `SUPABASE_PUBLIC_URL` = `https://vca.tenkko.fr` et `API_EXTERNAL_URL` = `https://vca.tenkko.fr/auth/v1`
+- `SITE_URL` = `https://vca.tenkko.fr`
+- `ADDITIONAL_REDIRECT_URLS` : l'adresse de l'app (ici la même), sinon le lien de récupération du mot de passe est refusé
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL`, `SMTP_SENDER_NAME` : un vrai SMTP. Sans lui, l'inscription (confirmation) et la récupération du mot de passe ne peuvent pas envoyer d'e-mail
+- Modèles français de `supabase/templates/` : `GOTRUE_MAILER_TEMPLATES_RECOVERY` et `GOTRUE_MAILER_TEMPLATES_CONFIRMATION` (adresse où le conteneur `auth` peut lire les fichiers), avec les sujets `GOTRUE_MAILER_SUBJECTS_*`
 
 ## 2. Appliquer les migrations
 
-Depuis ce dépôt, avec un tunnel SSH vers Postgres (ne jamais exposer le port 5432 sur Internet) :
+Le port Postgres n'est pas exposé : on passe par le conteneur, depuis ce dépôt, dans une transaction. Pour chaque nouveau fichier de `supabase/migrations/` :
 
 ```
-ssh -L 54329:127.0.0.1:5432 tenkko
-npx supabase db push --db-url "postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:54329/postgres"
+cat supabase/migrations/<fichier>.sql | ssh tenkko 'docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1'
 ```
 
-(Il faut publier le port 5432 sur 127.0.0.1 du serveur dans le compose, ou passer par `docker exec` et `psql`.)
+Puis enregistrer la version dans l'historique (même table que la CLI Supabase) :
+
+```
+ssh tenkko 'docker exec supabase-db psql -U postgres -d postgres -c "insert into supabase_migrations.schema_migrations (version, name) values (''<horodatage>'', ''<nom>'')"'
+```
+
+Ne jamais modifier une migration déjà appliquée : une nouvelle migration. Les tests de sécurité se lancent en local (`npx supabase test db`), pas sur le serveur.
 
 ## 3. Image de l'app
 
 ```
 docker build -t vibecodingarena \
-  --build-arg SUPABASE_URL=https://api.exemple.fr \
-  --build-arg SUPABASE_PUBLISHABLE_KEY=<clé publishable ou ANON_KEY> .
+  --build-arg SUPABASE_URL=https://vca.tenkko.fr \
+  --build-arg SUPABASE_PUBLISHABLE_KEY=<SUPABASE_PUBLISHABLE_KEY de supabase/.env> .
 docker run -d --name vibecodingarena --restart unless-stopped -p 127.0.0.1:8084:8080 vibecodingarena
 ```
 
-Les valeurs sont figées dans le JavaScript au build. Changer d'URL impose de reconstruire l'image.
+Les valeurs sont figées dans le JavaScript au build : changer d'URL impose de reconstruire. Seule la clé publishable va ici, jamais la clé secrète.
+
+Sans Docker sur le serveur pour construire (ou pour gagner du temps), construire en local avec `--platform linux/amd64` puis transférer : `docker save vibecodingarena | gzip | ssh tenkko 'gunzip | docker load'`.
 
 ## 4. Caddy
 
-Ajouter deux blocs au `Caddyfile` (domaines à choisir) :
+Sur tenkko, chaque app a son fichier dans `/opt/<app>/Caddyfile`, importé par `/etc/caddy/Caddyfile`. Ces fichiers appartiennent à root : il faut `sudo`.
+
+Un seul domaine sert l'app et l'API : `deploy/Caddyfile` envoie `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1` et `/graphql/v1` vers la passerelle (`127.0.0.1:8000`), et tout le reste vers l'app (`127.0.0.1:8084`). Studio n'est pas exposé. Pas de CORS à régler : l'app et l'API ont la même origine.
 
 ```
-app.exemple.fr {
-  reverse_proxy 127.0.0.1:8084
-}
-api.exemple.fr {
-  reverse_proxy 127.0.0.1:8090
-}
+sudo mkdir -p /opt/vibecodingarena
+sudo cp deploy/Caddyfile /opt/vibecodingarena/Caddyfile
+echo 'import /opt/vibecodingarena/Caddyfile' | sudo tee -a /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
 ```
 
-Puis `sudo systemctl reload caddy`. Le DNS des deux noms doit pointer vers tenkko.
+Le DNS doit exister avant le rechargement, sinon Caddy n'obtient pas de certificat :
+
+```
+scw dns record add dns-zone=tenkko.fr name=vca type=A data=<IP de tenkko> ttl=300
+```
+
+`reverse_proxy` laisse passer les WebSockets (Realtime).
 
 ## Contrôles
 
-- `curl -I https://app.exemple.fr/healthz` répond 200.
-- Créer un compte dans l'app, vérifier qu'une ligne apparaît dans `public.profiles` avec le rôle `user`.
-- Pour promouvoir un admin la première fois, passer par SQL sur le serveur (la fonction `set_user_role` refuse tout appelant qui n'est pas déjà admin).
+- `curl -I https://vca.tenkko.fr/healthz` répond 200.
+- `curl -s -o /dev/null -w '%{http_code}' https://vca.tenkko.fr/auth/v1/health` répond 401 (la clé `apikey` est requise : la passerelle répond).
+- Créer un compte dans l'app : une ligne apparaît dans `public.profiles` avec le rôle `user`.
+- Un utilisateur normal ne peut pas se donner le rôle `admin` (la base répond 42501).
+- Pour promouvoir le premier admin, passer par SQL sur le serveur : `set_user_role` refuse tout appelant qui n'est pas déjà admin.
