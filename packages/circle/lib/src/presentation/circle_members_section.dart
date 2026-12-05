@@ -136,7 +136,7 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
                   ),
                 ));
                 // L'invitation créée sur la page doit apparaître dans la liste.
-                _loadInvitations();
+                if (mounted) _loadInvitations();
               },
             ),
           ),
