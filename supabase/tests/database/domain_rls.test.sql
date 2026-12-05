@@ -2,7 +2,7 @@
 -- circle_members, tasks, activities, registrations, journal_entries).
 -- Lancer : npx supabase test db
 begin;
-select plan(44);
+select plan(46);
 
 -- Alice (association), Bob (famille de Simone), Carol (tiers), Dave (autre association),
 -- Erin (staff d'une EHPAD), Dina (membre du cercle de Simone).
@@ -456,6 +456,23 @@ select lives_ok(
     where care_recipient_id = '40000000-0000-0000-0000-000000000004'
       and profile_id = '10000000-0000-0000-0000-0000000000f6'$$,
   'Dina peut accepter une invitation dans un cercle'
+);
+
+-- 8.5 Ajout manuel d'une tâche (tasks_insert) : un membre du cercle le peut,
+--     un membre d'un autre cercle non.
+select lives_ok(
+  $$insert into public.tasks (care_recipient_id, title, type, created_by)
+    values ('40000000-0000-0000-0000-000000000001', 'Acheter du pain', 'course', '10000000-0000-0000-0000-0000000000f6')$$,
+  'Dina, membre du cercle de Simone, peut ajouter une tâche à son planning'
+);
+
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+
+select throws_ok(
+  $$insert into public.tasks (care_recipient_id, title, type, created_by)
+    values ('40000000-0000-0000-0000-000000000001', 'Fausse tâche', 'course', '10000000-0000-0000-0000-0000000000c3')$$,
+  '42501', null,
+  'Carol, membre d''un autre cercle, ne peut pas ajouter de tâche au planning de Simone'
 );
 
 select * from finish();
