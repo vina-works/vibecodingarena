@@ -20,9 +20,9 @@ const _button = 'Créer son compte Aîné';
 /// L'accueil du cercle, Simone choisie : p1 est son principal, p2 un simple membre.
 Future<void> _circle(WidgetTester tester, String currentProfileId) async {
   final repo = FakeCareRecipientRepository(careRecipients: [const CareRecipient(id: 'proche-1', fullName: 'Simone')])
-    ..circleMembers['proche-1'] = const [
-      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
-      CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, displayName: 'Bruno'),
+    ..circleMembers['proche-1'] = [
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
+      CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: _joined, displayName: 'Bruno'),
     ];
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
@@ -55,6 +55,8 @@ Future<void> _fill(WidgetTester tester, {String email = 'simone@exemple.fr'}) as
 }
 
 String _text(WidgetTester tester, Finder field) => tester.widget<TextField>(field).controller!.text;
+
+final _joined = DateTime.utc(2026, 11);
 
 void main() {
   testWidgets("l'aidant principal voit le bouton, qui ouvre le formulaire", (tester) async {

@@ -44,7 +44,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_createError, (uid) async {
         final row = await _client
             .from('care_recipients')
-            .insert({'full_name': fullName, 'created_by': uid, 'city': ?city, 'interests': interests})
+            .insert(careRecipientInsertRow(fullName: fullName, createdBy: uid, city: city, interests: interests))
             .select(_columns)
             .single();
         final careRecipient = careRecipientFromRow(row);
@@ -70,7 +70,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_updateCityError, (_) async {
         final row = await _client
             .from('care_recipients')
-            .update({'city': city})
+            .update(careRecipientCityUpdate(city))
             .eq('id', careRecipientId)
             .select(_columns)
             .maybeSingle();
@@ -85,7 +85,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_updateInterestsError, (_) async {
         final row = await _client
             .from('care_recipients')
-            .update({'interests': interests})
+            .update(careRecipientInterestsUpdate(interests))
             .eq('id', careRecipientId)
             .select(_columns)
             .maybeSingle();
@@ -101,7 +101,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_membersError, (_) async {
         final rows = await _client
             .from('circle_members')
-            .select('id, profile_id, role, profiles(full_name, display_name)')
+            .select('id, profile_id, role, joined_at, profiles(full_name, display_name)')
             .eq('care_recipient_id', careRecipientId);
         return [for (final row in rows) circleMemberFromRow(row)];
       });
@@ -152,6 +152,21 @@ const _partialError = AppError(
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
 );
 
+// Les écritures du repository passent par ces trois fonctions, testées contre les
+// noms de colonnes : n'écris pas une map en dur à leur place.
+
+/// La ligne écrite dans `public.care_recipients` à la création. Sans ville, `city`
+/// n'est pas envoyée.
+Map<String, Object?> careRecipientInsertRow(
+        {required String fullName, required String createdBy, required String? city, required List<String> interests}) =>
+    {'full_name': fullName, 'created_by': createdBy, 'city': ?city, 'interests': interests};
+
+/// Les colonnes écrites quand le cercle modifie la ville. `null` l'efface.
+Map<String, Object?> careRecipientCityUpdate(String? city) => {'city': city};
+
+/// Les colonnes écrites quand le cercle modifie les centres d'intérêt.
+Map<String, Object?> careRecipientInterestsUpdate(List<String> interests) => {'interests': interests};
+
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
 /// `city` et `interests` peuvent manquer : `linkedCareRecipient` ne les demande pas.
 CareRecipient careRecipientFromRow(Map<String, dynamic> row) => CareRecipient(
@@ -171,6 +186,7 @@ CircleMember circleMemberFromRow(Map<String, dynamic> row) {
     id: row['id'] as String,
     profileId: row['profile_id'] as String,
     role: role,
+    joinedAt: switch (row['joined_at']) { final String at => DateTime.parse(at), _ => null },
     fullName: _nonBlank(profile?['full_name'] as String?),
     displayName: _nonBlank(profile?['display_name'] as String?),
   );

@@ -6,6 +6,7 @@ import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/equity_counter.dart';
 import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/usecases/can_see_equity_counter.dart';
 import 'package:vca_tasks/src/domain/usecases/get_equity_counter.dart';
 import 'package:vca_tasks/src/domain/usecases/list_tasks.dart';
 import 'package:vca_tasks/src/domain/usecases/list_tasks_of_type.dart';
@@ -16,7 +17,9 @@ import 'fake_task_repository.dart';
 final _nbsp = String.fromCharCode(0xa0);
 
 Widget _app(FakeTaskRepository repo,
-        {String? careRecipientId = 'proche-1', GetEquityCounter? getEquityCounter}) =>
+        {String? careRecipientId = 'proche-1',
+        GetEquityCounter? getEquityCounter,
+        CanSeeEquityCounter? canSeeEquityCounter}) =>
     MaterialApp(
       home: Scaffold(
         body: TasksPage(
@@ -26,6 +29,8 @@ Widget _app(FakeTaskRepository repo,
           currentUserId: () => 'moi',
           getEquityCounter: getEquityCounter ??
               makeGetEquityCounter(repository: repo, currentUserId: () => 'moi'),
+          canSeeEquityCounter: canSeeEquityCounter ??
+              makeCanSeeEquityCounter(repository: repo, currentUserId: () => 'moi'),
         ),
       ),
     );
@@ -94,6 +99,39 @@ void main() {
     expect(find.text('Cardiologue'), findsOneWidget);
   });
 
+  testWidgets("ouvrir le planning ne charge les tâches qu'une fois pour vérifier le rôle",
+      (tester) async {
+    final repo = _repo()..principals = {'moi'};
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Équité'), findsOneWidget);
+    expect(repo.calls, 1);
+    expect(repo.payerLoads, 0);
+  });
+
+  testWidgets("après un échec de la vérification du rôle, « Réessayer » fait réapparaître « Équité »",
+      (tester) async {
+    const offline = AppError(AppErrorCode.unexpected, "Le planning n'a pas pu se charger. Réessaie.");
+    final tasks = _repo().result;
+    final repo = _repo()
+      ..principals = {'moi'}
+      ..principalError = const AppError(AppErrorCode.unexpected, 'Le cercle ne répond pas.')
+      ..result = const Result.err(offline);
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+    expect(find.text('Équité'), findsNothing);
+
+    repo
+      ..principalError = null
+      ..result = tasks;
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Équité'), findsOneWidget);
+  });
+
   testWidgets('cache le compteur, sans gêner le planning, quand le rôle ne se vérifie pas',
       (tester) async {
     final repo = _repo()
@@ -149,14 +187,9 @@ void main() {
 
   testWidgets('montre un indicateur pendant le chargement du compteur', (tester) async {
     final gate = Completer<Result<EquityCounter?>>();
-    var calls = 0;
-    await tester.pumpWidget(_app(_repo(), getEquityCounter: (_) {
-      calls++;
-      // Le premier appel décide d'afficher le segment ; le second charge la vue.
-      return calls == 1
-          ? Future.value(const Result.ok(EquityCounter([])))
-          : gate.future;
-    }));
+    await tester.pumpWidget(_app(_repo(),
+        canSeeEquityCounter: (_) async => const Result.ok(true),
+        getEquityCounter: (_) => gate.future));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Équité'));
     await tester.pump();
@@ -184,34 +217,31 @@ void main() {
 
   testWidgets('en changeant de proche, cache « Équité » tant que le rôle sur le nouveau est inconnu',
       (tester) async {
-    final pending = Completer<Result<EquityCounter?>>();
-    Future<Result<EquityCounter?>> check(String id) =>
-        id == 'proche-1' ? Future.value(const Result.ok(EquityCounter([]))) : pending.future;
-    await tester.pumpWidget(_app(_repo(), getEquityCounter: check));
+    final pending = Completer<Result<bool>>();
+    Future<Result<bool>> check(String id) =>
+        id == 'proche-1' ? Future.value(const Result.ok(true)) : pending.future;
+    await tester.pumpWidget(_app(_repo(), canSeeEquityCounter: check));
     await tester.pumpAndSettle();
     expect(find.text('Équité'), findsOneWidget);
 
-    await tester.pumpWidget(_app(_repo(), careRecipientId: 'proche-2', getEquityCounter: check));
+    await tester.pumpWidget(_app(_repo(), careRecipientId: 'proche-2', canSeeEquityCounter: check));
     await tester.pump();
 
     expect(find.text('Équité'), findsNothing);
-    pending.complete(const Result.ok(null));
+    pending.complete(const Result.ok(false));
     await tester.pumpAndSettle();
   });
 
   testWidgets("ignore la réponse tardive d'une vérification pour l'ancien proche", (tester) async {
-    final slow = Completer<Result<EquityCounter?>>();
-    await tester.pumpWidget(_app(_repo(),
-        getEquityCounter: (id) =>
-            id == 'proche-1' ? slow.future : Future.value(const Result.ok(null))));
+    final slow = Completer<Result<bool>>();
+    Future<Result<bool>> check(String id) =>
+        id == 'proche-1' ? slow.future : Future.value(const Result.ok(false));
+    await tester.pumpWidget(_app(_repo(), canSeeEquityCounter: check));
     await tester.pump();
-    await tester.pumpWidget(_app(_repo(),
-        careRecipientId: 'proche-2',
-        getEquityCounter: (id) =>
-            id == 'proche-1' ? slow.future : Future.value(const Result.ok(null))));
+    await tester.pumpWidget(_app(_repo(), careRecipientId: 'proche-2', canSeeEquityCounter: check));
     await tester.pumpAndSettle();
 
-    slow.complete(const Result.ok(EquityCounter([])));
+    slow.complete(const Result.ok(true));
     await tester.pumpAndSettle();
 
     expect(find.text('Équité'), findsNothing);

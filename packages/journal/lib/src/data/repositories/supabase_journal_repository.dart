@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../../domain/entities/ehpad_resident.dart';
 import '../../domain/entities/journal_entry.dart';
 import '../../domain/repositories/journal_repository.dart';
 
@@ -22,6 +23,79 @@ class SupabaseJournalRepository implements JournalRepository {
           .order('entry_date', ascending: false)
           .order('created_at', ascending: false);
       return Result.ok([for (final row in rows) journalEntryFromRow(row)]);
+    } on PostgrestException catch (e) {
+      return Result.err(e.code == '42501' ? _forbidden : _unexpected);
+    } catch (_) {
+      return const Result.err(_unexpected);
+    }
+  }
+
+  @override
+  Future<Result<List<EhpadResident>>> listEhpadResidents({
+    required String ehpadId,
+  }) async {
+    try {
+      final rows = await _client
+          .from('care_recipients')
+          .select('id, full_name')
+          .eq('ehpad_id', ehpadId)
+          .order('full_name', ascending: true);
+      return Result.ok([
+        for (final row in rows)
+          EhpadResident(
+            id: row['id'] as String,
+            fullName: row['full_name'] as String,
+          ),
+      ]);
+    } on PostgrestException catch (e) {
+      return Result.err(e.code == '42501' ? _forbidden : _unexpected);
+    } catch (_) {
+      return const Result.err(_unexpected);
+    }
+  }
+
+  @override
+  Future<Result<JournalEntry>> createJournalEntry({
+    required String ehpadId,
+    required String careRecipientId,
+    required String content,
+    String? mood,
+    String? meal,
+    required DateTime entryDate,
+  }) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        return const Result.err(
+          AppError(
+            AppErrorCode.unauthenticated,
+            'Connecte-toi pour publier une nouvelle.',
+          ),
+        );
+      }
+
+      final dateStr =
+          '${entryDate.year.toString().padLeft(4, '0')}-'
+          '${entryDate.month.toString().padLeft(2, '0')}-'
+          '${entryDate.day.toString().padLeft(2, '0')}';
+
+      final row = await _client
+          .from('journal_entries')
+          .insert({
+            'ehpad_id': ehpadId,
+            'care_recipient_id': careRecipientId,
+            'author_id': user.id,
+            'content': content,
+            'mood': mood,
+            'meal': meal,
+            'entry_date': dateStr,
+          })
+          .select(
+            'id, care_recipient_id, content, mood, meal, entry_date, created_at',
+          )
+          .single();
+
+      return Result.ok(journalEntryFromRow(row));
     } on PostgrestException catch (e) {
       return Result.err(e.code == '42501' ? _forbidden : _unexpected);
     } catch (_) {

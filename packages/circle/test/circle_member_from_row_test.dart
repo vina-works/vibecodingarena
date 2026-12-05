@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/data/repositories/supabase_care_recipient_repository.dart';
 import 'package:vca_circle/src/domain/entities/circle_member.dart';
 
-CircleMember _row(String role, Map<String, dynamic>? profile) =>
-    circleMemberFromRow({'id': 'm1', 'profile_id': 'p1', 'role': role, 'profiles': profile});
+CircleMember _row(String role, Map<String, dynamic>? profile, {String? joinedAt = '2026-12-01T10:00:00+00:00'}) =>
+    circleMemberFromRow({'id': 'm1', 'profile_id': 'p1', 'role': role, 'joined_at': joinedAt, 'profiles': profile});
 
 void main() {
   test('lit le rôle, le nom et le pseudo du profil joint', () {
@@ -28,6 +28,13 @@ void main() {
       expect((m.role, m.name), (CircleMemberRole.membre, null));
     });
   }
+
+  test("lit la date d'entrée ; sans elle, la ligne est en attente", () {
+    final joined = _row('membre', null);
+    expect((joined.joinedAt, joined.isPending), (DateTime.utc(2026, 12, 1, 10), false));
+    final pending = _row('membre', null, joinedAt: null);
+    expect((pending.joinedAt, pending.isPending), (null, true));
+  });
 
   test('refuse un rôle inconnu', () {
     expect(() => _row('invite', null), throwsFormatException);
