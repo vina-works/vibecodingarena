@@ -28,6 +28,8 @@ grant update (phone_shared_with_elder) on public.circle_members to authenticated
 --    l'insert est accordé sur toute la table : sans cette garde, l'aidant
 --    principal cocherait le choix d'un autre, ou l'inviterait déjà coché.
 --    Un appel serveur sans compte (Edge Function, migration) n'est pas concerné.
+--    Le choix ne change pas avec le rôle : il porte sur ce cercle, quel que soit
+--    le rôle qu'on y tient.
 create or replace function public.circle_members_guard_phone_shared()
 returns trigger
 language plpgsql

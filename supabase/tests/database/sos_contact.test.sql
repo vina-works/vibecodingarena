@@ -6,7 +6,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(33);
+select plan(35);
 
 -- Paula, aidante principale d'Éliane ; Marc, membre du cercle ; Oscar, aidant
 -- principal de Gaston ; Éliane et Gaston, leurs comptes Aîné ; Nina, une
@@ -204,6 +204,27 @@ select throws_ok(
   'Oscar ne coche pas le partage de Paula dans son cercle'
 );
 
+select throws_ok(
+  $$insert into public.circle_members (care_recipient_id, profile_id, role)
+    values ('46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000a1', 'membre')
+    on conflict (care_recipient_id, profile_id) do update set phone_shared_with_elder = true$$,
+  '42501', null,
+  'Oscar ne coche pas le partage de Paula par un upsert'
+);
+
+select throws_ok(
+  $$with gone as (
+      delete from public.circle_members
+       where care_recipient_id = '46000000-0000-0000-0000-000000000002'
+         and profile_id = '16000000-0000-0000-0000-0000000000a1'
+       returning care_recipient_id, profile_id, role
+    )
+    insert into public.circle_members (care_recipient_id, profile_id, role, joined_at, phone_shared_with_elder)
+    select care_recipient_id, profile_id, role, now(), true from gone$$,
+  '42501', null,
+  'Oscar ne supprime pas Paula pour la réinsérer déjà cochée'
+);
+
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 select is_empty(
   $$select * from public.my_sos_contact()$$,
@@ -270,12 +291,17 @@ update public.circle_members set joined_at = null
   where care_recipient_id = '46000000-0000-0000-0000-000000000001'
     and profile_id = '16000000-0000-0000-0000-0000000000f6';
 
+-- Paula décoche : Nina, qui partage, est la seule candidate.
 set local role authenticated;
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+update public.circle_members set phone_shared_with_elder = false
+  where care_recipient_id = '46000000-0000-0000-0000-000000000001'
+    and profile_id = '16000000-0000-0000-0000-0000000000a1';
+
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
-select results_eq(
-  $$select name from public.my_sos_contact()$$,
-  $$values ('Paula'::text)$$,
-  'Nina, pas encore entrée, laisse la place à Paula'
+select is_empty(
+  $$select * from public.my_sos_contact()$$,
+  'Nina, qui partage mais n''est pas encore entrée, n''est pas rendue'
 );
 
 -- 13. Les droits sur la fonction.
