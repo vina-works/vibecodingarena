@@ -50,6 +50,27 @@ class SupabaseTaskRepository implements TaskRepository {
         nothingChanged: "Cette tâche est déjà faite, ou tu n'y as plus accès.",
       );
 
+  /// La RLS (`tasks_insert`) refuse un membre d'un autre cercle et un
+  /// `created_by` qui n'est pas l'utilisateur connecté.
+  @override
+  Future<Result<Task>> createTask({required String careRecipientId, required String title,
+      required TaskType type, DateTime? dueAt, required String note, double? amount,
+      required String createdBy}) async {
+    try {
+      final row = await _client
+          .from('tasks')
+          .insert(taskInsertRow(careRecipientId: careRecipientId, title: title, type: type,
+              dueAt: dueAt, note: note, amount: amount, createdBy: createdBy))
+          .select(_columns)
+          .single();
+      return Result.ok(taskFromRow(row));
+    } on PostgrestException catch (e) {
+      return Result.err(e.code == '42501' ? _forbiddenCreate : _updateFailed);
+    } catch (_) {
+      return const Result.err(_updateFailed);
+    }
+  }
+
   /// N'écrit que `assigned_to`, `status` et `note`, les colonnes que la base laisse
   /// modifier à un membre du cercle. La RLS `tasks_update` cache les autres tâches.
   Future<Result<Task>> _update(
@@ -84,6 +105,24 @@ const _updateFailed =
 
 const _forbiddenUpdate =
     AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de modifier cette tâche.");
+
+const _forbiddenCreate =
+    AppError(AppErrorCode.forbidden, "Tu n'as pas le droit d'ajouter une tâche pour ce proche.");
+
+/// La ligne à insérer dans `public.tasks`. Ni `status`, ni `assigned_to`, ni
+/// `source` : la base pose leurs valeurs par défaut (`a_faire`, personne, `manuel`).
+Map<String, Object> taskInsertRow({required String careRecipientId, required String title,
+        required TaskType type, DateTime? dueAt, required String note, double? amount,
+        required String createdBy}) =>
+    {
+      'care_recipient_id': careRecipientId,
+      'title': title,
+      'type': type.name,
+      'due_at': ?dueAt?.toUtc().toIso8601String(),
+      'note': note,
+      'amount': ?amount,
+      'created_by': createdBy,
+    };
 
 const _unexpected = AppError(
   AppErrorCode.unexpected,

@@ -16,4 +16,11 @@ abstract interface class TaskRepository {
   /// Passe la tâche en `fait`, si elle ne l'est pas déjà. [note] remplace la
   /// note de la tâche ; `null` la laisse telle quelle. Retourne la tâche enregistrée.
   Future<Result<Task>> completeTask({required String taskId, String? note});
+
+  /// Ajoute une tâche au planning de la personne aidée, au nom de [createdBy].
+  /// La base pose le statut (`a_faire`) et refuse (RLS) un membre d'un autre
+  /// cercle. Retourne la tâche enregistrée.
+  Future<Result<Task>> createTask({required String careRecipientId, required String title,
+      required TaskType type, DateTime? dueAt, required String note, double? amount,
+      required String createdBy});
 }

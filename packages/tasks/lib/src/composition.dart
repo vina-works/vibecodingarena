@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_task_repository.dart';
 import 'domain/usecases/complete_task.dart';
+import 'domain/usecases/create_task.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
 import 'domain/usecases/take_task.dart';
@@ -24,6 +25,8 @@ class TasksFeature {
   late final TakeTask _takeTask =
       makeTakeTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
   late final CompleteTask _completeTask = makeCompleteTask(repository: _repository);
+  late final CreateTask _createTask =
+      makeCreateTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
 
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,
@@ -32,5 +35,6 @@ class TasksFeature {
         currentUserId: () => client.auth.currentUser?.id,
         takeTask: _takeTask,
         completeTask: _completeTask,
+        createTask: _createTask,
       );
 }

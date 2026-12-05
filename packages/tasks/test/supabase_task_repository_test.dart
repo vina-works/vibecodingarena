@@ -91,4 +91,17 @@ void main() {
     final hidden = taskFromRow({..._row(), 'assigned_to': 'profil-2', 'assignee': null});
     expect([hidden.assignedTo, hidden.assigneeName], ['profil-2', null]);
   });
+
+  test("l'ajout n'écrit ni statut, ni responsable, ni source : la base les pose", () {
+    expect(
+      taskInsertRow(careRecipientId: 'proche-1', title: 'Taxi', type: TaskType.depense,
+          dueAt: DateTime.utc(2026, 12, 9, 13, 30).toLocal(), note: 'Aller-retour', amount: 12.5,
+          createdBy: 'moi'),
+      {'care_recipient_id': 'proche-1', 'title': 'Taxi', 'type': 'depense',
+          'due_at': '2026-12-09T13:30:00.000Z', 'note': 'Aller-retour', 'amount': 12.5, 'created_by': 'moi'},
+    );
+    // Sans échéance ni montant, ces colonnes ne partent pas : la base garde null.
+    expect(taskInsertRow(careRecipientId: 'p', title: 't', type: TaskType.rdv, note: '', createdBy: 'm').keys,
+        ['care_recipient_id', 'title', 'type', 'note', 'created_by']);
+  });
 }

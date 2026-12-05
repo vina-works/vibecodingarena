@@ -92,6 +92,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 |---|---|---|---|
 | **Indication de statut** | `TaskStatusIndication`, `Task.statusIndication` ; pastille `TaskStatusBadge` | Ce que le planning montre du statut d'une tâche : rouge « Personne » (`a_faire` sans responsable), jaune « En attente », vert « Pris en charge », neutre « À faire » (`a_faire` avec responsable) ou « Fait ». Toujours une couleur et un libellé. Calculée, jamais stockée. | `urgence`, `couleur` pour la notion |
 | **Prise en charge** | `TakeTask`, `makeTakeTask`, `TaskRepository.takeTask` ; bouton « Je m'en occupe » | Un membre se désigne responsable d'une tâche sans responsable (`assigned_to`) ; elle passe en `pris_en_charge`. | `assigner`, `réserver` |
+| **Ajout d'une tâche** | `CreateTask`, `makeCreateTask`, `TaskRepository.createTask`, `CreateTaskPage` ; bouton « Ajouter une tâche » | Un membre du cercle ajoute une tâche au planning de la personne aidée : titre, type, échéance, note, et montant pour une dépense. Elle naît en `a_faire`, sans responsable. | `insérer`, `nouvelle tâche` dans un identifiant |
 | **Marquer faite** | `CompleteTask`, `makeCompleteTask`, `TaskRepository.completeTask` ; bouton « Fait » | Un membre passe une tâche en `fait`, avec une note facultative qui remplace la note de la tâche. | `terminer`, `clore`, `valider` |
 
 ## Homonymes
