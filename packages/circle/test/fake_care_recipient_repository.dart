@@ -1,0 +1,34 @@
+import 'package:vca_circle/src/domain/entities/care_recipient.dart';
+import 'package:vca_circle/src/domain/repositories/care_recipient_repository.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+/// Faux repository en mémoire : les tests ne touchent jamais le réseau.
+class FakeCareRecipientRepository implements CareRecipientRepository {
+  FakeCareRecipientRepository({List<CareRecipient> careRecipients = const [], this.listError, this.createError})
+      : careRecipients = [...careRecipients];
+
+  final List<CareRecipient> careRecipients;
+  AppError? listError;
+  AppError? createError;
+  int listCalls = 0;
+  int createCalls = 0;
+  String? lastFullName;
+
+  @override
+  Future<Result<List<CareRecipient>>> listMyCareRecipients() async {
+    listCalls++;
+    final error = listError;
+    return error == null ? Result.ok([...careRecipients]) : Result.err(error);
+  }
+
+  @override
+  Future<Result<CareRecipient>> createCareRecipient({required String fullName}) async {
+    createCalls++;
+    lastFullName = fullName;
+    final error = createError;
+    if (error != null) return Result.err(error);
+    final created = CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName);
+    careRecipients.add(created);
+    return Result.ok(created);
+  }
+}
