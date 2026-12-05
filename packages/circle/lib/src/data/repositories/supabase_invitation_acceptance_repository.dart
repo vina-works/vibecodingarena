@@ -29,10 +29,8 @@ class SupabaseInvitationAcceptanceRepository implements InvitationAcceptanceRepo
     if (_client.auth.currentUser == null) return const Result.err(_signedOut);
     try {
       return Result.ok(await run());
-    } on PostgrestException catch (e) {
-      return Result.err(e.code == '42501' ? _forbidden : fallback);
-    } catch (_) {
-      return Result.err(fallback);
+    } catch (e) {
+      return Result.err(invitationAcceptanceErrorFrom(e, fallback));
     }
   }
 }
@@ -41,6 +39,10 @@ const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré.
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
 const _previewError = AppError(AppErrorCode.unexpected, "L'invitation n'a pas pu se charger. Réessaie.");
 const _acceptError = AppError(AppErrorCode.unexpected, "Tu n'as pas pu rejoindre le cercle. Réessaie.");
+
+/// Traduit une erreur levée pendant l'appel en [AppError]. Seul `42501` a un sens à part.
+AppError invitationAcceptanceErrorFrom(Object error, AppError fallback) =>
+    error is PostgrestException && error.code == '42501' ? _forbidden : fallback;
 
 /// Les statuts que chaque fonction peut rendre, avec leur valeur en base.
 const _previewStatuses = {
