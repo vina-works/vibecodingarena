@@ -33,7 +33,9 @@ void main() {
     final create = makeCreateCareRecipient(repository: repo);
 
     expect((await create(fullName: 'a' * 120)).isOk, isTrue);
+    // Comme Postgres, on compte les caractères, pas les unités UTF-16.
+    expect((await create(fullName: '${'a' * 119}𝄞')).isOk, isTrue);
     expect(_error(await create(fullName: 'a' * 121)).code, AppErrorCode.validation);
-    expect(repo.createCalls, 1);
+    expect(repo.createCalls, 2);
   });
 }

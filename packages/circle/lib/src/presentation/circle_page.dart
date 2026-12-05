@@ -81,7 +81,12 @@ class _CirclePageState extends State<CirclePage> {
             ?.showSnackBar(SnackBar(content: Text('Le cercle de ${created.fullName} est créé.')));
         _load();
       },
-      err: (error) => setState(() => _formError = error.message),
+      err: (error) {
+        setState(() => _formError = error.message);
+        // Une création à moitié faite laisse un proche en base : la liste doit le
+        // montrer, sinon on le recrée.
+        if (error.code != AppErrorCode.validation) _load();
+      },
     );
   }
 

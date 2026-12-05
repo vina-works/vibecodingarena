@@ -76,7 +76,7 @@ const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu s
 const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
 const _partialError = AppError(
   AppErrorCode.unexpected,
-  "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Signale-le-nous.",
+  "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
 );
 
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].

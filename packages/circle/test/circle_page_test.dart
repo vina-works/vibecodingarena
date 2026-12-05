@@ -83,6 +83,22 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Simone');
   });
 
+  testWidgets('recharge la liste après une erreur de création, pour montrer un proche déjà créé', (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    // Création à moitié faite : la personne aidée existe, la réponse est une erreur.
+    repo.careRecipients.add(_simone);
+    repo.createError = const AppError(AppErrorCode.unexpected, 'Ne le recrée pas.');
+    await tester.enterText(find.byType(TextField), 'Simone');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
+    expect(find.text('Ne le recrée pas.'), findsOneWidget);
+  });
+
   testWidgets('montre le chargement, puis l\'erreur en phrase, et réessaie', (tester) async {
     var answer = Completer<Result<List<CareRecipient>>>();
     await tester.pumpWidget(MaterialApp(
