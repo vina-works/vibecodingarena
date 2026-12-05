@@ -2,8 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_tasks/src/data/repositories/supabase_task_repository.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 
-Map<String, dynamic> _row({String type = 'rdv', String? dueAt}) =>
-    {'id': 't-1', 'care_recipient_id': 'proche-1', 'title': 'Cardiologue', 'type': type, 'due_at': dueAt};
+Map<String, dynamic> _row({
+  String type = 'rdv',
+  String? dueAt,
+  String? status = 'a_faire',
+  Object? amount,
+}) =>
+    {
+      'id': 't-1',
+      'care_recipient_id': 'proche-1',
+      'title': 'Cardiologue',
+      'type': type,
+      'due_at': dueAt,
+      'status': status,
+      'amount': amount,
+    };
 
 // Seule la lecture d'une ligne se teste ici : la requête passe par le réseau,
 // et la RLS est vérifiée par les tests pgTAP de la base.
@@ -14,6 +27,8 @@ void main() {
     expect([task.id, task.careRecipientId, task.title], ['t-1', 'proche-1', 'Cardiologue']);
     expect(task.type, TaskType.rdv);
     expect(task.dueAt, DateTime.utc(2026, 12, 9, 13, 30));
+    expect(task.status, TaskStatus.aFaire);
+    expect(task.amount, isNull);
   });
 
   test('accepte une tâche sans échéance', () {
@@ -22,5 +37,36 @@ void main() {
 
   test('refuse un type inconnu', () {
     expect(() => taskFromRow(_row(type: 'inconnu')), throwsFormatException);
+  });
+
+  test('lit chaque statut de la base', () {
+    final statuses = [
+      for (final s in ['a_faire', 'en_attente', 'pris_en_charge', 'fait'])
+        taskFromRow(_row(status: s)).status,
+    ];
+
+    expect(statuses, [
+      TaskStatus.aFaire,
+      TaskStatus.enAttente,
+      TaskStatus.prisEnCharge,
+      TaskStatus.fait,
+    ]);
+  });
+
+  test('refuse un statut inconnu ou absent', () {
+    expect(() => taskFromRow(_row(status: 'annule')), throwsFormatException);
+    expect(() => taskFromRow(_row(status: null)), throwsFormatException);
+  });
+
+  test('lit le montant, en nombre entier, décimal ou en texte', () {
+    expect(taskFromRow(_row(type: 'depense', amount: 45)).amount, 45.0);
+    expect(taskFromRow(_row(type: 'depense', amount: 23.5)).amount, 23.5);
+    expect(taskFromRow(_row(type: 'depense', amount: '12.40')).amount, 12.4);
+  });
+
+  test('traite NaN comme un montant inconnu, refuse un montant illisible', () {
+    expect(taskFromRow(_row(type: 'depense', amount: 'NaN')).amount, isNull);
+    expect(() => taskFromRow(_row(type: 'depense', amount: 'douze')), throwsFormatException);
+    expect(() => taskFromRow(_row(type: 'depense', amount: true)), throwsFormatException);
   });
 }

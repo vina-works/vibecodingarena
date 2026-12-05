@@ -10,8 +10,18 @@ import 'package:vca_tasks/src/presentation/tasks_page.dart';
 import 'fake_task_repository.dart';
 
 Widget _app(ListTasks listTasks, {String? careRecipientId = 'proche-1'}) => MaterialApp(
-      home: Scaffold(body: TasksPage(careRecipientId: careRecipientId, listTasks: listTasks)),
+      home: Scaffold(
+        body: TasksPage(
+          careRecipientId: careRecipientId,
+          listTasks: listTasks,
+          listTasksOfType: _noExpenses,
+        ),
+      ),
     );
+
+// Ces tests restent sur la vue Planning : la vue Dépenses a ses propres tests.
+Future<Result<List<Task>>> _noExpenses({required String careRecipientId, required TaskType type}) =>
+    fail('la vue Dépenses ne doit pas se charger');
 
 ListTasks _listing(Result<List<Task>> result) =>
     makeListTasks(repository: FakeTaskRepository(result));

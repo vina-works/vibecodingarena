@@ -8,6 +8,30 @@ String taskTypeLabel(TaskType type) => switch (type) {
       TaskType.accompagnement => 'Accompagnement',
     };
 
+/// Libellé du statut, en texte seul : la couleur viendra avec FAM-06.
+String taskStatusLabel(TaskStatus status) => switch (status) {
+      TaskStatus.aFaire => 'À faire',
+      TaskStatus.enAttente => 'En attente',
+      TaskStatus.prisEnCharge => 'Pris en charge',
+      TaskStatus.fait => 'Fait',
+    };
+
+/// Montant en euros à la française, par exemple « 1 234,50 € », arrondi au centime.
+/// Les espaces sont insécables pour que le montant ne se coupe pas en fin de ligne.
+String amountLabel(double? amount) {
+  if (amount == null || !amount.isFinite) return 'Montant à préciser';
+  final cents = (amount * 100).round();
+  final sign = cents < 0 ? '-' : '';
+  final euros = (cents.abs() ~/ 100)
+      .toString()
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => _nbsp);
+  final rest = (cents.abs() % 100).toString().padLeft(2, '0');
+  return '$sign$euros,$rest$_nbsp€';
+}
+
+/// Espace insécable, écrite par son code pour rester visible dans le source.
+final _nbsp = String.fromCharCode(0xa0);
+
 const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
     'septembre', 'octobre', 'novembre', 'décembre'];
 

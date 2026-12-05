@@ -3,22 +3,35 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/task.dart';
 import '../domain/usecases/list_tasks.dart';
+import '../domain/usecases/list_tasks_of_type.dart';
 import 'task_labels.dart';
 
+/// Les deux vues de l'écran : tout le planning, ou seulement les dépenses.
+enum _View { planning, expenses }
+
 /// Écran Planning : les tâches de la personne aidée, la plus proche échéance en haut.
+/// La vue Dépenses ne montre que les tâches de type `depense`, avec montant et statut.
 class TasksPage extends StatefulWidget {
-  const TasksPage({super.key, required this.careRecipientId, required this.listTasks});
+  const TasksPage({
+    super.key,
+    required this.careRecipientId,
+    required this.listTasks,
+    required this.listTasksOfType,
+  });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
   final String? careRecipientId;
 
   final ListTasks listTasks;
+  final ListTasksOfType listTasksOfType;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
 }
 
 class _TasksPageState extends State<TasksPage> {
+  _View _view = _View.planning;
+
   /// Null pendant le chargement.
   Result<List<Task>>? _result;
 
@@ -47,34 +60,70 @@ class _TasksPageState extends State<TasksPage> {
     _fetch();
   }
 
+  void _select(_View view) {
+    if (view == _view) return;
+    setState(() {
+      _view = view;
+      _result = null;
+    });
+    _fetch();
+  }
+
   Future<void> _fetch() async {
     final request = ++_request;
     final id = widget.careRecipientId;
     final result = id == null
         ? const Result<List<Task>>.err(noCareRecipientError)
-        : await widget.listTasks(careRecipientId: id);
+        : await switch (_view) {
+            _View.planning => widget.listTasks(careRecipientId: id),
+            _View.expenses => widget.listTasksOfType(careRecipientId: id, type: TaskType.depense),
+          };
     if (!mounted || request != _request) return;
     setState(() => _result = result);
   }
 
   @override
   Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: SegmentedButton<_View>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: _View.planning, label: Text('Planning')),
+              ButtonSegment(value: _View.expenses, label: Text('Dépenses')),
+            ],
+            selected: {_view},
+            onSelectionChanged: (selection) => _select(selection.single),
+          ),
+        ),
+        Expanded(child: _content()),
+      ],
+    );
+  }
+
+  Widget _content() {
     final result = _result;
+    final expenses = _view == _View.expenses;
     if (result == null) {
-      return const Center(
-        child: CircularProgressIndicator(semanticsLabel: 'Chargement du planning'),
+      return Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: expenses ? 'Chargement des dépenses' : 'Chargement du planning',
+        ),
       );
     }
     return result.when(
       ok: (tasks) => tasks.isEmpty
-          ? const _Message(text: "Aucune tâche n'est prévue pour ce proche.")
+          ? _Message(
+              text: expenses
+                  ? "Aucune dépense n'est prévue pour ce proche."
+                  : "Aucune tâche n'est prévue pour ce proche.",
+            )
           : ListView.separated(
               itemCount: tasks.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) => ListTile(
-                title: Text(tasks[i].title),
-                subtitle: Text('${taskTypeLabel(tasks[i].type)}, ${dueAtLabel(tasks[i].dueAt)}'),
-              ),
+              itemBuilder: (_, i) => expenses ? _expenseTile(tasks[i]) : _taskTile(tasks[i]),
             ),
       err: (error) => _Message(
         text: error.message,
@@ -83,6 +132,17 @@ class _TasksPageState extends State<TasksPage> {
       ),
     );
   }
+
+  Widget _taskTile(Task task) => ListTile(
+        title: Text(task.title),
+        subtitle: Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
+      );
+
+  Widget _expenseTile(Task task) => ListTile(
+        title: Text(task.title),
+        subtitle: Text('Statut : ${taskStatusLabel(task.status)}'),
+        trailing: Text(amountLabel(task.amount)),
+      );
 }
 
 class _Message extends StatelessWidget {
