@@ -199,14 +199,15 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         }
         // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
         final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
-        return ListView(
-          children: [
-            ...suggestions,
-            for (final (i, a) in shown.indexed) ...[
-              if (i > 0) const Divider(height: 1),
-              past ? _pastTile(a) : _upcomingTile(a, now),
-            ],
-          ],
+        return ListView.builder(
+          itemCount: suggestions.length + shown.length * 2 - 1,
+          itemBuilder: (context, index) {
+            if (index < suggestions.length) return suggestions[index];
+            final i = index - suggestions.length;
+            if (i.isOdd) return const Divider(height: 1);
+            final a = shown[i ~/ 2];
+            return past ? _pastTile(a) : _upcomingTile(a, now);
+          },
         );
       },
       err: (error) => _Message(

@@ -182,4 +182,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(_titles(tester), ['Atelier mémoire']);
   });
+
+  testWidgets('construit les lignes à la demande avec un délégué paresseux', (tester) async {
+    final items = List.generate(
+      50,
+      (i) => activity('Activité $i', DateTime(2026, 12, 10 + i, 10)),
+    );
+    await tester.pumpWidget(_app(_listing(Result.ok(items))));
+    await tester.pumpAndSettle();
+
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    expect(listView.childrenDelegate, isA<SliverChildBuilderDelegate>());
+
+    expect(find.text('Activité 0'), findsOneWidget);
+    expect(find.text('Activité 49'), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Activité 49'),
+      500,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('Activité 49'), findsOneWidget);
+  });
 }
