@@ -113,6 +113,38 @@ Vérifier ensuite :
 - Dans l'app, une dictée sur un proche de ton cercle renvoie des propositions ; sur un proche hors de ton cercle, la fonction répond 403.
 - Les logs du service `functions` ne contiennent jamais le texte dicté ni la clé : seuls les statuts d'erreur y figurent.
 
+## 6. Edge Function `create-elder-account`
+
+La fonction crée le compte Aîné d'une personne aidée (AIN-01). Seul l'aidant principal du cercle, qui a accepté son invitation, peut l'appeler. Elle crée l'utilisateur avec l'API d'administration de l'Auth, e-mail confirmé d'office (aucun SMTP nécessaire), puis remplit `care_recipients.account_id`. Si la liaison échoue, elle supprime l'utilisateur créé.
+
+Contrat : `POST { care_recipient_id, email, password }` avec le jeton de l'appelant. Elle répond `201 { account_id }`, ou `400`, `401`, `403`, `409` avec `{ message }`, une phrase en français.
+
+Prérequis : la migration qui ajoute `care_recipients.account_id` (#95) est appliquée (section 2). Sans elle, la fonction ne peut pas lire la colonne : elle répond 500 et ne crée aucun utilisateur.
+
+La fonction lit la clé secrète dans `SUPABASE_SERVICE_ROLE_KEY`, que le `docker-compose.yml` de Supabase auto-hébergé transmet déjà au service `functions`, avec `SUPABASE_URL` et `SUPABASE_ANON_KEY`. Vérifier qu'elle est bien là, sans l'afficher :
+
+```
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec functions sh -c '\''test -n "$SUPABASE_SERVICE_ROLE_KEY" && echo presente || echo absente'\'''
+```
+
+Si elle manque, la fonction écrit « SUPABASE_SERVICE_ROLE_KEY absente » dans les logs (jamais la valeur) et répond 500 à toute demande.
+
+Depuis un poste qui a le dépôt à jour sur `main` :
+
+```
+scp -r supabase/functions/create-elder-account tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose restart functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+Vérifier ensuite :
+
+- Sans jeton, la fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/create-elder-account` répond 401.
+- Avec le jeton d'un compte qui n'est pas aidant principal de la personne aidée (simple membre, ou hors du cercle), elle répond 403.
+- Avec le jeton de l'aidant principal et une adresse de test, elle répond 201. La ligne de `care_recipients` porte alors l'`account_id` rendu, et le compte se connecte dans l'app Aîné.
+- Un deuxième appel pour la même personne aidée répond 409, et aucun nouvel utilisateur n'apparaît dans `auth.users`.
+- Les logs du service `functions` ne contiennent jamais l'adresse e-mail, le mot de passe ni la clé : `docker compose logs functions | grep -c '<adresse de test>'` répond 0.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.
