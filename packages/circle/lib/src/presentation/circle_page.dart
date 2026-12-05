@@ -1,13 +1,154 @@
 import 'package:flutter/material.dart';
+import 'package:vca_shared/vca_shared.dart';
 
-class CirclePage extends StatelessWidget {
-  const CirclePage({super.key, required this.onCareRecipientSelected});
+import '../domain/entities/care_recipient.dart';
+import '../domain/usecases/create_care_recipient.dart';
+import '../domain/usecases/list_my_care_recipients.dart';
+
+/// Accueil du cercle : la liste de mes proches et le formulaire pour en créer un.
+class CirclePage extends StatefulWidget {
+  const CirclePage({
+    super.key,
+    required this.onCareRecipientSelected,
+    required this.listMyCareRecipients,
+    required this.createCareRecipient,
+  });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
   final ValueChanged<String?> onCareRecipientSelected;
 
+  final ListMyCareRecipients listMyCareRecipients;
+  final CreateCareRecipient createCareRecipient;
+
+  @override
+  State<CirclePage> createState() => _CirclePageState();
+}
+
+class _CirclePageState extends State<CirclePage> {
+  final _name = TextEditingController();
+
+  /// Null pendant le chargement.
+  Result<List<CareRecipient>>? _list;
+  String? _selectedId;
+  bool _submitting = false;
+  String? _formError;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// Numéro du dernier chargement lancé : une réponse plus ancienne qui arrive
+  /// après ne doit pas effacer la liste à jour.
+  int _request = 0;
+
+  Future<void> _load() async {
+    final request = ++_request;
+    final list = await widget.listMyCareRecipients();
+    if (mounted && request == _request) setState(() => _list = list);
+  }
+
+  void _retry() {
+    setState(() => _list = null);
+    _load();
+  }
+
+  void _select(String id) {
+    setState(() => _selectedId = id);
+    widget.onCareRecipientSelected(id);
+  }
+
+  Future<void> _create() async {
+    setState(() {
+      _submitting = true;
+      _formError = null;
+    });
+    final res = await widget.createCareRecipient(fullName: _name.text);
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    res.when(
+      ok: (created) {
+        _name.clear();
+        _select(created.id);
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text('Le cercle de ${created.fullName} est créé.')));
+        _load();
+      },
+      err: (error) {
+        setState(() => _formError = error.message);
+        // Une création à moitié faite laisse un proche en base : la liste doit le
+        // montrer, sinon on le recrée.
+        if (error.code != AppErrorCode.validation) _load();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('Le cercle familial arrive ici.'));
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Mes proches', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        ..._listSection(),
+        const SizedBox(height: 24),
+        Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _name,
+          enabled: !_submitting,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submitting ? null : _create(),
+          decoration: const InputDecoration(labelText: 'Nom de ton proche'),
+        ),
+        if (_formError case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
+          ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: _submitting ? null : _create,
+          child: const Text('Créer le cercle'),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _listSection() {
+    final list = _list;
+    if (list == null) {
+      return const [Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement de tes proches'))];
+    }
+    return list.when(
+      ok: (careRecipients) => careRecipients.isEmpty
+          ? const [Text("Tu n'as pas encore de proche. Crée son cercle ci-dessous.")]
+          : [
+              for (final c in careRecipients)
+                ListTile(
+                  title: Text(c.fullName),
+                  selected: c.id == _selectedId,
+                  trailing: c.id == _selectedId ? const Icon(Icons.check) : null,
+                  onTap: () => _select(c.id),
+                ),
+            ],
+      err: (error) => [
+        Semantics(liveRegion: true, child: Text(error.message)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: _retry,child: const Text('Réessayer')),
+        ),
+      ],
+    );
   }
 }
