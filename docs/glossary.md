@@ -94,6 +94,10 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Prise en charge** | `TakeTask`, `makeTakeTask`, `TaskRepository.takeTask` ; bouton « Je m'en occupe » | Un membre se désigne responsable d'une tâche sans responsable (`assigned_to`) ; elle passe en `pris_en_charge`. | `assigner`, `réserver` |
 | **Ajout d'une tâche** | `CreateTask`, `makeCreateTask`, `TaskRepository.createTask`, `CreateTaskPage` ; bouton « Ajouter une tâche » | Un membre du cercle ajoute une tâche au planning de la personne aidée : titre, type, échéance, note, et montant pour une dépense. Elle naît en `a_faire`, sans responsable. | `insérer`, `nouvelle tâche` dans un identifiant |
 | **Marquer faite** | `CompleteTask`, `makeCompleteTask`, `TaskRepository.completeTask` ; bouton « Fait » | Un membre passe une tâche en `fait`, avec une note facultative qui remplace la note de la tâche. | `terminer`, `clore`, `valider` |
+| **Dictée** | `packages/dictation` (`vca_dictation`), `Dictation`, `DictateAndExtract`, `makeDictateAndExtract` | Un message vocal de l'aidant, transcrit sur le téléphone : l'audio ne le quitte jamais. Seul le texte part à l'extraction. | `mémo vocal`, `voice`, `enregistrement` pour la notion |
+| **Transcription** | `Transcriber` | Le passage de l'audio d'une dictée au texte, en français, sur l'appareil. | `speech-to-text`, `reconnaissance vocale` dans un identifiant |
+| **Extraction** | `ItemExtractor`, Edge Function `extract-items` | Le passage du texte d'une dictée aux propositions. Elle n'écrit rien en base. | `analyse`, `parsing` pour la notion |
+| **Proposition** | `Proposals`, `ProposedTask`, `ProposedTaskType`, `ProposedExpense` | Une tâche ou une dépense tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie avant l'ajout (FAM-10). Une tâche proposée garde les types et champs d'une tâche ; une dépense proposée a un titre, un montant et une date facultative. | `suggestion`, `brouillon`, `draft` |
 
 ## Homonymes
 
@@ -123,6 +127,8 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 |---|---|---|---|---|
 | D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
 | D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
+
+| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exporte pas `TaskType` : à unifier quand une feature exposera le type. |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
 
