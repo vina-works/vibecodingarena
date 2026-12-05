@@ -34,9 +34,9 @@ Deux réglages traversent toutes les cibles : le **mode grand texte** (32 px, bo
 
 Le risque identifié par l'analyse : le crème et la serif sont aussi le code des apps « famille » internationales vues sur Pinterest. C'est **le vert forêt en couleur dominante** et le symbole du cercle qui nous rendent reconnaissables. Le crème seul ne suffit pas.
 
-### Le symbole : un cercle à parts égales
+### Le logo : le cercle dans le nom
 
-Un cercle en trois arcs de même longueur (forêt, sauge, terracotta) autour d'un point, coupés droit (forme retenue le 5 décembre 2026). Le point, c'est l'aîné, au centre. Les arcs, ce sont ceux qui l'entourent, à parts égales : l'équité est dans le logo. Voir le composant **Symbole**. **(hypothèse : à valider par un graphiste avant tout dépôt.)**
+Un cercle en trois arcs de même longueur (forêt, sauge, terracotta) autour d'un point, coupés droit. Le point, c'est l'aîné, au centre. Les arcs, ce sont ceux qui l'entourent, à parts égales : l'équité est dans le logo. Depuis le 6 décembre 2026, ce cercle **remplace le o de Simone**. Version principale **A6** (nom et point `foret-profond`, arcs en couleur) sur fond clair ; **monochrome papier** sur `foret-profond` pour le thème sombre. Fichiers et règles d'utilisation : [`logo/`](logo/) et [`logo/regles-logo-et-icone.md`](logo/regles-logo-et-icone.md). **(À vérifier : licence Garet pour un usage en logo, dépôt INPI.)**
 
 ### Couleurs : règles d'usage
 
@@ -626,14 +626,9 @@ Deux vues du même agenda.
 
 **Flutter (Material 3)** : côté aîné, `ListView` de `Card.outlined`. Côté famille, M3 n'a pas de grille mensuelle avec marqueurs (`CalendarDatePicker` n'en affiche pas) : grille sur mesure en `GridView`, ou paquet `table_calendar` **(hypothèse à valider par l'équipe dev)**.
 
-### Symbole
+### Symbole (logo et icône)
 
-Le symbole : trois arcs de même longueur (`foret`, `sauge`, `terracotta`) autour d'un point `encre`, **coupés droit** (coupes dans l'axe du centre, écart de 8° entre deux arcs). Forme retenue par l'équipe le 5 décembre 2026, après comparaison avec des coupes en biais, en pointe, arrondies et d'épaisseurs variables. Le point est l'aîné, au centre ; les arcs sont ceux qui l'entourent, à parts égales.
-
-- Taille minimale : 24 px. En dessous, utiliser le point seul dans un cercle `foret`.
-- Le nom s'écrit en Garet Heavy, à droite du symbole, hauteur de capitale égale à la moitié du symbole.
-- En contraste élevé, les trois arcs restent en couleur mais le point passe en noir.
-- Ébauche de travail **(hypothèse)** : à faire reprendre par un graphiste avant dépôt.
+Le logo de Simone : le cercle validé remplace le o du nom. Version principale A6 sur fond clair, version monochrome papier sur forêt profond ; l'icône est le cercle seul (rayons 31 à 44 sur 100, coupes droites dans l'axe du centre, écart 8°, point de rayon 11). Le mot est dessiné à partir de Garet Heavy (angles arrondis, point du i aligné sur le haut du S, fût du i en demi-cercle) : ne jamais le retaper avec la police. Zone de protection : le diamètre du point du i. Taille minimale : 24 px de haut, sinon l'icône seule (16 px minimum). Jamais l'icône à côté du logotype. Règles complètes : [`logo/regles-logo-et-icone.md`](logo/regles-logo-et-icone.md).
 
 ### Déclinaisons
 
