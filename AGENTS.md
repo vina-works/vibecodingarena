@@ -131,6 +131,7 @@ dart run tool/check.dart              # tout : analyse, packages, apps, acceptan
 cd packages/auth && flutter test      # un package
 cd packages/shared && dart test       # le noyau (Dart pur)
 npx supabase test db                  # sécurité de la base (pgTAP)
+cd supabase/functions && deno test    # Edge Functions (Deno)
 ```
 
 Les tests ne touchent jamais le réseau : des faux repositories (voir `packages/auth/test/auth_usecases_test.dart`) et un faux backend en mémoire pour les scénarios. Les tests doivent passer en local avant tout push. Un test n'est jamais désactivé ni ignoré pour obtenir une CI verte.

@@ -1,5 +1,5 @@
-# Le capteur de la factory : une PR n'est fusionnable que si ces deux jobs sont verts.
-# Les noms des jobs (check, db) sont ceux que le ruleset de main exigera.
+# Le capteur de la factory : une PR n'est fusionnable que si ces jobs sont verts.
+# Les noms des jobs (check, db, functions) sont ceux que le ruleset de main exigera.
 name: ci
 
 on:
@@ -42,3 +42,26 @@ jobs:
       # Seule la base est démarrée : les migrations s'appliquent, puis les tests pgTAP de la RLS.
       - run: supabase db start
       - run: supabase test db
+
+  functions:
+    name: functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.5.6
+      # Lint puis tests Deno des Edge Functions. Sans dossier ni test, le job sort proprement.
+      - run: |
+          if [ ! -d supabase/functions ]; then
+            echo "Pas de dossier supabase/functions : rien à vérifier."
+            exit 0
+          fi
+          cd supabase/functions
+          deno lint
+          if [ -z "$(find . -type f \( -name '*_test.ts' -o -name '*.test.ts' \) -print -quit)" ]; then
+            echo "Aucun test Deno dans supabase/functions : deno test est sauté."
+            exit 0
+          fi
+          deno test
