@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
   final notifications = NotificationsController(
     composeNotifications(supabaseClient),
   );
+  final journal = EhpadJournalController(composeJournal(supabaseClient));
 
   await auth.init();
   runApp(
@@ -41,6 +43,7 @@ Future<void> main() async {
       organizations: organizations,
       activities: activities,
       notifications: notifications,
+      journal: journal,
     ),
   );
 }

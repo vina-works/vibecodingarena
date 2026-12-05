@@ -23,7 +23,24 @@ abstract interface class ActivityManagementRepository {
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   });
+
+  Future<Result<ManagedActivity>> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  });
+
+  Future<Result<ManagedActivity>> cancelActivity(String activityId);
 
   Future<Result<void>> deleteActivity(String activityId);
 
