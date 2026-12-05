@@ -123,4 +123,21 @@ void main() {
     expect(taskInsertRow(careRecipientId: 'p', title: 't', type: TaskType.rdv, note: '', createdBy: 'm').keys,
         ['care_recipient_id', 'title', 'type', 'note', 'created_by']);
   });
+
+  test('« Fait » sans responsable à poser : une seule écriture, sans assigned_to', () {
+    final writes = taskCompletionWrites(note: 'Ok', paidBy: 'profil-mia');
+    expect(writes, hasLength(1));
+    expect(writes.single.values, {'status': 'fait', 'note': 'Ok', 'paid_by': 'profil-mia'});
+    expect(writes.single.onlyUnassigned, isFalse);
+  });
+
+  test("« Fait » avec un responsable à poser : assigned_to seulement si la tâche n'en a pas, "
+      "puis la tâche passe en fait sans toucher au responsable posé entre-temps", () {
+    final writes = taskCompletionWrites(assigneeId: 'moi');
+    expect([for (final w in writes) w.values], [
+      {'status': 'fait', 'assigned_to': 'moi'},
+      {'status': 'fait'},
+    ]);
+    expect([for (final w in writes) w.onlyUnassigned], [true, false]);
+  });
 }

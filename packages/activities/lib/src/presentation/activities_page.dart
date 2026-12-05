@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/activity.dart';
+import '../domain/entities/suggestion_criteria.dart';
 import '../domain/usecases/list_activities.dart';
 import '../domain/usecases/list_past_activities.dart';
+import '../domain/usecases/load_suggestion_criteria.dart';
 import '../domain/usecases/propose_activity.dart';
+import '../domain/usecases/suggest_activities.dart';
 import 'activity_labels.dart';
 import 'activity_photos_page.dart';
 
-/// Écran Activités : les activités à venir des structures, avec une recherche par mot
-/// et un bouton pour les proposer à son proche, et les activités passées, dont on
-/// ouvre les photos d'un tap.
+/// Écran Activités : les activités à venir des structures, avec une recherche par mot,
+/// des suggestions selon les centres d'intérêt et la ville du proche, et un bouton
+/// pour les proposer à son proche ; les activités passées, dont on ouvre les photos d'un tap.
 class ActivitiesPage extends StatefulWidget {
   const ActivitiesPage({
     super.key,
@@ -18,17 +21,21 @@ class ActivitiesPage extends StatefulWidget {
     required this.listActivities,
     required this.listPastActivities,
     required this.proposeActivity,
+    this.loadSuggestionCriteria,
     this.photoBuilder = networkPhoto,
     this.now = DateTime.now,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
-  /// La liste ne dépend pas d'elle ; sans elle, on ne peut rien proposer.
+  /// La liste ne dépend pas d'elle ; sans elle, on ne peut rien proposer ni suggérer.
   final String? careRecipientId;
 
   final ListActivities listActivities;
   final ListPastActivities listPastActivities;
   final ProposeActivity proposeActivity;
+
+  /// Null : l'écran ne montre pas de suggestions.
+  final LoadSuggestionCriteria? loadSuggestionCriteria;
   final PhotoBuilder photoBuilder;
 
   /// Pour dire qu'une activité est en cours. Injectable pour que les tests figent l'heure.
@@ -55,10 +62,14 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   /// Activités dont la proposition est en cours d'envoi.
   final Set<String> _sending = {};
 
+  /// Les centres d'intérêt et la ville du proche affiché. Absents pendant le chargement.
+  Result<SuggestionCriteria>? _criteria;
+
   @override
   void initState() {
     super.initState();
     _fetch(_Period.upcoming);
+    _fetchCriteria();
   }
 
   @override
@@ -68,7 +79,21 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     if (oldWidget.careRecipientId != widget.careRecipientId) {
       _proposed.clear();
       _sending.clear();
+      _fetchCriteria();
     }
+  }
+
+  Future<void> _fetchCriteria() async {
+    final careRecipientId = widget.careRecipientId;
+    final load = widget.loadSuggestionCriteria;
+    // Sans setState : initState et didUpdateWidget sont suivis d'un build, et
+    // _refreshCriteria en demande un.
+    _criteria = null;
+    if (careRecipientId == null || load == null) return;
+    final result = await load(careRecipientId);
+    // Une réponse arrivée après un changement de proche ne vaut pas pour le nouveau.
+    if (!mounted || widget.careRecipientId != careRecipientId) return;
+    setState(() => _criteria = result);
   }
 
   Future<void> _propose(Activity activity) async {
@@ -172,31 +197,16 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
             liveRegion: true,
           );
         }
-        return ListView.separated(
-          itemCount: shown.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (_, i) {
-            final a = shown[i];
-            if (past) {
-              return ListTile(
-                title: Text(a.title),
-                subtitle: Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${photoCountLabel(a.photos.length)}'),
-                trailing: const Icon(Icons.photo_library_outlined),
-                onTap: () => _openPhotos(a),
-              );
-            }
-            return ListTile(
-              title: Text(a.title),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (a.isOngoingAt(now)) const Text('En cours'),
-                  Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}'),
-                  _proposeAction(a),
-                ],
-              ),
-            );
-          },
+        // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
+        final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
+        return ListView(
+          children: [
+            ...suggestions,
+            for (final (i, a) in shown.indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              past ? _pastTile(a) : _upcomingTile(a, now),
+            ],
+          ],
         );
       },
       err: (error) => _Message(
@@ -204,6 +214,81 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         liveRegion: true,
         action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
       ),
+    );
+  }
+
+  Widget _pastTile(Activity a) => ListTile(
+        title: Text(a.title),
+        subtitle: Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${photoCountLabel(a.photos.length)}'),
+        trailing: const Icon(Icons.photo_library_outlined),
+        onTap: () => _openPhotos(a),
+      );
+
+  Widget _upcomingTile(Activity a, DateTime now) => ListTile(
+        title: Text(a.title),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (a.isOngoingAt(now)) const Text('En cours'),
+            Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}'),
+            _proposeAction(a),
+          ],
+        ),
+      );
+
+  void _refreshCriteria() {
+    // _fetchCriteria remet les critères à null avant son premier await : le build
+    // demandé ici montre donc le chargement.
+    _fetchCriteria();
+    setState(() {});
+  }
+
+  /// La section « Suggestions pour ton proche » au-dessus de la liste, l'invitation
+  /// à renseigner sa ville ou ses centres d'intérêt, ou rien : sans proche,
+  /// pendant le chargement, ou quand aucune activité ne correspond.
+  List<Widget> _suggestions(List<Activity> upcoming, DateTime now) {
+    final criteria = _criteria;
+    if (widget.careRecipientId == null || criteria == null) return const [];
+    return criteria.when(
+      ok: (criteria) {
+        if (criteria.isEmpty) {
+          return [
+            _SuggestionNote(
+              text: 'Renseigne la ville ou les centres d\'intérêt de ton proche dans l\'onglet '
+                  'Cercle pour voir ici des activités qui lui correspondent.',
+              action: TextButton(onPressed: _refreshCriteria, child: const Text('Actualiser')),
+            ),
+            const Divider(height: 1),
+          ];
+        }
+        final suggested = suggestActivities(upcoming, criteria);
+        if (suggested.isEmpty) return const [];
+        return [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Semantics(
+              header: true,
+              child: Text('Suggestions pour ton proche', style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+          for (final a in suggested) _upcomingTile(a, now),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Semantics(
+              header: true,
+              child: Text('Toutes les activités', style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+        ];
+      },
+      err: (error) => [
+        _SuggestionNote(
+          text: error.message,
+          liveRegion: true,
+          action: TextButton(onPressed: _refreshCriteria, child: const Text('Réessayer')),
+        ),
+        const Divider(height: 1),
+      ],
     );
   }
 
@@ -217,6 +302,29 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       onPressed: enabled ? () => _propose(activity) : null,
       icon: const Icon(Icons.send_outlined),
       label: const Text('Proposer à mon proche'),
+    );
+  }
+}
+
+/// Une phrase au-dessus de la liste, avec un bouton : elle ne remplace pas la liste.
+class _SuggestionNote extends StatelessWidget {
+  const _SuggestionNote({required this.text, required this.action, this.liveRegion = false});
+
+  final String text;
+  final Widget action;
+  final bool liveRegion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(liveRegion: liveRegion, child: Text(text)),
+          action,
+        ],
+      ),
     );
   }
 }

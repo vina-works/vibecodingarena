@@ -183,7 +183,7 @@ class _Completion {
 }
 
 /// La fenêtre de « Fait » : la note, et pour une dépense le choix du payeur
-/// parmi les membres du cercle, soi-même par défaut.
+/// parmi les membres du cercle, soi-même par défaut quand on en fait partie.
 class _CompleteDialog extends StatefulWidget {
   const _CompleteDialog({
     required this.note,
@@ -207,7 +207,12 @@ class _CompleteDialogState extends State<_CompleteDialog> {
   /// Null pendant le chargement des payeurs.
   List<Payer>? _payers;
   String? _paidBy;
-  String? _loadError;
+  String? _payerMessage;
+
+  /// Vrai quand le profil connecté n'est pas un payeur valable (invitation pas
+  /// encore acceptée) : il doit choisir un membre avant d'enregistrer, sinon le
+  /// use case le poserait comme payeur et la base refuserait.
+  bool _mustChoose = false;
 
   bool get _asksPayer => widget.listPayers != null;
 
@@ -222,19 +227,21 @@ class _CompleteDialogState extends State<_CompleteDialog> {
     if (!mounted) return;
     final me = widget.currentUserId;
     setState(() {
-      final payers = res.when(
-        ok: (payers) => payers,
-        err: (error) {
-          _loadError = '${error.message} Tu restes le payeur.';
-          return const <Payer>[];
-        },
-      );
-      // Soi-même reste toujours proposé : c'est le choix par défaut.
-      _payers = [
-        if (me != null && payers.every((p) => p.profileId != me)) Payer(profileId: me),
-        ...payers,
-      ];
-      _paidBy = me ?? (_payers!.isEmpty ? null : _payers!.first.profileId);
+      switch (res) {
+        case Ok(value: final payers):
+          // Seuls les payeurs que la base accepte sont proposés : soi-même par
+          // défaut si on en fait partie, sinon un choix à faire.
+          _payers = payers;
+          final isPayer = payers.any((p) => p.profileId == me);
+          _paidBy = isPayer ? me : null;
+          _mustChoose = !isPayer;
+          if (!isPayer) _payerMessage = payers.isEmpty ? _noPayerMessage : _notMemberMessage;
+        case Err(:final error):
+          // Liste inconnue : on garde le profil connecté, comme sans choix.
+          _payerMessage = '${error.message} Tu restes le payeur.';
+          _payers = [if (me != null) Payer(profileId: me)];
+          _paidBy = me;
+      }
     });
   }
 
@@ -242,7 +249,7 @@ class _CompleteDialogState extends State<_CompleteDialog> {
   Widget build(BuildContext context) {
     final payers = _payers;
     final loading = _asksPayer && payers == null;
-    final loadError = _loadError;
+    final payerMessage = _payerMessage;
     return AlertDialog(
       title: const Text('Marquer la tâche faite'),
       content: SingleChildScrollView(
@@ -272,12 +279,12 @@ class _CompleteDialogState extends State<_CompleteDialog> {
                   ],
                   onChanged: (value) => setState(() => _paidBy = value),
                 ),
-              if (loadError != null)
+              if (payerMessage != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text(loadError,
+                    child: Text(payerMessage,
                         style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ),
                 ),
@@ -296,13 +303,19 @@ class _CompleteDialogState extends State<_CompleteDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
         FilledButton(
-          onPressed: loading ? null : () => Navigator.pop(context, _Completion(_paidBy)),
+          onPressed: loading || (_mustChoose && _paidBy == null)
+              ? null
+              : () => Navigator.pop(context, _Completion(_paidBy)),
           child: const Text('Enregistrer'),
         ),
       ],
     );
   }
 }
+
+const _notMemberMessage = "Tu n'as pas encore rejoint ce cercle : choisis le membre qui a payé.";
+const _noPayerMessage =
+    "Tu n'as pas encore rejoint ce cercle, et aucun membre ne peut être désigné comme payeur.";
 
 class _Field extends StatelessWidget {
   const _Field({required this.label, required this.value});

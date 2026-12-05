@@ -5,13 +5,16 @@ import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 class _FakeNotificationRepository implements NotificationRepository {
-  _FakeNotificationRepository(this.items);
+  _FakeNotificationRepository(this.items, {this.failWith});
 
   final List<AppNotification> items;
+  final AppError? failWith;
 
   @override
-  Future<Result<List<AppNotification>>> listNotifications() async =>
-      Result.ok(List.of(items));
+  Future<Result<List<AppNotification>>> listNotifications() async {
+    if (failWith != null) return Result.err(failWith!);
+    return Result.ok(List.of(items));
+  }
 }
 
 void main() {
@@ -119,5 +122,62 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(ctrl.simulatedReminder, isNull);
+    expect(ctrl.badgeCount, 1);
+  });
+
+  testWidgets('affiche l état vide, les sévérités et les erreurs',
+      (tester) async {
+    final ctrl = NotificationsController(
+      NotificationsUseCases.fromRepository(
+        _FakeNotificationRepository([
+          AppNotification(
+            id: 'u1',
+            title: 'Urgence',
+            message: 'Msg urgent',
+            severity: NotificationSeverity.urgent,
+            audience: NotificationAudience.family,
+            createdAt: DateTime.utc(2026, 12, 5),
+          ),
+          AppNotification(
+            id: 'i1',
+            title: 'Info structure',
+            message: 'Msg info',
+            severity: NotificationSeverity.info,
+            audience: NotificationAudience.organizer,
+            createdAt: DateTime.utc(2026, 12, 5),
+          ),
+        ]),
+      ),
+    );
+    await ctrl.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NotificationsPage(controller: ctrl)),
+      ),
+    );
+    expect(find.text('Urgence'), findsOneWidget);
+    expect(find.text('Structure'), findsOneWidget);
+
+    final emptyCtrl = NotificationsController(
+      NotificationsUseCases.fromRepository(
+        _FakeNotificationRepository(
+          const [],
+          failWith: const AppError(AppErrorCode.unexpected, 'Panne réseau'),
+        ),
+      ),
+    );
+    await emptyCtrl.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NotificationsPage(controller: emptyCtrl)),
+      ),
+    );
+    expect(find.text('Panne réseau'), findsOneWidget);
+    expect(find.text('Aucune alerte en attente. Tout est à jour.'), findsOneWidget);
   });
 }
