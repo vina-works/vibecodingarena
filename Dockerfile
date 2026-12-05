@@ -6,7 +6,7 @@
 # Seule la clé publishable a sa place ici. Jamais la clé secrète (service role).
 # Déploiement sur tenkko : voir docs/deploiement.md.
 
-ARG FLUTTER_VERSION=3.44.2
+ARG FLUTTER_VERSION=3.44.0
 
 FROM ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION} AS build
 WORKDIR /app
