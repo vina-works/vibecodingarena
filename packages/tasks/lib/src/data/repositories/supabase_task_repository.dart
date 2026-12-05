@@ -17,10 +17,7 @@ class SupabaseTaskRepository implements TaskRepository {
     try {
       final rows = await _client
           .from('tasks')
-          .select(
-            'id, care_recipient_id, title, type, due_at, status, amount, assigned_to, note, '
-            'assignee:profiles!assigned_to(display_name)',
-          )
+          .select(_columns)
           .eq('care_recipient_id', careRecipientId)
           .order('due_at', ascending: true, nullsFirst: false);
       return Result.ok([for (final row in rows) taskFromRow(row)]);
@@ -35,7 +32,67 @@ class SupabaseTaskRepository implements TaskRepository {
       return const Result.err(_unexpected);
     }
   }
+
+  /// Les conditions sur `assigned_to` et `status` évitent d'écraser un
+  /// responsable posé entre-temps : aucune ligne modifiée veut dire que la
+  /// tâche n'est plus libre (ou que la RLS `tasks_update` l'a cachée).
+  @override
+  Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) =>
+      _update(
+        () => _client
+            .from('tasks')
+            .update({'assigned_to': assigneeId, 'status': TaskStatus.prisEnCharge.dbName})
+            .eq('id', taskId)
+            .isFilter('assigned_to', null)
+            .neq('status', TaskStatus.fait.dbName)
+            .select(_columns),
+        whenNothingChanged: const AppError(AppErrorCode.conflict, "Quelqu'un vient de la prendre."),
+      );
+
+  @override
+  Future<Result<Task>> completeTask({required String taskId, String? note}) => _update(
+        () => _client
+            .from('tasks')
+            .update({'status': TaskStatus.fait.dbName, 'note': ?note})
+            .eq('id', taskId)
+            .neq('status', TaskStatus.fait.dbName)
+            .select(_columns),
+        whenNothingChanged: const AppError(
+          AppErrorCode.conflict,
+          "Cette tâche est déjà faite, ou tu n'y as plus accès.",
+        ),
+      );
+
+  /// Seules les colonnes `assigned_to`, `status` et `note` sont écrites :
+  /// ce sont celles que la base laisse modifier à un membre du cercle.
+  Future<Result<Task>> _update(
+    Future<List<Map<String, dynamic>>> Function() query, {
+    required AppError whenNothingChanged,
+  }) async {
+    try {
+      final rows = await query();
+      if (rows.isEmpty) return Result.err(whenNothingChanged);
+      return Result.ok(taskFromRow(rows.first));
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') {
+        return const Result.err(
+          AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de modifier cette tâche."),
+        );
+      }
+      return const Result.err(_updateFailed);
+    } catch (_) {
+      return const Result.err(_updateFailed);
+    }
+  }
 }
+
+const _columns = 'id, care_recipient_id, title, type, due_at, status, amount, assigned_to, note, '
+    'assignee:profiles!assigned_to(display_name)';
+
+const _updateFailed = AppError(
+  AppErrorCode.unexpected,
+  "La tâche n'a pas pu être enregistrée. Réessaie.",
+);
 
 const _unexpected = AppError(
   AppErrorCode.unexpected,
