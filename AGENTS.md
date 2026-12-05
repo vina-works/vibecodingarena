@@ -73,7 +73,7 @@ Dépendances : `presentation -> domain <- data`. Le domain ne connaît personne.
 5. `packages/shared` reste en Dart pur et ne connaît aucune feature.
 6. Les erreurs attendues se retournent en `Result<T>` avec un `AppError`, on ne lève pas d'exception pour la validation, l'auth ou la base.
 7. Toute autorisation est aussi vérifiée côté base (RLS). Le front n'est jamais la seule barrière.
-8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import.
+8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import. Une seule exception : toute feature peut lire le nom d'une personne (`display_name`, `full_name`) dans `profiles`, la table de `auth`, par une jointure. Elle n'y lit rien d'autre et n'y écrit jamais. Une donnée métier d'une autre feature va dans une table de cette feature (exemple : le rattachement à une structure, hors de `profiles`).
 
 Si votre code fait échouer ces tests, c'est votre code qui a tort : corrigez la structure, ne contournez pas la règle.
 
