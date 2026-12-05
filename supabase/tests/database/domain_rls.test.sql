@@ -2,7 +2,7 @@
 -- circle_members, tasks, activities, registrations, journal_entries).
 -- Lancer : npx supabase test db
 begin;
-select plan(27);
+select plan(39);
 
 -- Alice (association), Bob (famille de Simone), Carol (tiers), Dave (autre association),
 -- Erin (staff d'une EHPAD), Dina (membre du cercle de Simone).
@@ -36,23 +36,44 @@ select throws_ok(
   '42501', null,
   'anon ne lit pas registrations'
 );
+select throws_ok(
+  $$select public.create_organization('Club anonyme', 'association', '1 rue A, Lille')$$,
+  '42501', null,
+  'anon ne crée pas de structure'
+);
 
--- 2. Alice crée son association et s'y rattache.
+-- 2. Alice crée son association par create_organization, qui l'y rattache.
+--    L'id de la structure est gardé dans un réglage de la transaction.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
-insert into public.organizations (id, name, type, address) values
-  ('20000000-0000-0000-0000-000000000001', 'Club des Lilas', 'association', '12 rue Nationale, Lille');
+do $$
+begin
+  perform set_config(
+    'test.alice_org',
+    public.create_organization('Club des Lilas', 'association', '12 rue Nationale, Lille')::text,
+    true
+  );
+end
+$$;
 
-update public.profiles
-  set organization_id = '20000000-0000-0000-0000-000000000001'
-  where id = '10000000-0000-0000-0000-0000000000a1';
+select is(
+  public.my_organization_id(),
+  current_setting('test.alice_org')::uuid,
+  'Alice est rattachée à la structure qu''elle vient de créer'
+);
+
+select throws_ok(
+  $$select public.create_organization('Club bis', 'association', '13 rue Nationale, Lille')$$,
+  '42501', null,
+  'Alice ne crée pas une seconde structure'
+);
 
 select lives_ok(
   $$insert into public.activities (id, organization_id, title, description, starts_at, ends_at, location, capacity, theme)
     values (
       '30000000-0000-0000-0000-000000000001',
-      '20000000-0000-0000-0000-000000000001',
+      current_setting('test.alice_org')::uuid,
       'Atelier chant',
       'Chorale conviviale',
       now() + interval '2 days',
@@ -69,16 +90,23 @@ set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000b2","r
 
 select throws_ok(
   $$update public.profiles
-    set organization_id = '20000000-0000-0000-0000-000000000001'
+    set organization_id = current_setting('test.alice_org')::uuid
     where id = '10000000-0000-0000-0000-0000000000b2'$$,
   '42501', null,
   'Bob ne peut pas rattacher son profil à une structure déjà occupée'
 );
 
 select throws_ok(
+  $$insert into public.organizations (name, type, address)
+    values ('Club de Bob', 'association', '4 rue B, Lille')$$,
+  '42501', null,
+  'Bob ne crée pas de structure en direct, sans create_organization'
+);
+
+select throws_ok(
   $$insert into public.activities (organization_id, title, starts_at, ends_at, location, capacity, theme)
     values (
-      '20000000-0000-0000-0000-000000000001',
+      current_setting('test.alice_org')::uuid,
       'Fausse activité',
       now() + interval '3 days',
       now() + interval '3 days 1 hour',
@@ -202,9 +230,15 @@ update public.profiles set organization_id = '20000000-0000-0000-0000-0000000000
 insert into public.care_recipients (id, full_name, ehpad_id, created_by) values
   ('40000000-0000-0000-0000-000000000002', 'René', '20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-0000000000b2');
 
+-- Paul, résident de l'EHPAD d'Erin, pour les usages légitimes de la section 8.
+insert into public.care_recipients (id, full_name, ehpad_id, created_by) values
+  ('40000000-0000-0000-0000-000000000003', 'Paul', '20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-0000000000f6');
+
 insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme) values
   ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000003', 'Loto',
-   now() + interval '4 days', now() + interval '4 days 2 hours', 'Foyer', 20, 'Jeux');
+   now() + interval '4 days', now() + interval '4 days 2 hours', 'Foyer', 20, 'Jeux'),
+  ('30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000004', 'Gym douce',
+   now() + interval '5 days', now() + interval '5 days 1 hour', 'Salle commune', 12, 'Sport');
 
 -- Dina rejoint le cercle de Simone, avec un nom complet et un téléphone.
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
@@ -297,6 +331,89 @@ select is(
   (select count(*)::int from public.profiles where id = '10000000-0000-0000-0000-0000000000f6'),
   0,
   'Carol, hors du cercle, ne lit pas le profil de Dina'
+);
+
+-- 8. Les usages légitimes restent ouverts.
+
+-- 8.1 Erin inscrit Paul, son résident, à l'activité de son EHPAD, puis écrit dans son journal.
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
+
+select lives_ok(
+  $$insert into public.registrations (activity_id, care_recipient_id, registered_by, status)
+    values (
+      '30000000-0000-0000-0000-000000000003',
+      '40000000-0000-0000-0000-000000000003',
+      '10000000-0000-0000-0000-0000000000e5',
+      'proposee'
+    )$$,
+  'Erin peut inscrire son résident à l''activité de son EHPAD'
+);
+
+select lives_ok(
+  $$insert into public.journal_entries (id, ehpad_id, care_recipient_id, author_id, content)
+    values (
+      '70000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000004',
+      '40000000-0000-0000-0000-000000000003',
+      '10000000-0000-0000-0000-0000000000e5',
+      'Paul a chanté avec la chorale.'
+    )$$,
+  'Erin peut écrire dans le journal de son résident'
+);
+
+-- 8.2 Paul quitte l'EHPAD : Erin ne réécrit plus sa nouvelle.
+reset role;
+update public.care_recipients set ehpad_id = null
+  where id = '40000000-0000-0000-0000-000000000003';
+set local role authenticated;
+
+update public.journal_entries set content = 'Texte réécrit.'
+  where id = '70000000-0000-0000-0000-000000000001';
+
+reset role;
+select is(
+  (select content from public.journal_entries where id = '70000000-0000-0000-0000-000000000001'),
+  'Paul a chanté avec la chorale.',
+  'Erin ne modifie plus le journal d''un résident parti de son EHPAD'
+);
+set local role authenticated;
+
+-- 8.3 Bob lit le nom de Dina comme la liste des membres du cercle, et son propre profil.
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+select is(
+  (select p.full_name
+   from public.circle_members cm
+   join public.profiles p on p.id = cm.profile_id
+   where cm.care_recipient_id = '40000000-0000-0000-0000-000000000001'
+     and cm.profile_id = '10000000-0000-0000-0000-0000000000f6'),
+  'Dina Martin',
+  'Bob lit le nom de Dina depuis la liste des membres du cercle'
+);
+
+select is(
+  (select display_name || ' / ' || email from public.profiles where id = '10000000-0000-0000-0000-0000000000b2'),
+  'Bob / bob-famille@example.test',
+  'Bob lit son propre profil'
+);
+
+select is(
+  public.my_phone(),
+  '0600000002',
+  'Bob lit son propre téléphone par my_phone'
+);
+
+select lives_ok(
+  $$update public.profiles set phone = '0600000003' where id = '10000000-0000-0000-0000-0000000000b2'$$,
+  'Bob peut changer son téléphone'
+);
+
+select throws_ok(
+  $$update public.profiles
+    set organization_id = '20000000-0000-0000-0000-000000000002'
+    where id = '10000000-0000-0000-0000-0000000000b2'$$,
+  '42501', null,
+  'Bob ne se rattache à aucune structure par update'
 );
 
 select * from finish();

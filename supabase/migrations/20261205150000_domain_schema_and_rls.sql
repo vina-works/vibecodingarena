@@ -123,26 +123,53 @@ $$;
 revoke all on function public.my_organization_id() from public, anon;
 grant execute on function public.my_organization_id() to authenticated;
 
-create or replace function public.organization_available_for_claim(target_org uuid)
-returns boolean
-language sql
-stable
+-- Seul moyen de se rattacher à une structure : la créer. La structure et le
+-- rattachement de son créateur naissent dans la même transaction, si bien
+-- qu'aucun compte ne peut prendre une structure existante, même sans staff.
+create or replace function public.create_organization(p_name text, p_type text, p_address text)
+returns uuid
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select target_org is null
-    or exists (
-      select 1 from public.profiles
-      where id = (select auth.uid()) and organization_id = target_org
-    )
-    or not exists (
-      select 1 from public.profiles
-      where organization_id = target_org
-    );
+declare
+  caller      uuid := (select auth.uid());
+  current_org uuid;
+  new_org     uuid;
+begin
+  if caller is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+
+  -- Le verrou sur la ligne du profil empêche deux appels simultanés de créer
+  -- deux structures dont une resterait sans staff.
+  select organization_id into current_org
+    from public.profiles
+    where id = caller
+    for update;
+
+  if not found then
+    raise exception 'profile not found' using errcode = '42501';
+  end if;
+
+  if current_org is not null then
+    raise exception 'already attached to an organization' using errcode = '42501';
+  end if;
+
+  insert into public.organizations (name, type, address)
+    values (p_name, p_type, p_address)
+    returning id into new_org;
+
+  update public.profiles
+    set organization_id = new_org
+    where id = caller;
+
+  return new_org;
+end;
 $$;
 
-revoke all on function public.organization_available_for_claim(uuid) from public, anon;
-grant execute on function public.organization_available_for_claim(uuid) to authenticated;
+revoke all on function public.create_organization(text, text, text) from public, anon;
+grant execute on function public.create_organization(text, text, text) to authenticated;
 
 create or replace function public.is_in_circle(target_care_recipient uuid)
 returns boolean
@@ -219,33 +246,91 @@ $$;
 revoke all on function public.task_belongs_to_care_recipient(uuid, uuid) from public, anon;
 grant execute on function public.task_belongs_to_care_recipient(uuid, uuid) to authenticated;
 
+-- Vrai si la personne aidée est hébergée par la structure du compte connecté.
+create or replace function public.is_my_resident(target_care_recipient uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.care_recipients
+    where id = target_care_recipient
+      and ehpad_id = public.my_organization_id()
+  );
+$$;
+
+revoke all on function public.is_my_resident(uuid) from public, anon;
+grant execute on function public.is_my_resident(uuid) to authenticated;
+
+-- Vrai si le compte connecté et target_profile font partie d'un même cercle,
+-- au sens de is_in_circle (ligne de circle_members ou créateur de la personne aidée).
+create or replace function public.shares_circle_with(target_profile uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with mine as (
+    select care_recipient_id as id from public.circle_members where profile_id = (select auth.uid())
+    union
+    select id from public.care_recipients where created_by = (select auth.uid())
+  ),
+  theirs as (
+    select care_recipient_id as id from public.circle_members where profile_id = target_profile
+    union
+    select id from public.care_recipients where created_by = target_profile
+  )
+  select exists (select 1 from mine join theirs using (id));
+$$;
+
+revoke all on function public.shares_circle_with(uuid) from public, anon;
+grant execute on function public.shares_circle_with(uuid) to authenticated;
+
+-- La colonne phone n'est lisible par personne en direct (voir les droits de
+-- profiles plus bas) : chacun lit son propre téléphone par cette fonction.
+create or replace function public.my_phone()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select phone from public.profiles where id = (select auth.uid());
+$$;
+
+revoke all on function public.my_phone() from public, anon;
+grant execute on function public.my_phone() to authenticated;
+
 -- Droits de table et politiques RLS.
 
--- profiles : mise à jour des champs ajoutés + protection contre le rattachement à la structure d'un autre.
-grant update (full_name, phone, organization_id) on public.profiles to authenticated;
+-- profiles : organization_id ne s'écrit que par create_organization.
+grant update (full_name, phone) on public.profiles to authenticated;
 
-drop policy if exists "profiles_restrict_organization_claim" on public.profiles;
-create policy "profiles_restrict_organization_claim"
-  on public.profiles
-  as restrictive
-  for update to authenticated
-  using (true)
-  with check (public.organization_available_for_claim(organization_id));
+-- La RLS filtre des lignes, pas des colonnes : les membres d'un cercle lisent
+-- le profil des autres membres, donc phone sort des colonnes lisibles.
+-- Lister les colonnes ici : une colonne ajoutée plus tard reste illisible tant
+-- qu'on ne l'ajoute pas.
+revoke select on public.profiles from authenticated;
+grant select (id, email, display_name, role, created_at, full_name, organization_id)
+  on public.profiles to authenticated;
 
--- organizations
+drop policy if exists "profiles_select_circle" on public.profiles;
+create policy "profiles_select_circle"
+  on public.profiles for select to authenticated
+  using (public.shares_circle_with(id));
+
+-- organizations : pas d'insert direct, la création passe par create_organization.
 revoke all on public.organizations from anon, authenticated;
-grant select, insert on public.organizations to authenticated;
+grant select on public.organizations to authenticated;
 grant update (name, type, address) on public.organizations to authenticated;
 
 drop policy if exists "organizations_select_authenticated" on public.organizations;
 create policy "organizations_select_authenticated"
   on public.organizations for select to authenticated
   using (true);
-
-drop policy if exists "organizations_insert_authenticated" on public.organizations;
-create policy "organizations_insert_authenticated"
-  on public.organizations for insert to authenticated
-  with check (public.my_organization_id() is null);
 
 drop policy if exists "organizations_update_own" on public.organizations;
 create policy "organizations_update_own"
@@ -382,6 +467,7 @@ create policy "registrations_select"
     or public.is_staff_of_activity(activity_id)
   );
 
+-- Une structure n'inscrit à son activité qu'une personne aidée qu'elle héberge.
 drop policy if exists "registrations_insert" on public.registrations;
 create policy "registrations_insert"
   on public.registrations for insert to authenticated
@@ -389,8 +475,25 @@ create policy "registrations_insert"
     registered_by = (select auth.uid())
     and (
       public.is_in_circle(care_recipient_id)
-      or public.is_staff_of_activity(activity_id)
+      or (
+        public.is_staff_of_activity(activity_id)
+        and public.is_my_resident(care_recipient_id)
+      )
     )
+  );
+
+-- Même règle en politique restrictive, sous un autre nom : elle tient encore si
+-- une migration ultérieure remplace registrations_insert et oublie le lien.
+-- Sans elle, une structure inscrirait n'importe quelle personne aidée, puis
+-- lirait sa fiche par is_registered_in_my_org.
+drop policy if exists "registrations_insert_linked_care_recipient" on public.registrations;
+create policy "registrations_insert_linked_care_recipient"
+  on public.registrations
+  as restrictive
+  for insert to authenticated
+  with check (
+    public.is_in_circle(care_recipient_id)
+    or public.is_my_resident(care_recipient_id)
   );
 
 drop policy if exists "registrations_update" on public.registrations;
@@ -423,12 +526,15 @@ create policy "journal_entries_select"
     or ehpad_id = public.my_organization_id()
   );
 
+-- L'EHPAD n'écrit que sur ses propres résidents. Une personne aidée qui quitte
+-- l'EHPAD sort aussi de l'update : l'ancienne structure ne réécrit plus ses nouvelles.
 drop policy if exists "journal_entries_insert" on public.journal_entries;
 create policy "journal_entries_insert"
   on public.journal_entries for insert to authenticated
   with check (
     author_id = (select auth.uid())
     and ehpad_id = public.my_organization_id()
+    and public.is_my_resident(care_recipient_id)
   );
 
 drop policy if exists "journal_entries_update" on public.journal_entries;
@@ -437,10 +543,12 @@ create policy "journal_entries_update"
   using (
     author_id = (select auth.uid())
     and ehpad_id = public.my_organization_id()
+    and public.is_my_resident(care_recipient_id)
   )
   with check (
     author_id = (select auth.uid())
     and ehpad_id = public.my_organization_id()
+    and public.is_my_resident(care_recipient_id)
   );
 
 drop policy if exists "journal_entries_delete" on public.journal_entries;
