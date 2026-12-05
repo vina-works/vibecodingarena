@@ -1,0 +1,37 @@
+# Une PR de ticket ne modifie jamais les scénarios ni le capteur (AGENTS.md, « Branches et PR »).
+# Seules les branches factory/* (setup du harness, relues par Terence) y ont droit.
+name: guard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Chemins protégés
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$HEAD_REF" in
+            factory/*) echo "Branche factory : chemins protégés autorisés."; exit 0 ;;
+          esac
+          touched=$(git diff --name-only "$BASE_SHA"...HEAD \
+            | grep -E '^(apps/[^/]+/acceptance/|\.github/|CODEOWNERS$)' || true)
+          if [ -n "$touched" ]; then
+            echo "::error::Cette PR modifie des chemins protégés :"
+            echo "$touched"
+            echo "Une PR de ticket ne touche ni acceptance/, ni .github/, ni CODEOWNERS."
+            echo "Retire ces changements et pose la question sur l'issue en « need human answer »."
+            exit 1
+          fi
+          echo "Aucun chemin protégé modifié."
