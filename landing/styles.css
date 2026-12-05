@@ -24,7 +24,19 @@
   --base: 1.25rem; /* 20 px : corps famille des planches */
   --cible: 56px; /* cible-famille */
 }
-/* Mode grand texte : texte et cibles agrandis, gardé d'une visite à l'autre. */
+/* Thème sombre : fond forêt profond, textes papier, comme le logo monochrome. */
+:root[data-theme="sombre"] {
+  --papier: #24543E;
+  --creme: #1E4734;
+  --carte: #2B5F47;
+  --encre: #F6F1E7;
+  --encre-douce: #DCE7D6;
+  --foret: #A8C3A0;
+  --foret-profond: #9CCBB1;
+  --sauge-fond: #2F6B4F;
+  --fonce: #183A2A;
+  color-scheme: dark;
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
@@ -47,7 +59,12 @@ p { margin: 0; }
 .entete { position: sticky; top: 0; z-index: 10; background: var(--papier); border-bottom: var(--trait); }
 .entete .cadre { display: flex; align-items: center; gap: 24px; min-height: 76px; }
 .marque { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
-.marque span { font: 800 1.6rem/1 var(--titre); }
+.logo { display: block; height: 40px; width: auto; }
+.logo-sombre, :root[data-theme="sombre"] .logo-clair { display: none; }
+:root[data-theme="sombre"] .logo-sombre { display: block; }
+.btn-theme { padding: 0; width: var(--cible); }
+.btn-theme svg { width: 24px; height: 24px; flex: none; }
+:root[data-theme="sombre"] .btn-theme { background: var(--encre); color: #24543E; }
 .nav { display: flex; gap: 4px; margin-inline: auto; }
 .nav a { font-weight: 700; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 1rem; }
 .nav a:hover { background: var(--sauge-fond); }
@@ -59,7 +76,7 @@ p { margin: 0; }
 .btn-clair { background: var(--papier); color: var(--encre); margin-top: 28px; }
 
 /* Hero : grande photo, texte posé sur un dégradé encre */
-.hero { position: relative; isolation: isolate; min-height: min(86vh, 820px); display: flex; align-items: center; padding: 96px 0; color: #fff; background: var(--encre); border-bottom: var(--trait); overflow: hidden; }
+.hero { position: relative; isolation: isolate; min-height: min(86vh, 820px); display: flex; align-items: center; padding: 96px 0; color: #fff; background: #1F2A2E; border-bottom: var(--trait); overflow: hidden; }
 .hero-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 68% 40%; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(31, 42, 46, 0.92) 0%, rgba(31, 42, 46, 0.78) 34%, rgba(31, 42, 46, 0.25) 62%, rgba(31, 42, 46, 0) 80%); }
 .hero-contenu { position: relative; }
@@ -149,7 +166,7 @@ p { margin: 0; }
 /* Appel final */
 .final { background: var(--foret-profond); color: #fff; border-top: var(--trait); padding: 72px 0; }
 .final-grille { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 40px; align-items: center; }
-.final-logo { background: var(--papier); border-radius: 50%; padding: 14px; border: var(--trait); }
+.final-logo { width: auto; height: 60px; }
 .final p { margin-top: 10px; max-width: 44ch; color: #E3ECDF; }
 .final .badges { margin-top: 0; }
 
@@ -160,7 +177,8 @@ p { margin: 0; }
 .pied nav, .pied-grille > div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .pied nav a { text-decoration: none; padding: 4px 0; }
 .pied nav a:hover, .pied-grille > div > a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.pied-marque p { color: var(--encre-douce); margin-top: 6px; }
+.pied-marque .signature { color: #24543E; font-weight: 700; font-size: 1rem; margin: 2px 0 0 5px; }
+:root[data-theme="sombre"] .pied-marque .signature { color: #F6F1E7; }
 .pied-bas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 44px; padding-top: 20px; border-top: 2px solid var(--encre); font-size: 0.875rem; color: var(--encre-douce); }
 
 /* Le cercle de l'aîné, repris du pitch deck */
@@ -197,9 +215,10 @@ p { margin: 0; }
 @media (max-width: 560px) {
   .cadre { width: calc(100% - 32px); }
   .btn-action { display: none; }
+  .logo { height: 32px; }
   .hero { min-height: 0; padding: 280px 0 48px; align-items: flex-end; }
   .hero-photo { height: 340px; object-position: 62% 30%; }
-  .hero::before { background: linear-gradient(180deg, rgba(31, 42, 46, 0) 0%, rgba(31, 42, 46, 0) 200px, var(--encre) 340px); }
+  .hero::before { background: linear-gradient(180deg, rgba(31, 42, 46, 0) 0%, rgba(31, 42, 46, 0) 200px, #1F2A2E 340px); }
   .proche { width: 96px; }
   .proche img { width: 54px; height: 54px; border-width: 4px; }
   .proche span { display: none; }
@@ -209,3 +228,10 @@ p { margin: 0; }
   .tarifs, .pied-grille { grid-template-columns: minmax(0, 1fr); }
   .duo-ui { padding: 24px 18px; }
 }
+
+/* Thème sombre : blocs qui gardent un fond foncé fixe */
+:root[data-theme="sombre"] .annonce, :root[data-theme="sombre"] .pros, :root[data-theme="sombre"] .final, :root[data-theme="sombre"] .tarif-fort { background: var(--fonce); color: #F6F1E7; }
+:root[data-theme="sombre"] .mini-oui, :root[data-theme="sombre"] .num, :root[data-theme="sombre"] .saut { color: #1F2A2E; }
+:root[data-theme="sombre"] .annonce a { color: #F6F1E7; }
+:root[data-theme="sombre"] .btn-clair { background: #F6F1E7; color: #1F2A2E; }
+:root[data-theme="sombre"] .etiquette { color: #1F2A2E; }

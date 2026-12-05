@@ -18,6 +18,8 @@ Les badges sont les badges officiels en français (`img/badge-app-store-fr.png`,
 
 La photo du hero (`img/hero-gouter.jpg`, Unsplash, 2400 px) et les portraits du cercle (`img/cercle/`) sont ceux du pitch deck.
 
+Logo : logotype A6 (`img/logo-clair.svg`) sur fond clair, monochrome papier (`img/logo-sombre.svg`) sur fond forêt, selon `docs/marque` et les règles d'usage du logo. Jamais l'icône à côté du logotype. Deux thèmes : clair et sombre (fond forêt profond, textes papier), choisis selon le système puis par le bouton lune de l'en-tête.
+
 Reste à fournir avant la mise en ligne : une adresse de contact pour les structures, les pages mentions légales et confidentialité, l'adresse de la landing sur tenkko.
 
 ## Mise en ligne sur tenkko
