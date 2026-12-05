@@ -5,7 +5,8 @@ import '../repositories/activity_repository.dart';
 
 typedef ListActivities = Future<Result<List<Activity>>> Function();
 
-/// Les activités à venir, la plus proche en premier.
+/// Les activités à venir, la plus proche en premier : celles qui ne sont pas
+/// terminées, y compris celles en cours (voir [Activity.isOverAt]).
 ///
 /// La requête filtre déjà les activités passées ; on refait le filtre et le tri
 /// ici pour que la règle ne dépende pas de la data. [now] est injectable pour
@@ -21,7 +22,7 @@ ListActivities makeListActivities({
         ok: (activities) {
           final upcoming = [
             for (final a in activities)
-              if (!a.startsAt.isBefore(from)) a,
+              if (!a.isOverAt(from)) a,
           ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
           return Result.ok(upcoming);
         },

@@ -31,7 +31,8 @@ Activity activity(String title, DateTime startsAt,
         {String theme = 'Loisirs',
         String location = 'Salle des fêtes',
         int capacity = 12,
-        List<String> photos = const []}) =>
+        List<String> photos = const [],
+        DateTime? endsAt}) =>
     Activity(
       id: title,
       title: title,
@@ -40,4 +41,5 @@ Activity activity(String title, DateTime startsAt,
       location: location,
       capacity: capacity,
       photos: photos,
+      endsAt: endsAt,
     );

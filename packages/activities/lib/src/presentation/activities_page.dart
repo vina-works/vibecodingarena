@@ -19,6 +19,7 @@ class ActivitiesPage extends StatefulWidget {
     required this.listPastActivities,
     required this.proposeActivity,
     this.photoBuilder = networkPhoto,
+    this.now = DateTime.now,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -29,6 +30,9 @@ class ActivitiesPage extends StatefulWidget {
   final ListPastActivities listPastActivities;
   final ProposeActivity proposeActivity;
   final PhotoBuilder photoBuilder;
+
+  /// Pour dire qu'une activité est en cours. Injectable pour que les tests figent l'heure.
+  final DateTime Function() now;
 
   @override
   State<ActivitiesPage> createState() => _ActivitiesPageState();
@@ -161,6 +165,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           );
         }
         final shown = filterByWord(all, _word);
+        final now = widget.now();
         if (shown.isEmpty) {
           return const _Message(
             text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
@@ -185,6 +190,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (a.isOngoingAt(now)) const Text('En cours'),
                   Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}'),
                   _proposeAction(a),
                 ],
