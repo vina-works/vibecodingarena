@@ -85,6 +85,12 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Passerelle** | Envoy, `127.0.0.1:8000` | Le point d'entrée de l'API Supabase sur le serveur. Seul Caddy y accède. | `gateway`, `kong` (ancienne pile) |
 | **Serveur tenkko** | alias SSH `tenkko` | Le serveur Scaleway qui héberge Supabase, l'image de l'app et Caddy. | `VPS` |
 
+## Planning
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Indication de statut** | `TaskStatusIndication`, `Task.statusIndication` ; pastille `TaskStatusBadge` | Ce que le planning montre du statut d'une tâche : rouge « Personne » (`a_faire` sans responsable), jaune « En attente », vert « Pris en charge », neutre « À faire » (`a_faire` avec responsable) ou « Fait ». Toujours une couleur et un libellé. Calculée, jamais stockée. | `urgence`, `couleur` pour la notion |
+
 ## Homonymes
 
 | Réf. | Mot | Sens à employer |

@@ -6,6 +6,7 @@ import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
 import 'task_detail_page.dart';
 import 'task_labels.dart';
+import 'task_status_badge.dart';
 
 /// Les deux vues de l'écran : tout le planning, ou seulement les dépenses.
 enum _View { planning, expenses }
@@ -141,6 +142,7 @@ class _TasksPageState extends State<TasksPage> {
   Widget _taskTile(Task task) => ListTile(
         title: Text(task.title),
         subtitle: Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
+        trailing: TaskStatusBadge(indication: task.statusIndication),
         onTap: () => _openDetail(task),
       );
 
