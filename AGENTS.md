@@ -135,6 +135,19 @@ npx supabase test db                  # sécurité de la base (pgTAP)
 
 Les tests ne touchent jamais le réseau : des faux repositories (voir `packages/auth/test/auth_usecases_test.dart`) et un faux backend en mémoire pour les scénarios. Les tests doivent passer en local avant tout push. Un test n'est jamais désactivé ni ignoré pour obtenir une CI verte.
 
+### Tests d'abord
+
+Tout changement de comportement commence par un test qui échoue.
+
+1. Écrire le test qui décrit le comportement attendu : use case, écran, data, politique RLS ou bug à corriger. Il va dans `test/` du package ou de l'app, ou dans `supabase/tests/`, jamais dans `acceptance/`.
+2. Le lancer et le voir échouer pour la bonne raison (pas une erreur de compilation ou d'import).
+3. Écrire le code le plus simple qui le fait passer, puis nettoyer, tests verts.
+
+- Un bug se corrige d'abord par un test qui le reproduit.
+- Une règle de sécurité de la base s'écrit d'abord en test pgTAP qui échoue.
+- Exceptions : texte, style, renommage, documentation, et configuration sans effet sur le comportement. Rien d'observable ne change, aucun test nouveau n'est exigé. Un seuil, une option ou une règle qui change ce que fait le code n'en fait pas partie.
+- La PR le prouve dans « Preuves » : le test, et comment on l'a vu échouer.
+
 ## Ce qui ne se code pas
 
 Créer un compte, fournir une clé, configurer un SMTP, ouvrir un DNS, trancher un arbitrage produit ou juridique : ne l'inventez pas. Écrivez-le sur l'issue en **need human answer** (ou **need human action**), en mentionnant la personne, et attendez la réponse.
