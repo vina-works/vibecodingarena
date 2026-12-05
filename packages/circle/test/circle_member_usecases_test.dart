@@ -6,7 +6,7 @@ import 'package:vca_shared/vca_shared.dart';
 import 'fake_care_recipient_repository.dart';
 
 CircleMember _member(String id, CircleMemberRole role, [String? fullName]) =>
-    CircleMember(id: id, profileId: 'profil-$id', role: role, fullName: fullName);
+    CircleMember(id: id, profileId: 'profil-$id', role: role, displayName: fullName);
 
 /// Les identifiants des membres dans l'ordre rendu par le use case.
 Future<List<String>> _sortedIds(List<CircleMember> members) async {
@@ -68,5 +68,18 @@ void main() {
     final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
 
     expect(res.when(ok: (v) => fail('succès inattendu : $v'), err: (e) => e), error);
+  });
+
+  test('le nom montré est le pseudo, même quand le nom complet est rempli', () {
+    const member = CircleMember(
+      id: 'm1',
+      profileId: 'p1',
+      role: CircleMemberRole.membre,
+      fullName: 'Simone Martin',
+      displayName: 'Simo',
+    );
+    expect(member.name, 'Simo');
+    const sansPseudo = CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, fullName: 'Paul');
+    expect(sansPseudo.name, isNull);
   });
 }

@@ -49,8 +49,8 @@ void main() {
       (tester) async {
     final repo = FakeCareRecipientRepository(careRecipients: [_simone]);
     repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, fullName: 'Bruno'),
-      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, fullName: 'Yann'),
+      const CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, displayName: 'Bruno'),
+      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
     ];
     await tester.pumpWidget(_page(repo));
     await tester.pumpAndSettle();
@@ -69,10 +69,10 @@ void main() {
   testWidgets('changer de proche recharge les membres du nouveau cercle', (tester) async {
     final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
     repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, fullName: 'Yann'),
+      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
     ];
     repo.circleMembers['proche-2'] = [
-      const CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, fullName: 'Alice'),
+      const CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, displayName: 'Alice'),
     ];
     await tester.pumpWidget(_page(repo));
     await tester.pumpAndSettle();
@@ -124,7 +124,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     answer.complete(const Result.ok([
-      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, fullName: 'Yann'),
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
     ]));
     await tester.pumpAndSettle();
     expect(_roleOf(tester, 'Yann'), 'Principal');
