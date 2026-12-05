@@ -136,6 +136,7 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
 
 | D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exportait pas `TaskType`. Il l'exporte depuis FAM-10 : reste à unifier, dans une PR à part. |
+| D-04 | Clé de comparaison d'un texte | `interestKey` et `normalizeForSearch` + `_key` | `packages/circle` (`care_recipient_interests.dart`), `packages/activities` (`list_activities.dart`, `suggest_activities.dart`) | Même règle (minuscules, sans accents ni espaces) copiée parce qu'une feature n'en importe pas une autre. À remonter dans `packages/shared` (#147). |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
 
