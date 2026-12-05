@@ -111,7 +111,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
 | HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
 | HOM-06 | **staff** | Deux sens. (1) Le personnel d'une structure : les comptes rattachés par `organization_staff` (`is_staff_of_activity`). (2) Dans `profiles_select_staff`, les rôles `admin` et `moderator`. Dans un texte, dire « personnel de la structure » ou « modération », jamais « staff » seul. |
-| HOM-07 | **enregistrement** | Deux sens sur l'écran « Ajout par dictée ». (1) L'audio que capte l'enregistreur (`AudioRecorder`, « Enregistrement en cours »). (2) Le bouton « Enregistrer », qui fait l'ajout des propositions (`AddProposals`). Dans le code et les docs, dire « ajout des propositions » pour le second, jamais « enregistrement ». |
+| HOM-07 | **enregistrement** | Deux sens sur l'écran « Ajout par dictée ». (1) L'audio que capte l'enregistreur (`AudioRecorder`, « Enregistrement en cours »). (2) Le bouton « Enregistrer », qui fait l'ajout des propositions (`AddProposals`). Pour le second, le nom de la notion est « ajout des propositions », jamais « enregistrement » ; le verbe « enregistrer » reste pour le bouton et ses messages (« Restent à enregistrer »). |
 
 ## À trancher
 
