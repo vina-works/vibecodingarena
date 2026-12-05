@@ -17,5 +17,20 @@ void main() {
     expect([a.id, a.title, a.theme, a.location], ['a-1', 'Atelier mémoire', 'Santé', 'Maison des associations']);
     expect(a.startsAt, DateTime.utc(2026, 12, 9, 13, 30));
     expect(a.capacity, 15);
+    expect(a.photos, isEmpty);
+  });
+
+  test('lit les photos d\'une ligne', () {
+    final a = activityFromRow({
+      'id': 'a-1',
+      'title': 'Loto',
+      'theme': 'Jeux',
+      'starts_at': '2026-12-01T13:30:00+00:00',
+      'location': 'Salle des fêtes',
+      'capacity': 30,
+      'photos': ['https://example.test/1.jpg', 'https://example.test/2.jpg'],
+    });
+
+    expect(a.photos, ['https://example.test/1.jpg', 'https://example.test/2.jpg']);
   });
 }

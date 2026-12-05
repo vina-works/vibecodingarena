@@ -1,4 +1,5 @@
 import 'package:vca_circle/src/domain/entities/care_recipient.dart';
+import 'package:vca_circle/src/domain/entities/circle_member.dart';
 import 'package:vca_circle/src/domain/repositories/care_recipient_repository.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -12,6 +13,11 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   AppError? createError;
   int createCalls = 0;
   String? lastFullName;
+
+  /// Les membres de chaque cercle, par identifiant de personne aidée.
+  final Map<String, List<CircleMember>> circleMembers = {};
+  AppError? membersError;
+  String? lastMembersCareRecipientId;
 
   @override
   Future<Result<List<CareRecipient>>> listMyCareRecipients() async {
@@ -28,5 +34,12 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
     final created = CareRecipient(id: 'proche-${careRecipients.length + 1}', fullName: fullName);
     careRecipients.add(created);
     return Result.ok(created);
+  }
+
+  @override
+  Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId}) async {
+    lastMembersCareRecipientId = careRecipientId;
+    final error = membersError;
+    return error == null ? Result.ok([...?circleMembers[careRecipientId]]) : Result.err(error);
   }
 }

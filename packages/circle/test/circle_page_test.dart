@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/create_care_recipient.dart';
+import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_my_care_recipients.dart';
 import 'package:vca_circle/src/presentation/circle_page.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -18,6 +19,7 @@ Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => Materia
           onCareRecipientSelected: selected.add,
           listMyCareRecipients: makeListMyCareRecipients(repository: repo),
           createCareRecipient: makeCreateCareRecipient(repository: repo),
+          listCircleMembers: makeListCircleMembers(repository: repo),
         ),
       ),
     );
@@ -93,6 +95,7 @@ void main() {
           onCareRecipientSelected: (_) {},
           listMyCareRecipients: () => answer.future,
           createCareRecipient: makeCreateCareRecipient(repository: FakeCareRecipientRepository()),
+          listCircleMembers: makeListCircleMembers(repository: FakeCareRecipientRepository()),
         ),
       ),
     ));

@@ -1,6 +1,7 @@
 import 'package:vca_shared/vca_shared.dart';
 
 import '../entities/care_recipient.dart';
+import '../entities/circle_member.dart';
 
 /// Contrat que la couche data doit implémenter. Le domain ne connaît pas Supabase.
 abstract interface class CareRecipientRepository {
@@ -10,4 +11,7 @@ abstract interface class CareRecipientRepository {
   /// Crée la personne aidée et inscrit l'utilisateur comme membre `principal`
   /// de son cercle. [fullName] est déjà validé par le use case.
   Future<Result<CareRecipient>> createCareRecipient({required String fullName});
+
+  /// Les membres du cercle familial de la personne aidée [careRecipientId], dans n'importe quel ordre.
+  Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId});
 }
