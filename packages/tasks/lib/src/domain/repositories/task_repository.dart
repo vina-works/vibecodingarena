@@ -24,6 +24,10 @@ abstract interface class TaskRepository {
   /// ceux qui ont accepté leur invitation.
   Future<Result<List<Payer>>> listPayers({required String careRecipientId});
 
+  /// Vrai quand [profileId] est l'aidant principal (rôle `principal`) du cercle
+  /// de la personne aidée.
+  Future<Result<bool>> isPrincipal({required String careRecipientId, required String profileId});
+
   /// Ajoute une tâche au planning de la personne aidée, au nom de [createdBy].
   /// La base pose le statut (`a_faire`) et refuse (RLS) un membre d'un autre
   /// cercle. Retourne la tâche enregistrée.
