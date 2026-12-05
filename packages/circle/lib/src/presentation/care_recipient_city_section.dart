@@ -60,6 +60,8 @@ class _CareRecipientCitySectionState extends State<CareRecipientCitySection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text('La ville de ${widget.careRecipient.fullName}', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
         TextField(
           controller: _city,
           enabled: !_submitting,

@@ -122,8 +122,10 @@ class _CirclePageState extends State<CirclePage> {
         if (_selected() case final selected?) ...[
           if (widget.updateCareRecipientCity case final update?) ...[
             const SizedBox(height: 16),
+            // Une clé par section : deux enfants du même ListView ne partagent
+            // jamais une clé, sinon il les confond et recrée l'une d'elles.
             CareRecipientCitySection(
-              key: ValueKey(selected.id),
+              key: ValueKey(('ville', selected.id)),
               careRecipient: selected,
               updateCareRecipientCity: update,
               onSaved: (_) => _load(),
@@ -131,7 +133,7 @@ class _CirclePageState extends State<CirclePage> {
           ],
           const SizedBox(height: 24),
           CircleMembersSection(
-            key: ValueKey(selected.id),
+            key: ValueKey(('membres', selected.id)),
             careRecipientId: selected.id,
             careRecipientName: selected.fullName,
             listCircleMembers: widget.listCircleMembers,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/care_recipient.dart';
+import 'package:vca_circle/src/domain/entities/circle_member.dart';
 import 'package:vca_circle/src/domain/usecases/create_care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_my_care_recipients.dart';
@@ -18,6 +19,19 @@ const _marcel = CareRecipient(id: 'proche-2', fullName: 'Marcel', city: 'Lille')
 final _nameField = find.widgetWithText(TextField, 'Nom de ton proche');
 final _newCityField = find.widgetWithText(TextField, 'Ville de ton proche (facultatif)');
 final _cityField = find.widgetWithText(TextField, 'Ville de ton proche');
+
+/// Compte les chargements des membres, pour voir une section recréée.
+class _CountingRepository extends FakeCareRecipientRepository {
+  _CountingRepository({super.careRecipients});
+
+  int membersCalls = 0;
+
+  @override
+  Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId}) {
+    membersCalls++;
+    return super.listCircleMembers(careRecipientId: careRecipientId);
+  }
+}
 
 String _text(WidgetTester tester, Finder field) => tester.widget<TextField>(field).controller!.text;
 
@@ -209,6 +223,35 @@ void main() {
       expect(find.text("Tu n'as pas le droit de faire ça."), findsOneWidget);
       expect(find.text('Ville enregistrée.'), findsNothing);
       expect(_text(tester, _cityField), 'Roubaix');
+    });
+
+    testWidgets('reconstruire la page garde la saisie et ne recharge pas les membres', (tester) async {
+      final repo = _CountingRepository(careRecipients: [_marcel]);
+      await tester.pumpWidget(_app(repo, []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+      expect(repo.membersCalls, 1);
+
+      await tester.enterText(_cityField, 'Brouillon');
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, _cityField), 'Brouillon');
+      expect(repo.membersCalls, 1);
+
+      await tester.tap(find.text('Enregistrer la ville'));
+      await tester.pumpAndSettle();
+      expect(repo.membersCalls, 1);
+    });
+
+    testWidgets('la section dit de quel proche est la ville', (tester) async {
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel]), []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('La ville de Marcel'), findsOneWidget);
     });
 
     testWidgets('changer de proche repart de la ville enregistrée', (tester) async {
