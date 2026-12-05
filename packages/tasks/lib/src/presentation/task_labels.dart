@@ -8,12 +8,23 @@ String taskTypeLabel(TaskType type) => switch (type) {
       TaskType.accompagnement => 'Accompagnement',
     };
 
-/// Libellé du statut, en texte seul : la couleur viendra avec FAM-06.
+/// Libellé du statut, en texte seul. Le planning y ajoute la couleur
+/// (voir [taskStatusIndicationLabel]).
 String taskStatusLabel(TaskStatus status) => switch (status) {
       TaskStatus.aFaire => 'À faire',
       TaskStatus.enAttente => 'En attente',
       TaskStatus.prisEnCharge => 'Pris en charge',
       TaskStatus.fait => 'Fait',
+    };
+
+/// Libellé de la pastille du planning. Seul « Personne » est propre à la
+/// pastille : les autres reprennent le libellé du statut.
+String taskStatusIndicationLabel(TaskStatusIndication indication) => switch (indication) {
+      TaskStatusIndication.nobody => 'Personne',
+      TaskStatusIndication.toDo => taskStatusLabel(TaskStatus.aFaire),
+      TaskStatusIndication.waiting => taskStatusLabel(TaskStatus.enAttente),
+      TaskStatusIndication.takenCare => taskStatusLabel(TaskStatus.prisEnCharge),
+      TaskStatusIndication.done => taskStatusLabel(TaskStatus.fait),
     };
 
 /// Responsable de [task], vu par le profil connecté [currentUserId].

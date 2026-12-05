@@ -29,6 +29,27 @@ enum TaskStatus {
   }
 }
 
+/// Ce que le planning montre du statut d'une tâche, d'un coup d'oeil.
+///
+/// Le domain dit seulement de quel cas il s'agit : la couleur et le libellé
+/// sont choisis par la presentation.
+enum TaskStatusIndication {
+  /// `a_faire` sans responsable : personne ne s'en occupe, c'est l'urgence.
+  nobody,
+
+  /// `a_faire` avec un responsable : quelqu'un s'est proposé, sans plus.
+  toDo,
+
+  /// `en_attente`, avec ou sans responsable.
+  waiting,
+
+  /// `pris_en_charge`. Le statut fait foi, même si le responsable a été effacé.
+  takenCare,
+
+  /// `fait` : la tâche est terminée.
+  done,
+}
+
 /// Une action du planning partagé d'une personne aidée (voir « Tâche » dans le glossaire).
 class Task {
   const Task({
@@ -67,4 +88,14 @@ class Task {
 
   /// Note libre de la tâche. Vide quand il n'y en a pas, comme dans la base.
   final String note;
+
+  /// Le cas à montrer dans le planning. Seule une tâche `a_faire` dépend du
+  /// responsable : les autres statuts parlent d'eux-mêmes.
+  TaskStatusIndication get statusIndication => switch (status) {
+        TaskStatus.aFaire =>
+          assignedTo == null ? TaskStatusIndication.nobody : TaskStatusIndication.toDo,
+        TaskStatus.enAttente => TaskStatusIndication.waiting,
+        TaskStatus.prisEnCharge => TaskStatusIndication.takenCare,
+        TaskStatus.fait => TaskStatusIndication.done,
+      };
 }
