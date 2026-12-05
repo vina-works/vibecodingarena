@@ -86,7 +86,8 @@ void main() {
     test('compare la ville sans tenir compte des apostrophes droites ou typographiques', () {
       final upcoming = [
         activity('Balade', _day, location: "Bords de l'Oise, L'Isle-Adam"),
-        activity('Atelier', _day, location: 'Salle 2', organizationAddress: '1 rue Haute, 95290 L’Isle-Adam'),
+        activity('Atelier', _day.add(const Duration(days: 1)),
+            location: 'Salle 2', organizationAddress: '1 rue Haute, 95290 L’Isle-Adam'),
       ];
 
       expect(_suggest(upcoming, city: 'L Isle Adam'), ['Balade', 'Atelier']);

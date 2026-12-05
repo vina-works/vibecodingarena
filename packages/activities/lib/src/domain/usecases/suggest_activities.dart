@@ -8,8 +8,8 @@ import 'list_activities.dart';
 /// - ou la ville apparaît dans le lieu de l'activité ou dans l'adresse de sa structure.
 ///
 /// Les deux comparaisons ignorent la casse, les accents, les espaces, les tirets
-/// et les apostrophes. Les
-/// activités qui remplissent les deux critères passent en premier, puis par date.
+/// et les apostrophes. Les activités qui remplissent les deux critères passent en
+/// premier, puis par date.
 List<Activity> suggestActivities(List<Activity> upcoming, SuggestionCriteria criteria) {
   // Un intérêt ou une ville vides après nettoyage seraient contenus partout.
   // Le thème suit la même normalisation que la ville : une seule règle à retenir.
