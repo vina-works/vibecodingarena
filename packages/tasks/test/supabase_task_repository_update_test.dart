@@ -64,6 +64,14 @@ void main() {
     expect(filters(0), allOf(contains('assigned_to=is.null'), contains('status=neq.fait')));
   });
 
+  test("isPrincipal ne compte pas un principal dont l'invitation n'est pas acceptée", () async {
+    final res = await repository([(200, [{'profile_id': 'moi'}])])
+        .isPrincipal(careRecipientId: 'proche-1', profileId: 'moi');
+
+    expect(res.when(ok: (v) => v, err: (e) => e), isTrue);
+    expect(filters(0), allOf(contains('role=eq.principal'), contains('joined_at=not.is.null')));
+  });
+
   test("« Fait » garde le responsable posé entre-temps et passe quand même la tâche en fait",
       () async {
     final res = await repository([(200, <Object>[]), (200, [_row(assignedTo: 'profil-mia')])])
@@ -94,11 +102,41 @@ void main() {
 
   test('un payeur refusé par la base dès la première écriture rend le message du payeur', () async {
     final res = await repository([
-      (400, {'code': '23514', 'message': 'paid_by hors du cercle', 'details': null, 'hint': null}),
+      (400, {
+        'code': '23514',
+        'message': 'payer must be a member of the circle',
+        'details': null,
+        'hint': null,
+      }),
     ]).completeTask(taskId: 't-1', paidBy: 'profil-x', assigneeId: 'moi');
 
     expect(outcome(res), (AppErrorCode.validation,
         "Cette personne ne fait plus partie du cercle. Choisis quelqu'un d'autre."));
     expect(http_.requests, hasLength(1));
+  });
+
+  test("un refus de tasks_paid_by_expense_only ne parle pas d'un payeur hors du cercle",
+      () async {
+    final res = await repository([
+      (400, {
+        'code': '23514',
+        'message': 'new row for relation "tasks" violates check constraint '
+            '"tasks_paid_by_expense_only"',
+        'details': null,
+        'hint': null,
+      }),
+    ]).completeTask(taskId: 't-1', paidBy: 'profil-x');
+
+    expect(outcome(res),
+        (AppErrorCode.conflict, "Cette tâche n'est plus une dépense : elle ne peut pas avoir de payeur."));
+  });
+
+  test("un autre refus 23514 rend l'erreur générale, sans supposer le payeur", () async {
+    final res = await repository([
+      (400, {'code': '23514', 'message': 'autre contrainte', 'details': null, 'hint': null}),
+    ]).completeTask(taskId: 't-1', paidBy: 'profil-x');
+
+    expect(outcome(res),
+        (AppErrorCode.unexpected, "La tâche n'a pas pu être enregistrée. Réessaie."));
   });
 }
