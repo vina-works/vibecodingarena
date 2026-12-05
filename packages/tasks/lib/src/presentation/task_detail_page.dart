@@ -39,6 +39,7 @@ class TaskDetailPage extends StatefulWidget {
 
 class _TaskDetailPageState extends State<TaskDetailPage> {
   late Task _task = widget.task;
+  final _note = TextEditingController();
   bool _sending = false;
   String? _error;
 
@@ -47,34 +48,52 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
 
   bool get _canComplete => widget.completeTask != null && _task.status != TaskStatus.fait;
 
-  Future<void> _take() => _run(() => widget.takeTask!(_task), success: "C'est noté, tu t'en occupes.");
-
-  Future<void> _complete() async {
-    final note = await showDialog<String>(context: context, builder: (_) => const _NoteDialog());
-    if (note == null || !mounted) return;
-    await _run(() => widget.completeTask!(_task, note: note), success: 'Tâche marquée faite.');
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
   }
 
-  Future<void> _run(Future<Result<Task>> Function() action, {required String success}) async {
+  Future<void> _take() => _run(widget.takeTask!(_task), "C'est noté, tu t'en occupes.");
+
+  /// La note se demande dans une fenêtre : « Annuler » ne touche pas à la tâche.
+  Future<void> _complete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Marquer la tâche faite'),
+        content: TextField(
+          controller: _note,
+          autofocus: true,
+          maxLines: 4,
+          minLines: 1,
+          decoration: const InputDecoration(labelText: 'Note (facultative)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _run(widget.completeTask!(_task, note: _note.text), 'Tâche marquée faite.');
+  }
+
+  Future<void> _run(Future<Result<Task>> action, String success) async {
     setState(() {
       _sending = true;
       _error = null;
     });
-    final res = await action();
+    final res = await action;
     if (!mounted) return;
+    setState(() => _sending = false);
     res.when(
       ok: (updated) {
-        setState(() {
-          _task = updated;
-          _sending = false;
-        });
+        setState(() => _task = updated);
         widget.onTaskChanged?.call(updated);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
       },
-      err: (error) => setState(() {
-        _sending = false;
-        _error = error.message;
-      }),
+      err: (error) => setState(() => _error = error.message),
     );
   }
 
@@ -139,49 +158,6 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// Demande une note facultative avant de marquer la tâche faite.
-/// Rend la note saisie, ou `null` si on annule.
-class _NoteDialog extends StatefulWidget {
-  const _NoteDialog();
-
-  @override
-  State<_NoteDialog> createState() => _NoteDialogState();
-}
-
-class _NoteDialogState extends State<_NoteDialog> {
-  final _note = TextEditingController();
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Marquer la tâche faite'),
-      content: TextField(
-        controller: _note,
-        autofocus: true,
-        minLines: 1,
-        maxLines: 4,
-        decoration: const InputDecoration(
-          labelText: 'Note (facultative)',
-          hintText: "Par exemple : tout s'est bien passé.",
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_note.text),
-          child: const Text('Enregistrer'),
-        ),
-      ],
     );
   }
 }

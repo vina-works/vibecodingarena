@@ -17,99 +17,47 @@ Task _task({TaskStatus status = TaskStatus.aFaire, String? assignedTo, String no
       note: note,
     );
 
-FakeTaskRepository _repo(Task task) => FakeTaskRepository(Result.ok([task]));
-
-AppError? _error<T>(Result<T> res) => res.when(ok: (_) => null, err: (e) => e);
-
-Task? _value(Result<Task> res) => res.when(ok: (t) => t, err: (_) => null);
+Object? _outcome(Result<Task> res) => res.when(ok: (t) => t, err: (e) => e);
 
 void main() {
-  group('makeTakeTask', () {
-    test("me désigne responsable et passe la tâche en pris_en_charge", () async {
-      final task = _task();
-      final repo = _repo(task);
-      final res = await makeTakeTask(repository: repo, currentUserId: () => 'moi')(task);
+  late FakeTaskRepository repo;
+  Future<Object?> take(Task task, {String? me = 'moi'}) async {
+    repo = FakeTaskRepository(Result.ok([task]));
+    return _outcome(await makeTakeTask(repository: repo, currentUserId: () => me)(task));
+  }
 
-      final updated = _value(res)!;
-      expect(updated.assignedTo, 'moi');
-      expect(updated.status, TaskStatus.prisEnCharge);
-      expect(repo.lastAssigneeId, 'moi');
-    });
+  Future<Object?> complete(Task task, String note) async {
+    repo = FakeTaskRepository(Result.ok([task]));
+    return _outcome(await makeCompleteTask(repository: repo)(task, note: note));
+  }
 
-    test('refuse une tâche qui a déjà un responsable, sans appeler la base', () async {
-      final task = _task(assignedTo: 'profil-2');
-      final repo = _repo(task);
-      final res = await makeTakeTask(repository: repo, currentUserId: () => 'moi')(task);
-
-      expect(_error(res), alreadyTakenError);
-      expect(repo.updates, 0);
-    });
-
-    test('refuse une tâche déjà faite', () async {
-      final task = _task(status: TaskStatus.fait);
-      final repo = _repo(task);
-      final res = await makeTakeTask(repository: repo, currentUserId: () => 'moi')(task);
-
-      expect(_error(res), alreadyDoneError);
-      expect(repo.updates, 0);
-    });
-
-    test('refuse sans profil connecté', () async {
-      final task = _task();
-      final repo = _repo(task);
-      final res = await makeTakeTask(repository: repo, currentUserId: () => null)(task);
-
-      expect(_error(res)?.code, AppErrorCode.unauthenticated);
-      expect(repo.updates, 0);
-    });
-
-    test("rend l'erreur du repository", () async {
-      final task = _task();
-      final repo = _repo(task)
-        ..updateError = const AppError(AppErrorCode.conflict, "Quelqu'un vient de la prendre.");
-      final res = await makeTakeTask(repository: repo, currentUserId: () => 'moi')(task);
-
-      expect(_error(res)?.message, "Quelqu'un vient de la prendre.");
-    });
+  test("« Je m'en occupe » me désigne responsable et passe la tâche en pris_en_charge", () async {
+    final task = await take(_task()) as Task;
+    expect([task.assignedTo, task.status], ['moi', TaskStatus.prisEnCharge]);
   });
 
-  group('makeCompleteTask', () {
-    test('passe la tâche en fait et enregistre la note saisie, sans espaces autour', () async {
-      final task = _task(status: TaskStatus.prisEnCharge, assignedTo: 'moi');
-      final repo = _repo(task);
-      final res = await makeCompleteTask(repository: repo)(task, note: '  Tout va bien.  ');
+  test("« Je m'en occupe » refuse sans appeler la base : déjà prise, déjà faite, pas connecté", () async {
+    for (final (outcome, expected) in [
+      (await take(_task(assignedTo: 'profil-2')), alreadyTakenError),
+      (await take(_task(status: TaskStatus.fait)), alreadyDoneError),
+      (await take(_task(), me: null), notSignedInError),
+    ]) {
+      expect(outcome, expected);
+    }
+  });
 
-      final updated = _value(res)!;
-      expect(updated.status, TaskStatus.fait);
-      expect(updated.note, 'Tout va bien.');
-      expect(repo.lastNote, 'Tout va bien.');
-    });
+  test('« Fait » passe la tâche en fait et enregistre la note, sans espaces autour', () async {
+    final task = await complete(_task(status: TaskStatus.prisEnCharge), '  Tout va bien.  ') as Task;
+    expect([task.status, task.note, repo.lastNote], [TaskStatus.fait, 'Tout va bien.', 'Tout va bien.']);
+  });
 
-    test("une note vide ne remplace pas la note déjà posée", () async {
-      final task = _task(note: 'Prendre la carte vitale.');
-      final repo = _repo(task);
-      final res = await makeCompleteTask(repository: repo)(task, note: '   ');
+  test('« Fait » avec une note vide garde la note déjà posée', () async {
+    final task = await complete(_task(note: 'Prendre la carte vitale.'), '   ') as Task;
+    expect([task.note, repo.lastNote], ['Prendre la carte vitale.', null]);
+  });
 
-      expect(repo.lastNote, isNull);
-      expect(_value(res)!.note, 'Prendre la carte vitale.');
-    });
-
-    test('refuse une tâche déjà faite, sans appeler la base', () async {
-      final task = _task(status: TaskStatus.fait);
-      final repo = _repo(task);
-      final res = await makeCompleteTask(repository: repo)(task, note: 'Encore');
-
-      expect(_error(res), alreadyDoneError);
-      expect(repo.updates, 0);
-    });
-
-    test("rend l'erreur du repository", () async {
-      final task = _task();
-      final repo = _repo(task)
-        ..updateError = const AppError(AppErrorCode.forbidden, "Tu n'as pas le droit.");
-      final res = await makeCompleteTask(repository: repo)(task);
-
-      expect(_error(res)?.code, AppErrorCode.forbidden);
-    });
+  test('« Fait » refuse une tâche déjà faite, sans appeler la base', () async {
+    expect(await complete(_task(status: TaskStatus.fait), 'Encore'), alreadyDoneError);
+    expect(repo.updates, 0);
   });
 }

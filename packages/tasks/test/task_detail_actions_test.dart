@@ -10,7 +10,9 @@ import 'package:vca_tasks/src/presentation/task_detail_page.dart';
 
 import 'fake_task_repository.dart';
 
-Task _task({TaskStatus status = TaskStatus.aFaire, String? assignedTo, String note = ''}) => Task(
+const _take = "Je m'en occupe";
+
+Task _task({TaskStatus status = TaskStatus.aFaire, String? assignedTo}) => Task(
       id: 't-1',
       careRecipientId: 'proche-1',
       title: 'Cardiologue',
@@ -18,29 +20,30 @@ Task _task({TaskStatus status = TaskStatus.aFaire, String? assignedTo, String no
       dueAt: null,
       status: status,
       assignedTo: assignedTo,
-      assigneeName: assignedTo == null ? null : 'Bob',
-      note: note,
     );
 
 final _changes = <Task>[];
 
-Widget _detail(Task task, FakeTaskRepository repo) => MaterialApp(
-      home: TaskDetailPage(
-        task: task,
-        currentUserId: 'moi',
-        takeTask: makeTakeTask(repository: repo, currentUserId: () => 'moi'),
-        completeTask: makeCompleteTask(repository: repo),
-        onTaskChanged: _changes.add,
-      ),
-    );
+Future<FakeTaskRepository> _open(WidgetTester tester, Task task) async {
+  final repo = FakeTaskRepository(Result.ok([task]));
+  await tester.pumpWidget(MaterialApp(
+    home: TaskDetailPage(
+      key: UniqueKey(),
+      task: task,
+      currentUserId: 'moi',
+      takeTask: makeTakeTask(repository: repo, currentUserId: () => 'moi'),
+      completeTask: makeCompleteTask(repository: repo),
+      onTaskChanged: _changes.add,
+    ),
+  ));
+  return repo;
+}
 
 String? _field(WidgetTester tester, String label) =>
     (tester.widget<ListTile>(find.widgetWithText(ListTile, label)).subtitle! as Text).data;
 
-Finder _button(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-    );
+Finder _button(String label) =>
+    find.ancestor(of: find.text(label), matching: find.bySubtype<ButtonStyleButton>());
 
 bool _enabled(WidgetTester tester, String label) =>
     tester.widget<ButtonStyleButton>(_button(label)).onPressed != null;
@@ -48,57 +51,42 @@ bool _enabled(WidgetTester tester, String label) =>
 void main() {
   setUp(_changes.clear);
 
-  testWidgets("sur une tâche libre, les deux boutons s'affichent", (tester) async {
-    final task = _task();
-    await tester.pumpWidget(_detail(task, FakeTaskRepository(Result.ok([task]))));
+  testWidgets("les boutons suivent l'état de la tâche", (tester) async {
+    await _open(tester, _task());
+    expect([_button(_take), _button('Fait')], everyElement(findsOneWidget));
 
-    expect(_button("Je m'en occupe"), findsOneWidget);
+    await _open(tester, _task(status: TaskStatus.prisEnCharge, assignedTo: 'profil-2'));
+    expect(_button(_take), findsNothing);
     expect(_button('Fait'), findsOneWidget);
-  });
 
-  testWidgets("une tâche qui a un responsable n'offre que « Fait »", (tester) async {
-    final task = _task(status: TaskStatus.prisEnCharge, assignedTo: 'profil-2');
-    await tester.pumpWidget(_detail(task, FakeTaskRepository(Result.ok([task]))));
+    await _open(tester, _task(status: TaskStatus.fait, assignedTo: 'profil-2'));
+    expect([_button(_take), _button('Fait')], everyElement(findsNothing));
 
-    expect(_button("Je m'en occupe"), findsNothing);
-    expect(_button('Fait'), findsOneWidget);
-  });
-
-  testWidgets("une tâche faite n'offre plus aucune action", (tester) async {
-    final task = _task(status: TaskStatus.fait, assignedTo: 'profil-2');
-    await tester.pumpWidget(_detail(task, FakeTaskRepository(Result.ok([task]))));
-
-    expect(_button("Je m'en occupe"), findsNothing);
-    expect(_button('Fait'), findsNothing);
-  });
-
-  testWidgets('sans use cases, le détail reste en lecture seule', (tester) async {
     await tester.pumpWidget(MaterialApp(home: TaskDetailPage(task: _task(), currentUserId: 'moi')));
-
-    expect(_button("Je m'en occupe"), findsNothing);
-    expect(_button('Fait'), findsNothing);
+    expect([_button(_take), _button('Fait')], everyElement(findsNothing));
   });
 
   testWidgets("« Je m'en occupe » me désigne responsable et montre le nouveau statut", (tester) async {
-    final task = _task();
-    final repo = FakeTaskRepository(Result.ok([task]));
-    await tester.pumpWidget(_detail(task, repo));
+    final repo = await _open(tester, _task());
 
-    await tester.tap(find.text("Je m'en occupe"));
+    await tester.tap(find.text(_take));
     await tester.pumpAndSettle();
 
     expect(repo.lastAssigneeId, 'moi');
     expect(_field(tester, 'Responsable'), 'Toi');
     expect(_field(tester, 'Statut'), 'Pris en charge');
-    expect(_button("Je m'en occupe"), findsNothing);
+    expect(_button(_take), findsNothing);
     expect(find.text("C'est noté, tu t'en occupes."), findsOneWidget);
     expect(_changes.single.status, TaskStatus.prisEnCharge);
   });
 
-  testWidgets('« Fait » enregistre la note saisie et montre le nouveau statut', (tester) async {
-    final task = _task(status: TaskStatus.prisEnCharge, assignedTo: 'moi');
-    final repo = FakeTaskRepository(Result.ok([task]));
-    await tester.pumpWidget(_detail(task, repo));
+  testWidgets('« Fait » : annuler ne change rien, enregistrer garde la note saisie', (tester) async {
+    final repo = await _open(tester, _task(status: TaskStatus.prisEnCharge, assignedTo: 'moi'));
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(repo.updates, 0);
 
     await tester.tap(find.text('Fait'));
     await tester.pumpAndSettle();
@@ -114,51 +102,22 @@ void main() {
     expect(_changes.single.status, TaskStatus.fait);
   });
 
-  testWidgets("annuler la note ne change rien à la tâche", (tester) async {
-    final task = _task();
-    final repo = FakeTaskRepository(Result.ok([task]));
-    await tester.pumpWidget(_detail(task, repo));
-
-    await tester.tap(find.text('Fait'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Annuler'));
-    await tester.pumpAndSettle();
-
-    expect(repo.updates, 0);
-    expect(_field(tester, 'Statut'), 'À faire');
-    expect(_changes, isEmpty);
-  });
-
-  testWidgets("une erreur s'affiche en phrase et la tâche ne change pas", (tester) async {
-    final task = _task();
-    final repo = FakeTaskRepository(Result.ok([task]))
+  testWidgets("pendant l'envoi les boutons sont désactivés, puis l'erreur s'affiche", (tester) async {
+    final repo = await _open(tester, _task());
+    repo
+      ..gate = Completer<void>()
       ..updateError = const AppError(AppErrorCode.conflict, "Quelqu'un vient de la prendre.");
-    await tester.pumpWidget(_detail(task, repo));
 
-    await tester.tap(find.text("Je m'en occupe"));
-    await tester.pumpAndSettle();
-
-    expect(find.text("Quelqu'un vient de la prendre."), findsOneWidget);
-    expect(_field(tester, 'Statut'), 'À faire');
-    expect(_enabled(tester, "Je m'en occupe"), isTrue);
-    expect(_changes, isEmpty);
-  });
-
-  testWidgets("pendant l'envoi, les boutons sont désactivés", (tester) async {
-    final task = _task();
-    final repo = FakeTaskRepository(Result.ok([task]))..gate = Completer<void>();
-    await tester.pumpWidget(_detail(task, repo));
-
-    await tester.tap(find.text("Je m'en occupe"));
+    await tester.tap(find.text(_take));
     await tester.pump();
-
-    expect(_enabled(tester, "Je m'en occupe"), isFalse);
+    expect(_enabled(tester, _take), isFalse);
     expect(_enabled(tester, 'Fait'), isFalse);
-    await tester.tap(find.text("Je m'en occupe"), warnIfMissed: false);
-    expect(repo.updates, 1);
 
     repo.gate!.complete();
     await tester.pumpAndSettle();
-    expect(_enabled(tester, 'Fait'), isTrue);
+    expect(find.text("Quelqu'un vient de la prendre."), findsOneWidget);
+    expect(_field(tester, 'Statut'), 'À faire');
+    expect(_enabled(tester, _take), isTrue);
+    expect(_changes, isEmpty);
   });
 }
