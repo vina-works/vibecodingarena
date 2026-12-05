@@ -5,8 +5,8 @@ import 'package:vca_circle/vca_circle.dart';
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
 const noLinkedCareRecipientMessage =
-    "Ton compte n'est pas encore relié à ta fiche. Demande à ta famille de le faire "
-    'depuis son application.';
+    "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
+    'son application.';
 
 /// Accueil de la personne aidée : une salutation et de quoi se déconnecter,
 /// rien d'autre à lire ni à faire défiler.

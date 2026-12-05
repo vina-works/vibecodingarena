@@ -132,7 +132,7 @@ void main() {
 
   testWidgets('une fiche qui ne se charge pas : message clair et réessai',
       (tester) async {
-    const message = "Ta fiche n'a pas pu se charger. Réessaie.";
+    const message = "Ton accueil n'a pas pu se charger. Réessaie.";
     final linked = _FakeLinkedCareRecipient(
       const Result.err(AppError(AppErrorCode.unexpected, message)),
     );

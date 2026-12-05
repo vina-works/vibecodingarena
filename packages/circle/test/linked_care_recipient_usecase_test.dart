@@ -30,7 +30,7 @@ void main() {
   });
 
   test('transmet l\'erreur du repository telle quelle', () async {
-    const error = AppError(AppErrorCode.unexpected, "Ta fiche n'a pas pu se charger. Réessaie.");
+    const error = AppError(AppErrorCode.unexpected, "Ton accueil n'a pas pu se charger. Réessaie.");
     final repo = FakeCareRecipientRepository()..linkedError = error;
 
     final res = await makeGetLinkedCareRecipient(repository: repo)();

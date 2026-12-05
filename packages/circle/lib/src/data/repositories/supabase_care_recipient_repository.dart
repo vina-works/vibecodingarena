@@ -97,8 +97,8 @@ class _Partial implements Exception {
 const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
 const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu se charger. Réessaie.");
-const _linkedError = AppError(AppErrorCode.unexpected, "Ta fiche n'a pas pu se charger. Réessaie.");
-const _createError =AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
+const _linkedError = AppError(AppErrorCode.unexpected, "Ton accueil n'a pas pu se charger. Réessaie.");
+const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
 const _membersError =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
 const _partialError = AppError(
