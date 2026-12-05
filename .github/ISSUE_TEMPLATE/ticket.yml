@@ -1,0 +1,46 @@
+name: Ticket (US ou bug)
+description: Une US testable seule, ou un bug. Les EPIC se créent sans ce formulaire et restent hors sprint.
+labels: []
+body:
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Contexte
+      description: Pourquoi ce ticket existe, en quelques phrases.
+    validations:
+      required: true
+  - type: textarea
+    id: a-faire
+    attributes:
+      label: À faire
+      description: Ce qui doit exister à la fin, concrètement.
+    validations:
+      required: true
+  - type: textarea
+    id: a-ne-pas-faire
+    attributes:
+      label: À NE PAS faire
+      description: Ce qui est hors scope, pour éviter les dérives.
+    validations:
+      required: true
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères d'acceptation
+      description: Une case par critère, chacun vérifiable par un test ou un clic.
+      placeholder: "- [ ] Quand je fais X, je vois Y"
+    validations:
+      required: true
+  - type: input
+    id: depend-de
+    attributes:
+      label: Dépend de
+      description: "`owner/repo#n`, ou laisser vide s'il n'y a aucune dépendance."
+  - type: input
+    id: repo-cible
+    attributes:
+      label: Repo cible
+      description: Le repo où vit le code à modifier.
+      value: vina-works/vibecodingarena
+    validations:
+      required: true
