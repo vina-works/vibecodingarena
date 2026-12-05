@@ -1,0 +1,14 @@
+# Lint des migrations Supabase (squawk), lancé par .github/workflows/migrations.yml.
+# Le CLI Supabase applique chaque fichier de migration dans une transaction.
+assume_in_transaction = true
+pg_version = "17.0"
+# Les tables sont petites et les migrations passent hors trafic sur la pile tenkko :
+# timeouts imposés et clé étrangère en deux temps (not valid puis validate) n'apportent
+# que du bruit. À réactiver quand une table dépassera quelques milliers de lignes.
+# prefer-bigint-over-int : nos entiers sont bornés par un check (capacité, quantité).
+excluded_rules = [
+  "require-lock-timeout",
+  "require-statement-timeout",
+  "adding-foreign-key-constraint",
+  "prefer-bigint-over-int",
+]

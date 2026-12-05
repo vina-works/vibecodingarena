@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_shared/vca_shared.dart';
 
 import 'data/repositories/supabase_auth_repository.dart';
 import 'domain/repositories/auth_repository.dart';
@@ -21,6 +22,7 @@ class AuthUseCases {
     required this.requestPasswordReset,
     required this.updatePassword,
     required this.passwordRecoveryStarted,
+    this.linkFailed = const Stream<AppError>.empty(),
   });
 
   final SignIn signIn;
@@ -31,7 +33,14 @@ class AuthUseCases {
   final UpdatePassword updatePassword;
   final Stream<void> passwordRecoveryStarted;
 
-  factory AuthUseCases.fromRepository(AuthRepository repository) => AuthUseCases(
+  /// Émet quand un lien reçu par e-mail ne marche plus (expiré, déjà utilisé).
+  final Stream<AppError> linkFailed;
+
+  factory AuthUseCases.fromRepository(
+    AuthRepository repository, {
+    Stream<AppError> linkFailed = const Stream<AppError>.empty(),
+  }) =>
+      AuthUseCases(
         signIn: makeSignIn(repository: repository),
         signUp: makeSignUp(repository: repository),
         signOut: makeSignOut(repository: repository),
@@ -39,10 +48,14 @@ class AuthUseCases {
         requestPasswordReset: makeRequestPasswordReset(repository: repository),
         updatePassword: makeUpdatePassword(repository: repository),
         passwordRecoveryStarted: repository.passwordRecoveryStarted,
+        linkFailed: linkFailed,
       );
 }
 
-AuthUseCases composeAuth(SupabaseClient client, {String? redirectTo}) =>
-    AuthUseCases.fromRepository(
-      SupabaseAuthRepository(client, redirectTo: redirectTo),
-    );
+AuthUseCases composeAuth(SupabaseClient client, {String? redirectTo}) {
+  final repository = SupabaseAuthRepository(client, redirectTo: redirectTo);
+  return AuthUseCases.fromRepository(
+    repository,
+    linkFailed: repository.linkFailed,
+  );
+}

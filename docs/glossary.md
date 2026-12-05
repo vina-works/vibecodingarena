@@ -52,6 +52,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
+| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile. | aucun |
 | **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
 | **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
 | **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`. Il ne connaît aucune feature. | `core`, `common`, `utils` |
@@ -84,6 +85,14 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Domaine unique** | `vca.tenkko.fr` | Un seul nom pour l'app et l'API Supabase. Caddy route `/auth/v1`, `/rest/v1`… vers la passerelle et le reste vers l'app. | `api.`, `app.` comme sous-domaines |
 | **Passerelle** | Envoy, `127.0.0.1:8000` | Le point d'entrée de l'API Supabase sur le serveur. Seul Caddy y accède. | `gateway`, `kong` (ancienne pile) |
 | **Serveur tenkko** | alias SSH `tenkko` | Le serveur Scaleway qui héberge Supabase, l'image de l'app et Caddy. | `VPS` |
+
+## Planning
+
+| Terme | Code | Définition | Ne pas dire |
+|---|---|---|---|
+| **Indication de statut** | `TaskStatusIndication`, `Task.statusIndication` ; pastille `TaskStatusBadge` | Ce que le planning montre du statut d'une tâche : rouge « Personne » (`a_faire` sans responsable), jaune « En attente », vert « Pris en charge », neutre « À faire » (`a_faire` avec responsable) ou « Fait ». Toujours une couleur et un libellé. Calculée, jamais stockée. | `urgence`, `couleur` pour la notion |
+| **Prise en charge** | `TakeTask`, `makeTakeTask`, `TaskRepository.takeTask` ; bouton « Je m'en occupe » | Un membre se désigne responsable d'une tâche sans responsable (`assigned_to`) ; elle passe en `pris_en_charge`. | `assigner`, `réserver` |
+| **Marquer faite** | `CompleteTask`, `makeCompleteTask`, `TaskRepository.completeTask` ; bouton « Fait » | Un membre passe une tâche en `fait`, avec une note facultative qui remplace la note de la tâche. | `terminer`, `clore`, `valider` |
 
 ## Homonymes
 
