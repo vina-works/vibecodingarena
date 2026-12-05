@@ -12,11 +12,10 @@ class JournalFeature {
 
   final SupabaseClient client;
 
-  late final ListJournalEntries _listJournalEntries =
-      makeListJournalEntries(repository: SupabaseJournalRepository(client));
+  late final ListJournalEntries _listJournalEntries = makeListJournalEntries(
+    repository: SupabaseJournalRepository(client),
+  );
 
-  Widget page({required String careRecipientId}) => JournalPage(
-        careRecipientId: careRecipientId,
-        listJournalEntries: _listJournalEntries,
-      );
+  Widget page({required String careRecipientId}) =>
+      JournalPage(careRecipientId: careRecipientId, listJournalEntries: _listJournalEntries);
 }

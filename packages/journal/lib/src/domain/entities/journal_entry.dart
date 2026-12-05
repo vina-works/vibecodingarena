@@ -14,10 +14,8 @@ class JournalEntry {
   final String careRecipientId;
   final String content;
 
-  /// Humeur notée par l'EHPAD. Null quand elle n'est pas renseignée.
+  /// Humeur et repas notés par l'EHPAD. Null quand ils ne sont pas renseignés.
   final String? mood;
-
-  /// Repas noté par l'EHPAD. Null quand il n'est pas renseigné.
   final String? meal;
 
   /// Jour dont parle l'entrée, sans heure (`journal_entries.entry_date`).

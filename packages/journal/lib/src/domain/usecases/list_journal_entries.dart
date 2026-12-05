@@ -9,9 +9,8 @@ const noCareRecipientError = AppError(
   "Choisis d'abord un proche dans l'onglet Cercle.",
 );
 
-typedef ListJournalEntries = Future<Result<List<JournalEntry>>> Function({
-  required String careRecipientId,
-});
+typedef ListJournalEntries =
+    Future<Result<List<JournalEntry>>> Function({required String careRecipientId});
 
 /// Le journal EHPAD d'une personne aidée, la plus récente en haut.
 ///
@@ -22,10 +21,7 @@ ListJournalEntries makeListJournalEntries({required JournalRepository repository
         return const Result.err(noCareRecipientError);
       }
       final res = await repository.listJournalEntries(careRecipientId: careRecipientId);
-      return res.when(
-        ok: (entries) => Result.ok(sortNewestFirst(entries)),
-        err: Result.err,
-      );
+      return res.when(ok: (entries) => Result.ok(sortNewestFirst(entries)), err: Result.err);
     };
 
 /// Tri stable : le jour le plus récent d'abord, puis la publication la plus récente.

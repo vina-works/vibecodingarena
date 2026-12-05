@@ -5,67 +5,44 @@ import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_journal_repository.dart';
 
-JournalEntry _entry(String id, DateTime entryDate, DateTime createdAt) => JournalEntry(
-      id: id,
-      careRecipientId: 'proche-1',
-      content: 'Entrée $id',
-      entryDate: entryDate,
-      createdAt: createdAt,
-    );
+JournalEntry _entry(String id, int day, int publishedDay, int hour) => JournalEntry(
+    id: id, careRecipientId: 'proche-1', content: id, entryDate: DateTime(2026, 12, day),
+    createdAt: DateTime.utc(2026, 12, publishedDay, hour));
 
-List<String> _ids(Result<List<JournalEntry>> r) => r.when(
-      ok: (entries) => [for (final e in entries) e.id],
-      err: (e) => fail('erreur inattendue : $e'),
-    );
+Future<Result<List<JournalEntry>>> _list(FakeJournalRepository repo, [String id = 'proche-1']) =>
+    makeListJournalEntries(repository: repo)(careRecipientId: id);
+
+List<String> _ids(Result<List<JournalEntry>> r) =>
+    r.when(ok: (es) => [for (final e in es) e.id], err: (e) => fail('erreur inattendue : $e'));
 
 void main() {
   test('met le jour le plus récent en haut, puis la publication la plus récente', () async {
     final repo = FakeJournalRepository(Result.ok([
-      _entry('lundi', DateTime(2026, 11, 30), DateTime.utc(2026, 12, 4, 18)),
-      _entry('mardi-matin', DateTime(2026, 12, 1), DateTime.utc(2026, 12, 1, 9)),
-      _entry('mardi-soir', DateTime(2026, 12, 1), DateTime.utc(2026, 12, 1, 19)),
-      _entry('mercredi', DateTime(2026, 12, 2), DateTime.utc(2026, 12, 2, 8)),
+      _entry('lundi', 1, 4, 18),
+      _entry('mardi-matin', 2, 2, 9),
+      _entry('mardi-soir', 2, 2, 19),
+      _entry('mercredi', 3, 3, 8),
+      _entry('mercredi-bis', 3, 3, 8),
     ]));
 
-    final res = await makeListJournalEntries(repository: repo)(careRecipientId: 'proche-1');
-
-    // Le jour fait foi : « lundi », publié en dernier, reste en bas.
-    expect(_ids(res), ['mercredi', 'mardi-soir', 'mardi-matin', 'lundi']);
+    // Le jour fait foi : « lundi », publié en dernier, reste en bas. À égalité, l'ordre reçu.
+    expect(_ids(await _list(repo)), ['mercredi', 'mercredi-bis', 'mardi-soir', 'mardi-matin', 'lundi']);
     expect(repo.lastCareRecipientId, 'proche-1');
   });
 
-  test('garde l\'ordre reçu entre deux entrées identiques en date', () async {
-    final day = DateTime(2026, 12, 1);
-    final at = DateTime.utc(2026, 12, 1, 9);
-    final repo = FakeJournalRepository(Result.ok([_entry('b', day, at), _entry('a', day, at)]));
-
-    final res = await makeListJournalEntries(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), ['b', 'a']);
-  });
-
   test('rend une liste vide quand le journal est vide', () async {
-    final repo = FakeJournalRepository(const Result.ok([]));
-
-    final res = await makeListJournalEntries(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), isEmpty);
+    expect(_ids(await _list(FakeJournalRepository(const Result.ok([])))), isEmpty);
   });
 
   test('transmet l\'erreur du repository', () async {
     const error = AppError(AppErrorCode.unexpected, "Le journal n'a pas pu se charger. Réessaie.");
-    final repo = FakeJournalRepository(const Result.err(error));
-
-    final res = await makeListJournalEntries(repository: repo)(careRecipientId: 'proche-1');
-
+    final res = await _list(FakeJournalRepository(const Result.err(error)));
     expect(res.when(ok: (_) => null, err: (e) => e), same(error));
   });
 
   test('refuse une personne aidée vide sans appeler le repository', () async {
     final repo = FakeJournalRepository(const Result.ok([]));
-
-    final res = await makeListJournalEntries(repository: repo)(careRecipientId: '  ');
-
+    final res = await _list(repo, '  ');
     expect(res.when(ok: (_) => null, err: (e) => e.code), AppErrorCode.validation);
     expect(repo.calls, 0);
   });
