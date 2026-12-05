@@ -147,6 +147,7 @@ Tout changement de comportement commence par un test qui échoue.
 - Une règle de sécurité de la base s'écrit d'abord en test pgTAP qui échoue.
 - Exceptions : texte, style, renommage, documentation, et configuration sans effet sur le comportement. Rien d'observable ne change, aucun test nouveau n'est exigé. Un seuil, une option ou une règle qui change ce que fait le code n'en fait pas partie.
 - La PR le prouve dans « Preuves » : le test, et comment on l'a vu échouer.
+- La CI (job `tests` de `guard.yml`) refuse une PR qui change `lib/` d'un package ou d'une app sans toucher son `test/`, ou une migration sans toucher `supabase/tests/`. Pour une exception, seul un humain pose le label `sans-test` ; un agent ne le pose jamais, il demande en **need human answer**.
 
 ## Ce qui ne se code pas
 
