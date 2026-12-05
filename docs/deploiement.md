@@ -150,6 +150,27 @@ ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | gre
 ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -cF "<mot de passe de test>"'
 ```
 
+## 7. Edge Function `invite-circle-member`
+
+La fonction invite un proche dans le cercle par e-mail (#13). Elle crée l'invitation avec le jeton de l'appelant, par la fonction SQL `create_circle_invitation` : la base refuse un appelant qui n'est pas membre accepté du cercle. Puis elle envoie l'e-mail avec la clé secrète : l'invitation de l'Auth pour une adresse sans compte, un lien de connexion pour un compte existant. Les deux mènent à `SITE_URL/?invitation=<jeton>`.
+
+Contrat : `POST { care_recipient_id, email }` avec le jeton de l'appelant. Elle répond `201 { sent: true }`, ou `400`, `401`, `403`, `409`, `502` avec `{ message }`, une phrase en français.
+
+Prérequis :
+
+- la migration `circle_invitations` (#13) est appliquée (section 2) ;
+- le service `functions` reçoit `SITE_URL` (`https://vca.tenkko.fr`), en plus de `SUPABASE_SERVICE_ROLE_KEY`. Sans elle, la fonction écrit « SUPABASE_SERVICE_ROLE_KEY ou SITE_URL absente » dans les logs et répond 500 ;
+- le modèle `supabase/templates/invite.html` est posé sur l'Auth (`GOTRUE_MAILER_TEMPLATES_INVITE`, sujet « Rejoins le cercle familial »).
+
+Déploiement, comme la section 6 :
+
+```
+scp -r supabase/functions/invite-circle-member tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose restart functions'
+```
+
+Vérifier : sans jeton, 401 ; un compte hors du cercle, 403 ; un membre et une adresse de test, 201 et un e-mail reçu. Les logs ne contiennent jamais l'adresse ni le jeton.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.

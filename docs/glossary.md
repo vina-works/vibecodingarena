@@ -85,6 +85,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Domaine unique** | `vca.tenkko.fr` | Un seul nom pour l'app et l'API Supabase. Caddy route `/auth/v1`, `/rest/v1`… vers la passerelle et le reste vers l'app. | `api.`, `app.` comme sous-domaines |
 | **Passerelle** | Envoy, `127.0.0.1:8000` | Le point d'entrée de l'API Supabase sur le serveur. Seul Caddy y accède. | `gateway`, `kong` (ancienne pile) |
 | **Serveur tenkko** | alias SSH `tenkko` | Le serveur Scaleway qui héberge Supabase, l'image de l'app et Caddy. | `VPS` |
+| **Lien d'invitation** | Edge Function `invite-circle-member`, `invitationLink`, paramètre `?invitation=` ; modèle `supabase/templates/invite.html` | Le lien envoyé par e-mail à un proche invité dans le cercle (#13) : l'adresse de l'app (`SITE_URL`) avec le jeton de l'**Invitation**. Une adresse sans compte reçoit l'e-mail d'invitation de l'Auth, qui crée le compte ; un compte existant reçoit un lien de connexion vers le même lien. | `lien magique`, `code d'invitation` |
 
 ## Planning
 

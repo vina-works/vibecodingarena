@@ -290,6 +290,10 @@
         "confirmation": {
           "subject": "Confirme ton adresse e-mail",
           "content_path": "./supabase/templates/confirmation.html"
+        },
+        "invite": {
+          "subject": "Rejoins le cercle familial",
+          "content_path": "./supabase/templates/invite.html"
         }
       },
 
