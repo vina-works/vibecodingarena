@@ -182,7 +182,7 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         onPressed: _revokingId == null ? () => _revoke(revoke, i) : null,
-                        child: const Text("Annuler l'invitation"),
+                        child: Text("Annuler l'invitation", semanticsLabel: "Annuler l'invitation de ${i.email}"),
                       ),
                     ),
             ),
