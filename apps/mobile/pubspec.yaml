@@ -39,6 +39,7 @@ dependencies:
   vca_activities: any
   vca_auth: any
   vca_circle: any
+  vca_dictation: any
   vca_journal: any
   vca_shared: any
   vca_tasks: any

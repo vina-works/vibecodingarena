@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
@@ -11,12 +12,14 @@ class FamilyFeatures {
     required this.tasks,
     required this.activities,
     required this.journal,
+    required this.dictation,
   });
 
   final CircleFeature circle;
   final TasksFeature tasks;
   final ActivitiesFeature activities;
   final JournalFeature journal;
+  final DictationFeature dictation;
 }
 
 /// Écran principal une fois connecté : quatre onglets, Cercle, Planning, Activités et Journal.
@@ -29,6 +32,7 @@ class FamilyShell extends StatefulWidget {
     required this.tasksPage,
     required this.activitiesPage,
     required this.journalPage,
+    required this.dictationPage,
     required this.onSignOut,
   });
 
@@ -39,6 +43,7 @@ class FamilyShell extends StatefulWidget {
           tasksPage: (id) => features.tasks.page(careRecipientId: id),
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
           journalPage: (id) => features.journal.page(careRecipientId: id),
+          dictationPage: (id) => features.dictation.page(careRecipientId: id),
           onSignOut: onSignOut,
         );
 
@@ -46,6 +51,9 @@ class FamilyShell extends StatefulWidget {
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
+
+  /// Écran plein, ouvert depuis Planning par le bouton « Dicter ».
+  final Widget Function(String careRecipientId) dictationPage;
 
   /// Null pendant une opération en cours : le bouton est alors désactivé.
   final VoidCallback? onSignOut;
@@ -55,6 +63,8 @@ class FamilyShell extends StatefulWidget {
 }
 
 class _FamilyShellState extends State<FamilyShell> {
+  static const _planningTab = 1;
+
   int _tab = 0;
 
   /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
@@ -73,6 +83,13 @@ class _FamilyShellState extends State<FamilyShell> {
       appBar: AppBar(
         title: const Text('Vibe Coding Arena'),
         actions: [
+          if (_tab == _planningTab && id != null)
+            IconButton(
+              tooltip: 'Dicter',
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => widget.dictationPage(id))),
+              icon: const Icon(Icons.mic),
+            ),
           IconButton(
             tooltip: 'Se déconnecter',
             onPressed: widget.onSignOut,
