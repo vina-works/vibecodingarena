@@ -100,6 +100,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Enregistreur** | `AudioRecorder` | Le micro du téléphone, ouvert le temps d'une dictée. Il range l'audio sur l'appareil pour la transcription. | `micro` dans un identifiant |
 | **Extraction** | `ItemExtractor`, Edge Function `extract-items` | Le passage du texte d'une dictée aux propositions. Elle n'écrit rien en base. | `analyse`, `parsing` pour la notion |
 | **Proposition** | `Proposals`, `ProposedTask`, `ProposedTaskType`, `ProposedExpense` | Une tâche ou une dépense tirée d'une dictée, pas encore enregistrée : l'aidant la vérifie avant l'ajout (FAM-10). Une tâche proposée garde les types et champs d'une tâche ; une dépense proposée a un titre, un montant et une date facultative. | `suggestion`, `brouillon`, `draft` |
+| **Ajout des propositions** | `AddProposals`, `makeAddProposals`, `ProposalsAdding`, `TaskAdder` ; bouton « Enregistrer » | L'aidant a corrigé ou retiré des propositions, puis les ajoute au planning : une tâche par proposition retenue, la dépense devenant une tâche `depense` avec son montant. Tout est vérifié avant la première écriture ; si une partie échoue, l'écran dit lesquelles restent à enregistrer. `TaskAdder` passe par l'ajout d'une tâche (`CreateTask`). | `valider`, `importer`, `sauvegarder` dans un identifiant |
 
 ## Homonymes
 
@@ -111,6 +112,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
 | HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
 | HOM-06 | **staff** | Deux sens. (1) Le personnel d'une structure : les comptes rattachés par `organization_staff` (`is_staff_of_activity`). (2) Dans `profiles_select_staff`, les rôles `admin` et `moderator`. Dans un texte, dire « personnel de la structure » ou « modération », jamais « staff » seul. |
+| HOM-07 | **enregistrement** | Deux sens sur l'écran « Ajout par dictée ». (1) L'audio que capte l'enregistreur (`AudioRecorder`, « Enregistrement en cours »). (2) Le bouton « Enregistrer », qui fait l'ajout des propositions (`AddProposals`). Pour le second, le nom de la notion est « ajout des propositions », jamais « enregistrement » ; le verbe « enregistrer » reste pour le bouton et ses messages (« Restent à enregistrer »). |
 
 ## À trancher
 
@@ -131,7 +133,7 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | D-01 | Pseudo | `displayName` (Dart) et `display_name` (SQL) | `packages/auth`, `profiles` | Pas un vrai doublon : la casse suit la langue. À ne pas « corriger ». Le mot du produit reste « pseudo ». |
 | D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
 
-| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exporte pas `TaskType` : à unifier quand une feature exposera le type. |
+| D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exportait pas `TaskType`. Il l'exporte depuis FAM-10 : reste à unifier, dans une PR à part. |
 
 *Aucun autre doublon repéré au 5 décembre 2026.*
 

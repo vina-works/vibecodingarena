@@ -1,30 +1,67 @@
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_tasks/vca_tasks.dart';
 
 import 'data/repositories/supabase_item_extractor.dart';
+import 'domain/entities/proposals.dart';
 import 'domain/repositories/audio_recorder.dart';
+import 'domain/repositories/task_adder.dart';
 import 'domain/repositories/transcriber.dart';
+import 'domain/usecases/add_proposals.dart';
 import 'domain/usecases/dictate_and_extract.dart';
 import 'presentation/dictation_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
+///
+/// [createTask] vient de la feature tasks : les propositions retenues passent
+/// par le même ajout qu'une tâche saisie à la main.
 class DictationFeature {
-  DictationFeature(this.client);
+  DictationFeature(this.client, {required this.createTask});
 
   final SupabaseClient client;
+  final CreateTask createTask;
 
   late final DictateAndExtract dictateAndExtract = makeDictateAndExtract(
     transcriber: const _UnavailableTranscriber(),
     extractor: SupabaseItemExtractor(client),
   );
 
+  late final AddProposals addProposals =
+      makeAddProposals(adder: _CreateTaskAdder(createTask));
+
   /// Écran « Ajout par dictée » pour la personne aidée [careRecipientId].
   Widget page({required String careRecipientId}) => DictationPage(
         careRecipientId: careRecipientId,
         recorder: const _UnavailableRecorder(),
         dictateAndExtract: dictateAndExtract,
+        addProposals: addProposals,
       );
+}
+
+/// Branche l'ajout des propositions sur `CreateTask` de la feature tasks.
+class _CreateTaskAdder implements TaskAdder {
+  const _CreateTaskAdder(this.createTask);
+
+  final CreateTask createTask;
+
+  @override
+  Future<Result<void>> addTask({required String careRecipientId, required String title,
+      required ProposedTaskType type, DateTime? dueAt, String note = '', double? amount}) async {
+    final created = await createTask(careRecipientId: careRecipientId, title: title,
+        type: _taskType(type), dueAt: dueAt, note: note, amount: amount);
+    return switch (created) {
+      Ok() => const Result.ok(null),
+      Err(:final error) => Result.err(error),
+    };
+  }
+
+  static TaskType _taskType(ProposedTaskType type) => switch (type) {
+        ProposedTaskType.rdv => TaskType.rdv,
+        ProposedTaskType.course => TaskType.course,
+        ProposedTaskType.depense => TaskType.depense,
+        ProposedTaskType.accompagnement => TaskType.accompagnement,
+      };
 }
 
 const _unavailable =

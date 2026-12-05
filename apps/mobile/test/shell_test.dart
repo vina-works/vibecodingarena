@@ -2,6 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_mobile/shell.dart';
 
+/// Compte ses montages : un nouveau montage, c'est un planning rechargé.
+class _CountingPlanning extends StatefulWidget {
+  const _CountingPlanning(this.mounts);
+  final List<int> mounts;
+
+  @override
+  State<_CountingPlanning> createState() => _CountingPlanningState();
+}
+
+class _CountingPlanningState extends State<_CountingPlanning> {
+  @override
+  void initState() {
+    super.initState();
+    widget.mounts.add(widget.mounts.length + 1);
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('planning');
+}
+
 Widget _shell() => MaterialApp(
       home: FamilyShell(
         circlePage: (onSelected) => TextButton(
@@ -76,5 +96,32 @@ void main() {
     await tester.tap(find.byTooltip('Dicter'));
     await tester.pumpAndSettle();
     expect(find.text('dictée pour proche-1'), findsOneWidget);
+  });
+
+  testWidgets('au retour de la dictée, le planning se recharge', (tester) async {
+    final mounts = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: FamilyShell(
+        circlePage: (onSelected) => TextButton(
+          onPressed: () => onSelected('proche-1'),
+          child: const Text('Choisir Mamie'),
+        ),
+        tasksPage: (id) => _CountingPlanning(mounts),
+        activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
+        dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        onSignOut: () {},
+      ),
+    ));
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(mounts, hasLength(1));
+    await tester.tap(find.byTooltip('Dicter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('planning'), findsOneWidget);
+    expect(mounts, hasLength(2));
   });
 }
