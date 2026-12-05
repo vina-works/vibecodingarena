@@ -4,7 +4,9 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
-class WebApp extends StatelessWidget {
+import 'theme.dart';
+
+class WebApp extends StatefulWidget {
   const WebApp({
     super.key,
     required this.auth,
@@ -19,21 +21,32 @@ class WebApp extends StatelessWidget {
   final NotificationsController notifications;
 
   @override
+  State<WebApp> createState() => _WebAppState();
+}
+
+class _WebAppState extends State<WebApp> {
+  SimoneThemeMode _themeMode = SimoneThemeMode.clair;
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Vibe Coding Arena',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      title: 'Simone - Espace partenaire',
+      theme: buildSimoneWebTheme(_themeMode),
       home: ListenableBuilder(
-        listenable: auth,
+        listenable: widget.auth,
         builder: (context, _) {
-          if (!auth.ready || auth.recovering || auth.profile == null) {
-            return AuthGate(controller: auth);
+          if (!widget.auth.ready ||
+              widget.auth.recovering ||
+              widget.auth.profile == null) {
+            return AuthGate(controller: widget.auth);
           }
           return WebHomeShell(
-            auth: auth,
-            organizations: organizations,
-            activities: activities,
-            notifications: notifications,
+            auth: widget.auth,
+            organizations: widget.organizations,
+            activities: widget.activities,
+            notifications: widget.notifications,
+            themeMode: _themeMode,
+            onThemeModeChanged: (next) => setState(() => _themeMode = next),
           );
         },
       ),
@@ -48,12 +61,16 @@ class WebHomeShell extends StatefulWidget {
     required this.organizations,
     required this.activities,
     required this.notifications,
+    required this.themeMode,
+    required this.onThemeModeChanged,
   });
 
   final AuthController auth;
   final OrganizationController organizations;
   final ActivitiesController activities;
   final NotificationsController notifications;
+  final SimoneThemeMode themeMode;
+  final ValueChanged<SimoneThemeMode> onThemeModeChanged;
 
   @override
   State<WebHomeShell> createState() => _WebHomeShellState();
@@ -84,10 +101,10 @@ class _WebHomeShellState extends State<WebHomeShell> {
   }
 
   Future<void> _refreshAll() async {
+    await widget.organizations.load();
+    final org = widget.organizations.organization;
     await Future.wait([
-      widget.organizations.load(),
-      widget.activities.loadCatalog(),
-      widget.activities.loadFamilyData(),
+      if (org != null) widget.activities.loadOrganizationActivities(org.id),
       widget.notifications.load(),
     ]);
   }
@@ -96,10 +113,11 @@ class _WebHomeShellState extends State<WebHomeShell> {
     setState(() => _index = nextIndex);
     switch (nextIndex) {
       case 0:
-        widget.activities.loadCatalog();
+        final org = widget.organizations.organization;
+        if (org != null) {
+          widget.activities.loadOrganizationActivities(org.id);
+        }
       case 1:
-        widget.activities.loadFamilyData();
-      case 3:
         widget.notifications.load();
     }
   }
@@ -110,8 +128,6 @@ class _WebHomeShellState extends State<WebHomeShell> {
     final displayName = profile.displayName ?? profile.email;
 
     final pages = [
-      ActivitiesCatalogPage(controller: widget.activities),
-      FamilyRegistrationsPage(controller: widget.activities),
       OrganizerSpacePage(
         organizationController: widget.organizations,
         activitiesController: widget.activities,
@@ -137,7 +153,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
 
             return Scaffold(
               appBar: AppBar(
-                title: const Text('Vibe Coding Arena'),
+                title: const Text('Simone - Espace partenaire'),
                 actions: [
                   if (showGreeting)
                     Center(
@@ -146,6 +162,29 @@ class _WebHomeShellState extends State<WebHomeShell> {
                         child: Text('Bienvenue $displayName'),
                       ),
                     ),
+                  PopupMenuButton<SimoneThemeMode>(
+                    tooltip: 'Changer le thème',
+                    icon: Icon(widget.themeMode.icon),
+                    initialValue: widget.themeMode,
+                    onSelected: widget.onThemeModeChanged,
+                    itemBuilder: (context) => [
+                      for (final mode in SimoneThemeMode.values)
+                        PopupMenuItem<SimoneThemeMode>(
+                          value: mode,
+                          child: Row(
+                            children: [
+                              Icon(
+                                mode.icon,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(mode.label),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                   IconButton(
                     tooltip: 'Actualiser les données',
                     onPressed: _refreshAll,
@@ -167,16 +206,8 @@ class _WebHomeShellState extends State<WebHomeShell> {
                           onDestinationSelected: _selectTab,
                           destinations: [
                             const NavigationRailDestination(
-                              icon: Icon(Icons.event_available_outlined),
-                              label: Text('Activités'),
-                            ),
-                            const NavigationRailDestination(
-                              icon: Icon(Icons.favorite_outline),
-                              label: Text('Suivi proche'),
-                            ),
-                            const NavigationRailDestination(
                               icon: Icon(Icons.apartment_outlined),
-                              label: Text('Espace structure'),
+                              label: Text('Espace partenaire'),
                             ),
                             NavigationRailDestination(
                               icon: notifIcon,
@@ -196,20 +227,12 @@ class _WebHomeShellState extends State<WebHomeShell> {
                       onDestinationSelected: _selectTab,
                       destinations: [
                         const NavigationDestination(
-                          icon: Icon(Icons.event_available_outlined),
-                          label: 'Activités',
-                        ),
-                        const NavigationDestination(
-                          icon: Icon(Icons.favorite_outline),
-                          label: 'Suivi proche',
-                        ),
-                        const NavigationDestination(
                           icon: Icon(Icons.apartment_outlined),
                           label: 'Structure',
                         ),
                         NavigationDestination(
                           icon: notifIcon,
-                          label: 'Alertes',
+                          label: 'Notifications',
                         ),
                       ],
                     ),
