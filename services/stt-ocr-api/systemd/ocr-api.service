@@ -1,0 +1,22 @@
+[Unit]
+Description=Service interne OCR GLM-OCR (RTX 4090)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/stt-ocr-api
+Environment=PYTHONPATH=%h/stt-ocr-api
+Environment=CUDA_VISIBLE_DEVICES=0
+Environment=HF_HOME=%h/stt-ocr-api/hf
+Environment=TMPDIR=%h/stt-ocr-api/tmp
+Environment=HF_HUB_OFFLINE=1
+Environment=OCR_EAGER_APP=1
+Environment=OCR_DEVICE=cuda:0
+Environment=OCR_DTYPE=bfloat16
+Environment=OCR_MAX_NEW_TOKENS=4096
+ExecStart=%h/stt-ocr-api/venv-ocr/bin/python -m uvicorn ocr.main:app --host 127.0.0.1 --port 8012 --limit-concurrency 16 --timeout-keep-alive 5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
