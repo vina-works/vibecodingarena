@@ -5,7 +5,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(36);
+select plan(40);
 
 -- Paula, aidante principale d'Éliane ; Marc, membre du cercle ; Oscar, compte
 -- extérieur ; Éliane, le compte Aîné ; Erin, personnel de l'EHPAD d'Éliane ;
@@ -32,6 +32,15 @@ insert into public.care_recipients (id, full_name, ehpad_id, created_by) values
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('45000000-0000-0000-0000-000000000001', '15000000-0000-0000-0000-0000000000a1', 'principal', now()),
   ('45000000-0000-0000-0000-000000000001', '15000000-0000-0000-0000-0000000000b2', 'membre', now());
+
+-- Une tâche et une inscription d'Éliane, que le cercle voit et pas son compte.
+insert into public.tasks (id, care_recipient_id, title, type, created_by) values
+  ('55000000-0000-0000-0000-000000000001', '45000000-0000-0000-0000-000000000001', 'Rendez-vous médecin', 'rdv', '15000000-0000-0000-0000-0000000000a1');
+insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme) values
+  ('35000000-0000-0000-0000-000000000001', '25000000-0000-0000-0000-000000000001', 'Atelier mémoire',
+   now() + interval '1 day', now() + interval '1 day 1 hour', 'Salle commune', 10, 'mémoire');
+insert into public.registrations (activity_id, care_recipient_id, registered_by) values
+  ('35000000-0000-0000-0000-000000000001', '45000000-0000-0000-0000-000000000001', '15000000-0000-0000-0000-0000000000a1');
 
 -- 1. Le schéma et les droits de colonne.
 select has_column(
@@ -96,6 +105,9 @@ select throws_ok(
 );
 
 -- 4. Paula, aidante principale : elle ne lie ni ne délie, mais garde ses droits.
+-- Les tests d'update d'account_id gardent le critère contre un futur grant
+-- update plus large : l'update n'a jamais couvert cette colonne. La preuve que
+-- la migration ferme l'écriture vient des tests d'insert.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"15000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
@@ -120,6 +132,21 @@ select throws_ok(
     where id = '45000000-0000-0000-0000-000000000001'$$,
   '42501', null,
   'Paula ne délie pas le compte d''Éliane'
+);
+
+-- La forme d'un upsert PostgREST : le on conflict demande le droit d'update.
+select throws_ok(
+  $$insert into public.care_recipients (id, full_name, created_by)
+    values ('45000000-0000-0000-0000-000000000001', 'Éliane', '15000000-0000-0000-0000-0000000000a1')
+    on conflict (id) do update set account_id = '15000000-0000-0000-0000-0000000000f6'$$,
+  '42501', null,
+  'Paula ne change pas le compte lié à Éliane par un upsert'
+);
+
+select is(
+  (select count(*)::int from public.tasks where id = '55000000-0000-0000-0000-000000000001'),
+  1,
+  'Paula lit la tâche d''Éliane'
 );
 
 select lives_ok(
@@ -229,6 +256,18 @@ select is(
    where id in ('45000000-0000-0000-0000-000000000002', '45000000-0000-0000-0000-000000000003')),
   0,
   'Éliane ne lit aucune autre fiche'
+);
+
+select is(
+  (select count(*)::int from public.tasks where care_recipient_id = '45000000-0000-0000-0000-000000000001'),
+  0,
+  'Éliane ne lit pas les tâches de son cercle'
+);
+
+select is(
+  (select count(*)::int from public.registrations where care_recipient_id = '45000000-0000-0000-0000-000000000001'),
+  0,
+  'Éliane ne lit pas ses inscriptions'
 );
 
 select throws_ok(

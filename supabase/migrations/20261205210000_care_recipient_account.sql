@@ -49,7 +49,7 @@ grant execute on function public.my_care_recipient_id() to authenticated;
 
 -- 4. Le compte lié lit sa propre fiche. Une politique à part, qui s'ajoute à
 --    care_recipients_select : les lectures du cercle et de l'EHPAD ne changent pas.
-drop policy if exists "care_recipients_select_linked_account" on public.care_recipients;
-create policy "care_recipients_select_linked_account"
+drop policy if exists "care_recipients_select_own_account" on public.care_recipients;
+create policy "care_recipients_select_own_account"
   on public.care_recipients for select to authenticated
   using (account_id = (select auth.uid()));
