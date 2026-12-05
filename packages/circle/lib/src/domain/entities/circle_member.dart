@@ -9,12 +9,24 @@ enum CircleMemberRole {
 
 /// Un proche qui fait partie du cercle familial d'une personne aidée (voir « Cercle familial » dans le glossaire).
 class CircleMember {
-  const CircleMember({required this.id, required this.profileId, required this.role, this.fullName});
+  const CircleMember({
+    required this.id,
+    required this.profileId,
+    required this.role,
+    this.fullName,
+    this.displayName,
+  });
 
   final String id;
   final String profileId;
   final CircleMemberRole role;
 
-  /// Le nom du profil. Null quand la base ne le laisse pas lire ou qu'il n'est pas renseigné.
+  /// Le nom complet du profil. Null quand la base ne le laisse pas lire ou qu'il n'est pas renseigné.
   final String? fullName;
+
+  /// Le pseudo du profil, même règle que [fullName].
+  final String? displayName;
+
+  /// Le nom à montrer : le nom complet, sinon le pseudo, sinon null.
+  String? get name => fullName ?? displayName;
 }

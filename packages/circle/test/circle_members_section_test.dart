@@ -100,6 +100,18 @@ void main() {
     expect(find.textContaining('m2'), findsNothing);
   });
 
+  testWidgets('montre le pseudo quand le nom complet manque', (tester) async {
+    final repo = FakeCareRecipientRepository();
+    repo.circleMembers['proche-1'] = [
+      const CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, displayName: 'Bob'),
+    ];
+    await tester.pumpWidget(_section(makeListCircleMembers(repository: repo)));
+    await tester.pumpAndSettle();
+
+    expect(_roleOf(tester, 'Bob'), 'Membre');
+    expect(find.text('Membre du cercle'), findsNothing);
+  });
+
   testWidgets('un cercle sans membre lisible l\'explique', (tester) async {
     await tester.pumpWidget(_section(makeListCircleMembers(repository: FakeCareRecipientRepository())));
     await tester.pumpAndSettle();

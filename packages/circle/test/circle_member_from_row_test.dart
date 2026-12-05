@@ -16,13 +16,30 @@ void main() {
     expect(m.profileId, 'p1');
   });
 
+  test('lit le pseudo du profil joint quand le nom complet manque', () {
+    final m = circleMemberFromRow({
+      'id': 'm1',
+      'profile_id': 'p1',
+      'role': 'membre',
+      'profiles': {'full_name': null, 'display_name': 'Bob'},
+    });
+
+    expect(m.fullName, isNull);
+    expect(m.displayName, 'Bob');
+    expect(m.name, 'Bob');
+  });
+
   // Ce que PostgREST renvoie quand la RLS de `profiles` cache le profil, ou quand le nom est vide.
-  for (final profile in [null, <String, dynamic>{'full_name': null}, <String, dynamic>{'full_name': '  '}]) {
+  for (final profile in [
+    null,
+    <String, dynamic>{'full_name': null, 'display_name': null},
+    <String, dynamic>{'full_name': '  ', 'display_name': ' '},
+  ]) {
     test('garde le membre sans nom quand le profil joint vaut $profile', () {
       final m = circleMemberFromRow({'id': 'm2', 'profile_id': 'p2', 'role': 'membre', 'profiles': profile});
 
       expect(m.role, CircleMemberRole.membre);
-      expect(m.fullName, isNull);
+      expect(m.name, isNull);
     });
   }
 

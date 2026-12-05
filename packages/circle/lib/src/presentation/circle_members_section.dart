@@ -69,7 +69,7 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
               for (final m in list)
                 ListTile(
                   leading: const Icon(Icons.person_outline),
-                  title: Text(m.fullName ?? circleMemberFallbackName),
+                  title: Text(m.name ?? circleMemberFallbackName),
                   trailing: Text(circleMemberRoleLabel(m.role)),
                 ),
             ],

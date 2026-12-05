@@ -59,7 +59,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_membersError, (_) async {
         final rows = await _client
             .from('circle_members')
-            .select('id, profile_id, role, profiles(full_name)')
+            .select('id, profile_id, role, profiles(full_name, display_name)')
             .eq('care_recipient_id', careRecipientId);
         return [for (final row in rows) circleMemberFromRow(row)];
       });
@@ -104,11 +104,17 @@ CareRecipient careRecipientFromRow(Map<String, dynamic> row) =>
 CircleMember circleMemberFromRow(Map<String, dynamic> row) {
   final role = CircleMemberRole.fromName(row['role'] as String?);
   if (role == null) throw FormatException('Rôle de membre inconnu : ${row['role']}');
-  final name = (row['profiles'] as Map<String, dynamic>?)?['full_name'] as String?;
+  final profile = row['profiles'] as Map<String, dynamic>?;
   return CircleMember(
     id: row['id'] as String,
     profileId: row['profile_id'] as String,
     role: role,
-    fullName: name == null || name.trim().isEmpty ? null : name.trim(),
+    fullName: _nonBlank(profile?['full_name'] as String?),
+    displayName: _nonBlank(profile?['display_name'] as String?),
   );
+}
+
+String? _nonBlank(String? text) {
+  final trimmed = text?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }

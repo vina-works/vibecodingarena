@@ -28,6 +28,32 @@ void main() {
     expect(repo.lastMembersCareRecipientId, 'proche-1');
   });
 
+  test('trie les noms accentués à leur place, pas après le Z', () async {
+    final repo = FakeCareRecipientRepository();
+    repo.circleMembers['proche-1'] = [
+      _member('zoe', CircleMemberRole.membre, 'Zoé'),
+      _member('emile', CircleMemberRole.membre, 'Émile'),
+      _member('denis', CircleMemberRole.membre, 'Denis'),
+      _member('elodie', CircleMemberRole.membre, 'élodie'),
+    ];
+
+    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
+
+    expect(_ids(res), ['denis', 'elodie', 'emile', 'zoe']);
+  });
+
+  test('trie sur le pseudo quand le nom complet manque', () async {
+    final repo = FakeCareRecipientRepository();
+    repo.circleMembers['proche-1'] = [
+      _member('zoe', CircleMemberRole.membre, 'Zoé'),
+      const CircleMember(id: 'pseudo', profileId: 'p', role: CircleMemberRole.membre, displayName: 'Bob'),
+    ];
+
+    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
+
+    expect(_ids(res), ['pseudo', 'zoe']);
+  });
+
   test('un principal sans nom passe quand même avant les membres', () async {
     final repo = FakeCareRecipientRepository();
     repo.circleMembers['proche-1'] = [
