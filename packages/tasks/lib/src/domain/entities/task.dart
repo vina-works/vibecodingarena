@@ -63,6 +63,8 @@ class Task {
     this.assignedTo,
     this.assigneeName,
     this.note = '',
+    this.paidBy,
+    this.payerName,
   });
 
   final String id;
@@ -88,6 +90,13 @@ class Task {
 
   /// Note libre de la tâche. Vide quand il n'y en a pas, comme dans la base.
   final String note;
+
+  /// Profil du payeur d'une dépense (`tasks.paid_by`), choisi quand elle est
+  /// marquée faite. Null tant que personne n'est désigné.
+  final String? paidBy;
+
+  /// Pseudo du payeur. Null quand la base ne le laisse pas lire.
+  final String? payerName;
 
   /// Le cas à montrer dans le planning. Seule une tâche `a_faire` dépend du
   /// responsable : les autres statuts parlent d'eux-mêmes.

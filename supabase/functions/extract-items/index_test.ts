@@ -2,6 +2,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
   createHandler,
   type Deps,
+  ExpiredSessionError,
   MAX_TEXT_LENGTH,
   membershipViaRpc,
   OPENROUTER_URL,
@@ -256,7 +257,7 @@ Deno.test("membershipViaRpc : false si la base répond false ou refuse le jeton"
   const answer = (body: string, status: number) =>
     membershipViaRpc("https://api.local", "k", () => Promise.resolve(new Response(body, { status })));
   assertEquals(await answer("false", 200)("t", recipient), false);
-  assertEquals(await answer("{}", 401)("t", recipient), false);
+  assertEquals(await answer("{}", 403)("t", recipient), false);
   let failed = false;
   try {
     await answer("oups", 500)("t", recipient);
@@ -264,6 +265,25 @@ Deno.test("membershipViaRpc : false si la base répond false ou refuse le jeton"
     failed = true;
   }
   assert(failed, "une base en panne lève une erreur, traduite en 502 par le handler");
+});
+
+Deno.test("membershipViaRpc : un jeton refusé par la base (401) signale une session expirée", async () => {
+  const check = membershipViaRpc("https://api.local", "k", () => Promise.resolve(new Response("{}", { status: 401 })));
+  let error: unknown;
+  try {
+    await check("jeton-expire", recipient);
+  } catch (e) {
+    error = e;
+  }
+  assert(error instanceof ExpiredSessionError, "un 401 de la base n'est pas un refus d'accès au cercle");
+});
+
+Deno.test("session expirée : 401 avec une phrase, sans appeler le modèle", async () => {
+  const { d, calls } = deps({ isMember: () => Promise.reject(new ExpiredSessionError()) });
+  const res = await createHandler(d)(post({ care_recipient_id: recipient, text }));
+  assertEquals(res.status, 401);
+  assertEquals(await errorOf(res), "Ta session a expiré, reconnecte-toi.");
+  assertEquals(calls.length, 0);
 });
 
 Deno.test("sans clé OpenRouter configurée : 500 sans appel", async () => {

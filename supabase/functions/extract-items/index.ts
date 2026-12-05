@@ -25,6 +25,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE =
   /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 
+/** La base a refusé le jeton de l'appelant (401) : sa session a expiré, il doit se reconnecter. */
+export class ExpiredSessionError extends Error {}
+
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -180,7 +183,8 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       let member: boolean;
       try {
         member = await deps.isMember(token, careRecipientId);
-      } catch {
+      } catch (e) {
+        if (e instanceof ExpiredSessionError) throw new HttpError(401, "Ta session a expiré, reconnecte-toi.");
         throw new HttpError(502, "Impossible de vérifier ton accès. Réessaie dans un instant.");
       }
       if (!member) throw new HttpError(403, "Tu n'as pas accès au planning de cette personne.");
@@ -244,8 +248,10 @@ export function membershipViaRpc(
       },
       body: JSON.stringify({ target_care_recipient: careRecipientId }),
     });
-    // Jeton expiré ou refusé : l'appelant n'a pas accès.
-    if (res.status === 401 || res.status === 403) return false;
+    // 401 : la base rejette le jeton lui-même (expiré ou faux). La passerelle de tenkko ne
+    // vérifie pas les jetons des fonctions (FUNCTIONS_VERIFY_JWT=false), le cas arrive donc ici.
+    if (res.status === 401) throw new ExpiredSessionError();
+    if (res.status === 403) return false;
     if (!res.ok) throw new Error(`is_in_circle : ${res.status}`);
     return (await res.json()) === true;
   };
