@@ -255,7 +255,7 @@ class _CompleteDialogState extends State<_CompleteDialog> {
                 Center(
                   child: Semantics(
                     label: 'Chargement des membres du cercle',
-                    child: CircularProgressIndicator(),
+                    child: const CircularProgressIndicator(),
                   ),
                 )
               else

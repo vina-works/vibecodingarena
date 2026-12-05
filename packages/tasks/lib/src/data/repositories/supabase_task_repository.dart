@@ -56,7 +56,9 @@ class SupabaseTaskRepository implements TaskRepository {
   /// la table (règle 8), pour proposer les mêmes payeurs que ceux que la base
   /// accepte (trigger `tasks_guard_paid_by`). La RLS `circle_members_select`
   /// réserve la liste aux membres du cercle ; celle de `profiles` peut cacher
-  /// un pseudo, PostgREST rend alors `profiles: null`.
+  /// un pseudo, PostgREST rend alors `profiles: null`. Le trigger accepte aussi
+  /// le créateur de la personne aidée sans ligne dans `circle_members` ; la
+  /// création du cercle l'y inscrit `principal`, il est donc listé en pratique.
   @override
   Future<Result<List<Payer>>> listPayers({required String careRecipientId}) async {
     try {
@@ -117,6 +119,8 @@ class SupabaseTaskRepository implements TaskRepository {
     } on PostgrestException catch (e) {
       return Result.err(switch (e.code) {
         '42501' => _forbiddenUpdate,
+        // Seul le trigger du payeur peut lever 23514 ici : _update n'écrit
+        // aucune colonne qui porte un autre check (ni title, ni type).
         '23514' => _payerOutsideCircle,
         _ => _updateFailed,
       });

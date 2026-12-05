@@ -2,7 +2,7 @@
 -- #27) : tasks.paid_by ne désigne qu'un membre du cercle de la personne aidée.
 -- Lancer : npx supabase test db
 begin;
-select plan(14);
+select plan(15);
 
 -- Données posées en superutilisateur : Paul a créé Rose et en est le principal,
 -- Mia est membre (a accepté), Ivan est invité (n'a pas encore accepté), Zoé
@@ -126,6 +126,18 @@ select throws_ok(
      where id = '57000000-0000-0000-0000-000000000001'$$,
   '23514', 'payer must be a member of the circle',
   'un appel serveur ne pose pas de payeur hors du cercle'
+);
+
+-- 10 bis. Déplacer une dépense vers une autre personne aidée revérifie le
+-- payeur : Paul, payeur valable pour Rose, n'est pas du cercle de Jean.
+update public.tasks set paid_by = '27000000-0000-0000-0000-0000000000a1'
+ where id = '57000000-0000-0000-0000-000000000001';
+
+select throws_ok(
+  $$update public.tasks set care_recipient_id = '47000000-0000-0000-0000-000000000002'
+     where id = '57000000-0000-0000-0000-000000000001'$$,
+  '23514', 'payer must be a member of the circle',
+  'changer de personne aidée revérifie le payeur'
 );
 
 -- 11. Mia paie, puis quitte le cercle : elle reste payeuse de cette dépense,
