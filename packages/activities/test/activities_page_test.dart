@@ -55,7 +55,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'piscine');
     await tester.pump();
     expect(find.byType(ListTile), findsNothing);
-    expect(find.text('Aucune activité ne correspond à ta recherche.'), findsOneWidget);
+    expect(find.text('Aucune activité ne correspond à ta recherche. Essaie un autre mot.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpWidget(_app(_listing(Result.ok([activity('Loto passé', DateTime(2026, 12, 1))]))));
     await tester.pumpAndSettle();
 
-    expect(find.text("Aucune activité n'est prévue pour le moment."), findsOneWidget);
+    expect(find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."), findsOneWidget);
     expect(find.byType(ListTile), findsNothing);
   });
 

@@ -72,12 +72,14 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     return result.when(
       ok: (all) {
         if (all.isEmpty) {
-          return const _Message(text: "Aucune activité n'est prévue pour le moment.");
+          return const _Message(
+            text: "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
+          );
         }
         final shown = filterByWord(all, _word);
         if (shown.isEmpty) {
           return const _Message(
-            text: 'Aucune activité ne correspond à ta recherche.',
+            text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
             liveRegion: true,
           );
         }
