@@ -52,6 +52,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
+| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile. | aucun |
 | **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
 | **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
 | **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`. Il ne connaît aucune feature. | `core`, `common`, `utils` |
