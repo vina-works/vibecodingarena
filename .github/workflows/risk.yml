@@ -23,10 +23,11 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - name: Classer la PR
         id: classify
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # Le checkout d'une PR est son commit de fusion avec la tête de main : HEAD^1 est
+        # cette tête. base.sha, lui, date de l'ouverture de la PR et ferait compter les
+        # commits arrivés sur main depuis.
         run: |
-          dart run .github/factory/risk.dart "$BASE_SHA" > risk.txt
+          dart run .github/factory/risk.dart HEAD^1 > risk.txt
           cat risk.txt
           echo "level=$(head -1 risk.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
       - name: Poser le label et expliquer
