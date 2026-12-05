@@ -21,5 +21,6 @@ class TasksFeature {
         careRecipientId: careRecipientId,
         listTasks: _listTasks,
         listTasksOfType: _listTasksOfType,
+        currentUserId: () => client.auth.currentUser?.id,
       );
 }

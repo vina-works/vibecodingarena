@@ -17,7 +17,10 @@ class SupabaseTaskRepository implements TaskRepository {
     try {
       final rows = await _client
           .from('tasks')
-          .select('id, care_recipient_id, title, type, due_at, status, amount')
+          .select(
+            'id, care_recipient_id, title, type, due_at, status, amount, assigned_to, note, '
+            'assignee:profiles!assigned_to(display_name)',
+          )
           .eq('care_recipient_id', careRecipientId)
           .order('due_at', ascending: true, nullsFirst: false);
       return Result.ok([for (final row in rows) taskFromRow(row)]);
@@ -59,8 +62,18 @@ Task taskFromRow(Map<String, dynamic> row) {
     dueAt: dueAt == null ? null : DateTime.parse(dueAt),
     status: status,
     amount: _amountFromRow(row['amount']),
+    assignedTo: row['assigned_to'] as String?,
+    assigneeName: _assigneeNameFromRow(row['assignee']),
+    note: row['note'] as String? ?? '',
   );
 }
+
+/// Le pseudo vient du profil lié par `assigned_to`. La RLS de `profiles` peut
+/// cacher ce profil : PostgREST rend alors `null`, et le pseudo reste inconnu.
+String? _assigneeNameFromRow(Object? value) => switch (value) {
+      final Map<String, dynamic> profile => profile['display_name'] as String?,
+      _ => null,
+    };
 
 /// `tasks.amount` est un `numeric` : PostgREST le rend en nombre JSON, parfois
 /// en texte. Postgres accepte aussi `NaN`, qu'on traite comme un montant inconnu.
