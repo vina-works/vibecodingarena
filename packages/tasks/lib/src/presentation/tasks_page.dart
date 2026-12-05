@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../domain/entities/equity_counter.dart';
 import '../domain/entities/task.dart';
+import '../domain/usecases/can_see_equity_counter.dart';
 import '../domain/usecases/complete_task.dart';
 import '../domain/usecases/create_task.dart';
+import '../domain/usecases/get_equity_counter.dart';
 import '../domain/usecases/list_payers.dart';
 import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
@@ -13,11 +16,13 @@ import 'task_detail_page.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
 
-/// Les deux vues de l'écran : tout le planning, ou seulement les dépenses.
-enum _View { planning, expenses }
+/// Les vues de l'écran : tout le planning, seulement les dépenses, ou le
+/// compteur d'équité (réservé à l'aidant principal).
+enum _View { planning, expenses, equity }
 
 /// Écran Planning : les tâches de la personne aidée, la plus proche échéance en haut.
 /// La vue Dépenses ne montre que les tâches de type `depense`, avec montant et statut.
+/// La vue Équité montre le compteur d'équité, seulement à l'aidant principal.
 class TasksPage extends StatefulWidget {
   const TasksPage({
     super.key,
@@ -29,6 +34,8 @@ class TasksPage extends StatefulWidget {
     this.completeTask,
     this.listPayers,
     this.createTask,
+    this.getEquityCounter,
+    this.canSeeEquityCounter,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -51,6 +58,14 @@ class TasksPage extends StatefulWidget {
   /// « Ajouter une tâche ». Sans lui, le planning n'affiche pas le bouton.
   final CreateTask? createTask;
 
+  /// Compteur d'équité. Sans lui, ou quand il ne rend rien pour le profil
+  /// connecté, l'écran n'affiche pas la vue Équité.
+  final GetEquityCounter? getEquityCounter;
+
+  /// Décide d'afficher la vue Équité, sans calculer le compteur. Sans lui,
+  /// l'écran n'affiche pas la vue Équité.
+  final CanSeeEquityCounter? canSeeEquityCounter;
+
   @override
   State<TasksPage> createState() => _TasksPageState();
 }
@@ -65,10 +80,25 @@ class _TasksPageState extends State<TasksPage> {
   /// parfois après : on l'ignore pour ne pas montrer le planning d'un autre proche.
   int _request = 0;
 
+  /// Le compteur de la vue Équité. Null pendant le chargement.
+  Result<EquityCounter?>? _counter;
+
+  /// Vrai quand le profil connecté est l'aidant principal du proche choisi.
+  /// Faux tant qu'on ne le sait pas, et quand la vérification échoue : le
+  /// planning reste alors tel quel, sans message.
+  bool _canSeeEquity = false;
+  int _equityCheck = 0;
+
+  /// Vrai quand la dernière vérification du rôle a échoué : « Réessayer » la
+  /// relance, pour qu'une coupure passagère ne cache pas « Équité » jusqu'au
+  /// prochain changement de proche.
+  bool _equityCheckFailed = false;
+
   @override
   void initState() {
     super.initState();
     _fetch();
+    _checkEquity();
   }
 
   @override
@@ -77,13 +107,24 @@ class _TasksPageState extends State<TasksPage> {
     // L'onglet reste monté (IndexedStack) : changer de proche doit recharger.
     if (oldWidget.careRecipientId != widget.careRecipientId) {
       _result = null;
+      _counter = null;
+      // Le compteur d'un proche ne s'affiche jamais pour un autre : on repart
+      // du planning le temps de vérifier le rôle sur le nouveau.
+      _canSeeEquity = false;
+      _equityCheckFailed = false;
+      if (_view == _View.equity) _view = _View.planning;
       _fetch();
+      _checkEquity();
     }
   }
 
   void _retry() {
-    setState(() => _result = null);
+    setState(() {
+      _result = null;
+      _counter = null;
+    });
     _fetch();
+    if (_equityCheckFailed) _checkEquity();
   }
 
   void _select(_View view) {
@@ -91,18 +132,42 @@ class _TasksPageState extends State<TasksPage> {
     setState(() {
       _view = view;
       _result = null;
+      _counter = null;
     });
     _fetch();
+  }
+
+  Future<void> _checkEquity() async {
+    final check = ++_equityCheck;
+    final id = widget.careRecipientId;
+    final canSeeEquityCounter = widget.canSeeEquityCounter;
+    // Sans GetEquityCounter, la vue Équité n'aurait rien à montrer.
+    if (id == null || canSeeEquityCounter == null || widget.getEquityCounter == null) return;
+    final result = await canSeeEquityCounter(id);
+    if (!mounted || check != _equityCheck) return;
+    setState(() {
+      _equityCheckFailed = result is Err;
+      _canSeeEquity = result.when(ok: (canSee) => canSee, err: (_) => false);
+    });
   }
 
   Future<void> _fetch() async {
     final request = ++_request;
     final id = widget.careRecipientId;
+    if (_view == _View.equity) {
+      final counter = id == null
+          ? const Result<EquityCounter?>.err(noCareRecipientError)
+          : await widget.getEquityCounter!(id);
+      if (!mounted || request != _request) return;
+      setState(() => _counter = counter);
+      return;
+    }
     final result = id == null
         ? const Result<List<Task>>.err(noCareRecipientError)
         : await switch (_view) {
             _View.planning => widget.listTasks(careRecipientId: id),
             _View.expenses => widget.listTasksOfType(careRecipientId: id, type: TaskType.depense),
+            _View.equity => throw StateError('La vue Équité ne charge pas de tâches.'),
           };
     if (!mounted || request != _request) return;
     setState(() => _result = result);
@@ -116,9 +181,10 @@ class _TasksPageState extends State<TasksPage> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: SegmentedButton<_View>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _View.planning, label: Text('Planning')),
-              ButtonSegment(value: _View.expenses, label: Text('Dépenses')),
+            segments: [
+              const ButtonSegment(value: _View.planning, label: Text('Planning')),
+              const ButtonSegment(value: _View.expenses, label: Text('Dépenses')),
+              if (_canSeeEquity) const ButtonSegment(value: _View.equity, label: Text('Équité')),
             ],
             selected: {_view},
             onSelectionChanged: (selection) => _select(selection.single),
@@ -142,6 +208,7 @@ class _TasksPageState extends State<TasksPage> {
   }
 
   Widget _content() {
+    if (_view == _View.equity) return _equityContent();
     final result = _result;
     final expenses = _view == _View.expenses;
     if (result == null) {
@@ -170,6 +237,53 @@ class _TasksPageState extends State<TasksPage> {
       ),
     );
   }
+
+  Widget _equityContent() {
+    final counter = _counter;
+    if (counter == null) {
+      return const Center(
+        child: CircularProgressIndicator(semanticsLabel: "Chargement du compteur d'équité"),
+      );
+    }
+    return counter.when(
+      ok: (counter) => counter == null
+          ? const _Message(text: "Le compteur d'équité est réservé à l'aidant principal du cercle.")
+          : ListView(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Semantics(
+                    header: true,
+                    child: Text("Compteur d'équité",
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text('Les tâches faites par leur responsable et les dépenses payées, '
+                      'pour chaque membre du cercle.'),
+                ),
+                for (final share in counter.shares) _shareTile(share),
+              ],
+            ),
+      err: (error) => _Message(
+        text: error.message,
+        liveRegion: true,
+        action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
+      ),
+    );
+  }
+
+  Widget _shareTile(EquityShare share) => ListTile(
+        title: Text(equityShareLabel(share, currentUserId: widget.currentUserId?.call())),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tâches faites : ${share.doneTasks}'),
+            Text('Dépenses payées : ${amountLabel(share.paidAmount)}'),
+          ],
+        ),
+      );
 
   Widget _taskTile(Task task) => ListTile(
         title: Text(task.title),

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/entities/equity_counter.dart';
 import 'package:vca_tasks/src/domain/usecases/complete_task.dart';
+import 'package:vca_tasks/src/domain/usecases/get_equity_counter.dart';
 import 'package:vca_tasks/src/domain/usecases/take_task.dart';
 
 import 'fake_task_repository.dart';
@@ -51,9 +53,37 @@ void main() {
     expect([task.status, task.paidBy, repo.lastPaidBy], [TaskStatus.fait, null, null]);
   });
 
-  test("« Fait » sur une tâche qui n'est pas une dépense n'a pas besoin de session", () async {
-    final task = await complete(cardiologue(), '', me: null) as Task;
+  test("« Fait » sur une tâche qui a un responsable, hors dépense, n'a pas besoin de session",
+      () async {
+    final task = await complete(cardiologue(assignedTo: 'profil-mia'), '', me: null) as Task;
     expect(task.status, TaskStatus.fait);
+  });
+
+  test('« Fait » sur une tâche sans responsable me désigne responsable, dans la même écriture',
+      () async {
+    final task = await complete(cardiologue(), '') as Task;
+    expect([task.status, task.assignedTo, task.assigneeName, repo.lastAssigneeId, repo.updates],
+        [TaskStatus.fait, 'moi', 'Moi', 'moi', 1]);
+  });
+
+  test('« Fait » sur une tâche qui a un responsable le garde, sans écrire de responsable',
+      () async {
+    final task = await complete(cardiologue(assignedTo: 'profil-mia'), '') as Task;
+    expect([task.status, task.assignedTo, repo.lastAssigneeId], [TaskStatus.fait, 'profil-mia', null]);
+  });
+
+  test('« Fait » sur une tâche sans responsable refuse sans session, sans appeler la base',
+      () async {
+    expect(await complete(cardiologue(), '', me: null), notSignedInError);
+    expect(repo.updates, 0);
+  });
+
+  test("le compteur d'équité compte la tâche pour celui qui l'a marquée faite", () async {
+    repo = FakeTaskRepository(Result.ok([cardiologue()]))..principals = {'moi'};
+    await makeCompleteTask(repository: repo, currentUserId: () => 'moi')(cardiologue());
+    final res = await makeGetEquityCounter(repository: repo, currentUserId: () => 'moi')('proche-1');
+    final counter = res.when(ok: (c) => c, err: (e) => fail('erreur inattendue : $e'))!;
+    expect(counter.shares, contains(const EquityShare(profileId: 'moi', displayName: 'Moi', doneTasks: 1)));
   });
 
   test("« Je m'en occupe » me désigne responsable et passe la tâche en pris_en_charge", () async {

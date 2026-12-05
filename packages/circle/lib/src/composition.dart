@@ -9,6 +9,7 @@ import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/update_care_recipient_city.dart';
+import 'domain/usecases/update_care_recipient_interests.dart';
 import 'presentation/circle_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
@@ -22,6 +23,8 @@ class CircleFeature {
   late final ListMyCareRecipients _listMyCareRecipients = makeListMyCareRecipients(repository: _repository);
   late final CreateCareRecipient _createCareRecipient = makeCreateCareRecipient(repository: _repository);
   late final UpdateCareRecipientCity _updateCareRecipientCity = makeUpdateCareRecipientCity(repository: _repository);
+  late final UpdateCareRecipientInterests _updateCareRecipientInterests =
+      makeUpdateCareRecipientInterests(repository: _repository);
 
   late final ListCircleMembers _listCircleMembers = makeListCircleMembers(repository: _repository);
   late final CreateElderAccount _createElderAccount =
@@ -35,6 +38,7 @@ class CircleFeature {
         currentProfileId: client.auth.currentUser?.id,
         createElderAccount: _createElderAccount,
         updateCareRecipientCity: _updateCareRecipientCity,
+        updateCareRecipientInterests: _updateCareRecipientInterests,
       );
 }
 

@@ -1,3 +1,4 @@
+import '../domain/entities/equity_counter.dart';
 import '../domain/entities/payer.dart';
 import '../domain/entities/task.dart';
 
@@ -53,6 +54,13 @@ String payerLabel(Task task, {required String? currentUserId}) {
 String payerChoiceLabel(Payer payer, {required String? currentUserId}) {
   if (payer.profileId == currentUserId) return 'Toi';
   final name = payer.displayName?.trim() ?? '';
+  return name.isEmpty ? 'Un membre du cercle' : name;
+}
+
+/// Un membre du compteur d'équité, avec les mêmes règles que [payerLabel].
+String equityShareLabel(EquityShare share, {required String? currentUserId}) {
+  if (share.profileId == currentUserId) return 'Toi';
+  final name = share.displayName?.trim() ?? '';
   return name.isEmpty ? 'Un membre du cercle' : name;
 }
 
