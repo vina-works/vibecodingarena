@@ -317,9 +317,11 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     final cancelled = items.where((a) => a.isCancelled).toList();
 
     final active = items.where((a) => !a.isCancelled).toList();
+    // Le taux de remplissage ne compte que les activités dont on connaît les places.
+    final sized = active.where((a) => a.capacity != null);
     final totalRegistered =
-        active.fold<int>(0, (sum, a) => sum + a.registeredCount);
-    final totalCapacity = active.fold<int>(0, (sum, a) => sum + a.capacity);
+        sized.fold<int>(0, (sum, a) => sum + a.registeredCount);
+    final totalCapacity = sized.fold<int>(0, (sum, a) => sum + a.capacity!);
     final fillRatio = totalCapacity > 0
         ? (totalRegistered / totalCapacity).clamp(0.0, 1.0)
         : 0.0;
@@ -428,8 +430,9 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     }
 
     return filtered.map((activity) {
-      final fillRatio = activity.capacity > 0
-          ? (activity.registeredCount / activity.capacity).clamp(0.0, 1.0)
+      final capacity = activity.capacity ?? 0;
+      final fillRatio = capacity > 0
+          ? (activity.registeredCount / capacity).clamp(0.0, 1.0)
           : 0.0;
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -454,7 +457,9 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${activity.registeredCount} inscrits sur ${activity.capacity}',
+                    activity.capacity == null
+                        ? '${activity.registeredCount} inscrits'
+                        : '${activity.registeredCount} inscrits sur ${activity.capacity}',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 4),
