@@ -39,11 +39,12 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
   /// (`created_by` rend son créateur membre au sens de `is_in_circle`), puis la
   /// ligne `principal` dans `circle_members`, que `circle_members_insert` accepte alors.
   @override
-  Future<Result<CareRecipient>> createCareRecipient({required String fullName, String? city}) =>
+  Future<Result<CareRecipient>> createCareRecipient(
+          {required String fullName, String? city, List<String> interests = const []}) =>
       _guard(_createError, (uid) async {
         final row = await _client
             .from('care_recipients')
-            .insert({'full_name': fullName, 'created_by': uid, 'city': ?city})
+            .insert(careRecipientInsertRow(fullName: fullName, createdBy: uid, city: city, interests: interests))
             .select(_columns)
             .single();
         final careRecipient = careRecipientFromRow(row);
@@ -69,7 +70,22 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_updateCityError, (_) async {
         final row = await _client
             .from('care_recipients')
-            .update({'city': city})
+            .update(careRecipientCityUpdate(city))
+            .eq('id', careRecipientId)
+            .select(_columns)
+            .maybeSingle();
+        if (row == null) throw const _Hidden();
+        return careRecipientFromRow(row);
+      });
+
+  /// Même garde que pour la ville : sans ligne rendue, la RLS cache la fiche.
+  @override
+  Future<Result<CareRecipient>> updateCareRecipientInterests(
+          {required String careRecipientId, required List<String> interests}) =>
+      _guard(_updateInterestsError, (_) async {
+        final row = await _client
+            .from('care_recipients')
+            .update(careRecipientInterestsUpdate(interests))
             .eq('id', careRecipientId)
             .select(_columns)
             .maybeSingle();
@@ -118,7 +134,7 @@ class _Hidden implements Exception {
 }
 
 /// Les colonnes de `care_recipients` que lit [careRecipientFromRow].
-const _columns = 'id, full_name, city';
+const _columns = 'id, full_name, city, interests';
 
 const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
@@ -127,6 +143,8 @@ const _linkedError = AppError(AppErrorCode.unexpected, "Ton accueil n'a pas pu s
 const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
 const _updateCityError =
     AppError(AppErrorCode.unexpected, "La ville de ton proche n'a pas pu être enregistrée. Réessaie.");
+const _updateInterestsError = AppError(
+    AppErrorCode.unexpected, "Les centres d'intérêt de ton proche n'ont pas pu être enregistrés. Réessaie.");
 const _membersError =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
 const _partialError = AppError(
@@ -134,12 +152,28 @@ const _partialError = AppError(
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
 );
 
+// Les écritures du repository passent par ces trois fonctions, testées contre les
+// noms de colonnes : n'écris pas une map en dur à leur place.
+
+/// La ligne écrite dans `public.care_recipients` à la création. Sans ville, `city`
+/// n'est pas envoyée.
+Map<String, Object?> careRecipientInsertRow(
+        {required String fullName, required String createdBy, required String? city, required List<String> interests}) =>
+    {'full_name': fullName, 'created_by': createdBy, 'city': ?city, 'interests': interests};
+
+/// Les colonnes écrites quand le cercle modifie la ville. `null` l'efface.
+Map<String, Object?> careRecipientCityUpdate(String? city) => {'city': city};
+
+/// Les colonnes écrites quand le cercle modifie les centres d'intérêt.
+Map<String, Object?> careRecipientInterestsUpdate(List<String> interests) => {'interests': interests};
+
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
-/// `city` peut manquer : `linkedCareRecipient` ne la demande pas.
+/// `city` et `interests` peuvent manquer : `linkedCareRecipient` ne les demande pas.
 CareRecipient careRecipientFromRow(Map<String, dynamic> row) => CareRecipient(
       id: row['id'] as String,
       fullName: row['full_name'] as String,
       city: row['city'] as String?,
+      interests: [for (final interest in (row['interests'] as List?) ?? const []) interest as String],
     );
 
 /// Transforme une ligne de `public.circle_members`, avec son profil joint, en [CircleMember].

@@ -11,7 +11,10 @@ typedef CompleteTask = Future<Result<Task>> Function(Task task, {String note, St
 ///
 /// Une dépense enregistre aussi son payeur : [paidBy], ou le profil connecté
 /// quand rien n'est choisi. Les autres types de tâche n'ont pas de payeur.
-/// [currentUserId] vient de la composition : le domain ne connaît pas la session.
+///
+/// Une tâche sans responsable le reçoit : celui qui la marque faite, pour que
+/// le compteur d'équité la compte pour quelqu'un. Un responsable déjà posé est
+/// gardé. [currentUserId] vient de la composition : le domain ne connaît pas la session.
 CompleteTask makeCompleteTask({
   required TaskRepository repository,
   required String? Function() currentUserId,
@@ -23,10 +26,16 @@ CompleteTask makeCompleteTask({
         payer = (paidBy == null || paidBy.isEmpty) ? currentUserId() : paidBy;
         if (payer == null || payer.isEmpty) return const Result.err(notSignedInError);
       }
+      String? assignee;
+      if (task.assignedTo == null) {
+        assignee = currentUserId();
+        if (assignee == null || assignee.isEmpty) return const Result.err(notSignedInError);
+      }
       final trimmed = note.trim();
       return repository.completeTask(
         taskId: task.id,
         note: trimmed.isEmpty ? null : trimmed,
         paidBy: payer,
+        assigneeId: assignee,
       );
     };

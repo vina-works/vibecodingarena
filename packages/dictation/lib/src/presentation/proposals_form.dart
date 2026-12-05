@@ -163,6 +163,13 @@ class _ProposalsFormState extends State<ProposalsForm> {
     });
   }
 
+  /// Le message d'échec nomme les propositions d'avant le retrait : il ne dit
+  /// plus vrai, on l'efface.
+  void _remove(void Function() removal) => setState(() {
+        removal();
+        _error = null;
+      });
+
   void _showError(AppError error) => setState(() {
         _error = error.message;
         _success = null;
@@ -218,7 +225,7 @@ class _ProposalsFormState extends State<ProposalsForm> {
               IconButton(
                 tooltip: 'Retirer cette tâche',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _sending ? null : () => setState(() => _tasks.remove(draft)),
+                onPressed: _sending ? null : () => _remove(() => _tasks.remove(draft)),
               ),
             ]),
             DropdownButtonFormField<ProposedTaskType>(
@@ -266,7 +273,7 @@ class _ProposalsFormState extends State<ProposalsForm> {
               IconButton(
                 tooltip: 'Retirer cette dépense',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _sending ? null : () => setState(() => _expenses.remove(draft)),
+                onPressed: _sending ? null : () => _remove(() => _expenses.remove(draft)),
               ),
             ]),
             TextField(

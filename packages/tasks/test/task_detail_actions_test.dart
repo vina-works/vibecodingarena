@@ -61,6 +61,9 @@ const _pharmacie = Task(
 );
 
 const _whoPaid = 'Qui a payé ?';
+const _notMember = "Tu n'as pas encore rejoint ce cercle : choisis le membre qui a payé.";
+const _noPayer =
+    "Tu n'as pas encore rejoint ce cercle, et aucun membre ne peut être désigné comme payeur.";
 
 DropdownButtonFormField<String> _payerField(WidgetTester tester) =>
     tester.widget<DropdownButtonFormField<String>>(find.byType(DropdownButtonFormField<String>));
@@ -173,6 +176,41 @@ void main() {
 
     expect(repo.lastPaidBy, 'profil-mia');
     expect(_field(tester, 'Payeur'), 'Mia');
+  });
+
+  testWidgets("un invité qui n'a pas accepté ne se voit pas proposé comme payeur", (tester) async {
+    // listPayers ne rend que les membres qui ont accepté : `moi` n'y est pas.
+    final repo = await _open(tester, _pharmacie,
+        payers: const Result.ok([Payer(profileId: 'profil-mia', displayName: 'Mia')]));
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+
+    expect(_payerField(tester).initialValue, isNull);
+    expect(find.text('Toi'), findsNothing);
+    expect(find.text(_notMember), findsOneWidget);
+    expect(_enabled(tester, 'Enregistrer'), isFalse);
+
+    await tester.tap(find.text(_whoPaid));
+    await tester.pumpAndSettle();
+    expect(find.text('Toi'), findsNothing);
+    await tester.tap(find.text('Mia').last);
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, 'Enregistrer'), isTrue);
+
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.lastPaidBy, 'profil-mia');
+  });
+
+  testWidgets("sans aucun membre à désigner, l'enregistrement reste impossible et l'écran le dit",
+      (tester) async {
+    await _open(tester, _pharmacie, payers: const Result.ok([]));
+    await tester.tap(find.text('Fait'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Toi'), findsNothing);
+    expect(find.text(_noPayer), findsOneWidget);
+    expect(_enabled(tester, 'Enregistrer'), isFalse);
   });
 
   testWidgets("si le cercle ne se charge pas, l'erreur s'affiche et je reste le payeur",
