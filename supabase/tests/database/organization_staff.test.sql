@@ -8,15 +8,15 @@ select plan(16);
 
 -- Alice crée sa structure, Bob n'en a pas, Carol est rattachée à une autre.
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('13000000-0000-0000-0000-0000000000a1', 'alice-staff@example.test', '{"display_name":"Alice"}'),
-  ('13000000-0000-0000-0000-0000000000b2', 'bob-staff@example.test', '{"display_name":"Bob"}'),
-  ('13000000-0000-0000-0000-0000000000c3', 'carol-staff@example.test', '{"display_name":"Carol"}');
+  ('14000000-0000-0000-0000-0000000000a1', 'alice-staff@example.test', '{"display_name":"Alice"}'),
+  ('14000000-0000-0000-0000-0000000000b2', 'bob-staff@example.test', '{"display_name":"Bob"}'),
+  ('14000000-0000-0000-0000-0000000000c3', 'carol-staff@example.test', '{"display_name":"Carol"}');
 
 -- En superutilisateur, la structure de Carol et son rattachement se posent en direct.
 insert into public.organizations (id, name, type, address) values
-  ('23000000-0000-0000-0000-000000000009', 'CCAS des Charmes', 'ccas', '9 rue des Charmes, Béthune');
+  ('24000000-0000-0000-0000-000000000009', 'CCAS des Charmes', 'ccas', '9 rue des Charmes, Béthune');
 insert into public.organization_staff (profile_id, organization_id) values
-  ('13000000-0000-0000-0000-0000000000c3', '23000000-0000-0000-0000-000000000009');
+  ('14000000-0000-0000-0000-0000000000c3', '24000000-0000-0000-0000-000000000009');
 
 -- 1. Le schéma : la colonne a quitté profiles, la table n'ouvre que la lecture.
 select hasnt_column(
@@ -44,7 +44,7 @@ select throws_ok(
 
 -- 3. Alice crée sa structure : create_organization la rattache.
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"14000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 do $$
 begin
@@ -58,7 +58,7 @@ $$;
 
 select is(
   (select organization_id from public.organization_staff
-   where profile_id = '13000000-0000-0000-0000-0000000000a1'),
+   where profile_id = '14000000-0000-0000-0000-0000000000a1'),
   current_setting('test.alice_org')::uuid,
   'create_organization rattache Alice à sa structure dans organization_staff'
 );
@@ -71,7 +71,7 @@ select is(
 
 select is(
   (select count(*)::int from public.organization_staff
-   where profile_id = '13000000-0000-0000-0000-0000000000c3'),
+   where profile_id = '14000000-0000-0000-0000-0000000000c3'),
   0,
   'Alice ne lit pas le rattachement de Carol'
 );
@@ -85,32 +85,32 @@ select throws_ok(
 -- 4. Aucune écriture directe, même sur sa propre ligne.
 select throws_ok(
   $$insert into public.organization_staff (profile_id, organization_id)
-    values ('13000000-0000-0000-0000-0000000000b2', current_setting('test.alice_org')::uuid)$$,
+    values ('14000000-0000-0000-0000-0000000000b2', current_setting('test.alice_org')::uuid)$$,
   '42501', null,
   'Alice ne rattache pas Bob à sa structure en écrivant organization_staff'
 );
 
 select throws_ok(
   $$update public.organization_staff
-    set organization_id = '23000000-0000-0000-0000-000000000009'
-    where profile_id = '13000000-0000-0000-0000-0000000000a1'$$,
+    set organization_id = '24000000-0000-0000-0000-000000000009'
+    where profile_id = '14000000-0000-0000-0000-0000000000a1'$$,
   '42501', null,
   'Alice ne change pas de structure en modifiant sa ligne'
 );
 
 select throws_ok(
   $$delete from public.organization_staff
-    where profile_id = '13000000-0000-0000-0000-0000000000a1'$$,
+    where profile_id = '14000000-0000-0000-0000-0000000000a1'$$,
   '42501', null,
   'Alice ne supprime pas son rattachement'
 );
 
 -- 5. Bob, sans structure, ne se rattache pas à celle de Carol.
-set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"14000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
 select throws_ok(
   $$insert into public.organization_staff (profile_id, organization_id)
-    values ('13000000-0000-0000-0000-0000000000b2', '23000000-0000-0000-0000-000000000009')$$,
+    values ('14000000-0000-0000-0000-0000000000b2', '24000000-0000-0000-0000-000000000009')$$,
   '42501', null,
   'Bob ne se rattache pas à la structure de Carol'
 );
@@ -123,7 +123,7 @@ select is(
 
 select is(
   (select count(*)::int from public.organization_staff
-   where profile_id in ('13000000-0000-0000-0000-0000000000a1', '13000000-0000-0000-0000-0000000000c3')),
+   where profile_id in ('14000000-0000-0000-0000-0000000000a1', '14000000-0000-0000-0000-0000000000c3')),
   0,
   'Bob ne lit le rattachement de personne'
 );
@@ -133,14 +133,14 @@ reset role;
 
 select is(
   (select organization_id from public.organization_staff
-   where profile_id = '13000000-0000-0000-0000-0000000000a1'),
+   where profile_id = '14000000-0000-0000-0000-0000000000a1'),
   current_setting('test.alice_org')::uuid,
   'Le rattachement d''Alice n''a pas bougé'
 );
 
 select is(
   (select count(*)::int from public.organization_staff
-   where profile_id = '13000000-0000-0000-0000-0000000000b2'),
+   where profile_id = '14000000-0000-0000-0000-0000000000b2'),
   0,
   'Bob n''a aucun rattachement'
 );
