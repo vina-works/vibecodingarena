@@ -117,16 +117,16 @@ class FakeActivityRepository implements ActivityRepository {
   }) async {
     lastSearch = search;
     lastTheme = theme;
-    return Result.ok(activities);
+    return Result.ok(List.of(activities));
   }
 
   @override
   Future<Result<List<CareRecipientSummary>>> listMyCareRecipients() async =>
-      Result.ok(careRecipients);
+      Result.ok(List.of(careRecipients));
 
   @override
   Future<Result<List<Registration>>> listMyRegistrations() async =>
-      Result.ok(registrations);
+      Result.ok(List.of(registrations));
 
   @override
   Future<Result<List<Registration>>> listRegistrationsForActivity(
@@ -143,16 +143,21 @@ class FakeActivityRepository implements ActivityRepository {
     required String careRecipientId,
   }) async {
     proposeCalls++;
+    final matched = activities.where((a) => a.id == activityId).toList();
+    final act = matched.isNotEmpty ? matched.first : null;
+    final crMatched =
+        careRecipients.where((c) => c.id == careRecipientId).toList();
+    final cr = crMatched.isNotEmpty ? crMatched.first : null;
     final reg = Registration(
       id: 'reg-${registrations.length + 1}',
       activityId: activityId,
-      activityTitle: 'Atelier chant',
-      activityStartsAt: DateTime.utc(2026, 12, 10, 14),
-      activityEndsAt: DateTime.utc(2026, 12, 10, 16),
-      activityLocation: 'Salle polyvalente',
-      activityPhotos: const [],
+      activityTitle: act?.title ?? 'Atelier chant',
+      activityStartsAt: act?.startsAt ?? DateTime.utc(2026, 12, 10, 14),
+      activityEndsAt: act?.endsAt ?? DateTime.utc(2026, 12, 10, 16),
+      activityLocation: act?.location ?? 'Salle polyvalente',
+      activityPhotos: act?.photos ?? const [],
       careRecipientId: careRecipientId,
-      careRecipientName: 'Simone',
+      careRecipientName: cr?.fullName ?? 'Simone',
       registeredBy: 'user-1',
       status: RegistrationStatus.proposee,
       createdAt: DateTime.utc(2026, 12, 5),
