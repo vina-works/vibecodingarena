@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:vca_shared/vca_shared.dart';
 import '../../domain/entities/profile.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../link_error.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client, {this.redirectTo});
@@ -92,10 +95,25 @@ class SupabaseAuthRepository implements AuthRepository {
     });
   }
 
+  // Les erreurs du flux (lien invalide...) sont traitées par `linkFailed` :
+  // ici on les écarte, sinon elles remontent comme erreur non gérée.
   @override
   Stream<void> get passwordRecoveryStarted => _client.auth.onAuthStateChange
+      .handleError((Object _) {})
       .where((state) => state.event == AuthChangeEvent.passwordRecovery)
       .map((_) {});
+
+  /// Liens d'e-mail qui échouent à l'ouverture (expirés, déjà utilisés).
+  /// Hors du contrat `AuthRepository` : seul `composeAuth` le branche.
+  Stream<AppError> get linkFailed => _client.auth.onAuthStateChange.transform(
+        StreamTransformer<AuthState, AppError>.fromHandlers(
+          handleData: (_, _) {},
+          handleError: (error, _, sink) {
+            final failure = appErrorFromLinkFailure(error);
+            if (failure != null) sink.add(failure);
+          },
+        ),
+      );
 
   /// La RLS limite la lecture : chacun ne voit que son propre profil.
   Future<Profile?> _loadProfile(String userId) async {
