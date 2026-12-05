@@ -1,4 +1,4 @@
 # Le capteur et les scénarios ne changent qu'avec l'avis du propriétaire.
-/acceptance/            @terence-trivium
+/apps/*/acceptance/    @terence-trivium
 /.github/               @terence-trivium
 /supabase/migrations/   @terence-trivium

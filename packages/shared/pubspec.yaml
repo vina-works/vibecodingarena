@@ -1,0 +1,11 @@
+name: vca_shared
+description: Noyau partagé en Dart pur (Result, erreurs, rôles et permissions, environnement).
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^6.0.0

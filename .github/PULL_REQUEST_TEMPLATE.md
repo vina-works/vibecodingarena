@@ -25,7 +25,7 @@ Si tu n'en trouves aucune sur une PR medium, écris-le et justifie. -->
 ## Preuves
 
 <!-- Captures d'écran, vidéo, commandes lancées et leur résultat.
-Au minimum : `flutter analyze && flutter test` et, si l'interface change, l'app lancée (voir le skill recette). -->
+Au minimum : `dart run tool/check.dart` et, si l'interface change, l'app lancée (voir le skill recette). -->
 
 ## Hors scope
 
