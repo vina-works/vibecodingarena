@@ -4,26 +4,30 @@ import 'package:vca_shared/vca_shared.dart';
 import '../domain/entities/activity.dart';
 import '../domain/usecases/list_activities.dart';
 import '../domain/usecases/list_past_activities.dart';
+import '../domain/usecases/propose_activity.dart';
 import 'activity_labels.dart';
 import 'activity_photos_page.dart';
 
-/// Écran Activités : les activités à venir des structures, avec une recherche par mot,
-/// et les activités passées, dont on ouvre les photos d'un tap.
+/// Écran Activités : les activités à venir des structures, avec une recherche par mot
+/// et un bouton pour les proposer à son proche, et les activités passées, dont on
+/// ouvre les photos d'un tap.
 class ActivitiesPage extends StatefulWidget {
   const ActivitiesPage({
     super.key,
     required this.careRecipientId,
     required this.listActivities,
     required this.listPastActivities,
+    required this.proposeActivity,
     this.photoBuilder = networkPhoto,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
-  /// La liste ne dépend pas d'elle : elle servira à proposer une activité (FAM-14).
+  /// La liste ne dépend pas d'elle ; sans elle, on ne peut rien proposer.
   final String? careRecipientId;
 
   final ListActivities listActivities;
   final ListPastActivities listPastActivities;
+  final ProposeActivity proposeActivity;
   final PhotoBuilder photoBuilder;
 
   @override
@@ -40,10 +44,46 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   final Map<_Period, Result<List<Activity>>> _results = {};
   String _word = '';
 
+  /// Activités qu'on sait déjà proposées au proche affiché : envoyées depuis
+  /// cet écran, ou refusées par la base comme doublon.
+  final Set<String> _proposed = {};
+
+  /// Activités dont la proposition est en cours d'envoi.
+  final Set<String> _sending = {};
+
   @override
   void initState() {
     super.initState();
     _fetch(_Period.upcoming);
+  }
+
+  @override
+  void didUpdateWidget(ActivitiesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Ce qu'on savait valait pour l'ancien proche.
+    if (oldWidget.careRecipientId != widget.careRecipientId) {
+      _proposed.clear();
+      _sending.clear();
+    }
+  }
+
+  Future<void> _propose(Activity activity) async {
+    final careRecipientId = widget.careRecipientId;
+    if (careRecipientId == null) return;
+    setState(() => _sending.add(activity.id));
+    final result = await widget.proposeActivity(activityId: activity.id, careRecipientId: careRecipientId);
+    if (!mounted) return;
+    // Une réponse arrivée après un changement de proche ne touche pas l'écran du nouveau.
+    if (widget.careRecipientId == careRecipientId) {
+      setState(() {
+        _sending.remove(activity.id);
+        final proposed = result.when(ok: (_) => true, err: (e) => e.code == AppErrorCode.conflict);
+        if (proposed) _proposed.add(activity.id);
+      });
+    }
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(result.when(ok: (_) => 'Proposition envoyée.', err: (error) => error.message)),
+    ));
   }
 
   void _show(_Period period) {
@@ -142,8 +182,12 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
             }
             return ListTile(
               title: Text(a.title),
-              subtitle: Text(
-                '${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}',
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}'),
+                  _proposeAction(a),
+                ],
               ),
             );
           },
@@ -154,6 +198,19 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         liveRegion: true,
         action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
       ),
+    );
+  }
+
+  /// Le bouton « Proposer à mon proche », ou « Déjà proposée » quand on le sait.
+  Widget _proposeAction(Activity activity) {
+    if (_proposed.contains(activity.id)) {
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Déjà proposée'));
+    }
+    final enabled = widget.careRecipientId != null && !_sending.contains(activity.id);
+    return TextButton.icon(
+      onPressed: enabled ? () => _propose(activity) : null,
+      icon: const Icon(Icons.send_outlined),
+      label: const Text('Proposer à mon proche'),
     );
   }
 }

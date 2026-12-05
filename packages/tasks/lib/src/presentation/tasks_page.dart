@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/task.dart';
+import '../domain/usecases/complete_task.dart';
 import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
+import '../domain/usecases/take_task.dart';
 import 'task_detail_page.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
@@ -20,6 +22,8 @@ class TasksPage extends StatefulWidget {
     required this.listTasks,
     required this.listTasksOfType,
     this.currentUserId,
+    this.takeTask,
+    this.completeTask,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -30,6 +34,10 @@ class TasksPage extends StatefulWidget {
 
   /// Profil connecté, lu au moment d'ouvrir un détail. Null hors connexion.
   final String? Function()? currentUserId;
+
+  /// Actions du détail. Sans elles, le détail reste en lecture seule.
+  final TakeTask? takeTask;
+  final CompleteTask? completeTask;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -166,9 +174,23 @@ class _TasksPageState extends State<TasksPage> {
   void _openDetail(Task task) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => TaskDetailPage(task: task, currentUserId: widget.currentUserId?.call()),
+        builder: (_) => TaskDetailPage(
+          task: task,
+          currentUserId: widget.currentUserId?.call(),
+          takeTask: widget.takeTask,
+          completeTask: widget.completeTask,
+          onTaskChanged: _replace,
+        ),
       ),
     );
+  }
+
+  /// Une action du détail remplace la ligne sur place : au retour, le planning
+  /// montre le nouveau statut sans se recharger.
+  void _replace(Task updated) {
+    if (_result case Ok(:final value)) {
+      setState(() => _result = Result.ok([for (final t in value) t.id == updated.id ? updated : t]));
+    }
   }
 }
 
