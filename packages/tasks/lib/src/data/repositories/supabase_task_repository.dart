@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../../domain/entities/payer.dart';
 import '../../domain/entities/task.dart';
 import '../../domain/repositories/task_repository.dart';
 
@@ -44,11 +45,33 @@ class SupabaseTaskRepository implements TaskRepository {
       );
 
   @override
-  Future<Result<Task>> completeTask({required String taskId, String? note}) => _update(
+  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy}) =>
+      _update(
         taskId,
-        {'status': TaskStatus.fait.dbName, 'note': ?note},
+        {'status': TaskStatus.fait.dbName, 'note': ?note, 'paid_by': ?paidBy},
         nothingChanged: "Cette tâche est déjà faite, ou tu n'y as plus accès.",
       );
+
+  /// `circle_members` appartient à la feature circle : on le lit par le nom de
+  /// la table (règle 8), pour proposer les mêmes payeurs que ceux que la base
+  /// accepte (trigger `tasks_guard_paid_by`). La RLS `circle_members_select`
+  /// réserve la liste aux membres du cercle ; celle de `profiles` peut cacher
+  /// un pseudo, PostgREST rend alors `profiles: null`.
+  @override
+  Future<Result<List<Payer>>> listPayers({required String careRecipientId}) async {
+    try {
+      final rows = await _client
+          .from('circle_members')
+          .select('profile_id, profiles(display_name)')
+          .eq('care_recipient_id', careRecipientId)
+          .not('joined_at', 'is', null);
+      return Result.ok([for (final row in rows) payerFromRow(row)]);
+    } on PostgrestException catch (e) {
+      return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
+    } catch (_) {
+      return const Result.err(_payersFailed);
+    }
+  }
 
   /// La RLS (`tasks_insert`) refuse un membre d'un autre cercle et un
   /// `created_by` qui n'est pas l'utilisateur connecté.
@@ -71,8 +94,10 @@ class SupabaseTaskRepository implements TaskRepository {
     }
   }
 
-  /// N'écrit que `assigned_to`, `status` et `note`, les colonnes que la base laisse
-  /// modifier à un membre du cercle. La RLS `tasks_update` cache les autres tâches.
+  /// N'écrit que `assigned_to`, `status`, `note` et `paid_by`, des colonnes que la
+  /// base laisse modifier à un membre du cercle. La RLS `tasks_update` cache les
+  /// autres tâches ; le trigger `tasks_guard_paid_by` refuse un payeur hors du
+  /// cercle (`23514`).
   Future<Result<Task>> _update(
     String taskId,
     Map<String, Object> values, {
@@ -90,7 +115,11 @@ class SupabaseTaskRepository implements TaskRepository {
       if (rows.isEmpty) return Result.err(AppError(AppErrorCode.conflict, nothingChanged));
       return Result.ok(taskFromRow(rows.first));
     } on PostgrestException catch (e) {
-      return Result.err(e.code == '42501' ? _forbiddenUpdate : _updateFailed);
+      return Result.err(switch (e.code) {
+        '42501' => _forbiddenUpdate,
+        '23514' => _payerOutsideCircle,
+        _ => _updateFailed,
+      });
     } catch (_) {
       return const Result.err(_updateFailed);
     }
@@ -98,7 +127,16 @@ class SupabaseTaskRepository implements TaskRepository {
 }
 
 const _columns = 'id, care_recipient_id, title, type, due_at, status, amount, assigned_to, note, '
-    'assignee:profiles!assigned_to(display_name)';
+    'paid_by, assignee:profiles!assigned_to(display_name), payer:profiles!paid_by(display_name)';
+
+const _payerOutsideCircle = AppError(AppErrorCode.validation,
+    "Cette personne ne fait plus partie du cercle. Choisis quelqu'un d'autre.");
+
+const _payersFailed =
+    AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger.");
+
+const _forbiddenPayers =
+    AppError(AppErrorCode.forbidden, "Tu n'as pas accès aux membres de ce cercle.");
 
 const _updateFailed =
     AppError(AppErrorCode.unexpected, "La tâche n'a pas pu être enregistrée. Réessaie.");
@@ -150,14 +188,23 @@ Task taskFromRow(Map<String, dynamic> row) {
     status: status,
     amount: _amountFromRow(row['amount']),
     assignedTo: row['assigned_to'] as String?,
-    assigneeName: _assigneeNameFromRow(row['assignee']),
+    assigneeName: _displayNameFromRow(row['assignee']),
     note: row['note'] as String? ?? '',
+    paidBy: row['paid_by'] as String?,
+    payerName: _displayNameFromRow(row['payer']),
   );
 }
 
-/// Le pseudo vient du profil lié par `assigned_to`. La RLS de `profiles` peut
-/// cacher ce profil : PostgREST rend alors `null`, et le pseudo reste inconnu.
-String? _assigneeNameFromRow(Object? value) => switch (value) {
+/// Transforme une ligne de `public.circle_members` (avec son profil) en [Payer].
+Payer payerFromRow(Map<String, dynamic> row) => Payer(
+      profileId: row['profile_id'] as String,
+      displayName: _displayNameFromRow(row['profiles']),
+    );
+
+/// Le pseudo vient d'un profil lié (`assigned_to`, `paid_by`, `profile_id`). La
+/// RLS de `profiles` peut cacher ce profil : PostgREST rend alors `null`, et le
+/// pseudo reste inconnu.
+String? _displayNameFromRow(Object? value) => switch (value) {
       final Map<String, dynamic> profile => profile['display_name'] as String?,
       _ => null,
     };

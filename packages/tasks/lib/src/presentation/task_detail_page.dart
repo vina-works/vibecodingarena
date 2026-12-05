@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../domain/entities/payer.dart';
 import '../domain/entities/task.dart';
 import '../domain/usecases/complete_task.dart';
+import '../domain/usecases/list_payers.dart';
 import '../domain/usecases/take_task.dart';
 import 'task_labels.dart';
 
@@ -17,6 +19,7 @@ class TaskDetailPage extends StatefulWidget {
     required this.currentUserId,
     this.takeTask,
     this.completeTask,
+    this.listPayers,
     this.onTaskChanged,
   });
 
@@ -27,6 +30,10 @@ class TaskDetailPage extends StatefulWidget {
 
   final TakeTask? takeTask;
   final CompleteTask? completeTask;
+
+  /// Payeurs à proposer quand une dépense est marquée faite. Sans lui, le
+  /// profil connecté est le payeur, sans choix.
+  final ListPayers? listPayers;
 
   /// Reçoit la tâche enregistrée après chaque action réussie, pour le planning.
   final ValueChanged<Task>? onTaskChanged;
@@ -54,27 +61,24 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
 
   Future<void> _take() => _run(widget.takeTask!(_task), "C'est noté, tu t'en occupes.");
 
-  /// La note se demande dans une fenêtre : « Annuler » ne touche pas à la tâche.
+  /// La note, et le payeur d'une dépense, se demandent dans une fenêtre :
+  /// « Annuler » ne touche pas à la tâche.
   Future<void> _complete() async {
-    final confirmed = await showDialog<bool>(
+    final isExpense = _task.type == TaskType.depense;
+    final completion = await showDialog<_Completion>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Marquer la tâche faite'),
-        content: TextField(
-          controller: _note,
-          autofocus: true,
-          maxLines: 4,
-          minLines: 1,
-          decoration: const InputDecoration(labelText: 'Note (facultative)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
-        ],
+      builder: (context) => _CompleteDialog(
+        note: _note,
+        careRecipientId: _task.careRecipientId,
+        currentUserId: widget.currentUserId,
+        listPayers: isExpense ? widget.listPayers : null,
       ),
     );
-    if (confirmed != true || !mounted) return;
-    await _run(widget.completeTask!(_task, note: _note.text), 'Tâche marquée faite.');
+    if (completion == null || !mounted) return;
+    await _run(
+      widget.completeTask!(_task, note: _note.text, paidBy: completion.paidBy),
+      'Tâche marquée faite.',
+    );
   }
 
   Future<void> _run(Future<Result<Task>> action, String success) async {
@@ -123,8 +127,13 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             value: assigneeLabel(task, currentUserId: widget.currentUserId),
           ),
           _Field(label: 'Statut', value: taskStatusLabel(task.status)),
-          if (task.type == TaskType.depense)
+          if (task.type == TaskType.depense) ...[
             _Field(label: 'Montant', value: amountLabel(task.amount)),
+            _Field(
+              label: 'Payeur',
+              value: payerLabel(task, currentUserId: widget.currentUserId),
+            ),
+          ],
           _Field(label: 'Note', value: note.isEmpty ? 'Aucune note' : note),
           if (error != null)
             Padding(
@@ -163,6 +172,137 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
 /// « le 9 décembre » devient « Le 9 décembre » : le libellé du planning sert de valeur seule.
 String _capitalized(String text) =>
     text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
+
+/// Ce que la fenêtre « Marquer la tâche faite » rend quand on enregistre.
+class _Completion {
+  const _Completion(this.paidBy);
+
+  /// Payeur choisi. Null quand il n'y a pas de choix : le use case pose alors
+  /// le profil connecté pour une dépense.
+  final String? paidBy;
+}
+
+/// La fenêtre de « Fait » : la note, et pour une dépense le choix du payeur
+/// parmi les membres du cercle, soi-même par défaut.
+class _CompleteDialog extends StatefulWidget {
+  const _CompleteDialog({
+    required this.note,
+    required this.careRecipientId,
+    required this.currentUserId,
+    required this.listPayers,
+  });
+
+  final TextEditingController note;
+  final String careRecipientId;
+  final String? currentUserId;
+
+  /// Null hors dépense : la fenêtre ne demande alors que la note.
+  final ListPayers? listPayers;
+
+  @override
+  State<_CompleteDialog> createState() => _CompleteDialogState();
+}
+
+class _CompleteDialogState extends State<_CompleteDialog> {
+  /// Null pendant le chargement des payeurs.
+  List<Payer>? _payers;
+  String? _paidBy;
+  String? _loadError;
+
+  bool get _asksPayer => widget.listPayers != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_asksPayer) _loadPayers();
+  }
+
+  Future<void> _loadPayers() async {
+    final res = await widget.listPayers!(widget.careRecipientId);
+    if (!mounted) return;
+    final me = widget.currentUserId;
+    setState(() {
+      final payers = res.when(
+        ok: (payers) => payers,
+        err: (error) {
+          _loadError = '${error.message} Tu restes le payeur.';
+          return const <Payer>[];
+        },
+      );
+      // Soi-même reste toujours proposé : c'est le choix par défaut.
+      _payers = [
+        if (me != null && payers.every((p) => p.profileId != me)) Payer(profileId: me),
+        ...payers,
+      ];
+      _paidBy = me ?? (_payers!.isEmpty ? null : _payers!.first.profileId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final payers = _payers;
+    final loading = _asksPayer && payers == null;
+    final loadError = _loadError;
+    return AlertDialog(
+      title: const Text('Marquer la tâche faite'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_asksPayer) ...[
+              if (loading)
+                Center(
+                  child: Semantics(
+                    label: 'Chargement des membres du cercle',
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  initialValue: _paidBy,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Qui a payé ?'),
+                  items: [
+                    for (final payer in payers!)
+                      DropdownMenuItem(
+                        value: payer.profileId,
+                        child: Text(payerChoiceLabel(payer, currentUserId: widget.currentUserId)),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _paidBy = value),
+                ),
+              if (loadError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(loadError,
+                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ),
+                ),
+              const SizedBox(height: 16),
+            ],
+            TextField(
+              controller: widget.note,
+              autofocus: !_asksPayer,
+              maxLines: 4,
+              minLines: 1,
+              decoration: const InputDecoration(labelText: 'Note (facultative)'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: loading ? null : () => Navigator.pop(context, _Completion(_paidBy)),
+          child: const Text('Enregistrer'),
+        ),
+      ],
+    );
+  }
+}
 
 class _Field extends StatelessWidget {
   const _Field({required this.label, required this.value});
