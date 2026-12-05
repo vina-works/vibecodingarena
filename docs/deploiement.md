@@ -95,6 +95,24 @@ scw dns record add dns-zone=tenkko.fr name=vca type=A data=<IP de tenkko> ttl=30
 
 `reverse_proxy` laisse passer les WebSockets (Realtime).
 
+## 5. Edge Function `extract-items`
+
+La fonction tire des tâches et des dépenses d'une dictée (FAM-09). Elle n'écrit rien en base. La clé `OPENROUTER_API_KEY` est déjà posée sur tenkko et transmise au service `functions` par `docker-compose.yml` : rien à ajouter.
+
+Depuis un poste qui a le dépôt à jour sur `main` :
+
+```
+scp -r supabase/functions/extract-items tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose restart functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+Vérifier ensuite :
+
+- Sans jeton, la fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/extract-items` répond 401.
+- Dans l'app, une dictée sur un proche de ton cercle renvoie des propositions ; sur un proche hors de ton cercle, la fonction répond 403.
+- Les logs du service `functions` ne contiennent jamais le texte dicté ni la clé : seuls les statuts d'erreur y figurent.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.
