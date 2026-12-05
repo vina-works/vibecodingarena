@@ -30,14 +30,21 @@ set local role authenticated;
 -- Hugo, principal invité qui n'a pas accepté.
 set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 
--- 0. Hugo ne change pas le rôle de Mia avant d'avoir accepté.
-select throws_ok(
-  $$update public.circle_members set role = 'principal'
-     where care_recipient_id = '43000000-0000-0000-0000-000000000001'
-       and profile_id = '13000000-0000-0000-0000-0000000000b2'$$,
-  '42501', 'only the principal caregiver can change a role',
+-- 0. Hugo ne change pas le rôle de Mia avant d'avoir accepté. Depuis #158, il
+--    ne fait plus partie du cercle (is_in_circle) : la RLS ne lui montre pas la
+--    ligne de Mia, l'update ne touche aucune ligne. On relit le rôle.
+update public.circle_members set role = 'principal'
+ where care_recipient_id = '43000000-0000-0000-0000-000000000001'
+   and profile_id = '13000000-0000-0000-0000-0000000000b2';
+reset role;
+select is(
+  (select role from public.circle_members
+    where care_recipient_id = '43000000-0000-0000-0000-000000000001'
+      and profile_id = '13000000-0000-0000-0000-0000000000b2'),
+  'membre',
   'un principal qui n''a pas accepté ne change aucun rôle'
 );
+set local role authenticated;
 
 -- Mia, membre qui a accepté.
 set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
