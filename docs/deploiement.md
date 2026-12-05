@@ -69,7 +69,7 @@ docker build -t vibecodingarena \
 docker run -d --name vibecodingarena --restart unless-stopped -p 127.0.0.1:8084:8080 vibecodingarena
 ```
 
-Les valeurs sont figées dans le JavaScript au build : changer d'URL impose de reconstruire. Seule la clé publishable va ici, jamais la clé secrète.
+Le contexte de build est la racine du dépôt (le workspace a besoin de `apps/` et de `packages/`). `--build-arg APP_DIR=apps/<app>` choisit l'app compilée en web (par défaut `apps/mobile`, en attendant l'app web). Les valeurs sont figées dans le JavaScript au build : changer d'URL impose de reconstruire. Seule la clé publishable va ici, jamais la clé secrète.
 
 Sans Docker sur le serveur pour construire (ou pour gagner du temps), construire en local avec `--platform linux/amd64` puis transférer : `docker save vibecodingarena | gzip | ssh tenkko 'gunzip | docker load'`.
 
