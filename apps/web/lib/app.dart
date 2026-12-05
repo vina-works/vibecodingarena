@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
@@ -13,12 +14,14 @@ class WebApp extends StatefulWidget {
     required this.organizations,
     required this.activities,
     required this.notifications,
+    required this.journal,
   });
 
   final AuthController auth;
   final OrganizationController organizations;
   final ActivitiesController activities;
   final NotificationsController notifications;
+  final EhpadJournalController journal;
 
   @override
   State<WebApp> createState() => _WebAppState();
@@ -45,6 +48,7 @@ class _WebAppState extends State<WebApp> {
             organizations: widget.organizations,
             activities: widget.activities,
             notifications: widget.notifications,
+            journal: widget.journal,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
           );
@@ -61,6 +65,7 @@ class WebHomeShell extends StatefulWidget {
     required this.organizations,
     required this.activities,
     required this.notifications,
+    required this.journal,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
@@ -69,6 +74,7 @@ class WebHomeShell extends StatefulWidget {
   final OrganizationController organizations;
   final ActivitiesController activities;
   final NotificationsController notifications;
+  final EhpadJournalController journal;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
 
@@ -109,17 +115,23 @@ class _WebHomeShellState extends State<WebHomeShell> {
     ]);
   }
 
-  void _selectTab(int nextIndex) {
+  void _selectTab(int nextIndex, bool showJournal) {
     setState(() => _index = nextIndex);
-    switch (nextIndex) {
-      case 0:
-        final org = widget.organizations.organization;
-        if (org != null) {
-          widget.activities.loadOrganizationActivities(org.id);
-        }
-      case 1:
-        widget.notifications.load();
+    if (nextIndex == 0) {
+      final org = widget.organizations.organization;
+      if (org != null) {
+        widget.activities.loadOrganizationActivities(org.id);
+      }
+      return;
     }
+    if (showJournal && nextIndex == 1) {
+      final org = widget.organizations.organization;
+      if (org != null) {
+        widget.journal.loadResidents(org.id);
+      }
+      return;
+    }
+    widget.notifications.load();
   }
 
   @override
@@ -127,17 +139,27 @@ class _WebHomeShellState extends State<WebHomeShell> {
     final profile = widget.auth.profile!;
     final displayName = profile.displayName ?? profile.email;
 
-    final pages = [
-      OrganizerSpacePage(
-        organizationController: widget.organizations,
-        activitiesController: widget.activities,
-      ),
-      NotificationsPage(controller: widget.notifications),
-    ];
-
     return ListenableBuilder(
-      listenable: widget.notifications,
+      listenable: Listenable.merge([widget.notifications, widget.organizations]),
       builder: (context, _) {
+        final org = widget.organizations.organization;
+        final showJournal = org != null && org.type == OrganizationType.ehpad;
+
+        final pages = <Widget>[
+          OrganizerSpacePage(
+            organizationController: widget.organizations,
+            activitiesController: widget.activities,
+          ),
+          if (showJournal)
+            EhpadJournalPage(
+              ehpadId: org.id,
+              ehpadName: org.name,
+              controller: widget.journal,
+            ),
+          NotificationsPage(controller: widget.notifications),
+        ];
+        final activeIndex = _index.clamp(0, pages.length - 1);
+
         final badgeCount = widget.notifications.badgeCount;
         final notifIcon = badgeCount > 0
             ? Badge(
@@ -201,14 +223,20 @@ class _WebHomeShellState extends State<WebHomeShell> {
                   ? Row(
                       children: [
                         NavigationRail(
-                          selectedIndex: _index,
+                          selectedIndex: activeIndex,
                           extended: constraints.maxWidth >= 1100,
-                          onDestinationSelected: _selectTab,
+                          onDestinationSelected: (i) =>
+                              _selectTab(i, showJournal),
                           destinations: [
                             const NavigationRailDestination(
                               icon: Icon(Icons.apartment_outlined),
                               label: Text('Espace partenaire'),
                             ),
+                            if (showJournal)
+                              const NavigationRailDestination(
+                                icon: Icon(Icons.menu_book_outlined),
+                                label: Text('Journal EHPAD'),
+                              ),
                             NavigationRailDestination(
                               icon: notifIcon,
                               label: const Text('Notifications'),
@@ -216,20 +244,25 @@ class _WebHomeShellState extends State<WebHomeShell> {
                           ],
                         ),
                         const VerticalDivider(width: 1),
-                        Expanded(child: pages[_index]),
+                        Expanded(child: pages[activeIndex]),
                       ],
                     )
-                  : pages[_index],
+                  : pages[activeIndex],
               bottomNavigationBar: isDesktop
                   ? null
                   : NavigationBar(
-                      selectedIndex: _index,
-                      onDestinationSelected: _selectTab,
+                      selectedIndex: activeIndex,
+                      onDestinationSelected: (i) => _selectTab(i, showJournal),
                       destinations: [
                         const NavigationDestination(
                           icon: Icon(Icons.apartment_outlined),
                           label: 'Structure',
                         ),
+                        if (showJournal)
+                          const NavigationDestination(
+                            icon: Icon(Icons.menu_book_outlined),
+                            label: 'Journal',
+                          ),
                         NavigationDestination(
                           icon: notifIcon,
                           label: 'Notifications',
