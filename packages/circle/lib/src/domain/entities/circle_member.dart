@@ -13,6 +13,7 @@ class CircleMember {
     required this.id,
     required this.profileId,
     required this.role,
+    required this.joinedAt,
     this.fullName,
     this.displayName,
   });
@@ -20,6 +21,10 @@ class CircleMember {
   final String id;
   final String profileId;
   final CircleMemberRole role;
+
+  /// Le moment où la personne a rejoint le cercle. Null pour une ligne en attente,
+  /// l'ancienne façon d'inviter (voir D-05 dans le glossaire).
+  final DateTime? joinedAt;
 
   /// Le nom complet du profil. Null quand la base ne le laisse pas lire ou qu'il n'est pas renseigné.
   final String? fullName;
@@ -29,4 +34,7 @@ class CircleMember {
 
   /// Le nom à montrer : le pseudo, choix produit de Terence (le nom complet n'est rempli par aucun écran).
   String? get name => displayName;
+
+  /// Invité mais pas encore entré dans le cercle : l'écran le montre « Invité ».
+  bool get isPending => joinedAt == null;
 }

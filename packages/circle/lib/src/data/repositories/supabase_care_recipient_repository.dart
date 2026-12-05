@@ -101,7 +101,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_membersError, (_) async {
         final rows = await _client
             .from('circle_members')
-            .select('id, profile_id, role, profiles(full_name, display_name)')
+            .select('id, profile_id, role, joined_at, profiles(full_name, display_name)')
             .eq('care_recipient_id', careRecipientId);
         return [for (final row in rows) circleMemberFromRow(row)];
       });
@@ -186,6 +186,7 @@ CircleMember circleMemberFromRow(Map<String, dynamic> row) {
     id: row['id'] as String,
     profileId: row['profile_id'] as String,
     role: role,
+    joinedAt: switch (row['joined_at']) { final String at => DateTime.parse(at), _ => null },
     fullName: _nonBlank(profile?['full_name'] as String?),
     displayName: _nonBlank(profile?['display_name'] as String?),
   );

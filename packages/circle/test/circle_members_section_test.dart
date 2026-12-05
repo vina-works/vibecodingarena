@@ -44,13 +44,15 @@ Widget _section(ListCircleMembers listCircleMembers) => MaterialApp(
 String _roleOf(WidgetTester tester, String title) =>
     (tester.widget<ListTile>(find.widgetWithText(ListTile, title)).trailing! as Text).data!;
 
+final _joined = DateTime.utc(2026, 11);
+
 void main() {
   testWidgets('choisir un proche montre les membres de son cercle, nom et rôle, le principal en premier',
       (tester) async {
     final repo = FakeCareRecipientRepository(careRecipients: [_simone]);
     repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, displayName: 'Bruno'),
-      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
+      CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: _joined, displayName: 'Bruno'),
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
     ];
     await tester.pumpWidget(_page(repo));
     await tester.pumpAndSettle();
@@ -69,10 +71,10 @@ void main() {
   testWidgets('changer de proche recharge les membres du nouveau cercle', (tester) async {
     final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
     repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
     ];
     repo.circleMembers['proche-2'] = [
-      const CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, displayName: 'Alice'),
+      CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Alice'),
     ];
     await tester.pumpWidget(_page(repo));
     await tester.pumpAndSettle();
@@ -90,8 +92,8 @@ void main() {
   testWidgets('montre le pseudo à défaut du nom, sinon un libellé neutre, jamais un identifiant', (tester) async {
     final repo = FakeCareRecipientRepository();
     repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm2', profileId: 'profil-technique-42', role: CircleMemberRole.membre),
-      const CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, displayName: 'Bob'),
+      CircleMember(id: 'm2', profileId: 'profil-technique-42', role: CircleMemberRole.membre, joinedAt: _joined),
+      CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Bob'),
     ];
     await tester.pumpWidget(_section(makeListCircleMembers(repository: repo)));
     await tester.pumpAndSettle();
@@ -123,8 +125,8 @@ void main() {
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    answer.complete(const Result.ok([
-      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, displayName: 'Yann'),
+    answer.complete(Result.ok([
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
     ]));
     await tester.pumpAndSettle();
     expect(_roleOf(tester, 'Yann'), 'Principal');

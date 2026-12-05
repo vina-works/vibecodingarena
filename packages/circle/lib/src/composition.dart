@@ -2,12 +2,15 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_care_recipient_repository.dart';
+import 'data/repositories/supabase_circle_invitation_repository.dart';
 import 'data/repositories/supabase_elder_account_repository.dart';
 import 'domain/usecases/create_care_recipient.dart';
 import 'domain/usecases/create_elder_account.dart';
 import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
+import 'domain/usecases/list_pending_invitations.dart';
+import 'domain/usecases/revoke_circle_invitation.dart';
 import 'domain/usecases/update_care_recipient_city.dart';
 import 'domain/usecases/update_care_recipient_interests.dart';
 import 'presentation/circle_page.dart';
@@ -30,6 +33,10 @@ class CircleFeature {
   late final CreateElderAccount _createElderAccount =
       makeCreateElderAccount(repository: SupabaseElderAccountRepository(client));
 
+  late final _invitations = SupabaseCircleInvitationRepository(client);
+  late final ListPendingInvitations _listPendingInvitations = makeListPendingInvitations(repository: _invitations);
+  late final RevokeCircleInvitation _revokeCircleInvitation = makeRevokeCircleInvitation(repository: _invitations);
+
   Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
         onCareRecipientSelected: onCareRecipientSelected,
         listMyCareRecipients: _listMyCareRecipients,
@@ -39,6 +46,8 @@ class CircleFeature {
         createElderAccount: _createElderAccount,
         updateCareRecipientCity: _updateCareRecipientCity,
         updateCareRecipientInterests: _updateCareRecipientInterests,
+        listPendingInvitations: _listPendingInvitations,
+        revokeCircleInvitation: _revokeCircleInvitation,
       );
 }
 
