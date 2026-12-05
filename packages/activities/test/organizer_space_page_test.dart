@@ -134,6 +134,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Inscrits et photos'));
     await tester.tap(find.text('Inscrits et photos'));
     await tester.pumpAndSettle();
 
@@ -197,6 +198,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byTooltip("Modifier l'activité"));
     await tester.tap(find.byTooltip("Modifier l'activité"));
     await tester.pumpAndSettle();
 
@@ -213,9 +215,116 @@ void main() {
     expect(find.text('Plain-pied, sans marche'), findsOneWidget);
     expect(actRepo.activities.single.stepFree, isTrue);
 
+    await tester.ensureVisible(find.byTooltip("Annuler l'activité"));
     await tester.tap(find.byTooltip("Annuler l'activité"));
     await tester.pumpAndSettle();
     expect(find.text('Annulée'), findsOneWidget);
     expect(actRepo.activities.single.isCancelled, isTrue);
+  });
+
+  testWidgets('affiche le tableau de bord et filtre à venir / passées / annulées',
+      (tester) async {
+    final now = DateTime.now();
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Mairie de Lille',
+        type: OrganizationType.mairie,
+        address: 'Place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    actRepo.activities.addAll([
+      ManagedActivity(
+        id: 'act-future',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Atelier mémoire',
+        description: '',
+        startsAt: now.add(const Duration(days: 3)),
+        endsAt: now.add(const Duration(days: 3, hours: 2)),
+        location: 'Salle Garibaldi',
+        capacity: 12,
+        registeredCount: 9,
+        theme: 'Jeux',
+        photos: const [],
+        createdAt: now,
+      ),
+      ManagedActivity(
+        id: 'act-past',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Repas partagé',
+        description: '',
+        startsAt: now.subtract(const Duration(days: 5)),
+        endsAt: now.subtract(const Duration(days: 5)).add(const Duration(hours: 2)),
+        location: 'Mairie',
+        capacity: 20,
+        registeredCount: 14,
+        theme: 'Sortie',
+        photos: const [],
+        createdAt: now.subtract(const Duration(days: 10)),
+      ),
+      ManagedActivity(
+        id: 'act-cancelled',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lille',
+        organizationType: 'mairie',
+        title: 'Sortie annulée',
+        description: '',
+        startsAt: now.add(const Duration(days: 7)),
+        endsAt: now.add(const Duration(days: 7, hours: 2)),
+        location: 'Parc',
+        capacity: 10,
+        registeredCount: 2,
+        theme: 'Sortie',
+        photos: const [],
+        cancelledAt: now,
+        createdAt: now,
+      ),
+    ]);
+
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tableau de bord'), findsOneWidget);
+    expect(find.text('9 inscrits sur 12'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsWidgets);
+
+    await tester.tap(find.text('À venir (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atelier mémoire'), findsOneWidget);
+    expect(find.text('Repas partagé'), findsNothing);
+    expect(find.text('Sortie annulée'), findsNothing);
+
+    await tester.tap(find.text('Passées (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repas partagé'), findsOneWidget);
+    expect(find.text('Atelier mémoire'), findsNothing);
+
+    await tester.tap(find.text('Annulées (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sortie annulée'), findsOneWidget);
+    expect(find.text('Atelier mémoire'), findsNothing);
   });
 }
