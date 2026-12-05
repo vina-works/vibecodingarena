@@ -16,30 +16,15 @@ Widget _app(ListTasks listTasks, {String? careRecipientId = 'proche-1'}) => Mate
 ListTasks _listing(Result<List<Task>> result) =>
     makeListTasks(repository: FakeTaskRepository(result));
 
+Task _task(String title, TaskType type, DateTime? dueAt, {String careRecipientId = 'proche-1'}) =>
+    Task(id: title, careRecipientId: careRecipientId, title: title, type: type, dueAt: dueAt);
+
 void main() {
   testWidgets('affiche les tâches, la plus proche échéance en haut', (tester) async {
     await tester.pumpWidget(_app(_listing(Result.ok([
-      Task(
-        id: '2',
-        careRecipientId: 'proche-1',
-        title: 'Acheter les médicaments',
-        type: TaskType.course,
-        dueAt: DateTime(2026, 12, 12, 10, 5),
-      ),
-      const Task(
-        id: '3',
-        careRecipientId: 'proche-1',
-        title: 'Rembourser le taxi',
-        type: TaskType.depense,
-        dueAt: null,
-      ),
-      Task(
-        id: '1',
-        careRecipientId: 'proche-1',
-        title: 'Cardiologue',
-        type: TaskType.rdv,
-        dueAt: DateTime(2026, 12, 9, 14, 30),
-      ),
+      _task('Acheter les médicaments', TaskType.course, DateTime(2026, 12, 12, 10, 5)),
+      _task('Rembourser le taxi', TaskType.depense, null),
+      _task('Cardiologue', TaskType.rdv, DateTime(2026, 12, 9, 14, 30)),
     ]))));
     await tester.pumpAndSettle();
 
@@ -93,8 +78,7 @@ void main() {
     final pending = <String, Completer<Result<List<Task>>>>{};
     Future<Result<List<Task>>> listTasks({required String careRecipientId}) =>
         (pending[careRecipientId] = Completer()).future;
-    Task taskOf(String id) =>
-        Task(id: id, careRecipientId: id, title: 'Tâche de $id', type: TaskType.rdv, dueAt: null);
+    Task taskOf(String id) => _task('Tâche de $id', TaskType.rdv, null, careRecipientId: id);
 
     await tester.pumpWidget(_app(listTasks, careRecipientId: 'proche-1'));
     await tester.pumpWidget(_app(listTasks, careRecipientId: 'proche-2'));

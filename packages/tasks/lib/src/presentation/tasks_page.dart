@@ -71,27 +71,16 @@ class _TasksPageState extends State<TasksPage> {
           : ListView.separated(
               itemCount: tasks.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) => _TaskTile(task: tasks[i]),
+              itemBuilder: (_, i) => ListTile(
+                title: Text(tasks[i].title),
+                subtitle: Text('${taskTypeLabel(tasks[i].type)}, ${dueAtLabel(tasks[i].dueAt)}'),
+              ),
             ),
       err: (error) => _Message(
         text: error.message,
         liveRegion: true,
         action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
       ),
-    );
-  }
-}
-
-class _TaskTile extends StatelessWidget {
-  const _TaskTile({required this.task});
-
-  final Task task;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(task.title),
-      subtitle: Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
     );
   }
 }

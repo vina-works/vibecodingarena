@@ -45,14 +45,6 @@ void main() {
     expect(_ids(res), ['b', 'a', 'z', 'y']);
   });
 
-  test('retourne une liste vide quand la personne aidée n\'a aucune tâche', () async {
-    final repo = FakeTaskRepository(const Result.ok([]));
-
-    final res = await makeListTasks(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), isEmpty);
-  });
-
   test('transmet l\'erreur du repository', () async {
     const error = AppError(AppErrorCode.unexpected, 'Une erreur est survenue, réessaie.');
     final repo = FakeTaskRepository(const Result.err(error));

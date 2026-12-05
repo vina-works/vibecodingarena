@@ -6,12 +6,7 @@ enum TaskType {
   accompagnement;
 
   /// Retourne `null` pour une valeur inconnue, pour que la data décide quoi en faire.
-  static TaskType? fromName(String? name) {
-    for (final type in values) {
-      if (type.name == name) return type;
-    }
-    return null;
-  }
+  static TaskType? fromName(String? name) => values.asNameMap()[name];
 }
 
 /// Une action du planning partagé d'une personne aidée (voir « Tâche » dans le glossaire).
