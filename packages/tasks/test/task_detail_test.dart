@@ -100,6 +100,17 @@ void main() {
     expect(_field(tester, 'Responsable'), 'Toi');
   });
 
+  testWidgets("sans pseudo lisible, le responsable reste anonyme, jamais l'identifiant", (tester) async {
+    await tester.pumpWidget(_app([_task('Cardiologue', assignedTo: 'profil-secret')]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cardiologue'));
+    await tester.pumpAndSettle();
+
+    expect(_field(tester, 'Responsable'), 'Un membre du cercle');
+    expect(find.textContaining('profil-secret'), findsNothing);
+  });
+
   testWidgets('le retour ramène au planning, à la même position', (tester) async {
     var loads = 0;
     final tasks = [
