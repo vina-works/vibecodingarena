@@ -3,18 +3,20 @@
 -- et révoque, le jeton n'est jamais lisible, le cercle qui a accepté lit.
 -- Lancer : npx supabase test db
 begin;
-select plan(42);
+select plan(44);
 
 -- Données posées en superutilisateur. Paul a créé Rose et en est le principal,
 -- Léa est principal (a accepté), Mia est membre (a accepté), Ivan est invité à
 -- l'ancienne (n'a pas accepté). Zoé n'est pas dans le cercle de Rose : elle a
--- créé Jean. Léa a aussi créé Marc, sans ligne dans son cercle.
+-- créé Jean. Léa a aussi créé Marc, sans ligne dans son cercle. Tom est membre
+-- (a accepté) et quitte le cercle à la fin.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('19000000-0000-0000-0000-0000000000a1', 'paul-inv@example.test', '{"display_name":"Paul"}'),
   ('19000000-0000-0000-0000-0000000000e5', 'lea-inv@example.test', '{"display_name":"Léa"}'),
   ('19000000-0000-0000-0000-0000000000b2', 'mia-inv@example.test', '{"display_name":"Mia"}'),
   ('19000000-0000-0000-0000-0000000000c3', 'ivan-inv@example.test', '{"display_name":"Ivan"}'),
-  ('19000000-0000-0000-0000-0000000000d4', 'zoe-inv@example.test', '{"display_name":"Zoé"}');
+  ('19000000-0000-0000-0000-0000000000d4', 'zoe-inv@example.test', '{"display_name":"Zoé"}'),
+  ('19000000-0000-0000-0000-0000000000f6', 'tom-inv@example.test', '{"display_name":"Tom"}');
 
 insert into public.care_recipients (id, full_name, created_by) values
   ('49000000-0000-0000-0000-000000000001', 'Rose', '19000000-0000-0000-0000-0000000000a1'),
@@ -26,6 +28,7 @@ insert into public.circle_members (care_recipient_id, profile_id, role, joined_a
   ('49000000-0000-0000-0000-000000000001', '19000000-0000-0000-0000-0000000000e5', 'principal', now()),
   ('49000000-0000-0000-0000-000000000001', '19000000-0000-0000-0000-0000000000b2', 'membre', now()),
   ('49000000-0000-0000-0000-000000000001', '19000000-0000-0000-0000-0000000000c3', 'membre', null),
+  ('49000000-0000-0000-0000-000000000001', '19000000-0000-0000-0000-0000000000f6', 'membre', now()),
   ('49000000-0000-0000-0000-000000000002', '19000000-0000-0000-0000-0000000000d4', 'principal', now());
 
 -- Garde les jetons rendus par create_circle_invitation, sous une étiquette.
@@ -38,8 +41,8 @@ select ok(not has_function_privilege('anon', 'public.create_circle_invitation(uu
   'anon n''a pas le droit d''exécuter create_circle_invitation');
 select ok(not has_function_privilege('anon', 'public.revoke_circle_invitation(uuid)', 'execute'),
   'anon n''a pas le droit d''exécuter revoke_circle_invitation');
-select ok(not has_function_privilege('authenticated', 'public.is_circle_principal(uuid)', 'execute'),
-  'is_circle_principal reste interne');
+select ok(not has_function_privilege('authenticated', 'public.can_manage_circle_invitations(uuid)', 'execute'),
+  'can_manage_circle_invitations reste interne');
 select ok(not has_table_privilege('authenticated', 'public.circle_invitations', 'insert'),
   'un compte connecté n''a pas le droit d''insérer une invitation');
 
@@ -246,6 +249,21 @@ select throws_ok(
   $$select public.create_circle_invitation('49000000-0000-0000-0000-000000000001', 'rose-9@example.test')$$,
   '54000', 'too many invitations this hour',
   'la 11e invitation de l''heure est refusée');
+
+-- L'assistant de cette migration ne touche pas la règle de circle_members_delete :
+-- Tom, simple membre, quitte toujours le cercle.
+set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000f6","role":"authenticated"}';
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '49000000-0000-0000-0000-000000000001'
+       and profile_id = '19000000-0000-0000-0000-0000000000f6'$$,
+  'un membre retire sa propre ligne du cercle');
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '49000000-0000-0000-0000-000000000001'
+      and profile_id = '19000000-0000-0000-0000-0000000000f6'),
+  0, 'le membre a bien quitté le cercle');
 
 select * from finish();
 rollback;

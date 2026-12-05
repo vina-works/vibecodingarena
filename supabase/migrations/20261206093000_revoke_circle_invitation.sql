@@ -2,7 +2,7 @@
 --
 -- Séparée de 20261206090000_circle_invitations.sql pour garder chaque migration
 -- courte. Mêmes personnes que pour la création : le créateur de la personne
--- aidée, ou un principal qui a accepté (is_circle_principal).
+-- aidée, ou un principal qui a accepté (can_manage_circle_invitations).
 
 create or replace function public.revoke_circle_invitation(p_invitation_id uuid)
 returns void
@@ -27,7 +27,7 @@ begin
     raise exception 'invitation not found' using errcode = 'P0002';
   end if;
 
-  if not public.is_circle_principal(target.care_recipient_id) then
+  if not public.can_manage_circle_invitations(target.care_recipient_id) then
     raise exception 'only the principal caregiver can manage invitations' using errcode = '42501';
   end if;
 

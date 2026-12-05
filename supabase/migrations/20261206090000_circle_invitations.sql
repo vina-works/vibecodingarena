@@ -82,7 +82,7 @@ create policy "circle_invitations_select"
 -- Qui gère les invitations : le créateur de la personne aidée, ou un principal
 -- qui a accepté. Même prédicat que circle_members_guard_role (20261205220000).
 -- Interne : appelée seulement par les fonctions ci-dessous.
-create or replace function public.is_circle_principal(target_care_recipient uuid)
+create or replace function public.can_manage_circle_invitations(target_care_recipient uuid)
 returns boolean
 language sql
 stable
@@ -103,7 +103,7 @@ as $$
   );
 $$;
 
-revoke all on function public.is_circle_principal(uuid) from public, anon, authenticated;
+revoke all on function public.can_manage_circle_invitations(uuid) from public, anon, authenticated;
 
 create or replace function public.create_circle_invitation(p_care_recipient_id uuid, p_email text)
 returns table (id uuid, token text, expires_at timestamptz)
@@ -117,7 +117,7 @@ declare
   caller uuid := (select auth.uid());
   normalized text := lower(btrim(p_email));
 begin
-  if caller is null or not public.is_circle_principal(p_care_recipient_id) then
+  if caller is null or not public.can_manage_circle_invitations(p_care_recipient_id) then
     raise exception 'only the principal caregiver can manage invitations' using errcode = '42501';
   end if;
 
