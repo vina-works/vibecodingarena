@@ -7,6 +7,8 @@ import '../domain/usecases/create_care_recipient.dart';
 import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
+import '../domain/usecases/list_pending_invitations.dart';
+import '../domain/usecases/revoke_circle_invitation.dart';
 import '../domain/usecases/update_care_recipient_city.dart';
 import '../domain/usecases/update_care_recipient_interests.dart';
 import 'care_recipient_city_section.dart';
@@ -27,6 +29,8 @@ class CirclePage extends StatefulWidget {
     this.createElderAccount,
     this.updateCareRecipientCity,
     this.updateCareRecipientInterests,
+    this.listPendingInvitations,
+    this.revokeCircleInvitation,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -45,6 +49,10 @@ class CirclePage extends StatefulWidget {
 
   /// Sans elle, les centres d'intérêt du proche choisi ne se modifient pas depuis cet écran.
   final UpdateCareRecipientInterests? updateCareRecipientInterests;
+
+  /// Transmises à la section des membres : voir [CircleMembersSection].
+  final ListPendingInvitations? listPendingInvitations;
+  final RevokeCircleInvitation? revokeCircleInvitation;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -184,6 +192,8 @@ class _CirclePageState extends State<CirclePage> {
             listCircleMembers: widget.listCircleMembers,
             currentProfileId: widget.currentProfileId,
             createElderAccount: widget.createElderAccount,
+            listPendingInvitations: widget.listPendingInvitations,
+            revokeCircleInvitation: widget.revokeCircleInvitation,
           ),
         ],
         const SizedBox(height: 24),
