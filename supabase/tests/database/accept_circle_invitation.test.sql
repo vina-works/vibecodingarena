@@ -5,7 +5,7 @@
 -- rien et ne rend les noms que pour un lien valable ou un membre.
 -- Lancer : npx supabase test db
 begin;
-select plan(41);
+select plan(46);
 
 -- Données posées en superutilisateur. Paul a créé Rose et en est le principal,
 -- Mia est membre (a accepté). Ivan a une ligne en attente à l'ancienne avec le
@@ -54,8 +54,15 @@ select throws_ok($$select * from public.accept_circle_invitation('tok-ana')$$, '
 select throws_ok($$select * from public.circle_invitation_preview('tok-ana')$$, '42501', null,
   'un visiteur non connecté ne voit pas l''aperçu');
 
--- Ana, invitée par le lien tok-ana.
+-- Rôle authenticated sans compte : le refus vient des fonctions, pas du privilège.
 set local role authenticated;
+set local request.jwt.claims = '{"role":"authenticated"}';
+select throws_ok($$select * from public.accept_circle_invitation('tok-ana')$$, '42501',
+  'sign in to join a circle', 'sans compte, accept_circle_invitation lève 42501');
+select throws_ok($$select * from public.circle_invitation_preview('tok-ana')$$, '42501',
+  'sign in to open an invitation', 'sans compte, circle_invitation_preview lève 42501');
+
+-- Ana, invitée par le lien tok-ana.
 set local request.jwt.claims = '{"sub":"1b000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 
 select is(
@@ -76,8 +83,10 @@ select is(
   (select status || '|' || coalesce(care_recipient_id::text, '-')
      from public.accept_circle_invitation(encode(sha256(convert_to('tok-ana', 'UTF8')), 'hex'))),
   'unknown|-', 'l''empreinte passée à la place du jeton rend unknown');
-select is((select count(*)::int from public.accept_circle_invitation(null)), 1,
-  'un jeton vide rend une ligne, sans erreur');
+select is(
+  (select status || '|' || coalesce(care_recipient_id::text, '-')
+     from public.accept_circle_invitation(null)),
+  'unknown|-', 'un jeton vide rend unknown, sans erreur');
 
 reset role;
 select is(
@@ -153,6 +162,10 @@ select is(
   (select status || '|' || coalesce(care_recipient_id::text, '-')
      from public.accept_circle_invitation('tok-revoked')),
   'revoked|-', 'un jeton révoqué rend revoked');
+select is(
+  (select status || '|' || coalesce(care_recipient_name, '-') || '|' || coalesce(inviter_name, '-')
+     from public.circle_invitation_preview('tok-revoked')),
+  'revoked|-|-', 'l''aperçu d''un lien révoqué ne rend aucun nom');
 
 reset role;
 select is(
@@ -228,6 +241,21 @@ select is(
   (select accepted_by::text from public.circle_invitations
     where token_hash = sha256(convert_to('tok-member', 'UTF8'))),
   '1b000000-0000-0000-0000-0000000000f6', 'tok-member est consommé par Zoé');
+
+-- Ana quitte le cercle : son lien consommé ne la fait pas revenir.
+delete from public.circle_members
+ where care_recipient_id = '4b000000-0000-0000-0000-000000000001'
+   and profile_id = '1b000000-0000-0000-0000-0000000000c3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"1b000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is(
+  (select status || '|' || coalesce(care_recipient_id::text, '-')
+     from public.accept_circle_invitation('tok-ana')),
+  'used|-', 'qui a quitté le cercle ne revient pas avec son lien consommé');
+select is(
+  (select status || '|' || coalesce(care_recipient_name, '-') || '|' || coalesce(inviter_name, '-')
+     from public.circle_invitation_preview('tok-ana')),
+  'used|-|-', 'l''aperçu d''un lien consommé par qui a quitté le cercle ne rend aucun nom');
 
 select * from finish();
 rollback;
