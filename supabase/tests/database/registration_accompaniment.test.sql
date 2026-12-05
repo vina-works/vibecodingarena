@@ -3,16 +3,19 @@
 -- Lancer : npx supabase test db
 -- Chaque test compte les tâches de sa propre personne aidée, jamais toute la table.
 begin;
-select plan(12);
+select plan(17);
 
--- Données posées en superutilisateur : Alice (structure), Bob (cercle de Lucienne), Carol (tiers).
+-- Données posées en superutilisateur : Alice (EHPAD des Tilleuls), Bob (cercle de
+-- Lucienne et de Marcel, résident de l'EHPAD d'Alice), Carol (tiers). En
+-- superutilisateur, la structure et le rattachement d'Alice se posent en direct ;
+-- un compte, lui, passe par create_organization.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11000000-0000-0000-0000-0000000000a1', 'alice-accomp@example.test', '{"display_name":"Alice"}'),
   ('11000000-0000-0000-0000-0000000000b2', 'bob-accomp@example.test', '{"display_name":"Bob"}'),
   ('11000000-0000-0000-0000-0000000000c3', 'carol-accomp@example.test', '{"display_name":"Carol"}');
 
 insert into public.organizations (id, name, type, address) values
-  ('21000000-0000-0000-0000-000000000001', 'Club des Tilleuls', 'association', '3 place du Marché, Arras');
+  ('21000000-0000-0000-0000-000000000001', 'EHPAD des Tilleuls', 'ehpad', '3 place du Marché, Arras');
 
 update public.profiles
   set organization_id = '21000000-0000-0000-0000-000000000001'
@@ -30,11 +33,14 @@ insert into public.activities (id, organization_id, title, starts_at, ends_at, l
   ('31000000-0000-0000-0000-000000000005', '21000000-0000-0000-0000-000000000001', 'Concert',
    '2027-01-18 18:00:00+01', '2027-01-18 20:00:00+01', 'Auditorium', 50, 'Musique');
 
-insert into public.care_recipients (id, full_name, created_by) values
-  ('41000000-0000-0000-0000-000000000001', 'Lucienne', '11000000-0000-0000-0000-0000000000b2');
+insert into public.care_recipients (id, full_name, created_by, ehpad_id) values
+  ('41000000-0000-0000-0000-000000000001', 'Lucienne', '11000000-0000-0000-0000-0000000000b2', null),
+  ('41000000-0000-0000-0000-000000000002', 'Marcel', '11000000-0000-0000-0000-0000000000b2',
+   '21000000-0000-0000-0000-000000000001');
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
-  ('41000000-0000-0000-0000-000000000001', '11000000-0000-0000-0000-0000000000b2', 'principal', now());
+  ('41000000-0000-0000-0000-000000000001', '11000000-0000-0000-0000-0000000000b2', 'principal', now()),
+  ('41000000-0000-0000-0000-000000000002', '11000000-0000-0000-0000-0000000000b2', 'principal', now());
 
 -- 1. La fonction n'est appelable que par le trigger.
 select ok(
@@ -163,25 +169,91 @@ select is(
   'un compte hors du cercle ne passe pas l''inscription à acceptee et ne crée aucune tâche'
 );
 
--- 6. Alice (structure) peut inscrire Lucienne à son activité, mais une inscription
---    qu'elle crée déjà acceptée n'impose aucune tâche au planning de la famille.
+-- 6. Alice (structure) n'a aucun lien avec Lucienne : depuis #38, elle ne peut pas
+--    l'inscrire, et aucune tâche n'apparaît dans le planning de la famille.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"11000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
-insert into public.registrations (id, activity_id, care_recipient_id, registered_by, status) values
-  ('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000004',
-   '41000000-0000-0000-0000-000000000001', '11000000-0000-0000-0000-0000000000a1', 'acceptee');
+select throws_ok(
+  $$insert into public.registrations (id, activity_id, care_recipient_id, registered_by, status) values
+    ('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000004',
+     '41000000-0000-0000-0000-000000000001', '11000000-0000-0000-0000-0000000000a1', 'acceptee')$$,
+  '42501', null,
+  'une structure ne peut pas inscrire une personne aidée qui n''est pas sa résidente'
+);
 
 reset role;
 
 select is(
-  (select coalesce(r.task_id::text, 'aucune') || ' / ' || (
-     select count(*) from public.tasks
-     where care_recipient_id = '41000000-0000-0000-0000-000000000001' and type = 'accompagnement'
-   )
-   from public.registrations r where r.id = '51000000-0000-0000-0000-000000000004'),
-  'aucune / 1',
+  (select count(*)::int from public.tasks
+   where care_recipient_id = '41000000-0000-0000-0000-000000000001' and type = 'accompagnement'),
+  1,
   'une structure hors du cercle ne crée pas de tâche dans le planning de la famille'
+);
+
+-- 6 bis. Alice inscrit Marcel, son résident. Une inscription qu'elle crée déjà
+--    acceptee est refusée (#66) ou acceptée sans effet : le trigger ne crée de
+--    tâche que pour un membre du cercle. Dans les deux cas, aucune tâche.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+do $$
+begin
+  insert into public.registrations (activity_id, care_recipient_id, registered_by, status) values
+    ('31000000-0000-0000-0000-000000000005', '41000000-0000-0000-0000-000000000002',
+     '11000000-0000-0000-0000-0000000000a1', 'acceptee');
+exception when insufficient_privilege then
+  null;
+end;
+$$;
+
+reset role;
+
+select is(
+  (select count(*)::int from public.tasks where care_recipient_id = '41000000-0000-0000-0000-000000000002'),
+  0,
+  'une structure qui inscrit son résident déjà acceptee ne crée aucune tâche'
+);
+
+-- Alice propose la gym douce à Marcel : la proposition ne crée pas de tâche.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select lives_ok(
+  $$insert into public.registrations (id, activity_id, care_recipient_id, registered_by, status) values
+    ('51000000-0000-0000-0000-000000000006', '31000000-0000-0000-0000-000000000004',
+     '41000000-0000-0000-0000-000000000002', '11000000-0000-0000-0000-0000000000a1', 'proposee')$$,
+  'une structure peut proposer son activité à son résident'
+);
+
+-- Bob, du cercle de Marcel, accepte : la tâche naît dans le planning de Marcel.
+set local request.jwt.claims = '{"sub":"11000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+update public.registrations
+  set status = 'acceptee'
+  where id = '51000000-0000-0000-0000-000000000006';
+
+reset role;
+
+select results_eq(
+  $$select t.type, t.care_recipient_id, t.title, t.due_at, t.created_by
+    from public.tasks t
+    join public.registrations r on r.task_id = t.id
+    where r.id = '51000000-0000-0000-0000-000000000006'$$,
+  $$values (
+    'accompagnement'::text,
+    '41000000-0000-0000-0000-000000000002'::uuid,
+    'Accompagnement : Gym douce'::text,
+    '2027-01-16 10:00:00+01'::timestamptz,
+    '11000000-0000-0000-0000-0000000000a1'::uuid
+  )$$,
+  'la proposition d''une structure acceptée par le cercle crée la tâche, au nom de l''auteur de la proposition'
+);
+
+select is(
+  (select count(*)::int from public.tasks where care_recipient_id = '41000000-0000-0000-0000-000000000002'),
+  1,
+  'Marcel a une seule tâche : celle de la gym douce acceptée'
 );
 
 -- 7. Un appel serveur sans compte (seed, clé service) qui crée une inscription acceptée crée la tâche.
