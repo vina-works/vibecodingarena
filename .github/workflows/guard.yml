@@ -22,12 +22,14 @@ jobs:
       - name: Chemins protégés
         env:
           HEAD_REF: ${{ github.head_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # Le checkout d'une PR est son commit de fusion : HEAD^1 est la tête actuelle de main.
+        # pull_request.base.sha peut dater d'avant les derniers commits de main ; une branche
+        # qui a fusionné main se verrait alors reprocher les fichiers .github/ venus de main.
         run: |
           case "$HEAD_REF" in
             factory/*) echo "Branche factory : chemins protégés autorisés."; exit 0 ;;
           esac
-          touched=$(git diff --name-only "$BASE_SHA"...HEAD \
+          touched=$(git diff --name-only HEAD^1 HEAD \
             | grep -E '^(apps/[^/]+/acceptance/|\.github/|CODEOWNERS$)' || true)
           if [ -n "$touched" ]; then
             echo "::error::Cette PR modifie des chemins protégés :"
