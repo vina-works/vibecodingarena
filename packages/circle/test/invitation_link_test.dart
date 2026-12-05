@@ -13,6 +13,12 @@ void main() {
     expect(invitationTokenFrom(link), _token);
   });
 
+  test('garde le port de la base et remplace son chemin', () {
+    final link = invitationLink(Uri.parse('http://localhost:8080/app?x=1'), _token);
+    expect(link.toString(), 'http://localhost:8080/invitation?token=$_token');
+    expect(invitationTokenFrom(link), _token);
+  });
+
   test("refuse un lien qui n'est pas un lien d'invitation", () {
     for (final link in [
       'https://vca.tenkko.fr/autre?token=$_token',
