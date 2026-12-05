@@ -1,20 +1,32 @@
-"""API HTTP locale : POST /stt (audio WAV -> texte) et POST /ocr (image -> texte)."""
+"""API HTTP locale : POST /stt (audio WAV -> texte) et POST /ocr (image -> texte).
+
+Les fichiers sont verifies avant la file d'attente (en-tete seulement, memoire
+constante), puis decodes dans le thread de travail, une requete a la fois :
+le decodage d'un gros fichier ne s'ajoute jamais a une inference en cours.
+"""
 import asyncio
 import math
 import re
+import time
 from contextlib import asynccontextmanager
 
 import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import config
 from .guard import Guard
 from .models import Busy, ModelManager
 
 SAMPLE_RATE = 16000
-LANGUAGE_RE = re.compile(r"^(auto|[A-Za-z]{2,3}(-[A-Za-z]{2,4})?)$")
+# Au-dela, le filtre de reechantillonnage de scipy devient enorme (frequence premiere).
+MAX_RESAMPLE_FACTOR = 1000
+MAX_SAMPLE_RATE = 384_000
+LANGUAGE_RE = re.compile(r"auto|[A-Za-z]{2,3}(-[A-Za-z]{2,4})?")
+IMAGE_FORMATS = ["PNG", "JPEG", "WEBP", "TIFF", "BMP", "GIF"]
+IMAGE_ERRORS = (UnidentifiedImageError, OSError, ValueError, SyntaxError, EOFError,
+                Image.DecompressionBombError)
 
 manager = ModelManager()
 
@@ -41,19 +53,36 @@ async def health():
     return {"status": "ok", "loaded": manager.loaded}
 
 
-def _read_wav(upload: UploadFile) -> np.ndarray:
-    from scipy.signal import resample_poly
+# --- Audio -----------------------------------------------------------------
 
+def _check_wav(upload: UploadFile) -> None:
+    """Verifie l'en-tete du WAV sans lire les echantillons."""
     try:
         with sf.SoundFile(upload.file) as f:
             if f.format != "WAV":
                 raise HTTPException(415, "Le fichier doit etre un WAV.")
-            if f.samplerate <= 0 or f.frames / f.samplerate > config.MAX_AUDIO_SECONDS:
+            rate = f.samplerate
+            if rate <= 0 or rate > MAX_SAMPLE_RATE:
+                raise HTTPException(415, "Frequence d'echantillonnage non prise en charge.")
+            g = math.gcd(rate, SAMPLE_RATE)
+            if max(rate // g, SAMPLE_RATE // g) > MAX_RESAMPLE_FACTOR:
+                raise HTTPException(415, "Frequence d'echantillonnage non prise en charge.")
+            if f.frames / rate > config.MAX_AUDIO_SECONDS:
                 raise HTTPException(
                     413, f"Audio trop long (maximum {config.MAX_AUDIO_SECONDS} secondes)."
                 )
-            data = f.read(dtype="float32", always_2d=True)
-            rate = f.samplerate
+    except sf.LibsndfileError:
+        raise HTTPException(415, "Fichier audio illisible : envoie un WAV valide.")
+    finally:
+        upload.file.seek(0)
+
+
+def _decode_wav(upload: UploadFile) -> np.ndarray:
+    """Lit le WAV en mono 16 kHz. Lourd en memoire : a lancer dans le verrou."""
+    from scipy.signal import resample_poly
+
+    try:
+        data, rate = sf.read(upload.file, dtype="float32", always_2d=True)
     except sf.LibsndfileError:
         raise HTTPException(415, "Fichier audio illisible : envoie un WAV valide.")
     audio = data.mean(axis=1)
@@ -63,11 +92,14 @@ def _read_wav(upload: UploadFile) -> np.ndarray:
     return audio
 
 
-def _asr(bundle, audio: np.ndarray, language: str) -> str:
+def _asr_infer(bundle, audio: np.ndarray, language: str) -> str:
     import torch
 
     proc, model = bundle
-    inputs = proc(audio, sampling_rate=SAMPLE_RATE, language=language, return_tensors="pt")
+    try:
+        inputs = proc(audio, sampling_rate=SAMPLE_RATE, language=language, return_tensors="pt")
+    except ValueError:
+        raise HTTPException(422, "Langue non prise en charge par le modele.")
     inputs.to(model.device, dtype=model.dtype)
     with torch.inference_mode():
         out = model.generate(**inputs, return_dict_in_generate=True)
@@ -77,18 +109,32 @@ def _asr(bundle, audio: np.ndarray, language: str) -> str:
     return text.strip()
 
 
-def _read_image(upload: UploadFile) -> Image.Image:
+# --- Image -----------------------------------------------------------------
+
+def _check_image(upload: UploadFile) -> None:
+    """Verifie le format et la taille de l'image sans la decoder."""
     try:
-        img = Image.open(upload.file)
+        img = Image.open(upload.file, formats=IMAGE_FORMATS)
         if img.width * img.height > config.MAX_IMAGE_PIXELS:
             raise HTTPException(413, "Image trop grande (trop de pixels).")
-        img.load()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+    except IMAGE_ERRORS:
         raise HTTPException(415, "Fichier image illisible.")
-    return img.convert("RGB")
+    finally:
+        upload.file.seek(0)
 
 
-def _ocr(bundle, image: Image.Image) -> str:
+def _decode_image(upload: UploadFile) -> Image.Image:
+    """Decode l'image en RGB, orientation EXIF appliquee. Lourd : dans le verrou."""
+    try:
+        img = Image.open(upload.file, formats=IMAGE_FORMATS)
+        img.load()
+        return ImageOps.exif_transpose(img).convert("RGB")
+    except IMAGE_ERRORS:
+        raise HTTPException(415, "Fichier image illisible.")
+
+
+def _ocr_infer(bundle, image: Image.Image) -> tuple[str, bool]:
+    """Retourne le texte et un indicateur de troncature (limite de jetons ou de temps)."""
     import torch
 
     proc, model = bundle
@@ -106,17 +152,27 @@ def _ocr(bundle, image: Image.Image) -> str:
     )
     inputs.pop("token_type_ids", None)
     inputs = inputs.to(model.device, dtype=model.dtype)
+    started = time.monotonic()
     with torch.inference_mode():
         out = model.generate(
-            **inputs, max_new_tokens=config.OCR_MAX_NEW_TOKENS, do_sample=False
+            **inputs,
+            max_new_tokens=config.OCR_MAX_NEW_TOKENS,
+            max_time=config.OCR_MAX_SECONDS,
+            do_sample=False,
         )
-    new_tokens = out[0][inputs["input_ids"].shape[1] :]
-    return proc.decode(new_tokens, skip_special_tokens=True).strip()
+    new_tokens = out[0][inputs["input_ids"].shape[1]:]
+    truncated = (
+        len(new_tokens) >= config.OCR_MAX_NEW_TOKENS
+        or time.monotonic() - started >= config.OCR_MAX_SECONDS
+    )
+    return proc.decode(new_tokens, skip_special_tokens=True).strip(), truncated
 
 
-async def _run(name, fn, *args):
+# --- Routes ----------------------------------------------------------------
+
+async def _run(name, job):
     try:
-        return await manager.run(name, fn, *args)
+        return await manager.run(name, job)
     except Busy:
         raise HTTPException(503, "Serveur occupe, reessaie dans un instant.",
                             headers={"Retry-After": "30"})
@@ -124,13 +180,23 @@ async def _run(name, fn, *args):
 
 @app.post("/stt")
 async def stt(file: UploadFile = File(...), language: str = Form("auto")):
-    if not LANGUAGE_RE.match(language):
+    if not LANGUAGE_RE.fullmatch(language):
         raise HTTPException(422, "Langue invalide (exemples : auto, fr-FR, en-US).")
-    audio = await asyncio.to_thread(_read_wav, file)
-    return {"text": await _run("asr", _asr, audio, language)}
+    await asyncio.to_thread(_check_wav, file)
+
+    def job(bundle):
+        return _asr_infer(bundle, _decode_wav(file), language)
+
+    return {"text": await _run("asr", job)}
 
 
 @app.post("/ocr")
 async def ocr(file: UploadFile = File(...)):
-    image = await asyncio.to_thread(_read_image, file)
-    return {"text": await _run("ocr", _ocr, image)}
+    await asyncio.to_thread(_check_image, file)
+
+    def job(bundle):
+        return _ocr_infer(bundle, _decode_image(file))
+
+    text, truncated = await _run("ocr", job)
+    # Le champ n'apparait que si le texte est coupe, pour ne pas changer le contrat.
+    return {"text": text, "truncated": True} if truncated else {"text": text}

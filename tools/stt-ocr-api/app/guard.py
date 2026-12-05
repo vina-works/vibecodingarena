@@ -7,7 +7,8 @@ Content-Length, qu'un client peut mentir ou omettre (transfert par morceaux).
 import json
 import secrets
 
-PROTECTED_PATHS = {"/stt", "/ocr"}
+# Tout est protege, sauf ces routes : une route ajoutee plus tard n'est jamais publique par oubli.
+PUBLIC_PATHS = {"/health"}
 
 
 def _json_response(status: int, detail: str, extra_headers=()):
@@ -31,7 +32,7 @@ class Guard:
         self.max_bytes = max_bytes
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] not in PROTECTED_PATHS:
+        if scope["type"] != "http" or scope["path"] in PUBLIC_PATHS:
             return await self.app(scope, receive, send)
 
         headers = dict(scope["headers"])

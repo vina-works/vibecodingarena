@@ -21,9 +21,14 @@ RestartSec=5
 
 # Plafond de memoire : le serveur heberge aussi Supabase. En cas de depassement,
 # seul ce service est tue, puis relance.
-MemoryHigh=3200M
+# Pas de MemoryHigh : le pic mesure (3,36 Go) le depasserait et le service serait freine.
 MemoryMax=3500M
 MemorySwapMax=0
+# Priorite basse : une inference de plusieurs dizaines de secondes ne doit pas
+# ralentir Postgres et Supabase, qui partagent les 4 coeurs.
+Nice=10
+CPUWeight=20
+IOWeight=20
 
 # Durcissement
 NoNewPrivileges=true

@@ -74,26 +74,36 @@ class ModelManager:
         self._name = None
         _release_memory()
 
-    async def run(self, name: str, fn, *args):
-        """Execute fn(bundle, *args) dans un thread, apres chargement du modele."""
+    async def run(self, name: str, job):
+        """Execute job(bundle) dans un thread, apres chargement du modele `name`.
+
+        Le verrou reste pris tant que le thread tourne, meme si le client
+        abandonne : un thread d'inference ne peut pas etre interrompu, et un
+        second modele charge en parallele depasserait le plafond de memoire.
+        """
         if self._waiting >= config.MAX_PENDING:
             raise Busy()
         self._waiting += 1
-        counted = True
         try:
-            async with self._lock:
-                self._waiting -= 1
-                counted = False
-                try:
-                    return await asyncio.to_thread(self._call, name, fn, args)
-                finally:
-                    self._last_used = time.monotonic()
+            await self._lock.acquire()
         finally:
-            if counted:  # annulee avant d'avoir eu le verrou
-                self._waiting -= 1
+            self._waiting -= 1
+        try:
+            task = asyncio.ensure_future(asyncio.to_thread(self._call, name, job))
+        except BaseException:
+            self._lock.release()
+            raise
+        task.add_done_callback(self._release)
+        return await asyncio.shield(task)
 
-    def _call(self, name, fn, args):
-        return fn(self._ensure(name), *args)
+    def _release(self, task: "asyncio.Future") -> None:
+        if not task.cancelled():
+            task.exception()  # marque l'erreur comme lue, elle est deja renvoyee a l'appelant
+        self._last_used = time.monotonic()
+        self._lock.release()
+
+    def _call(self, name, job):
+        return job(self._ensure(name))
 
     async def idle_watcher(self) -> None:
         if config.IDLE_UNLOAD_SECONDS <= 0:

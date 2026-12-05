@@ -23,9 +23,11 @@ MAX_UPLOAD_BYTES = _int("MAX_UPLOAD_BYTES", 20 * 1024 * 1024)
 # Duree audio maximale acceptee, en secondes.
 MAX_AUDIO_SECONDS = _int("MAX_AUDIO_SECONDS", 300)
 # Nombre maximal de pixels d'une image acceptee.
-MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 25_000_000)
+MAX_IMAGE_PIXELS = _int("MAX_IMAGE_PIXELS", 12_000_000)
 # Nombre maximal de jetons generes par l'OCR.
 OCR_MAX_NEW_TOKENS = _int("OCR_MAX_NEW_TOKENS", 1024)
+# Duree maximale de generation de l'OCR, en secondes (texte coupe au-dela).
+OCR_MAX_SECONDS = _int("OCR_MAX_SECONDS", 240)
 # bfloat16 ou float32.
 OCR_DTYPE = os.environ.get("OCR_DTYPE", "bfloat16")
 # Requetes en attente (en plus de celle en cours) avant de repondre 503.

@@ -11,7 +11,7 @@ Une API HTTP locale, sur le serveur tenkko (Scaleway Dedibox, CPU seul), avec de
 - `POST /stt` : un fichier WAV, retourne `{"text": "..."}`. Modèle : `nvidia/nemotron-3.5-asr-streaming-0.6b`.
 - `POST /ocr` : une image, retourne `{"text": "..."}`. Modèle : `zai-org/GLM-OCR`.
 
-Elle écoute sur `127.0.0.1:8010` seulement. Rien n'est exposé : ni port de pare-feu, ni route Caddy. Chaque appel exige l'en-tête `X-API-Key`.
+Elle écoute sur `127.0.0.1:8010` seulement. Rien n'est exposé : ni port de pare-feu, ni route Caddy. Toutes les routes exigent l'en-tête `X-API-Key`, sauf `/health`.
 
 ## Contraintes qui expliquent les choix
 
@@ -24,7 +24,8 @@ Le serveur a 4 coeurs AMD EPYC (avx2, sans instructions bf16), 7,7 Go de RAM et 
 | OCR en bfloat16 | float32 est trois fois plus rapide (12 s contre 36 s) mais monte à 5,1 Go. |
 | `TMPDIR` sur disque | `/tmp` est un tmpfs : un fichier de 2,4 Go y consomme 2,4 Go de RAM. |
 | Port 8010 | Le port 8000 est pris par un autre service de tenkko. |
-| `MemoryMax=3500M`, `MemorySwapMax=0` | Seul ce service est tué en cas de dépassement. |
+| `MemoryMax=3500M`, `MemorySwapMax=0` | Seul ce service est tué en cas de dépassement. Pas de `MemoryHigh` : le pic mesuré (3,36 Go) le dépasserait et le service serait freiné. |
+| `Nice=10`, `CPUWeight=20`, `IOWeight=20` | Une inférence de plusieurs dizaines de secondes ne doit pas ralentir Postgres et Supabase, qui partagent les 4 coeurs. Non mesuré. |
 
 NeMo 3.0.0 et transformers 5.26.0 s'installent ensemble sans conflit. Mais NeMo 3.0.0 (commit `fd6a877539710e2b98f28c43272ff81312f83417`) ne contient pas le support du prompt de langue de ce modèle (PR #15940 du 23 octobre 2026). Revenir à NeMo demande de figer un commit de `main` (tête observée le 5 décembre 2026 : `e0d1eac9c72e5b36b4cd3e5ca2c807dbd01762b0`) et plus de RAM.
 
@@ -56,8 +57,11 @@ Appel de test, depuis tenkko :
 
 ```bash
 KEY=$(sudo sed -n 's/^API_KEY=//p' /etc/stt-ocr-api.env)
-curl -H "X-API-Key: $KEY" -F file=@/opt/stt-ocr-api/samples/test.wav http://127.0.0.1:8010/stt
-curl -H "X-API-Key: $KEY" -F file=@/opt/stt-ocr-api/samples/test.png http://127.0.0.1:8010/ocr
+# L'en-tête passe par un fichier : la clé n'apparaît pas dans la liste des processus.
+curl -H @<(printf 'X-API-Key: %s
+' "$KEY") -F file=@/opt/stt-ocr-api/samples/test.wav http://127.0.0.1:8010/stt
+curl -H @<(printf 'X-API-Key: %s
+' "$KEY") -F file=@/opt/stt-ocr-api/samples/test.png http://127.0.0.1:8010/ocr
 ```
 
 Résultats attendus : une phrase anglaise sur la météo de Barcelone, puis `Facture 2026-1042\nTotal: 123,45 EUR`. Dans les deux cas, ne colle jamais la clé dans un ticket, un chat ou un log.
@@ -84,10 +88,11 @@ Pour appeler l'API depuis une autre machine, ne l'ouvre pas directement. Il faut
 | Code | Cas |
 |---|---|
 | 401 | clé absente ou fausse |
-| 413 | corps de plus de 20 Mio, audio de plus de 300 s, image de plus de 25 millions de pixels |
+| 413 | corps de plus de 20 Mio, audio de plus de 300 s, image de plus de 12 millions de pixels |
 | 415 | fichier illisible, ou audio qui n'est pas un WAV |
-| 422 | `language` invalide |
-| 503 | plus de 3 requêtes en attente (en-tête `Retry-After: 30`) |
+| 422 | `language` invalide ou refusée par le modèle |
+| 503 | plus de 3 requêtes en attente (en-tête `Retry-After: 30`), ou plus de 16 connexions simultanées (réponse d'uvicorn, sans `Retry-After`) |
+| 500 | erreur inattendue du modèle ou du décodage : voir `journalctl -u stt-ocr-api` |
 
 L'ordre de grandeur des durées (mesuré sur tenkko) : `/stt` 5 s pour 11 s d'audio si le modèle est chargé, environ 20 s à froid ; `/ocr` environ 36 s pour une petite image, et plus pour une page dense. Prévois un long délai d'attente côté client.
 
@@ -97,10 +102,10 @@ Quatre fichiers dans `app/` (dossier `/opt/stt-ocr-api/app`) :
 
 - `config.py` : réglages lus dans l'environnement, et les révisions figées des modèles. Le service refuse de démarrer si `API_KEY` fait moins de 32 caractères.
 - `guard.py` : une garde ASGI placée avant FastAPI. Elle vérifie la clé avec `secrets.compare_digest` sur des octets, avant de lire le corps. Elle compte les octets réellement reçus (le `Content-Length` d'un client ne suffit pas) et remplace par un 413 l'erreur 400 que FastAPI produit sur un corps tronqué.
-- `models.py` : le gestionnaire de modèles. Un verrou garantit une inférence à la fois. Charger un modèle décharge l'autre et rend la mémoire au système (`gc` puis `malloc_trim`). Un observateur décharge le modèle après 300 s d'inactivité.
-- `main.py` : les routes, la lecture du WAV (avec `soundfile`, mixage mono, ré-échantillonnage à 16 kHz avec `scipy`) et de l'image (`Pillow`), puis les appels aux modèles.
+- `models.py` : le gestionnaire de modèles. Un verrou garantit une inférence à la fois. Charger un modèle décharge l'autre et rend la mémoire au système (`gc` puis `malloc_trim`). Un observateur décharge le modèle après 300 s d'inactivité. Le verrou reste pris tant que le thread d'inférence tourne, même si le client abandonne : un thread ne s'interrompt pas, et un second modèle chargé en parallèle dépasserait le plafond de mémoire.
+- `main.py` : les routes. Avant la file d'attente, seul l'en-tête du fichier est vérifié (format, durée, fréquence, pixels), en mémoire constante, donc un fichier refusé ne déclenche aucun chargement de modèle. Le décodage lourd (WAV mono 16 kHz avec `soundfile` et `scipy`, image RGB avec `Pillow` et orientation EXIF) se fait ensuite dans le thread de travail, sous le verrou, pour ne jamais s'ajouter à une inférence en cours. Les fréquences qui demanderaient un filtre de ré-échantillonnage géant sont refusées (415).
 
-Réglages par variables d'environnement (valeurs par défaut) : `MAX_UPLOAD_BYTES` (20 Mio), `MAX_AUDIO_SECONDS` (300), `MAX_IMAGE_PIXELS` (25 000 000), `OCR_MAX_NEW_TOKENS` (1024), `OCR_DTYPE` (`bfloat16`), `MAX_PENDING` (3), `IDLE_UNLOAD_SECONDS` (300). Pour les changer, ajoute des lignes `Environment=` à l'unité, puis `sudo systemctl daemon-reload && sudo systemctl restart stt-ocr-api`.
+Réglages par variables d'environnement (valeurs par défaut) : `MAX_UPLOAD_BYTES` (20 Mio), `MAX_AUDIO_SECONDS` (300), `MAX_IMAGE_PIXELS` (12 000 000), `OCR_MAX_NEW_TOKENS` (1024), `OCR_MAX_SECONDS` (240), `OCR_DTYPE` (`bfloat16`), `MAX_PENDING` (3), `IDLE_UNLOAD_SECONDS` (300). Pour les changer, ajoute des lignes `Environment=` à l'unité, puis `sudo systemctl daemon-reload && sudo systemctl restart stt-ocr-api`.
 
 ## Versions figées
 
@@ -132,10 +137,14 @@ Non vérifié :
 
 - Les options de durcissement `PrivateDevices`, `ProtectKernel*`, `LockPersonality`, `RestrictSUIDSGID` : impossible à tester sans root. Le script d'installation les a posées et le service a démarré, ce qui laisse penser qu'elles passent.
 - Les 300 s d'audio : on n'a pas dépassé 66 s.
+- La marge mémoire avec un décodage lourd (photo de 12 millions de pixels, WAV de 20 Mio) pendant qu'un modèle est chargé : le plafond est de 3,5 Go pour un pic mesuré de 3,36 Go, sans ces cas. Mesure-la avant d'augmenter les limites.
+- La latence de Supabase pendant un `/ocr`, avec `Nice` et `CPUWeight`.
+- Les corrections de la revue (décodage sous le verrou, limite de durée de l'OCR, verrou conservé quand le client abandonne) sont testées avec de faux modèles, pas sur tenkko avec les vrais. Tant que `install-service.sh` n'est pas relancé, le service installé garde l'ancienne version.
 - Une image de plusieurs mégapixels ou une page dense : on n'a testé qu'une image de 900 sur 260 pixels.
 - La qualité sur du français : les tests sont en anglais.
 - Les versions minimales de transformers.
-- Aucun test automatique n'existe.
+- Les tests automatiques n'utilisent que de faux modèles (voir « Premier travail à faire »).
+- Un texte d'OCR coupé par `OCR_MAX_NEW_TOKENS` ou `OCR_MAX_SECONDS` revient en 200 avec `"truncated": true`, jamais en erreur.
 
 ## Pièges rencontrés
 
@@ -146,7 +155,7 @@ Non vérifié :
 
 ## Premier travail à faire
 
-1. **Brancher les tests en CI.** `tools/stt-ocr-api/tests/` teste la garde (clé, 413 en transfert par morceaux) avec `python -m unittest discover -s tests`, mais aucun job ne les lance : `.github/` est protégé, c'est une décision de Terence. Ajouter ensuite des tests de la lecture du WAV et de l'image, avec un faux gestionnaire de modèles.
+1. **Brancher les tests en CI.** `tools/stt-ocr-api/tests/` teste la garde (clé, 413 en transfert par morceaux), la lecture du WAV et de l'image et le gestionnaire de modèles, avec de faux modèles. Depuis `tools/stt-ocr-api` : `pip install -r requirements.in httpx`, puis `python -m unittest discover -s tests`. Sans les dépendances, les tests des routes sont ignorés. Aucun job ne les lance : `.github/` est protégé, c'est une décision de Terence.
 2. **Comparer le dépôt et tenkko.** Le dossier du dépôt est la source de vérité ; `/opt/stt-ocr-api` est une copie installée. Après une modification, relance `install-service.sh` (il recopie le code) puis `sudo systemctl restart stt-ocr-api`.
 3. **Tester sur du français** : un WAV français, une facture scannée, une page dense. Mesurer les durées et la mémoire.
 4. **Décider de l'exposition.** Qui appelle l'API, et depuis où ? Tunnel SSH, route Caddy avec TLS, ou appel local seulement. À trancher avec Terence.

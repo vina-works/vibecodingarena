@@ -77,8 +77,13 @@ class GuardTest(unittest.TestCase):
         reply = call("/stt", with_key(), [b"abc"])
         self.assertEqual(reply.status, 200)
 
-    def test_route_hors_protection_sans_cle(self):
+    def test_health_est_publique(self):
         self.assertEqual(call("/health", [], [b"x"]).status, 200)
+
+    def test_toute_autre_route_est_protegee(self):
+        # Une route ajoutee plus tard n'est pas publique par oubli.
+        self.assertEqual(call("/nouvelle-route", [], [b"x"]).status, 401)
+        self.assertEqual(call("/stt/", [], [b"x"]).status, 401)
 
     def test_content_length_trop_grand_413(self):
         headers = with_key([(b"content-length", str(MAX + 1).encode())])

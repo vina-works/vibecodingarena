@@ -26,7 +26,8 @@ PY_VERSION=3.12
 echo "== Espace disque =="
 df -h /opt | tail -1
 free_gb=$(df --output=avail -BG /opt | tail -1 | tr -dc 0-9)
-if [ "$free_gb" -lt 15 ]; then
+# Seulement a la premiere installation : une mise a jour reutilise l'existant.
+if [ ! -d "$DEST/venv" ] && [ "$free_gb" -lt 15 ]; then
   echo "ATTENTION : moins de 15 Go libres sur /opt (il en faut environ 10). Arret."
   exit 1
 fi
@@ -54,6 +55,8 @@ fi
 
 echo "== Python et dependances =="
 cd "$DEST"
+# On arrete le service avant de reconstruire le venv : torch est importe a la demande.
+systemctl stop stt-ocr-api.service 2>/dev/null || true
 run uv python install "$PY_VERSION"
 run uv venv --python "$PY_VERSION" --clear "$DEST/venv"
 run uv pip install --python "$DEST/venv/bin/python" \
@@ -85,7 +88,8 @@ fi
 echo "== Service systemd =="
 install -m 644 "$SRC/stt-ocr-api.service" /etc/systemd/system/stt-ocr-api.service
 systemctl daemon-reload
-systemctl enable --now stt-ocr-api.service
+systemctl enable stt-ocr-api.service
+systemctl restart stt-ocr-api.service
 
 echo "== Attente du demarrage =="
 for _ in $(seq 1 60); do
@@ -98,11 +102,24 @@ echo "== Test de bout en bout (la cle est lue dans $ENVFILE, jamais affichee) ==
 hdr() { printf 'X-API-Key: %s\n' "$(sed -n 's/^API_KEY=//p' "$ENVFILE")"; }
 echo "-- sans cle (doit donner 401)"
 curl -s -m 10 -o /dev/null -w '%{http_code}\n' -F file=@"$DEST/samples/test.wav" "http://127.0.0.1:$PORT/stt"
+failed=0
+check() {  # check <route> <fichier> : affiche le texte et le code HTTP
+  local out code
+  out=$(curl -s -m 280 -w '\n%{http_code}' -H @<(hdr) -F file=@"$DEST/samples/$2" "http://127.0.0.1:$PORT/$1") || true
+  code=${out##*$'\n'}
+  echo "${out%$'\n'*}"
+  echo "HTTP $code"
+  [ "$code" = "200" ] || failed=1
+}
 echo "-- /stt"
-curl -s -m 280 -w '\nHTTP %{http_code}\n' -H @<(hdr) -F file=@"$DEST/samples/test.wav" "http://127.0.0.1:$PORT/stt"
+check stt test.wav
 echo "-- /ocr (le premier appel charge le modele : compte environ une minute)"
-curl -s -m 280 -w '\nHTTP %{http_code}\n' -H @<(hdr) -F file=@"$DEST/samples/test.png" "http://127.0.0.1:$PORT/ocr"
+check ocr test.png
 
 echo
-systemctl --no-pager --lines=0 status stt-ocr-api.service | head -5
+systemctl --no-pager --lines=0 status stt-ocr-api.service | head -5 || true
+if [ "$failed" -ne 0 ]; then
+  echo "ECHEC : un test de bout en bout n'a pas rendu HTTP 200. Voir : journalctl -u stt-ocr-api"
+  exit 1
+fi
 echo "Installation terminee. Service : stt-ocr-api, adresse : http://127.0.0.1:$PORT"
