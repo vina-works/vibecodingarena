@@ -17,3 +17,8 @@ alter table public.care_recipients
 --    personnel de l'EHPAD ne changent la ville.
 grant insert (city) on public.care_recipients to authenticated;
 grant update (city) on public.care_recipients to authenticated;
+
+-- 3. La lecture ne change pas : le select reste un droit de table. La ville est
+--    lisible par tous ceux qui lisent déjà la fiche, dont la structure qui
+--    accueille la personne aidée. Décision de Terence (5 décembre) : une ville
+--    n'est pas une adresse, et les suggestions d'activités en ont besoin.
