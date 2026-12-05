@@ -90,10 +90,8 @@ class SupabaseTaskRepository implements TaskRepository {
           .eq('role', 'principal')
           .limit(1);
       return Result.ok(rows.isNotEmpty);
-    } on PostgrestException catch (e) {
-      return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
     } catch (_) {
-      return const Result.err(_payersFailed);
+      return const Result.err(_roleCheckFailed);
     }
   }
 
@@ -160,6 +158,9 @@ const _payerOutsideCircle = AppError(AppErrorCode.validation,
 
 const _payersFailed =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger.");
+
+const _roleCheckFailed =
+    AppError(AppErrorCode.unexpected, "Ton rôle dans le cercle n'a pas pu se vérifier. Réessaie.");
 
 const _forbiddenPayers =
     AppError(AppErrorCode.forbidden, "Tu n'as pas accès aux membres de ce cercle.");

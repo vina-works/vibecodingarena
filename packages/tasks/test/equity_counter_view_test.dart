@@ -182,6 +182,23 @@ void main() {
     expect(find.text('Cardiologue'), findsOneWidget);
   });
 
+  testWidgets('en changeant de proche, cache « Équité » tant que le rôle sur le nouveau est inconnu',
+      (tester) async {
+    final pending = Completer<Result<EquityCounter?>>();
+    Future<Result<EquityCounter?>> check(String id) =>
+        id == 'proche-1' ? Future.value(const Result.ok(EquityCounter([]))) : pending.future;
+    await tester.pumpWidget(_app(_repo(), getEquityCounter: check));
+    await tester.pumpAndSettle();
+    expect(find.text('Équité'), findsOneWidget);
+
+    await tester.pumpWidget(_app(_repo(), careRecipientId: 'proche-2', getEquityCounter: check));
+    await tester.pump();
+
+    expect(find.text('Équité'), findsNothing);
+    pending.complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets("ignore la réponse tardive d'une vérification pour l'ancien proche", (tester) async {
     final slow = Completer<Result<EquityCounter?>>();
     await tester.pumpWidget(_app(_repo(),
