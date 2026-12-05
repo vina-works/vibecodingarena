@@ -70,12 +70,12 @@ class SupabaseNotificationRepository implements NotificationRepository {
       }
 
       final organizerInputs = <OrganizerActivityAlertInput>[];
-      final profile = await _client
-          .from('profiles')
+      final staff = await _client
+          .from('organization_staff')
           .select('organization_id')
-          .eq('id', user.id)
+          .eq('profile_id', user.id)
           .maybeSingle();
-      final orgId = profile?['organization_id'] as String?;
+      final orgId = staff?['organization_id'] as String?;
 
       if (orgId != null) {
         final actRows = await _client
