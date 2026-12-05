@@ -25,11 +25,11 @@ void main() {
 
   test('refuse un e-mail invalide ou un mot de passe trop court sans appeler le repository', () async {
     for (final email in ['', '   ', 'simone', 'simone@exemple', 'si mone@exemple.fr']) {
-      expect(await refused(email, 'secret12'), invalidElderEmailError, reason: email);
+      final error = await refused(email, 'secret12');
+      expect((error.code, error.message), (AppErrorCode.validation, invalidElderEmailError.message), reason: email);
     }
     expect(await refused('simone@exemple.fr', ''), emptyElderPasswordError);
     expect((await refused('simone@exemple.fr', '1234567')).message, 'Le mot de passe fait au moins 8 caractères.');
-    expect(invalidElderEmailError.code, AppErrorCode.validation);
     expect(repo.calls, 0);
 
     expect((await send('simone@exemple.fr', '12345678')).isOk, isTrue);
