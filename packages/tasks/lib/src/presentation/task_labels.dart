@@ -24,13 +24,13 @@ String amountLabel(double? amount) {
   final sign = cents < 0 ? '-' : '';
   final euros = (cents.abs() ~/ 100)
       .toString()
-      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => nbsp);
+      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => _nbsp);
   final rest = (cents.abs() % 100).toString().padLeft(2, '0');
-  return '$sign$euros,$rest$nbsp€';
+  return '$sign$euros,$rest$_nbsp€';
 }
 
 /// Espace insécable, écrite par son code pour rester visible dans le source.
-final nbsp = String.fromCharCode(0xa0);
+final _nbsp = String.fromCharCode(0xa0);
 
 const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
     'septembre', 'octobre', 'novembre', 'décembre'];
