@@ -18,13 +18,13 @@ void main() {
     return res.when(ok: (t) => t, err: (e) => e);
   }
 
-  test('ajoute la tâche en a_faire, sans responsable, au nom du profil connecté', () async {
+  // Le statut a_faire et l'absence de responsable viennent de la base : voir
+  // le test de `taskInsertRow` dans supabase_task_repository_test.
+  test('ajoute la tâche, champs rognés, au nom du profil connecté', () async {
     final due = DateTime.utc(2026, 12, 9, 14, 30);
     final task = await create(title: '  Cardiologue  ', dueAt: due, note: ' Carte vitale ') as Task;
-    expect(
-      [task.careRecipientId, task.title, task.type, task.dueAt, task.note, task.status, task.assignedTo],
-      ['proche-1', 'Cardiologue', TaskType.rdv, due, 'Carte vitale', TaskStatus.aFaire, null],
-    );
+    expect([task.careRecipientId, task.title, task.type, task.dueAt, task.note],
+        ['proche-1', 'Cardiologue', TaskType.rdv, due, 'Carte vitale']);
     expect(repo.lastCreatedBy, 'moi');
     expect(((await create(title: 'a' * maxTitleLength)) as Task).title.length, maxTitleLength);
   });
@@ -35,16 +35,16 @@ void main() {
   });
 
   test('refuse sans rien créer : titre vide ou trop long, type, proche, montant, connexion', () async {
-    for (final (outcome, expected) in [
-      (await create(title: '   '), emptyTitleError),
-      (await create(title: 'a' * (maxTitleLength + 1)), titleTooLongError),
-      (await create(type: null), missingTypeError),
-      (await create(careRecipientId: ' '), noCareRecipientError),
-      (await create(type: TaskType.depense, amount: double.nan), invalidAmountError),
-      (await create(me: null), notSignedInToCreateError),
+    // Chaque appel prend un faux neuf : on lit ses ajouts juste après lui.
+    for (final (call, expected) in [
+      (() => create(title: '   '), emptyTitleError),
+      (() => create(title: 'a' * (maxTitleLength + 1)), titleTooLongError),
+      (() => create(type: null), missingTypeError),
+      (() => create(careRecipientId: ' '), noCareRecipientError),
+      (() => create(type: TaskType.depense, amount: double.nan), invalidAmountError),
+      (() => create(me: null), notSignedInToCreateError),
     ]) {
-      expect(outcome, expected);
-      expect(repo.creations, 0);
+      expect([await call(), repo.creations], [expected, 0]);
     }
   });
 

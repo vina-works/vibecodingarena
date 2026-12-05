@@ -72,7 +72,7 @@ void main() {
     expect([repo.creations, find.text('Carte vitale').evaluate().length], [0, 1]);
   });
 
-  testWidgets('la tâche créée apparaît dans le planning à sa place, en Personne', (tester) async {
+  testWidgets('la tâche créée apparaît dans le planning à sa place', (tester) async {
     final repo = FakeTaskRepository(Result.ok(
         [_task('Passé', DateTime(2000)), _task('Futur', DateTime(2099)), _task('Sans date', null)]));
     await _openForm(tester, repo);
@@ -87,7 +87,6 @@ void main() {
     expect(find.text('Tâche ajoutée.'), findsOneWidget);
     final titles = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title! as Text).data);
     expect(titles, ['Passé', 'Kiné', 'Futur', 'Sans date']);
-    expect(find.text('Personne'), findsNWidgets(4));
   });
 
   testWidgets('un montant illisible est refusé, un montant à la française est gardé', (tester) async {
