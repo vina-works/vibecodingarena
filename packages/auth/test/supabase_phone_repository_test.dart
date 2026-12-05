@@ -1,0 +1,119 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+/// Faux serveur : rend les réponses dans l'ordre et garde les requêtes reçues.
+class _FakeHttp extends http.BaseClient {
+  _FakeHttp(this.responses);
+
+  final List<(int, Object?)> responses;
+  final requests = <(String method, Uri url, String body)>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body = await request.finalize().bytesToString();
+    requests.add((request.method, request.url, body));
+    final (status, payload) = responses.removeAt(0);
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(payload))),
+      status,
+      request: request,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+const _sessionPayload = {
+  'access_token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEiLCJleHAiOjE5ODM4MTI5OTZ9.sig',
+  'token_type': 'bearer',
+  'expires_in': 3600,
+  'refresh_token': 'refresh-1',
+  'user': {
+    'id': 'user-1',
+    'aud': 'authenticated',
+    'role': 'authenticated',
+    'email': 'a@b.fr',
+    'app_metadata': <String, dynamic>{},
+    'user_metadata': <String, dynamic>{},
+    'created_at': '2026-12-05T00:00:00Z',
+  },
+};
+
+Future<(MyPhoneUseCases, _FakeHttp)> _signedIn(List<(int, Object?)> responses) async {
+  final http = _FakeHttp([(200, _sessionPayload), ...responses]);
+  final client = SupabaseClient(
+    'https://example.test',
+    'cle-publishable-de-test',
+    httpClient: http,
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+  );
+  addTearDown(client.dispose);
+  await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
+  http.requests.clear();
+  return (composeMyPhone(client), http);
+}
+
+void main() {
+  test('lit son numéro par my_phone()', () async {
+    final (phone, http) = await _signedIn([(200, '0612345678')]);
+
+    final res = await phone.getMyPhone();
+
+    expect(res.when(ok: (v) => v, err: (e) => fail(e.message)), '0612345678');
+    expect(http.requests.single.$1, 'POST');
+    expect(http.requests.single.$2.path, '/rest/v1/rpc/my_phone');
+  });
+
+  test('enregistre le numéro nettoyé sur sa propre ligne de profiles', () async {
+    final (phone, http) = await _signedIn([(204, null)]);
+
+    final res = await phone.updateMyPhone('06 12 34 56 78');
+
+    expect(res.isOk, isTrue);
+    final (method, url, body) = http.requests.single;
+    expect(method, 'PATCH');
+    expect(url.path, '/rest/v1/profiles');
+    expect(url.queryParameters['id'], 'eq.user-1');
+    expect(jsonDecode(body), {'phone': '0612345678'});
+  });
+
+  test('un champ vide envoie un null explicite pour effacer le numéro', () async {
+    final (phone, http) = await _signedIn([(204, null)]);
+
+    expect((await phone.updateMyPhone('  ')).isOk, isTrue);
+    expect(jsonDecode(http.requests.single.$3), {'phone': null});
+  });
+
+  test("une erreur de la base devient une phrase, sans trace", () async {
+    final (phone, _) = await _signedIn([
+      (500, {'message': 'boom', 'code': 'XX000'}),
+    ]);
+
+    final res = await phone.updateMyPhone('0612345678');
+
+    expect(
+      res.when(ok: (_) => fail('succès inattendu'), err: (e) => e.message),
+      "Ton numéro n'a pas pu être enregistré. Réessaie.",
+    );
+  });
+
+  test('sans session, rien ne part et la phrase dit de se reconnecter', () async {
+    final http = _FakeHttp([]);
+    final client = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: http,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+
+    final res = await composeMyPhone(client).getMyPhone();
+
+    expect(res.when(ok: (_) => null, err: (e) => e.code), AppErrorCode.unauthenticated);
+    expect(http.requests, isEmpty);
+  });
+}

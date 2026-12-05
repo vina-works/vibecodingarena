@@ -56,6 +56,10 @@ void main() {
       '06-12-34-56-78': '0612345678',
       '  +33 6 12 34 56 78  ': '+33612345678',
       '+32470123456': '+32470123456',
+      '+33 06 12 34 56 78': '+33612345678',
+      '0033 6 12 34 56 78': '0033612345678',
+      '02 123 45 67': '021234567',
+      '+39 06 1234 5678': '+390612345678',
     };
     cases.forEach((raw, stored) {
       test('enregistre « $raw » sous la forme $stored', () async {
@@ -76,12 +80,23 @@ void main() {
       });
     }
 
-    for (final invalid in ['12345', '06 12 34 56 78 90 12 34', 'zéro six', '06 12 ab 56 78', '0+612345678', '++33612345678']) {
+    for (final invalid in [
+      '12345',
+      '123456',
+      '6 12 34 56 78',
+      '06 12 34 56',
+      '06 12 34 56 78 9',
+      '06 12 34 56 78 90 12 34',
+      'zéro six',
+      '06 12 ab 56 78',
+      '0+612345678',
+      '++33612345678',
+    ]) {
       test('refuse « $invalid » sans appeler le repository', () async {
         final repo = FakePhoneRepository();
         final error = _error(await makeUpdateMyPhone(repository: repo)(invalid));
         expect(error.code, AppErrorCode.validation);
-        expect(error.message, 'Écris un numéro de téléphone valide, par exemple 06 12 34 56 78.');
+        expect(error.message, 'Écris un numéro de téléphone valide, par exemple 06 12 34 56 78 ou +33 6 12 34 56 78.');
         expect(repo.updateCalls, 0);
       });
     }
