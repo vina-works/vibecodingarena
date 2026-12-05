@@ -7,7 +7,7 @@ typedef ListPastActivities = Future<Result<List<Activity>>> Function();
 
 /// Les activités passées, la plus récente en premier, pour retrouver leurs photos.
 ///
-/// Une activité est passée dès qu'elle a commencé : c'est le contraire exact de
+/// Une activité est passée une fois terminée (voir [Activity.isOverAt]) : c'est le contraire exact de
 /// `makeListActivities`, pour qu'aucune activité ne manque ni n'apparaisse deux fois.
 /// Comme pour les activités à venir, on refait le filtre et le tri ici, et [now]
 /// est injectable pour que les tests figent l'heure.
@@ -22,7 +22,7 @@ ListPastActivities makeListPastActivities({
         ok: (activities) {
           final past = [
             for (final a in activities)
-              if (a.startsAt.isBefore(before)) a,
+              if (a.isOverAt(before)) a,
           ]..sort((a, b) => b.startsAt.compareTo(a.startsAt));
           return Result.ok(past);
         },
