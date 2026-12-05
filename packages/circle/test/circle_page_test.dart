@@ -68,22 +68,7 @@ void main() {
     expect(selected, isEmpty);
   });
 
-  testWidgets('montre l\'erreur de création en phrase et garde le nom saisi', (tester) async {
-    final repo = FakeCareRecipientRepository(
-      createError: const AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie."),
-    );
-    await tester.pumpWidget(_app(repo, []));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), 'Simone');
-    await tester.tap(find.text('Créer le cercle'));
-    await tester.pumpAndSettle();
-
-    expect(find.text("Ton proche n'a pas pu être créé. Réessaie."), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Simone');
-  });
-
-  testWidgets('recharge la liste après une erreur de création, pour montrer un proche déjà créé', (tester) async {
+  testWidgets('erreur de création : la phrase, le nom gardé, et la liste rechargée', (tester) async {
     final repo = FakeCareRecipientRepository();
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
@@ -97,6 +82,7 @@ void main() {
 
     expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
     expect(find.text('Ne le recrée pas.'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Simone');
   });
 
   testWidgets('montre le chargement, puis l\'erreur en phrase, et réessaie', (tester) async {
