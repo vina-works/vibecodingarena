@@ -105,6 +105,11 @@ class _CirclePageState extends State<CirclePage> {
     widget.onCareRecipientSelected(id);
   }
 
+  /// L'erreur parlait de la saisie d'avant : on la retire dès qu'on retape.
+  void _clearFormError() {
+    if (_formError != null) setState(() => _formError = null);
+  }
+
   void _addInterest() {
     switch (addCareRecipientInterest(_interests, _interestDraft.text)) {
       case Ok(:final value):
@@ -203,6 +208,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _name,
           enabled: !_submitting,
           textInputAction: TextInputAction.next,
+          onChanged: (_) => _clearFormError(),
           decoration: const InputDecoration(labelText: 'Nom de ton proche'),
         ),
         const SizedBox(height: 8),
@@ -210,6 +216,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _city,
           enabled: !_submitting,
           textInputAction: TextInputAction.done,
+          onChanged: (_) => _clearFormError(),
           onSubmitted: (_) => _submitting ? null : _create(),
           decoration: const InputDecoration(labelText: 'Ville de ton proche (facultatif)'),
         ),

@@ -60,6 +60,18 @@ void main() {
     expect(find.text('Montant en euros'), findsNothing);
   });
 
+  testWidgets("le message « Donne un titre » disparaît dès qu'on écrit le titre", (tester) async {
+    await _openForm(tester, FakeTaskRepository(const Result.ok([])));
+
+    await _submit(tester);
+    expect(find.text(emptyTitleError.message), findsOneWidget);
+
+    await _fill(tester, title: 'Pharmacie');
+    await tester.pump();
+
+    expect(find.text(emptyTitleError.message), findsNothing);
+  });
+
   testWidgets("un titre vide est refusé avec un message, rien n'est créé, la saisie reste", (tester) async {
     final repo = FakeTaskRepository(const Result.ok([]));
     await _openForm(tester, repo);

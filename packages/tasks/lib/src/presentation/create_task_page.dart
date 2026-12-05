@@ -27,6 +27,11 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
   bool _sending = false;
   String? _error;
 
+  /// L'erreur parlait de la saisie d'avant : on la retire dès qu'on retape.
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
+  }
+
   @override
   void dispose() {
     _title.dispose();
@@ -87,6 +92,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
             TextField(
               controller: _title,
               maxLength: maxTitleLength,
+              onChanged: (_) => _clearError(),
               decoration: const InputDecoration(labelText: 'Titre'),
             ),
             DropdownButtonFormField<TaskType>(
@@ -102,6 +108,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
               TextField(
                 controller: _amount,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: (_) => _clearError(),
                 decoration: const InputDecoration(
                     labelText: 'Montant en euros', helperText: 'Facultatif, par exemple 12,50'),
               ),
