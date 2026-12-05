@@ -7,7 +7,8 @@
 -- elle ne contrôlait pas task_id.
 --
 -- Les conditions d'avant restent (auteur = le compte connecté, membre du
--- cercle ou structure de l'activité). Le passage à `acceptee` et le lien avec
+-- cercle, ou structure de l'activité pour un de ses résidents, règle de #38
+-- aussi posée par la politique restrictive registrations_insert_linked_care_recipient). Le passage à `acceptee` et le lien avec
 -- la tâche se font ensuite par un update, contrôlé par `registrations_update`.
 -- Le trigger qui crée la tâche `accompagnement` (ticket #24) remplit task_id par
 -- un update en security definer, pas par un insert : il n'est pas concerné.
@@ -21,6 +22,9 @@ create policy "registrations_insert"
     and task_id is null
     and (
       public.is_in_circle(care_recipient_id)
-      or public.is_staff_of_activity(activity_id)
+      or (
+        public.is_staff_of_activity(activity_id)
+        and public.is_my_resident(care_recipient_id)
+      )
     )
   );
