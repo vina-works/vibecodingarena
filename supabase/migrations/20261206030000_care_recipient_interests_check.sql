@@ -6,7 +6,9 @@
 -- refuse désormais, pour tout appel (API, seed, Edge Function) :
 -- - un élément vide, null, ou de plus de 60 caractères ;
 -- - un élément qui commence ou finit par un espace (espace, tabulation, retour
---   à la ligne...) ;
+--   à la ligne...). C'est la classe `\s` de Postgres : selon la collation, elle
+--   ne couvre pas les espaces insécables, que trim() retire en Dart. La base
+--   est donc un peu moins stricte que l'app, jamais plus (#168) ;
 -- - plus de 20 éléments, ou un tableau à plusieurs dimensions.
 --
 -- Le doublon reste vérifié par l'app seule (décision consignée sur #145) :
@@ -18,8 +20,9 @@
 --    sous-requête, et il faut parcourir le tableau. La fonction ne lit aucune
 --    table, elle est immutable.
 --    Ses droits d'exécution restent ceux par défaut : la contrainte l'appelle
---    avec les droits de l'appelant, un revoke ferait échouer toute écriture
---    d'une personne aidée.
+--    avec les droits de l'appelant, un revoke à authenticated ou à service_role
+--    ferait échouer toute écriture d'une personne aidée. La fonction ne lit
+--    rien et ne renvoie qu'un booléen : la laisser à anon ne livre rien.
 create or replace function public.care_recipient_interests_valid(target_interests text[])
 returns boolean
 language sql

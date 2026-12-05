@@ -3,9 +3,8 @@
 -- d'intérêt fait de 1 à 60 caractères, sans espaces autour, 20 au plus. Le
 -- doublon reste vérifié par l'app seule.
 -- Lancer : npx supabase test db
--- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(17);
+select plan(18);
 
 -- Paula, aidante principale de Rose.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -38,6 +37,12 @@ select lives_ok(
   $$update public.care_recipients set interests = array['Musique', 'Jeux de cartes', 'Café']
      where id = '44500000-0000-0000-0000-000000000001'$$,
   'des centres d''intérêt valables sont acceptés'
+);
+
+select is(
+  (select interests from public.care_recipients where id = '44500000-0000-0000-0000-000000000001'),
+  array['Musique', 'Jeux de cartes', 'Café'],
+  'les centres d''intérêt sont bien enregistrés'
 );
 
 select lives_ok(
