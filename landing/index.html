@@ -34,7 +34,6 @@
         <a href="#faq">Questions</a>
       </nav>
       <div class="entete-actions">
-        <button class="btn btn-fin" type="button" id="grand-texte" aria-pressed="false"><span aria-hidden="true" class="aa">Aa</span> Grand texte</button>
         <a class="btn btn-action" href="#telecharger">Télécharger l'appli</a>
       </div>
     </div>
@@ -42,68 +41,45 @@
 
   <main id="contenu">
     <section class="hero" aria-labelledby="titre">
-      <div class="cadre hero-grille">
-        <div class="hero-texte">
-          <p class="pastille-info"><span class="point" aria-hidden="true"></span> Bientôt sur iPhone et Android</p>
-          <h1 id="titre">Fini les prises de tête familiales.</h1>
-          <p class="chapo">Simone réunit le cercle autour de l'aîné : les sorties près de chez lui, qui donne du temps, qui avance l'argent. Toute la famille voit la même chose. Et c'est l'aîné qui choisit.</p>
-          <div class="badges" id="telecharger">
-            <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store" width="177" height="56"></a>
-            <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play" width="188" height="56"></a>
-          </div>
-          <p class="badge-note" id="badge-note">L'appli n'est pas encore publiée. Les liens arrivent avec la sortie.</p>
-          <ul class="atouts">
-            <li>L'aîné ne paie jamais</li>
-            <li>Tout s'écoute</li>
-            <li>Gratuit pour les associations</li>
-          </ul>
-        </div>
-
-        <div class="hero-visuel" aria-hidden="true">
-          <div class="panneau">
-            <img src="img/grand-mere-escargot.jpg" alt="" width="1095" height="730">
-          </div>
-          <div class="tel">
-            <div class="tel-ecran">
-              <div class="tel-haut"><span>9:41</span><span class="ilot"></span><span>100 %</span></div>
-              <p class="tel-pour">Pour Robert</p>
-              <p class="tel-titre">Cette semaine</p>
-              <div class="tache">
-                <p class="tache-quand">Jeudi, 10 h</p>
-                <p class="tache-quoi">Courses au marché</p>
-                <p class="statut"><span class="rond-vide"></span>Personne encore</p>
-                <span class="tache-btn">Je m'en occupe</span>
-              </div>
-              <div class="tache">
-                <p class="tache-quand">Samedi, 15 h</p>
-                <p class="tache-quoi">Atelier chant</p>
-                <p class="statut ok"><span class="coche"></span><u>Maxime</u> accompagne</p>
-              </div>
-              <div class="jauge-bloc">
-                <p class="tel-titre petit">Temps donné ce mois-ci</p>
-                <div class="jauge"><span style="width:40%;background:#24543E"></span><span style="width:34%;background:#A84B26"></span><span style="width:26%;background:#A8C3A0"></span></div>
-                <p class="jauge-leg"><i style="background:#24543E"></i>Antoine <i style="background:#A84B26"></i>Kate <i style="background:#A8C3A0"></i>Maxime</p>
-              </div>
-              <div class="tel-nav"><span class="actif">Semaine</span><span>Sorties</span><span>Cercle</span></div>
-            </div>
-          </div>
-          <div class="carte-aine">
-            <p class="ca-quand">Samedi 15 h, salle des fêtes</p>
-            <p class="ca-quoi">Atelier chant</p>
-            <p class="ca-qui"><u>Kate</u> vous le propose.</p>
-            <div class="ca-btns"><span class="oui">Oui</span><span class="non">Pas cette fois</span></div>
-          </div>
+      <img class="hero-photo" src="img/hero-gouter.jpg" alt="" width="2400" height="1600" fetchpriority="high">
+      <div class="cadre hero-contenu">
+        <p class="pastille-info"><span class="point" aria-hidden="true"></span> Bientôt sur iPhone et Android</p>
+        <h1 id="titre">Fini les prises de tête familiales.</h1>
+        <p class="chapo">Simone réunit le cercle autour de l'aîné : les sorties près de chez lui, qui donne du temps, qui avance l'argent. Toute la famille voit la même chose. Et c'est l'aîné qui choisit.</p>
+        <div class="badges" id="telecharger">
+          <a class="badge" role="link" aria-disabled="true"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store, bientôt disponible" width="177" height="56"></a>
+          <a class="badge" role="link" aria-disabled="true"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play, bientôt disponible" width="188" height="56"></a>
         </div>
       </div>
     </section>
 
-    <section class="piliers" aria-label="Ce que Simone montre au cercle">
-      <ul class="cadre">
-        <li><strong>Les sorties</strong><span>Mairies et associations, proposées par la famille.</span></li>
-        <li><strong>Le temps</strong><span>Qui donne du temps, et quand.</span></li>
-        <li><strong>L'argent</strong><span>Qui a avancé quoi, sans gêne.</span></li>
-        <li><strong>Le choix</strong><span>On propose, l'aîné dit oui.</span></li>
-      </ul>
+    <section class="bloc bloc-cercle" aria-labelledby="titre-cercle">
+      <div class="cadre duo">
+        <div>
+          <p class="surtitre">La solution</p>
+          <h2 id="titre-cercle">Simone réunit le cercle autour de l'aîné.</h2>
+          <p class="texte">Les tensions en famille naissent de ce que personne ne voit. Simone le montre à tout le cercle.</p>
+          <ul class="piliers-grille">
+            <li><strong>Les activités</strong><span>« Les sorties des mairies et des associations, proposées par la famille. »</span></li>
+            <li><strong>L'argent</strong><span>« Qui a avancé quoi, sans gêne. »</span></li>
+            <li><strong>Le temps</strong><span>« Qui donne du temps, et quand. »</span></li>
+            <li><strong>La participation</strong><span>« L'aîné choisit : on propose, il dit oui. »</span></li>
+          </ul>
+        </div>
+        <figure class="cercle" aria-label="Le cercle de Robert, 84 ans : sept proches autour de lui">
+          <div class="cercle-anneau" aria-hidden="true"></div>
+          <div class="cercle-centre"><img src="img/cercle/robert.jpg" alt="" width="480" height="480" loading="lazy"><strong>Robert, 84 ans</strong></div>
+          <ul>
+            <li class="proche" style="left:50.0%;top:12.0%;--c:#24543E"><img src="img/cercle/antoine.jpg" alt="" width="240" height="240" loading="lazy"><strong>Antoine</strong><span>Fils, 52 ans</span></li>
+            <li class="proche" style="left:79.7%;top:26.3%;--c:#A84B26"><img src="img/cercle/kate.jpg" alt="" width="240" height="240" loading="lazy"><strong>Kate</strong><span>Petite-fille, 31 ans</span></li>
+            <li class="proche" style="left:87.0%;top:58.5%;--c:#A8C3A0"><img src="img/cercle/maxime.jpg" alt="" width="240" height="240" loading="lazy"><strong>Maxime</strong><span>Petit-fils, 27 ans</span></li>
+            <li class="proche" style="left:66.5%;top:84.2%;--c:#D9A441"><img src="img/cercle/pierre.jpg" alt="" width="240" height="240" loading="lazy"><strong>Pierre</strong><span>Neveu, 44 ans</span></li>
+            <li class="proche" style="left:33.5%;top:84.2%;--c:#7C7466"><img src="img/cercle/bertrand.jpg" alt="" width="240" height="240" loading="lazy"><strong>Bertrand</strong><span>Frère, 81 ans</span></li>
+            <li class="proche" style="left:13.0%;top:58.5%;--c:#7A4E6E"><img src="img/cercle/pierre-yves.jpg" alt="" width="240" height="240" loading="lazy"><strong>Pierre-Yves</strong><span>Voisin, 46 ans</span></li>
+            <li class="proche" style="left:20.3%;top:26.3%;--c:#6B4E2E"><img src="img/cercle/nadia.jpg" alt="" width="240" height="240" loading="lazy"><strong>Nadia</strong><span>Agente CCAS, 34 ans</span></li>
+          </ul>
+        </figure>
+      </div>
     </section>
 
     <section class="bloc" id="comment" aria-labelledby="titre-comment">
@@ -115,7 +91,7 @@
             <span class="num">1</span>
             <h3>On crée le cercle</h3>
             <p>Un proche invite la famille, un voisin, une amie. Chacun a sa place, à parts égales.</p>
-            <div class="mini"><span class="avatars"><i style="background:#24543E">A</i><i style="background:#A84B26">K</i><i style="background:#A8C3A0;color:#1F2A2E">M</i><i class="plus">+</i></span><span>Inviter</span></div>
+            <div class="mini"><span class="avatars"><img src="img/cercle/antoine.jpg" alt="Antoine" style="--c:#24543E" loading="lazy"><img src="img/cercle/kate.jpg" alt="Kate" style="--c:#A84B26" loading="lazy"><img src="img/cercle/maxime.jpg" alt="Maxime" style="--c:#A8C3A0" loading="lazy"><i class="plus">+</i></span><span>Inviter</span></div>
           </li>
           <li>
             <span class="num">2</span>
@@ -281,8 +257,8 @@
           <p>Le point au centre, c'est l'aîné. Les arcs, ce sont ceux qui l'entourent, à parts égales.</p>
         </div>
         <div class="badges">
-          <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store" width="177" height="56" loading="lazy"></a>
-          <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play" width="188" height="56" loading="lazy"></a>
+          <a class="badge" role="link" aria-disabled="true"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store" width="177" height="56" loading="lazy"></a>
+          <a class="badge" role="link" aria-disabled="true"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play" width="188" height="56" loading="lazy"></a>
         </div>
       </div>
     </section>
@@ -315,26 +291,9 @@
     </div>
     <div class="cadre pied-bas">
       <span>© 2026 Simone</span>
-      <span>Photos Unsplash : Sergiu Vălenaș, Kylli Kittus, alexandr Kornienko.</span>
+      <span>Photos : Unsplash.</span>
     </div>
   </footer>
 
-  <script>
-    // Le réglage « Grand texte » est gardé pour la visite suivante.
-    (function () {
-      var racine = document.documentElement;
-      var bouton = document.getElementById('grand-texte');
-      function appliquer(grand) {
-        if (grand) { racine.setAttribute('data-taille', 'grand'); } else { racine.removeAttribute('data-taille'); }
-        bouton.setAttribute('aria-pressed', grand ? 'true' : 'false');
-      }
-      try { appliquer(localStorage.getItem('simone-taille') === 'grand'); } catch (e) {}
-      bouton.addEventListener('click', function () {
-        var grand = bouton.getAttribute('aria-pressed') !== 'true';
-        appliquer(grand);
-        try { localStorage.setItem('simone-taille', grand ? 'grand' : 'normal'); } catch (e) {}
-      });
-    })();
-  </script>
 </body>
 </html>
