@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/circle_member.dart';
+import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
+import 'elder_account_page.dart';
 
 /// Libellé montré quand la base ne laisse pas lire le nom d'un membre.
 const circleMemberFallbackName = 'Membre du cercle';
@@ -15,11 +17,17 @@ class CircleMembersSection extends StatefulWidget {
     required this.careRecipientId,
     required this.careRecipientName,
     required this.listCircleMembers,
+    this.currentProfileId,
+    this.createElderAccount,
   });
 
   final String careRecipientId;
   final String careRecipientName;
   final ListCircleMembers listCircleMembers;
+
+  /// Le profil connecté : s'il est le `principal` du cercle, il peut créer le compte Aîné.
+  final String? currentProfileId;
+  final CreateElderAccount? createElderAccount;
 
   @override
   State<CircleMembersSection> createState() => _CircleMembersSectionState();
@@ -53,9 +61,32 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
         Text('Le cercle de ${widget.careRecipientName}', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         ..._content(),
+        // Caché aux autres membres ; la fonction serveur les refuse de toute façon (403).
+        if ((widget.createElderAccount, _isPrincipal()) case (final create?, true))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Créer son compte Aîné'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ElderAccountPage(
+                  careRecipientId: widget.careRecipientId,
+                  careRecipientName: widget.careRecipientName,
+                  createElderAccount: create,
+                ),
+              )),
+            ),
+          ),
       ],
     );
   }
+
+  bool _isPrincipal() =>
+      _members?.when(
+        ok: (list) => list.any((m) => m.profileId == widget.currentProfileId && m.role == CircleMemberRole.principal),
+        err: (_) => false,
+      ) ??
+      false;
 
   List<Widget> _content() {
     final members = _members;

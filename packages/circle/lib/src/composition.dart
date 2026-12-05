@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_care_recipient_repository.dart';
+import 'data/repositories/supabase_elder_account_repository.dart';
 import 'domain/usecases/create_care_recipient.dart';
+import 'domain/usecases/create_elder_account.dart';
+import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'presentation/circle_page.dart';
@@ -19,11 +22,20 @@ class CircleFeature {
   late final CreateCareRecipient _createCareRecipient = makeCreateCareRecipient(repository: _repository);
 
   late final ListCircleMembers _listCircleMembers = makeListCircleMembers(repository: _repository);
+  late final CreateElderAccount _createElderAccount =
+      makeCreateElderAccount(repository: SupabaseElderAccountRepository(client));
 
   Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
         onCareRecipientSelected: onCareRecipientSelected,
         listMyCareRecipients: _listMyCareRecipients,
         createCareRecipient: _createCareRecipient,
         listCircleMembers: _listCircleMembers,
+        currentProfileId: client.auth.currentUser?.id,
+        createElderAccount: _createElderAccount,
       );
 }
+
+/// Pour l'app Aîné : la personne aidée liée au compte connecté. Une fonction à part
+/// plutôt qu'un membre de [CircleFeature], dont la signature ne change pas.
+GetLinkedCareRecipient composeGetLinkedCareRecipient(SupabaseClient client) =>
+    makeGetLinkedCareRecipient(repository: SupabaseCareRecipientRepository(client));

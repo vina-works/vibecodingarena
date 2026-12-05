@@ -18,9 +18,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
 insert into public.organizations (id, name, type, address) values
   ('22000000-0000-0000-0000-000000000001', 'EHPAD des Peupliers', 'ehpad', '5 rue des Écoles, Douai');
 
-update public.profiles
-  set organization_id = '22000000-0000-0000-0000-000000000001'
-  where id = '12000000-0000-0000-0000-0000000000a1';
+insert into public.organization_staff (profile_id, organization_id)
+  values ('12000000-0000-0000-0000-0000000000a1', '22000000-0000-0000-0000-000000000001');
 
 insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme) values
   ('32000000-0000-0000-0000-000000000001', '22000000-0000-0000-0000-000000000001', 'Atelier peinture',
