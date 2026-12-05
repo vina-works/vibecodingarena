@@ -25,3 +25,11 @@ String? invitationTokenFrom(Uri uri) {
   if (tokens == null || tokens.length != 1) return null;
   return isInvitationToken(tokens.single) ? tokens.single : null;
 }
+
+/// La base du lien quand on ne peut pas faire mieux : le site de production.
+const _defaultSite = 'https://vca.tenkko.fr';
+
+/// La base du lien d'invitation. Sur le web, l'adresse de l'app ouverte ([current]) :
+/// le lien ramène au même site. Ailleurs, [siteUrl] (`--dart-define=SITE_URL`), sinon le site de production.
+Uri invitationLinkBase({required bool isWeb, required Uri current, required String siteUrl}) =>
+    Uri.parse(isWeb ? current.origin : (siteUrl.isNotEmpty ? siteUrl : _defaultSite));
