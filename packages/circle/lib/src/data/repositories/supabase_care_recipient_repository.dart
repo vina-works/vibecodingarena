@@ -152,6 +152,9 @@ const _partialError = AppError(
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
 );
 
+// Les écritures du repository passent par ces trois fonctions, testées contre les
+// noms de colonnes : n'écris pas une map en dur à leur place.
+
 /// La ligne écrite dans `public.care_recipients` à la création. Sans ville, `city`
 /// n'est pas envoyée.
 Map<String, Object?> careRecipientInsertRow(

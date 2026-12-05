@@ -23,7 +23,7 @@ void main() {
     );
   });
 
-  test('modifier la ville écrit city, même vide', () {
+  test('modifier la ville écrit city, même effacée', () {
     expect(careRecipientCityUpdate('Lyon'), {'city': 'Lyon'});
     expect(careRecipientCityUpdate(null), {'city': null});
   });

@@ -16,8 +16,8 @@ import 'fake_registration_repository.dart';
 
 final _now = DateTime(2026, 12, 5, 10);
 
-const _invite = 'Renseigne la ville ou les centres d\'intérêt de ton proche dans l\'onglet Cercle pour voir ici '
-    'des activités qui lui correspondent.';
+const _invite = 'Renseigne la ville ou les centres d\'intérêt de ton proche dans l\'onglet '
+    'Cercle pour voir ici des activités qui lui correspondent.';
 
 final _upcoming = [
   activity('Loto', DateTime(2026, 12, 7, 14), theme: 'Jeux', location: 'Salle des fêtes'),
