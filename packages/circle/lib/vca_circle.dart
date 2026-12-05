@@ -3,4 +3,6 @@ library;
 
 export 'src/composition.dart' show CircleFeature, composeGetLinkedCareRecipient;
 export 'src/domain/entities/care_recipient.dart';
+export 'src/domain/entities/circle_invitation.dart';
+export 'src/domain/entities/invitation_link.dart' show invitationLink, invitationTokenFrom;
 export 'src/domain/usecases/get_linked_care_recipient.dart' show GetLinkedCareRecipient;

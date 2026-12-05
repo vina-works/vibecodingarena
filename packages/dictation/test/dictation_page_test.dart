@@ -95,6 +95,14 @@ Future<void> _tapText(WidgetTester tester, String text, {int at = 0}) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _tapTooltip(WidgetTester tester, String tooltip) async {
+  final target = find.byTooltip(tooltip);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _save(WidgetTester tester) async {
   final button = find.widgetWithText(FilledButton, 'Enregistrer');
   await tester.ensureVisible(button);
@@ -343,6 +351,47 @@ void main() {
     expect(add.calls.last.tasks.map((t) => t.title), ['Pharmacie']);
     expect(add.calls.last.expenses.map((e) => e.title), ['Taxi']);
     expect(find.text('2 propositions enregistrées dans le planning.'), findsOneWidget);
+  });
+
+  testWidgets("après un échec partiel, retirer une proposition efface le message d'échec",
+      (tester) async {
+    final dictate = _FakeDictate();
+    final add = _FakeAdd()..answer = Completer();
+    await tester.pumpWidget(_app(_FakeRecorder(), dictate, add));
+    await _dictate(tester, dictate, _proposals);
+
+    await _save(tester);
+    final sent = add.calls.single;
+    add.answer!.complete(Result.ok(ProposalsAdding(
+      addedCount: 1,
+      remaining: Proposals(tasks: [sent.tasks[1]], expenses: sent.expenses),
+      error: _failure,
+    )));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Restent à enregistrer'), findsOneWidget);
+
+    await _tapTooltip(tester, 'Retirer cette tâche');
+    expect(find.textContaining('Restent à enregistrer'), findsNothing);
+    expect(find.widgetWithText(TextField, 'Taxi'), findsOneWidget);
+
+    await _tapTooltip(tester, 'Retirer cette dépense');
+    expect(find.text('Tu as retiré toutes les propositions.'), findsOneWidget);
+    expect(find.textContaining('Restent à enregistrer'), findsNothing);
+    expect(add.calls, hasLength(1));
+  });
+
+  testWidgets("retirer une dépense efface aussi le message d'échec", (tester) async {
+    final dictate = _FakeDictate();
+    final add = _FakeAdd()
+      ..answer = (Completer()..complete(const Result.err(missingExpenseAmountError)));
+    await tester.pumpWidget(_app(_FakeRecorder(), dictate, add));
+    await _dictate(tester, dictate, _proposals);
+
+    await _save(tester);
+    expect(find.text(missingExpenseAmountError.message), findsOneWidget);
+
+    await _tapTooltip(tester, 'Retirer cette dépense');
+    expect(find.text(missingExpenseAmountError.message), findsNothing);
   });
 
   testWidgets('dit quand le message ne contient ni tâche ni dépense', (tester) async {

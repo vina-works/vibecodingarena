@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_journal_repository.dart';
+import 'domain/repositories/journal_repository.dart';
+import 'domain/usecases/create_journal_entry.dart';
+import 'domain/usecases/list_ehpad_residents.dart';
 import 'domain/usecases/list_journal_entries.dart';
 import 'presentation/journal_page.dart';
 
@@ -19,3 +22,26 @@ class JournalFeature {
   Widget page({required String careRecipientId}) =>
       JournalPage(careRecipientId: careRecipientId, listJournalEntries: _listJournalEntries);
 }
+
+/// Câblage complet du journal pour l'espace EHPAD partenaire (web).
+class JournalUseCases {
+  const JournalUseCases({
+    required this.listEntries,
+    required this.listEhpadResidents,
+    required this.createEntry,
+  });
+
+  final ListJournalEntries listEntries;
+  final ListEhpadResidents listEhpadResidents;
+  final CreateJournalEntry createEntry;
+
+  factory JournalUseCases.fromRepository(JournalRepository repository) =>
+      JournalUseCases(
+        listEntries: makeListJournalEntries(repository: repository),
+        listEhpadResidents: makeListEhpadResidents(repository: repository),
+        createEntry: makeCreateJournalEntry(repository: repository),
+      );
+}
+
+JournalUseCases composeJournal(SupabaseClient client) =>
+    JournalUseCases.fromRepository(SupabaseJournalRepository(client));

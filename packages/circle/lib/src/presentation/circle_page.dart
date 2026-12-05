@@ -210,7 +210,11 @@ class _CirclePageState extends State<CirclePage> {
           enabled: !_submitting,
           error: _interestError,
           onAdd: _addInterest,
-          onRemove: (interest) => setState(() => _interests = [..._interests]..remove(interest)),
+          // Comme dans la section : l'erreur parlait de la liste d'avant.
+          onRemove: (interest) => setState(() {
+            _interests = [..._interests]..remove(interest);
+            _interestError = null;
+          }),
         ),
         if (_formError case final error?)
           Padding(
