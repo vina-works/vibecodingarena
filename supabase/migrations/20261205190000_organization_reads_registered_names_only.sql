@@ -21,6 +21,10 @@ create policy "care_recipients_select"
 
 -- Plus aucune politique ne l'utilise. Sans cascade : si un objet en dépendait
 -- encore, la migration échouerait au lieu de supprimer une politique en silence.
+-- squawk (ban-drop-function) craint un client qui l'appelle encore : aucune app
+-- ne l'appelle, ni sur main ni dans les PR web ouvertes. La garder laisserait une
+-- fonction morte, appelable par tout compte, qu'une politique future reprendrait.
+-- squawk-ignore ban-drop-function
 drop function if exists public.is_registered_in_my_org(uuid);
 
 -- Nom des personnes aidées dont une inscription non refusée vise une activité de
