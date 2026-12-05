@@ -1,0 +1,21 @@
+# Copie de /opt/vibecodingarena/Caddyfile sur tenkko.
+# Un seul domaine : l'API Supabase et l'app passent par le meme nom.
+vca.tenkko.fr {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    # API Supabase (passerelle Envoy). Studio n'est jamais exposé.
+    @supabase path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/* /graphql/v1/*
+    handle @supabase {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    # Application Flutter web
+    handle {
+        reverse_proxy 127.0.0.1:8084
+    }
+}
