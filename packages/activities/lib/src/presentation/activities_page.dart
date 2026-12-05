@@ -180,28 +180,32 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         child: CircularProgressIndicator(semanticsLabel: 'Chargement des activités'),
       );
     }
-    return result.when(
-      ok: (all) {
-        if (all.isEmpty) {
-          return _Message(
-            text: past
-                ? "Aucune activité n'est encore passée. Les photos arrivent après chaque activité."
-                : "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
-          );
-        }
-        final shown = filterByWord(all, _word);
-        final now = widget.now();
-        if (shown.isEmpty) {
-          return const _Message(
-            text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
-            liveRegion: true,
-          );
-        }
-        // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
-        final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
-        return RefreshIndicator(
-          onRefresh: () => _fetch(_period),
-          child: ListView(
+    return RefreshIndicator(
+      onRefresh: () => _fetch(_period),
+      child: result.when(
+        ok: (all) {
+          if (all.isEmpty) {
+            return _scrollable(
+              _Message(
+                text: past
+                    ? "Aucune activité n'est encore passée. Les photos arrivent après chaque activité."
+                    : "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
+              ),
+            );
+          }
+          final shown = filterByWord(all, _word);
+          final now = widget.now();
+          if (shown.isEmpty) {
+            return _scrollable(
+              const _Message(
+                text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
+                liveRegion: true,
+              ),
+            );
+          }
+          // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
+          final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
+          return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               ...suggestions,
@@ -210,16 +214,30 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 past ? _pastTile(a) : _upcomingTile(a, now),
               ],
             ],
+          );
+        },
+        err: (error) => _scrollable(
+          _Message(
+            text: error.message,
+            liveRegion: true,
+            action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
           ),
-        );
-      },
-      err: (error) => _Message(
-        text: error.message,
-        liveRegion: true,
-        action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
+        ),
       ),
     );
   }
+
+  /// Défilable qui remplit la hauteur pour que le geste de rafraîchissement
+  /// parte même quand l'écran n'a pas de lignes à tirer.
+  Widget _scrollable(Widget child) => CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: child,
+          ),
+        ],
+      );
 
   Widget _pastTile(Activity a) => ListTile(
         title: Text(a.title),

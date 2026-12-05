@@ -214,5 +214,36 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets("l'écran vide se rafraîchit aussi", (tester) async {
+    final repository = _TwoCallsActivityRepository(
+      first: const Result.ok([]),
+      second: Result.ok([activity('Gym douce', DateTime(2026, 12, 9))]),
+    );
+    final listActivities = makeListActivities(repository: repository, now: () => _now);
+
+    await tester.pumpWidget(_app(listActivities));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."), findsOneWidget);
+
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 2);
+    expect(_titles(tester), ['Gym douce']);
+  });
 }
 
+class _TwoCallsActivityRepository extends FakeActivityRepository {
+  _TwoCallsActivityRepository({required this.first, required this.second}) : super(first);
+  final Result<List<Activity>> first;
+  final Result<List<Activity>> second;
+
+  @override
+  Future<Result<List<Activity>>> listUpcomingActivities({required DateTime from}) async {
+    calls++;
+    lastFrom = from;
+    return calls == 1 ? first : second;
+  }
+}
