@@ -26,8 +26,10 @@ Result<List<String>> addCareRecipientInterest(List<String> current, String raw) 
   if (interest.isEmpty) return const Result.err(emptyInterestError);
   // Postgres compte les caractères comme `runes`, pas comme `length` (UTF-16).
   if (interest.runes.length > careRecipientInterestMaxLength) return const Result.err(interestTooLongError);
-  final key = interestKey(interest);
-  if (current.any((i) => interestKey(i) == key)) return Result.err(duplicateInterestError(interest));
+  // Même clé que le thème des suggestions d'activités (`suggestActivities` dans
+  // vca_activities) : deux centres d'intérêt distincts ici n'y retombent jamais sur le même thème.
+  final key = comparisonKey(interest);
+  if (current.any((i) => comparisonKey(i) == key)) return Result.err(duplicateInterestError(interest));
   if (current.length >= careRecipientInterestsMaxCount) return const Result.err(tooManyInterestsError);
   return Result.ok([...current, interest]);
 }
@@ -46,18 +48,3 @@ Result<List<String>> normalizeCareRecipientInterests(List<String> raw) {
   }
   return Result.ok(clean);
 }
-
-/// La forme comparée : minuscules, sans accents ni espaces. C'est la clé des
-/// suggestions d'activités (`suggestActivities` dans vca_activities) : deux centres
-/// d'intérêt distincts ici ne retombent jamais sur le même thème là-bas.
-String interestKey(String text) =>
-    text.toLowerCase().split('').map((c) => _accents[c] ?? c).join().replaceAll(_spaces, '');
-
-final _spaces = RegExp(r'\s+');
-
-// Copie de la table de vca_activities, qu'une feature n'importe pas (règle 4).
-const _accents = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a', 'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e',
-  'ë': 'e', 'î': 'i', 'ï': 'i', 'í': 'i', 'ì': 'i', 'ô': 'o', 'ö': 'o', 'ó': 'o', 'ò': 'o',
-  'õ': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u', 'ÿ': 'y', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
-};
