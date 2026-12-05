@@ -89,11 +89,10 @@ select lives_ok(
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
 select throws_ok(
-  $$update public.profiles
-    set organization_id = current_setting('test.alice_org')::uuid
-    where id = '10000000-0000-0000-0000-0000000000b2'$$,
+  $$insert into public.organization_staff (profile_id, organization_id)
+    values ('10000000-0000-0000-0000-0000000000b2', current_setting('test.alice_org')::uuid)$$,
   '42501', null,
-  'Bob ne peut pas rattacher son profil à la structure d''Alice par update'
+  'Bob ne peut pas se rattacher à la structure d''Alice en écrivant organization_staff'
 );
 
 select throws_ok(
@@ -222,10 +221,9 @@ insert into public.organizations (id, name, type, address) values
   ('20000000-0000-0000-0000-000000000003', 'Club des Saules', 'association', '2 rue des Saules, Lens'),
   ('20000000-0000-0000-0000-000000000004', 'EHPAD des Ormes', 'ehpad', '3 rue des Ormes, Lens');
 
-update public.profiles set organization_id = '20000000-0000-0000-0000-000000000003'
-  where id = '10000000-0000-0000-0000-0000000000d4';
-update public.profiles set organization_id = '20000000-0000-0000-0000-000000000004'
-  where id = '10000000-0000-0000-0000-0000000000e5';
+insert into public.organization_staff (profile_id, organization_id) values
+  ('10000000-0000-0000-0000-0000000000d4', '20000000-0000-0000-0000-000000000003'),
+  ('10000000-0000-0000-0000-0000000000e5', '20000000-0000-0000-0000-000000000004');
 
 insert into public.care_recipients (id, full_name, ehpad_id, created_by) values
   ('40000000-0000-0000-0000-000000000002', 'René', '20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-0000000000b2');
@@ -255,9 +253,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 
 select throws_ok(
-  $$update public.profiles
-    set organization_id = '20000000-0000-0000-0000-000000000002'
-    where id = '10000000-0000-0000-0000-0000000000c3'$$,
+  $$insert into public.organization_staff (profile_id, organization_id)
+    values ('10000000-0000-0000-0000-0000000000c3', '20000000-0000-0000-0000-000000000002')$$,
   '42501', null,
   'Carol ne peut pas se rattacher à une EHPAD qui n''a pas encore de staff'
 );
@@ -441,11 +438,10 @@ select lives_ok(
 );
 
 select throws_ok(
-  $$update public.profiles
-    set organization_id = '20000000-0000-0000-0000-000000000002'
-    where id = '10000000-0000-0000-0000-0000000000b2'$$,
+  $$insert into public.organization_staff (profile_id, organization_id)
+    values ('10000000-0000-0000-0000-0000000000b2', '20000000-0000-0000-0000-000000000002')$$,
   '42501', null,
-  'Bob ne se rattache à aucune structure par update'
+  'Bob ne se rattache à aucune structure en écrivant organization_staff'
 );
 
 -- 8.4 Dina accepte elle-même l'invitation de Carol.
