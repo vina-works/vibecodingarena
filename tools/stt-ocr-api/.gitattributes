@@ -1,0 +1,4 @@
+# Le script et l'unité sont copiés sur un serveur Linux : toujours des fins de ligne LF.
+*.sh text eol=lf
+*.service text eol=lf
+*.lock text eol=lf

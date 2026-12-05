@@ -1,0 +1,42 @@
+[Unit]
+Description=API locale STT (Nemotron 3.5 ASR) et OCR (GLM-OCR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stt-ocr
+Group=stt-ocr
+WorkingDirectory=/opt/stt-ocr-api
+# La cle API (API_KEY=...) est dans ce fichier, jamais dans l'unite.
+EnvironmentFile=/etc/stt-ocr-api.env
+Environment=HF_HOME=/opt/stt-ocr-api/hf
+Environment=HF_HUB_OFFLINE=1
+# /tmp est en RAM sur ce serveur : les fichiers recus passent par le disque.
+Environment=TMPDIR=/opt/stt-ocr-api/tmp
+Environment=OMP_NUM_THREADS=4
+ExecStart=/opt/stt-ocr-api/venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 --limit-concurrency 16 --timeout-keep-alive 5
+Restart=always
+RestartSec=5
+
+# Plafond de memoire : le serveur heberge aussi Supabase. En cas de depassement,
+# seul ce service est tue, puis relance.
+MemoryHigh=3200M
+MemoryMax=3500M
+MemorySwapMax=0
+
+# Durcissement
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/stt-ocr-api/tmp
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
