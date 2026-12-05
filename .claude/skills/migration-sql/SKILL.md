@@ -11,6 +11,6 @@ description: Écrire une migration Supabase (table, politique RLS, fonction) san
 4. Un `UPDATE` ou un `DELETE` sans filtre est refusé par l'API Supabase (PostgREST) mais **pas** par l'éditeur SQL, les migrations ni `seed.sql`, qui l'exécutent sur toute la table : toujours une clause `WHERE` (`where true` si on vise toutes les lignes, en connaissance de cause).
 5. Migrations additives et rejouables quand c'est possible (`if not exists`). Jamais de modification d'une migration déjà appliquée : une nouvelle migration.
 6. `npx supabase db reset` rejoue tout le schéma sur la base locale (Docker requis). Il n'y a pas de types générés : mettre à jour à la main les entités et le mapping de la couche `data/` concernée. Puis `flutter analyze && flutter test`.
-7. Tester la sécurité contre l'API locale (port 54421) avec un utilisateur normal : lecture des lignes des autres, écriture d'une colonne protégée, appel d'une fonction réservée. Chaque tentative doit être refusée.
+7. Écrire les tests de sécurité en pgTAP dans `supabase/tests/database/` (modèle : `profiles_rls.test.sql`) et les lancer avec `npx supabase test db`. Couvrir : lecture des lignes des autres, écriture d'une colonne protégée, appel d'une fonction réservée. Chaque tentative doit être refusée. Les tests ne comptent que leurs propres lignes, jamais toute la table.
 8. Sur le serveur, les migrations s'appliquent via un tunnel SSH (voir `docs/deploiement.md`), jamais en collant du SQL à la main.
 9. Aucune donnée personnelle réelle dans les migrations ni dans `seed.sql`.
