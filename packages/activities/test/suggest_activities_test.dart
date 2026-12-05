@@ -74,6 +74,37 @@ void main() {
       expect(_suggest(upcoming, city: 'Le  Puy en  Velay'), ['Balade']);
     });
 
+    test('compare la ville sans tenir compte des tirets', () {
+      final upcoming = [activity('Balade', _day, location: 'Parc de Saint-Étienne')];
+
+      expect(_suggest(upcoming, city: 'saint etienne'), ['Balade']);
+      expect(_suggest(upcoming, city: 'SaintEtienne'), ['Balade']);
+      expect(_suggest([activity('Loto', _day, location: 'Salle de Saint Étienne')], city: 'Saint-Étienne'),
+          ['Loto']);
+    });
+
+    test('compare la ville sans tenir compte des apostrophes droites ou typographiques', () {
+      final upcoming = [
+        activity('Balade', _day, location: "Bords de l'Oise, L'Isle-Adam"),
+        activity('Atelier', _day, location: 'Salle 2', organizationAddress: '1 rue Haute, 95290 L’Isle-Adam'),
+      ];
+
+      expect(_suggest(upcoming, city: 'L Isle Adam'), ['Balade', 'Atelier']);
+      expect(_suggest(upcoming, city: 'lisle adam'), ['Balade', 'Atelier']);
+      expect(_suggest([activity('Loto', _day, location: 'Salle de L Isle Adam')], city: 'L’Isle-Adam'), ['Loto']);
+    });
+
+    test('ignore une ville faite seulement de tirets ou d\'apostrophes', () {
+      // Sans ce garde-fou, la ville nettoyée serait vide, donc contenue dans tout lieu.
+      expect(_suggest([activity('Loto', _day, location: "Salle -'’ du fond")], city: " - ' ’ "), isEmpty);
+    });
+
+    test('compare le thème sans tenir compte des tirets ni des apostrophes', () {
+      expect(_suggest([activity('Atelier', _day, theme: 'Bien-être')], interests: ['bien etre']), ['Atelier']);
+      expect(_suggest([activity('Visite', _day, theme: "Arts d'aujourd’hui")], interests: ['arts d aujourd hui']),
+          ['Visite']);
+    });
+
     test('suggère une activité dont seule l\'adresse de la structure contient la ville', () {
       final upcoming = [
         activity('Atelier', _day, location: 'Salle 2', organizationAddress: '3 rue Haute, 69000 Lyon'),
