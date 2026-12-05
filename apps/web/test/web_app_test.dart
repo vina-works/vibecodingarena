@@ -175,6 +175,14 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required bool accepted,
   }) async =>
       throw UnimplementedError();
+
+  @override
+  Future<Result<RegistrationRecord>> markAttendance({
+    required String registrationId,
+    required AttendanceStatus attendance,
+    String? note,
+  }) async =>
+      throw UnimplementedError();
 }
 
 class _FakeNotifRepo implements NotificationRepository {

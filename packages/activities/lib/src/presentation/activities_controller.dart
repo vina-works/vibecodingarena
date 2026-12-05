@@ -305,6 +305,38 @@ class ActivitiesController extends ChangeNotifier {
     });
   }
 
+  Future<RegistrationRecord?> markAttendance({
+    required String registrationId,
+    required AttendanceStatus attendance,
+    String? note,
+  }) async {
+    busy = true;
+    error = null;
+    info = null;
+    notifyListeners();
+
+    RegistrationRecord? updated;
+    final res = await _useCases.markAttendance(
+      registrationId: registrationId,
+      attendance: attendance,
+      note: note,
+    );
+    res.when(
+      ok: (reg) {
+        updated = reg;
+        myRegistrations = myRegistrations
+            .map((r) => r.id == reg.id ? reg : r)
+            .toList();
+        info = '${reg.careRecipientName} : ${attendance.label}.';
+      },
+      err: (e) => error = e.message,
+    );
+
+    busy = false;
+    notifyListeners();
+    return updated;
+  }
+
   Future<bool> _runBusy(Future<bool> Function() action) async {
     busy = true;
     error = null;

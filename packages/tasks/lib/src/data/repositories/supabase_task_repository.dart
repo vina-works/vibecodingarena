@@ -84,6 +84,8 @@ class SupabaseTaskRepository implements TaskRepository {
   /// Même logique que le bouton « Créer son compte Aîné » de la feature circle,
   /// lue ici par le nom de la table (règle 8). La RLS `circle_members_select`
   /// laisse toujours lire sa propre ligne : une liste vide veut dire « pas principal ».
+  /// Une invitation pas encore acceptée (`joined_at` vide) ne compte pas, comme
+  /// dans les triggers `circle_members_guard_role` et `tasks_guard_paid_by`.
   @override
   Future<Result<bool>> isPrincipal(
       {required String careRecipientId, required String profileId}) async {
@@ -94,6 +96,7 @@ class SupabaseTaskRepository implements TaskRepository {
           .eq('care_recipient_id', careRecipientId)
           .eq('profile_id', profileId)
           .eq('role', 'principal')
+          .not('joined_at', 'is', null)
           .limit(1);
       return Result.ok(rows.isNotEmpty);
     } catch (_) {

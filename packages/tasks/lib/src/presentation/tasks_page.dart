@@ -3,6 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/equity_counter.dart';
 import '../domain/entities/task.dart';
+import '../domain/usecases/can_see_equity_counter.dart';
 import '../domain/usecases/complete_task.dart';
 import '../domain/usecases/create_task.dart';
 import '../domain/usecases/get_equity_counter.dart';
@@ -34,6 +35,7 @@ class TasksPage extends StatefulWidget {
     this.listPayers,
     this.createTask,
     this.getEquityCounter,
+    this.canSeeEquityCounter,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -60,6 +62,10 @@ class TasksPage extends StatefulWidget {
   /// connecté, l'écran n'affiche pas la vue Équité.
   final GetEquityCounter? getEquityCounter;
 
+  /// Décide d'afficher la vue Équité, sans calculer le compteur. Sans lui,
+  /// l'écran n'affiche pas la vue Équité.
+  final CanSeeEquityCounter? canSeeEquityCounter;
+
   @override
   State<TasksPage> createState() => _TasksPageState();
 }
@@ -83,6 +89,11 @@ class _TasksPageState extends State<TasksPage> {
   bool _canSeeEquity = false;
   int _equityCheck = 0;
 
+  /// Vrai quand la dernière vérification du rôle a échoué : « Réessayer » la
+  /// relance, pour qu'une coupure passagère ne cache pas « Équité » jusqu'au
+  /// prochain changement de proche.
+  bool _equityCheckFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +111,7 @@ class _TasksPageState extends State<TasksPage> {
       // Le compteur d'un proche ne s'affiche jamais pour un autre : on repart
       // du planning le temps de vérifier le rôle sur le nouveau.
       _canSeeEquity = false;
+      _equityCheckFailed = false;
       if (_view == _View.equity) _view = _View.planning;
       _fetch();
       _checkEquity();
@@ -112,6 +124,7 @@ class _TasksPageState extends State<TasksPage> {
       _counter = null;
     });
     _fetch();
+    if (_equityCheckFailed) _checkEquity();
   }
 
   void _select(_View view) {
@@ -127,11 +140,15 @@ class _TasksPageState extends State<TasksPage> {
   Future<void> _checkEquity() async {
     final check = ++_equityCheck;
     final id = widget.careRecipientId;
-    final getEquityCounter = widget.getEquityCounter;
-    if (id == null || getEquityCounter == null) return;
-    final result = await getEquityCounter(id);
+    final canSeeEquityCounter = widget.canSeeEquityCounter;
+    // Sans GetEquityCounter, la vue Équité n'aurait rien à montrer.
+    if (id == null || canSeeEquityCounter == null || widget.getEquityCounter == null) return;
+    final result = await canSeeEquityCounter(id);
     if (!mounted || check != _equityCheck) return;
-    setState(() => _canSeeEquity = result.when(ok: (counter) => counter != null, err: (_) => false));
+    setState(() {
+      _equityCheckFailed = result is Err;
+      _canSeeEquity = result.when(ok: (canSee) => canSee, err: (_) => false);
+    });
   }
 
   Future<void> _fetch() async {

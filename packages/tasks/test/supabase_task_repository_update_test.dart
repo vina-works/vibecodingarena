@@ -64,6 +64,14 @@ void main() {
     expect(filters(0), allOf(contains('assigned_to=is.null'), contains('status=neq.fait')));
   });
 
+  test("isPrincipal ne compte pas un principal dont l'invitation n'est pas acceptée", () async {
+    final res = await repository([(200, [{'profile_id': 'moi'}])])
+        .isPrincipal(careRecipientId: 'proche-1', profileId: 'moi');
+
+    expect(res.when(ok: (v) => v, err: (e) => e), isTrue);
+    expect(filters(0), allOf(contains('role=eq.principal'), contains('joined_at=not.is.null')));
+  });
+
   test("« Fait » garde le responsable posé entre-temps et passe quand même la tâche en fait",
       () async {
     final res = await repository([(200, <Object>[]), (200, [_row(assignedTo: 'profil-mia')])])
