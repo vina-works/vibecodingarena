@@ -33,20 +33,19 @@ class SupabaseJournalRepository implements JournalRepository {
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas accès à ce journal.");
 const _unexpected = AppError(AppErrorCode.unexpected, "Le journal n'a pas pu se charger. Réessaie.");
 
-/// Transforme une ligne de `public.journal_entries` en [JournalEntry]. Lève une
-/// exception sur une ligne illisible : [SupabaseJournalRepository.listJournalEntries]
-/// la change en erreur.
+/// Lit une ligne de `public.journal_entries`. Une ligne illisible lève une exception,
+/// que [SupabaseJournalRepository.listJournalEntries] change en erreur.
 JournalEntry journalEntryFromRow(Map<String, dynamic> row) => JournalEntry(
-  id: row['id'] as String,
-  careRecipientId: row['care_recipient_id'] as String,
-  content: row['content'] as String,
-  mood: _filledOrNull(row['mood']),
-  meal: _filledOrNull(row['meal']),
-  // `entry_date` est une date sans heure (« 2026-12-05 ») : elle se lit en
-  // jour local, sans passer par le fuseau UTC qui pourrait changer le jour.
-  entryDate: DateTime.parse(row['entry_date'] as String),
-  createdAt: DateTime.parse(row['created_at'] as String),
-);
+      id: row['id'] as String,
+      careRecipientId: row['care_recipient_id'] as String,
+      content: row['content'] as String,
+      mood: _filledOrNull(row['mood']),
+      meal: _filledOrNull(row['meal']),
+      // `entry_date` est une date sans heure (« 2026-12-05 ») : elle se lit en
+      // jour local, sans passer par le fuseau UTC qui pourrait changer le jour.
+      entryDate: DateTime.parse(row['entry_date'] as String),
+      createdAt: DateTime.parse(row['created_at'] as String),
+    );
 
 /// Une humeur ou un repas fait d'espaces n'est pas renseigné.
 String? _filledOrNull(Object? value) {

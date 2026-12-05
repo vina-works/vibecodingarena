@@ -36,12 +36,11 @@ class _JournalPageState extends State<JournalPage> {
     super.didUpdateWidget(oldWidget);
     // L'onglet reste monté (IndexedStack) : changer de proche doit recharger.
     if (oldWidget.careRecipientId != widget.careRecipientId) {
-      _result = null; // Un build suit déjà : pas besoin de setState.
+      _result = null;
       _fetch();
     }
   }
 
-  /// Repasse en chargement et demande le journal du proche affiché.
   Future<void> _fetch() async {
     if (_result != null) setState(() => _result = null);
     final request = ++_request;
@@ -72,30 +71,29 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Widget _entryTile(JournalEntry entry) => ListTile(
-    title: Text(entryDateLabel(entry.entryDate)),
-    subtitle: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(entry.content),
-        if (entry.mood case final mood?) Text('Humeur : $mood'),
-        if (entry.meal case final meal?) Text('Repas : $meal'),
-      ],
-    ),
-  );
+        title: Text(entryDateLabel(entry.entryDate)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(entry.content),
+            if (entry.mood case final mood?) Text('Humeur : $mood'),
+            if (entry.meal case final meal?) Text('Repas : $meal'),
+          ],
+        ),
+      );
 
-  /// Le message est annoncé par les lecteurs d'écran quand il apparaît.
   Widget _message(String text, {Widget? action}) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(liveRegion: true, child: Text(text, textAlign: TextAlign.center)),
-          ?action,
-        ],
-      ),
-    ),
-  );
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(liveRegion: true, child: Text(text, textAlign: TextAlign.center)),
+              ?action,
+            ],
+          ),
+        ),
+      );
 }
 
 const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
