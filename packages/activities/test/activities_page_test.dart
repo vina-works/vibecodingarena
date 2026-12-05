@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/src/domain/entities/activity.dart';
 import 'package:vca_activities/src/domain/usecases/list_activities.dart';
 import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
+import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_activity_repository.dart';
 import 'fake_photo.dart';
+import 'fake_registration_repository.dart';
 
 final _now = DateTime(2026, 12, 5, 10);
 
@@ -19,6 +21,7 @@ Widget _app(ListActivities listActivities, {ListPastActivities? listPastActiviti
           careRecipientId: 'proche-1',
           listActivities: listActivities,
           listPastActivities: listPastActivities ?? _pastListing(const Result.ok([])),
+          proposeActivity: makeProposeActivity(repository: FakeRegistrationRepository()),
           photoBuilder: fakePhoto,
         ),
       ),
