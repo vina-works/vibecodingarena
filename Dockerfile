@@ -14,12 +14,10 @@ ARG APP_DIR=apps/mobile
 FROM ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION} AS build
 ARG APP_DIR
 WORKDIR /app
-COPY pubspec.yaml pubspec.lock ./
-COPY apps/mobile/pubspec.yaml apps/mobile/pubspec.yaml
-COPY packages/shared/pubspec.yaml packages/shared/pubspec.yaml
-COPY packages/auth/pubspec.yaml packages/auth/pubspec.yaml
-RUN cd $APP_DIR && flutter pub get
+# Tout le workspace est copié avant `pub get` : pub refuse de résoudre si un
+# membre listé dans `workspace:` manque, et la liste grandit à chaque feature.
 COPY . .
+RUN cd $APP_DIR && flutter pub get
 ARG SUPABASE_URL
 ARG SUPABASE_PUBLISHABLE_KEY
 RUN test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" \
