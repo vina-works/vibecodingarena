@@ -13,12 +13,17 @@ class Zone {
 
 final _packageOrApp = RegExp(r'^((?:packages|apps)/[^/]+)/lib/.+\.dart$');
 final _migration = RegExp(r'^supabase/migrations/.+\.sql$');
+final _function = RegExp(r'^(supabase/functions/[^/]+)/.+\.ts$');
+final _denoTest = RegExp(r'(_test|\.test)\.ts$');
 
 /// La zone d'un fichier de code, ou null si le fichier n'appelle pas de test.
 Zone? zoneOf(String path) {
   final m = _packageOrApp.firstMatch(path);
   if (m != null) return Zone('${m.group(1)}/lib/', '${m.group(1)}/test/');
   if (_migration.hasMatch(path)) return const Zone('supabase/migrations/', 'supabase/tests/');
+  // Une Edge Function : ses tests Deno vivent à côté du code, dans le même dossier.
+  final f = _function.firstMatch(path);
+  if (f != null && !_denoTest.hasMatch(path)) return Zone('${f.group(1)}/', '${f.group(1)}/');
   return null;
 }
 
@@ -33,11 +38,15 @@ List<Zone> missingTests(Map<String, String> changed) {
     if (entry.value == 'R100') continue;
     final zone = zoneOf(entry.key);
     if (zone == null) continue;
-    final tested = changed.keys.any((p) => p.startsWith(zone.tests));
+    final tested = changed.keys.any((p) => p.startsWith(zone.tests) && _isTestOf(zone, p));
     if (!tested) missing[zone.code] = zone;
   }
   return missing.values.toList();
 }
+
+/// Pour une fonction, code et tests partagent le dossier : seul un fichier de test compte.
+bool _isTestOf(Zone zone, String path) =>
+    !zone.code.startsWith('supabase/functions/') || _denoTest.hasMatch(path);
 
 void selfTest() {
   void check(String name, Map<String, String> changed, List<String> expected) {
@@ -61,6 +70,17 @@ void selfTest() {
   check('suppression seule', {'packages/tasks/lib/src/old.dart': 'D'}, []);
   check('renommage pur', {'packages/tasks/lib/src/new.dart': 'R100'}, []);
   check('renommage avec changement', {'packages/tasks/lib/src/new.dart': 'R087'}, ['packages/tasks/lib/']);
+  check('fonction sans test', {'supabase/functions/extract-items/index.ts': 'A'},
+      ['supabase/functions/extract-items/']);
+  check('fonction avec _test.ts',
+      {'supabase/functions/extract-items/index.ts': 'M', 'supabase/functions/extract-items/index_test.ts': 'M'}, []);
+  check('fonction avec .test.ts',
+      {'supabase/functions/extract-items/lib/a.ts': 'M', 'supabase/functions/extract-items/a.test.ts': 'A'}, []);
+  check("test d'une autre fonction",
+      {'supabase/functions/extract-items/index.ts': 'M', 'supabase/functions/other/index_test.ts': 'M'},
+      ['supabase/functions/extract-items/']);
+  check("fichier non ts d'une fonction", {'supabase/functions/extract-items/deno.json': 'M'}, []);
+  check('test de fonction seul', {'supabase/functions/extract-items/index_test.ts': 'M'}, []);
   check('docs et pubspec', {'docs/glossary.md': 'M', 'packages/tasks/pubspec.yaml': 'M'}, []);
 }
 

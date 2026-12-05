@@ -6,6 +6,7 @@
 high_paths:
   - "supabase/migrations/**"
   - "packages/auth/**"
+  - "supabase/functions/**"   # Edge Functions : appels externes et secrets
   - "**/*policy*"
   - ".github/**"
   - "apps/*/acceptance/**"
