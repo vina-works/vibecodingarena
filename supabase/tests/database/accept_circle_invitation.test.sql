@@ -1,5 +1,6 @@
 -- Tests pgTAP de l'acceptation et de l'aperçu d'une invitation au cercle
--- (migration 20261206100000_accept_circle_invitation.sql, #13) : le jeton se
+-- (migrations 20261206100000_accept_circle_invitation.sql et
+-- 20261206103000_circle_invitation_preview.sql, #13) : le jeton se
 -- consomme une seule fois, l'invité rejoint en `membre`, l'aperçu ne consomme
 -- rien et ne rend les noms que pour un lien valable ou un membre.
 -- Lancer : npx supabase test db
