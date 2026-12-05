@@ -74,6 +74,12 @@ void main() {
       expect(titlesFor('MÉMOIRE'), ['Atelier mémoire']);
     });
 
+    test('garde les tirets : « mi temps » ne trouve pas « mi-temps »', () {
+      final withDash = [activity('Jeu à mi-temps', _now)];
+      expect([for (final a in filterByWord(withDash, 'mi temps')) a.title], isEmpty);
+      expect([for (final a in filterByWord(withDash, 'MI-TEMPS')) a.title], ['Jeu à mi-temps']);
+    });
+
     test('un mot vide ou fait d\'espaces garde tout', () {
       expect(titlesFor('  '), hasLength(3));
     });

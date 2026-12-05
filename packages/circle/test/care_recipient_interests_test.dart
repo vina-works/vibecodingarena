@@ -38,6 +38,14 @@ void main() {
       });
     }
 
+    // Même clé que les suggestions d'activités (#147) : avant, tirets et apostrophes
+    // départageaient deux centres d'intérêt que les suggestions confondaient.
+    for (final (current, raw) in [('Jeux-vidéo', 'jeux video'), ("L'atelier", 'L’atelier'), ("L'atelier", 'latelier')]) {
+      test('refuse « $raw », doublon de « $current » sans tirets ni apostrophes', () {
+        expect(_error(addCareRecipientInterest([current], raw)).message, '« $raw » est déjà dans la liste.');
+      });
+    }
+
     test('accepte 20 centres d\'intérêt, refuse le 21e', () {
       final twenty = [for (var i = 1; i <= 20; i++) 'intérêt $i'];
       expect(addCareRecipientInterest(twenty.sublist(1), twenty.first).isOk, isTrue);
