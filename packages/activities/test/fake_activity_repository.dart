@@ -10,6 +10,7 @@ class FakeActivityRepository implements ActivityRepository {
   final Result<List<Activity>> result;
   int calls = 0;
   DateTime? lastFrom;
+  DateTime? lastBefore;
 
   @override
   Future<Result<List<Activity>>> listUpcomingActivities({required DateTime from}) async {
@@ -17,8 +18,26 @@ class FakeActivityRepository implements ActivityRepository {
     lastFrom = from;
     return result;
   }
+
+  @override
+  Future<Result<List<Activity>>> listPastActivities({required DateTime before}) async {
+    calls++;
+    lastBefore = before;
+    return result;
+  }
 }
 
 Activity activity(String title, DateTime startsAt,
-        {String theme = 'Loisirs', String location = 'Salle des fêtes', int capacity = 12}) =>
-    Activity(id: title, title: title, theme: theme, startsAt: startsAt, location: location, capacity: capacity);
+        {String theme = 'Loisirs',
+        String location = 'Salle des fêtes',
+        int capacity = 12,
+        List<String> photos = const []}) =>
+    Activity(
+      id: title,
+      title: title,
+      theme: theme,
+      startsAt: startsAt,
+      location: location,
+      capacity: capacity,
+      photos: photos,
+    );

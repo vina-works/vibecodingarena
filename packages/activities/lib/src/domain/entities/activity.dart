@@ -7,6 +7,7 @@ class Activity {
     required this.startsAt,
     required this.location,
     required this.capacity,
+    this.photos = const [],
   });
 
   final String id;
@@ -20,4 +21,8 @@ class Activity {
 
   /// Nombre de places prévues par la structure, pas les places restantes.
   final int capacity;
+
+  /// Adresses des photos publiées après l'activité, dans l'ordre de publication.
+  /// Vide tant que la structure n'en a publié aucune.
+  final List<String> photos;
 }
