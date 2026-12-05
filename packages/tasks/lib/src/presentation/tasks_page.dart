@@ -51,9 +51,7 @@ class _TasksPageState extends State<TasksPage> {
     final request = ++_request;
     final id = widget.careRecipientId;
     final result = id == null
-        ? const Result<List<Task>>.err(
-            AppError(AppErrorCode.validation, "Choisis d'abord un proche dans l'onglet Cercle."),
-          )
+        ? const Result<List<Task>>.err(noCareRecipientError)
         : await widget.listTasks(careRecipientId: id);
     if (!mounted || request != _request) return;
     setState(() => _result = result);

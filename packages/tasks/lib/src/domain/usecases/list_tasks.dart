@@ -3,6 +3,12 @@ import 'package:vca_shared/vca_shared.dart';
 import '../entities/task.dart';
 import '../repositories/task_repository.dart';
 
+/// Erreur quand aucune personne aidée n'est choisie.
+const noCareRecipientError = AppError(
+  AppErrorCode.validation,
+  "Choisis d'abord un proche dans l'onglet Cercle.",
+);
+
 typedef ListTasks = Future<Result<List<Task>>> Function({required String careRecipientId});
 
 /// Le planning d'une personne aidée : la plus proche échéance en premier,
@@ -12,9 +18,7 @@ typedef ListTasks = Future<Result<List<Task>>> Function({required String careRec
 ListTasks makeListTasks({required TaskRepository repository}) =>
     ({required String careRecipientId}) async {
       if (careRecipientId.trim().isEmpty) {
-        return const Result.err(
-          AppError(AppErrorCode.validation, "Choisis d'abord un proche dans l'onglet Cercle."),
-        );
+        return const Result.err(noCareRecipientError);
       }
       final res = await repository.listTasks(careRecipientId: careRecipientId);
       return res.when(
