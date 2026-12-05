@@ -4,7 +4,7 @@
 -- position et lien d'inscription. Rien de tout ça ne s'écrit depuis l'app.
 -- Lancer : npx supabase test db
 begin;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('19000000-0000-0000-0000-0000000000a1', 'alice-import@example.test', '{"display_name":"Alice"}'),
@@ -41,6 +41,16 @@ select throws_ok(
 select lives_ok(
   $$select public.create_organization('Club des Tilleuls', 'association', '3 rue Test, Lille')$$,
   'un compte crée toujours une association'
+);
+
+-- Le personnel ne change pas non plus le type de sa structure vers un type importé.
+select throws_ok(
+  $$update public.organizations set type = 'office_tourisme'
+    where id = (select organization_id from public.organization_staff
+                where profile_id = '19000000-0000-0000-0000-0000000000a1')$$,
+  '42501',
+  null,
+  'le personnel ne change pas le type de sa structure en office_tourisme'
 );
 
 -- 3. Personnel : Alice publie une activité sans places ni identifiant externe.

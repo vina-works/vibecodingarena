@@ -8,18 +8,30 @@
 -- Ces champs ne s'écrivent que par l'import : aucun droit d'écriture pour l'app.
 
 -- 1. Types de structure : les quatre d'origine, plus ceux des agendas importés.
+-- squawk refuse de retirer une contrainte, qui peut casser un client qui compte
+-- dessus. Ici on ne retire rien de permis : la nouvelle liste contient l'ancienne.
+-- La table est petite : pas de not valid (voir .squawk.toml).
 alter table public.organizations
-  drop constraint if exists organizations_type_check;
-
-alter table public.organizations
+  -- squawk-ignore ban-drop-constraint
+  drop constraint if exists organizations_type_check,
+  -- squawk-ignore constraint-missing-not-valid
   add constraint organizations_type_check
   check (type in (
     'association', 'ccas', 'ehpad', 'mairie',
     'office_tourisme', 'collectivite', 'lieu_culturel', 'mediatheque', 'autre'
-  )) not valid;
+  ));
 
-alter table public.organizations
-  validate constraint organizations_type_check;
+-- Les types importés ne s'obtiennent pas depuis l'app : create_organization garde
+-- les quatre d'origine et le personnel ne peut pas changer le type de sa
+-- structure vers un autre. Une politique restrictive ajoute cette limite à
+-- organizations_update_own sans la réécrire.
+drop policy if exists "organizations_update_original_types" on public.organizations;
+create policy "organizations_update_original_types"
+  on public.organizations
+  as restrictive
+  for update to authenticated
+  using (true)
+  with check (type in ('association', 'ccas', 'ehpad', 'mairie'));
 
 -- create_organization reste réservée aux quatre types d'origine : un compte
 -- n'a pas à se déclarer office de tourisme ou collectivité, ces types ne
@@ -75,73 +87,41 @@ grant execute on function public.create_organization(text, text, text) to authen
 
 -- 2. Identifiant externe : la clé de la ligne dans la source (MAIRIE-01004,
 --    OA-3f2a...). L'import s'appuie dessus pour se rejouer sans doublon.
+-- squawk demande un index unique créé à part puis attaché : la table est petite
+-- et la migration passe hors trafic sur la pile tenkko (voir .squawk.toml).
 alter table public.organizations
-  add column if not exists external_id text;
-
-alter table public.organizations
-  drop constraint if exists organizations_external_id_key;
-
-alter table public.organizations
-  add constraint organizations_external_id_key unique (external_id);
-
-alter table public.organizations
-  drop constraint if exists organizations_external_id_check;
-
-alter table public.organizations
-  add constraint organizations_external_id_check
+  -- squawk-ignore disallowed-unique-constraint
+  add column if not exists external_id text unique
   check (external_id is null or char_length(external_id) between 1 and 120);
 
 alter table public.activities
-  add column if not exists external_id text;
-
-alter table public.activities
-  drop constraint if exists activities_external_id_key;
-
-alter table public.activities
-  add constraint activities_external_id_key unique (external_id);
-
-alter table public.activities
-  drop constraint if exists activities_external_id_check;
-
-alter table public.activities
-  add constraint activities_external_id_check
+  -- squawk-ignore disallowed-unique-constraint
+  add column if not exists external_id text unique
   check (external_id is null or char_length(external_id) between 1 and 120);
 
 -- 3. Places : la source ne les donne presque jamais. Vide = non communiqué ;
 --    la borne de 1 à 500 reste, donc zéro place est toujours refusé.
+-- squawk craint un client qui lirait capacity comme toujours renseignée : l'app
+-- est adaptée dans la PR « places facultatives », déployée avant l'import.
 alter table public.activities
+  -- squawk-ignore ban-drop-not-null
   alter column capacity drop not null;
 
--- 4. Tarif, position et liens de l'activité importée.
+-- 4. Tarif, position et liens de l'activité importée. Les contraintes sont posées
+--    avec les colonnes, qui naissent vides : rien à parcourir.
 alter table public.activities
-  add column if not exists price_type text,
-  add column if not exists price_eur numeric,
-  add column if not exists latitude double precision,
-  add column if not exists longitude double precision,
-  add column if not exists registration_url text,
-  add column if not exists source_url text;
-
-alter table public.activities
-  drop constraint if exists activities_price_type_check,
-  drop constraint if exists activities_price_eur_check,
-  drop constraint if exists activities_latitude_check,
-  drop constraint if exists activities_longitude_check,
-  drop constraint if exists activities_registration_url_check,
-  drop constraint if exists activities_source_url_check;
-
-alter table public.activities
-  add constraint activities_price_type_check
+  add column if not exists price_type text
     check (price_type is null or price_type in ('gratuit', 'payant', 'a_preciser')),
-  add constraint activities_price_eur_check
+  add column if not exists price_eur numeric
     check (price_eur is null or price_eur >= 0),
-  add constraint activities_latitude_check
+  add column if not exists latitude double precision
     check (latitude is null or latitude between -90 and 90),
-  add constraint activities_longitude_check
+  add column if not exists longitude double precision
     check (longitude is null or longitude between -180 and 180),
   -- Un lien ne s'ouvre que s'il est en http(s) : jamais javascript: ni autre schéma.
-  add constraint activities_registration_url_check
+  add column if not exists registration_url text
     check (registration_url is null or (char_length(registration_url) <= 500 and registration_url ~ '^https?://')),
-  add constraint activities_source_url_check
+  add column if not exists source_url text
     check (source_url is null or (char_length(source_url) <= 500 and source_url ~ '^https?://'));
 
 -- 5. Droits : ces colonnes ne s'écrivent que par l'import (superutilisateur).
