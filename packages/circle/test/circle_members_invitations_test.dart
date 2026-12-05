@@ -17,8 +17,12 @@ final _now = DateTime.utc(2026, 12, 6, 12);
 const _cancel = "Annuler l'invitation";
 
 /// Le cercle de Simone : p1 est son principal, p2 un simple membre, et lea@exemple.fr est invitée.
+/// [list] et [revoke] remplacent le faux repository d'invitations.
 Future<FakeCircleInvitationRepository> _section(WidgetTester tester,
-    {required String currentProfileId, List<CircleMember>? members}) async {
+    {required String currentProfileId,
+    List<CircleMember>? members,
+    ListPendingInvitations? list,
+    RevokeCircleInvitation? revoke}) async {
   final people = FakeCareRecipientRepository()
     ..circleMembers['proche-1'] = members ??
         [
@@ -42,8 +46,8 @@ Future<FakeCircleInvitationRepository> _section(WidgetTester tester,
           careRecipientName: 'Simone',
           listCircleMembers: makeListCircleMembers(repository: people),
           currentProfileId: currentProfileId,
-          listPendingInvitations: makeListPendingInvitations(repository: invitations, now: () => _now),
-          revokeCircleInvitation: makeRevokeCircleInvitation(repository: invitations),
+          listPendingInvitations: list ?? makeListPendingInvitations(repository: invitations, now: () => _now),
+          revokeCircleInvitation: revoke ?? makeRevokeCircleInvitation(repository: invitations),
         ),
       ]),
     ),
@@ -89,29 +93,10 @@ void main() {
       (tester) async {
     final answer = Completer<Result<void>>();
     var calls = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ListView(children: [
-          CircleMembersSection(
-            careRecipientId: 'proche-1',
-            careRecipientName: 'Simone',
-            listCircleMembers: ({required careRecipientId}) async => Result.ok([
-              CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _now, displayName: 'Yann'),
-            ]),
-            currentProfileId: 'p1',
-            listPendingInvitations: ({required careRecipientId}) async => Result.ok([
-              CircleInvitation(id: 'inv-1', careRecipientId: 'proche-1', email: 'lea@exemple.fr', invitedBy: 'p1',
-                  createdAt: _now, expiresAt: _now.add(const Duration(days: 7))),
-            ]),
-            revokeCircleInvitation: ({required invitationId}) {
-              calls++;
-              return answer.future;
-            },
-          ),
-        ]),
-      ),
-    ));
-    await tester.pumpAndSettle();
+    await _section(tester, currentProfileId: 'p1', revoke: ({required invitationId}) {
+      calls++;
+      return answer.future;
+    });
 
     await tester.tap(find.text(_cancel));
     await tester.pump();
@@ -140,22 +125,7 @@ void main() {
 
   testWidgets("les invitations qui ne se chargent pas le disent en phrase, sans cacher les membres", (tester) async {
     const failure = AppError(AppErrorCode.unexpected, "Les invitations n'ont pas pu se charger. Réessaie.");
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: ListView(children: [
-          CircleMembersSection(
-            careRecipientId: 'proche-1',
-            careRecipientName: 'Simone',
-            listCircleMembers: ({required careRecipientId}) async => Result.ok([
-              CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _now, displayName: 'Yann'),
-            ]),
-            currentProfileId: 'p1',
-            listPendingInvitations: ({required careRecipientId}) async => const Result.err(failure),
-          ),
-        ]),
-      ),
-    ));
-    await tester.pumpAndSettle();
+    await _section(tester, currentProfileId: 'p1', list: ({required careRecipientId}) async => const Result.err(failure));
 
     expect(find.text(failure.message), findsOneWidget);
     expect(_statusOf(tester, 'Yann'), 'Principal');
