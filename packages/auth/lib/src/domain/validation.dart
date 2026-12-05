@@ -13,3 +13,18 @@ const passwordTooShort = AppError(
 );
 
 bool isValidEmail(String email) => _emailPattern.hasMatch(email);
+
+const invalidPhone = AppError(
+  AppErrorCode.validation,
+  'Écris un numéro de téléphone valide, par exemple 06 12 34 56 78.',
+);
+
+/// De 6 à 15 chiffres (la limite internationale), un « + » facultatif devant.
+final _phonePattern = RegExp(r'^\+?\d{6,15}$');
+
+/// Le numéro sans ses espaces, points ni tirets, prêt pour un appel. `null` s'il
+/// n'est pas valide.
+String? normalizePhone(String phone) {
+  final cleaned = phone.trim().replaceAll(RegExp(r'[\s.\-]'), '');
+  return _phonePattern.hasMatch(cleaned) ? cleaned : null;
+}
