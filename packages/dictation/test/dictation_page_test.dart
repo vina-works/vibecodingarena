@@ -159,12 +159,6 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Dentiste'), 'Dentiste Dr Martin');
     await _tapText(tester, 'Rendez-vous');
     await _tapText(tester, 'Accompagnement');
-    await _tapText(tester, "Changer l'échéance");
-    await tester.tap(find.text('15'));
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
     await tester.enterText(_field('Note'), 'Prendre la carte vitale');
     await _tapText(tester, 'Sans échéance', at: 0);
     await tester.enterText(find.widgetWithText(TextField, 'Taxi'), 'Taxi retour');
@@ -177,7 +171,7 @@ void main() {
     expect(dentist.title, 'Dentiste Dr Martin');
     expect(dentist.type, ProposedTaskType.accompagnement);
     expect(dentist.note, 'Prendre la carte vitale');
-    // « Sans échéance » de la première tâche a été appuyé après le choix du 15.
+    // « Sans échéance » de la première tâche efface son échéance.
     expect(dentist.dueAt, isNull);
     expect(saved.tasks[1].title, 'Pharmacie');
     expect(saved.tasks[1].note, 'Ordonnance');

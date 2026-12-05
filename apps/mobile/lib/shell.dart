@@ -70,12 +70,24 @@ class _FamilyShellState extends State<FamilyShell> {
   /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
   String? _careRecipientId;
 
+  /// Change au retour de la dictée : le planning se recharge et montre les
+  /// tâches que l'aidant vient d'enregistrer.
+  int _planningVersion = 0;
+
+  Future<void> _openDictation(String id) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => widget.dictationPage(id)));
+    if (mounted) setState(() => _planningVersion++);
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = _careRecipientId;
     final pages = [
       widget.circlePage((id) => setState(() => _careRecipientId = id)),
-      id == null ? const _NoCareRecipient() : widget.tasksPage(id),
+      id == null
+          ? const _NoCareRecipient()
+          : KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id)),
       id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
       id == null ? const _NoCareRecipient() : widget.journalPage(id),
     ];
@@ -86,8 +98,7 @@ class _FamilyShellState extends State<FamilyShell> {
           if (_tab == _planningTab && id != null)
             IconButton(
               tooltip: 'Dicter',
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => widget.dictationPage(id))),
+              onPressed: () => _openDictation(id),
               icon: const Icon(Icons.mic),
             ),
           IconButton(

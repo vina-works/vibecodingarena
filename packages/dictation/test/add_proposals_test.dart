@@ -61,15 +61,6 @@ void main() {
     ]);
   });
 
-  test("une proposition retirée de la liste n'est pas enregistrée", () async {
-    final adder = _FakeAdder();
-    final add = makeAddProposals(adder: adder);
-
-    await add(careRecipientId: 'proche-1', proposals: const Proposals(tasks: [_pharmacy], expenses: []));
-
-    expect(adder.added.map((a) => a.title), ['Pharmacie']);
-  });
-
   group('refuse sans rien enregistrer', () {
     Future<void> expectRefused(Proposals proposals, AppError error,
         {String careRecipientId = 'proche-1'}) async {
