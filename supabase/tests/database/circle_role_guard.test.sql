@@ -42,12 +42,14 @@ select throws_ok(
 -- Mia, membre qui a accepté.
 set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
--- 0 bis. Mia ne se promeut pas par un upsert sur sa propre ligne.
+-- 0 bis. Mia ne se promeut pas par un upsert sur sa propre ligne. Depuis #158,
+--        la politique circle_members_insert refuse la ligne proposée avant le
+--        conflit : l'erreur vient de la RLS, plus du garde de rôle.
 select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000b2', 'membre')
     on conflict (care_recipient_id, profile_id) do update set role = 'principal'$$,
-  '42501', 'only the principal caregiver can change a role',
+  '42501', null,
   'un membre ne se promeut pas par un upsert'
 );
 
@@ -86,31 +88,36 @@ select throws_ok(
   'un membre n''invite pas quelqu''un comme principal'
 );
 
--- 5. Mia peut inviter Zoé comme simple membre.
-select lives_ok(
+-- 5. Mia n'invite plus Zoé par une ligne en attente, même comme simple
+--    membre : on invite par lien depuis #158.
+select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('43000000-0000-0000-0000-000000000001', '13000000-0000-0000-0000-0000000000d4', 'membre')$$,
-  'un membre invite quelqu''un comme membre'
+  '42501', null,
+  'un membre ne crée plus de ligne en attente'
 );
 
 -- Ivan, invité qui n'a pas encore accepté.
 set local request.jwt.claims = '{"sub":"13000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 
--- 6. Ivan ne se promeut pas en acceptant.
+-- 6. Ivan ne se promeut pas sur sa propre ligne. Sans joined_at : depuis
+--    #158, ce seul droit de colonne retiré lèverait l'erreur avant le garde.
 select throws_ok(
-  $$update public.circle_members set role = 'principal', joined_at = now()
+  $$update public.circle_members set role = 'principal'
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000c3'$$,
   '42501', 'only the principal caregiver can change a role',
   'un invité ne se promeut pas principal'
 );
 
--- 7. Ivan accepte toujours son invitation sans toucher au rôle.
-select lives_ok(
+-- 7. Ivan n'accepte plus sa ligne en attente en remplissant joined_at :
+--    l'ancien chemin est fermé (#158), il rejoint par un lien.
+select throws_ok(
   $$update public.circle_members set joined_at = now()
      where care_recipient_id = '43000000-0000-0000-0000-000000000001'
        and profile_id = '13000000-0000-0000-0000-0000000000c3'$$,
-  'un invité accepte son invitation'
+  '42501', null,
+  'un invité ne remplit plus lui-même son joined_at'
 );
 
 -- Paul, principal.

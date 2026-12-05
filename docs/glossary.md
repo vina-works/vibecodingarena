@@ -137,9 +137,10 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 | D-02 | Nom de la personne | `profiles.full_name` et `profiles.display_name` (pseudo) | `profiles`, `packages/circle` (`CircleMember.fullName`, `displayName`) | Décision de Terence : les écrans montrent le pseudo (`display_name`). `full_name` reste en base, à unifier dans une PR à part. |
 
 | D-03 | Type d'une tâche | `TaskType` et `ProposedTaskType` | `packages/tasks`, `packages/dictation` | Mêmes valeurs que `tasks.type`. La copie vient de ce que `vca_tasks` n'exportait pas `TaskType`. Il l'exporte depuis FAM-10 : reste à unifier, dans une PR à part. |
-| D-05 | Invitation au cercle | la ligne en attente de `circle_members` (`joined_at` vide) et `circle_invitations` | `circle_members`, `is_in_circle`, `circle_invitations` | Deux façons d'inviter. La ligne en attente est l'ancienne ; `is_in_circle` la compte comme membre. `accept_circle_invitation` la remplace quand l'invité rejoint par le lien. À trancher et unifier dans #158. |
+| D-05 | Invitation au cercle | la ligne en attente de `circle_members` (`joined_at` vide) et `circle_invitations` | `circle_members`, `circle_invitations` | Tranché dans #158 : on invite seulement par lien. L'ancien chemin est fermé, plus personne ne crée de ligne en attente ni ne remplit son `joined_at` par l'API, et `is_in_circle` ne la compte plus. Seules les lignes en attente d'avant #158 subsistent : le cercle et l'invité les voient comme « Invité » jusqu'à leur retrait, ou jusqu'à ce que `accept_circle_invitation` les remplace quand l'invité rejoint par le lien. |
+| D-06 | Faire partie du cercle | `is_in_circle` et `is_joined_in_circle` | `circle_members`, `circle_invitations` | Même prédicat depuis #158 : le créateur de la personne aidée, ou un membre qui a accepté. Garder `is_in_circle`, à unifier dans #191. |
 
-*Aucun autre doublon repéré au 5 décembre 2026.*
+*Aucun autre doublon repéré au 6 décembre 2026.*
 
 ## Entraide et activités (domaine)
 
