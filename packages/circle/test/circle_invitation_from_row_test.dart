@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_circle/src/data/repositories/supabase_circle_invitation_repository.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -37,5 +38,17 @@ void main() {
     );
     expect(of('54000').message, "Trop d'invitations en attente. Réessaie plus tard.");
     expect([of('23505'), of(null)], [fallback, fallback]);
+  });
+
+  test("sans session, rien n'appelle la base", () async {
+    final client = SupabaseClient('https://example.test', 'cle-publishable-de-test');
+    addTearDown(client.dispose);
+    final repo = SupabaseCircleInvitationRepository(client);
+    AppErrorCode? code(Result<Object?> r) => r.when(ok: (_) => null, err: (e) => e.code);
+    expect([
+      code(await repo.createInvitation(careRecipientId: 'proche-1', email: 'lea@exemple.fr')),
+      code(await repo.listOpenInvitations(careRecipientId: 'proche-1')),
+      code(await repo.revokeInvitation(invitationId: 'inv-1')),
+    ], List.filled(3, AppErrorCode.unauthenticated));
   });
 }
