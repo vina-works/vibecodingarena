@@ -1,4 +1,4 @@
-package works.vina.vca_aine
+package works.vina.vibecodingarena.aine
 
 import io.flutter.embedding.android.FlutterActivity
 

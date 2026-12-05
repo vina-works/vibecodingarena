@@ -1,11 +1,11 @@
 {
-    "name": "vca_aine",
-    "short_name": "vca_aine",
+    "name": "Mon espace",
+    "short_name": "Mon espace",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Mon espace, app de la personne aidée.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
