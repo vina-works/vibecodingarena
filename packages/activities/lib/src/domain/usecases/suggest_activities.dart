@@ -1,15 +1,6 @@
-import 'package:vca_shared/vca_shared.dart';
-
 import '../entities/activity.dart';
 import '../entities/suggestion_criteria.dart';
-import '../repositories/suggestion_criteria_repository.dart';
 import 'list_activities.dart';
-
-typedef LoadSuggestionCriteria = Future<Result<SuggestionCriteria>> Function(String careRecipientId);
-
-/// Lit les centres d'intérêt et la ville d'une personne aidée, pour [suggestActivities].
-LoadSuggestionCriteria makeLoadSuggestionCriteria({required SuggestionCriteriaRepository repository}) =>
-    (careRecipientId) => repository.suggestionCriteria(careRecipientId: careRecipientId);
 
 /// Les activités de [upcoming] à suggérer selon [criteria] (règle de #28, voir
 /// « Suggestion d'activité » dans le glossaire) :

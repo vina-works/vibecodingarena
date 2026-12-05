@@ -6,7 +6,7 @@ import 'package:vca_activities/src/domain/entities/suggestion_criteria.dart';
 import 'package:vca_activities/src/domain/usecases/list_activities.dart';
 import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
 import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
-import 'package:vca_activities/src/domain/usecases/suggest_activities.dart';
+import 'package:vca_activities/src/domain/usecases/load_suggestion_criteria.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 

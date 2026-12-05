@@ -17,7 +17,7 @@ class SupabaseActivityRepository implements ActivityRepository {
     try {
       final rows = await _client
           .from('activities')
-          .select('id, title, theme, starts_at, ends_at, location, capacity, organizations(address)')
+          .select(upcomingColumns)
           .or(upcomingFilter(from))
           .order('starts_at', ascending: true);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
@@ -45,6 +45,10 @@ class SupabaseActivityRepository implements ActivityRepository {
     }
   }
 }
+
+/// Colonnes des activités à venir, avec l'adresse de la structure jointe : sans
+/// elle, le critère « adresse de la structure » des suggestions ne trouve rien.
+const upcomingColumns = 'id, title, theme, starts_at, ends_at, location, capacity, organizations(address)';
 
 /// Pas encore terminée à [now] : même règle que [Activity.isOverAt], le début
 /// faisant foi quand la fin manque.

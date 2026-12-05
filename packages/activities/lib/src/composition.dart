@@ -7,7 +7,7 @@ import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/usecases/list_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
 import 'domain/usecases/propose_activity.dart';
-import 'domain/usecases/suggest_activities.dart';
+import 'domain/usecases/load_suggestion_criteria.dart';
 import 'presentation/activities_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.

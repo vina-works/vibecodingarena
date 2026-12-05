@@ -61,6 +61,10 @@ void main() {
         isNull);
   });
 
+  test('demande l\'adresse de la structure avec les activités à venir', () {
+    expect(upcomingColumns, contains('organizations(address)'));
+  });
+
   test('lit les critères d\'une ligne de public.care_recipients', () {
     final full = suggestionCriteriaFromRow({
       'interests': ['Jeux', 'Musique'],

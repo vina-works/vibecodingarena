@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/src/domain/entities/activity.dart';
 import 'package:vca_activities/src/domain/entities/suggestion_criteria.dart';
 import 'package:vca_activities/src/domain/repositories/suggestion_criteria_repository.dart';
+import 'package:vca_activities/src/domain/usecases/load_suggestion_criteria.dart';
 import 'package:vca_activities/src/domain/usecases/suggest_activities.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -69,7 +70,7 @@ void main() {
     test('compare la ville sans tenir compte des espaces', () {
       final upcoming = [activity('Balade', _day, location: 'Bords de Loire, Le Puy en Velay')];
 
-      expect(_suggest(upcoming, city: 'LePuyenVelay'),['Balade']);
+      expect(_suggest(upcoming, city: 'LePuyenVelay'), ['Balade']);
       expect(_suggest(upcoming, city: 'Le  Puy en  Velay'), ['Balade']);
     });
 

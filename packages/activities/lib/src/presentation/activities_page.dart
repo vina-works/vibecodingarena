@@ -5,6 +5,7 @@ import '../domain/entities/activity.dart';
 import '../domain/entities/suggestion_criteria.dart';
 import '../domain/usecases/list_activities.dart';
 import '../domain/usecases/list_past_activities.dart';
+import '../domain/usecases/load_suggestion_criteria.dart';
 import '../domain/usecases/propose_activity.dart';
 import '../domain/usecases/suggest_activities.dart';
 import 'activity_labels.dart';
@@ -85,7 +86,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Future<void> _fetchCriteria() async {
     final careRecipientId = widget.careRecipientId;
     final load = widget.loadSuggestionCriteria;
-    // Appelée depuis initState et didUpdateWidget, où un build suit déjà.
+    // Sans setState : initState et didUpdateWidget sont suivis d'un build, et
+    // _refreshCriteria en demande un.
     _criteria = null;
     if (careRecipientId == null || load == null) return;
     final result = await load(careRecipientId);
@@ -235,8 +237,10 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       );
 
   void _refreshCriteria() {
-    setState(() => _criteria = null);
+    // _fetchCriteria remet les critères à null avant son premier await : le build
+    // demandé ici montre donc le chargement.
     _fetchCriteria();
+    setState(() {});
   }
 
   /// La section « Suggestions pour ton proche » au-dessus de la liste, l'invitation
