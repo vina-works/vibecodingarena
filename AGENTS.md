@@ -32,7 +32,7 @@ features/<nom>/
   index.dart        API publique de la feature
 ```
 
-## Règles
+## Règles (appliquées par `test/architecture_test.dart`)
 
 Dépendances : `presentation -> domain <- data`. Le domain ne connaît personne.
 
@@ -64,3 +64,7 @@ Dépendances : `presentation -> domain <- data`. Le domain ne connaît personne.
 ## Style d'écriture
 
 Pour tout texte en français (docs, README, interface) : aucun emoji, aucun point médian, aucun tiret cadratin. Phrases courtes, concrètes, à la voix active.
+
+## Skills et commandes pour les agents
+
+Dans `.claude/` : commande `/commit` et skills `nouvelle-feature`, `migration-sql` et `recette`. Les lire avant de s'y prendre autrement. `.claude/settings.json` interdit la lecture des `.env` et le `git push --force`.

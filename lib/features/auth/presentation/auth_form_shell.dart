@@ -34,9 +34,12 @@ class AuthFormShell extends StatelessWidget {
                 if (error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      error!,
-                      style: TextStyle(color: theme.colorScheme.error),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
                     ),
                   ),
                 if (info != null)
