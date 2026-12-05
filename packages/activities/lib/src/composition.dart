@@ -4,12 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
+import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
 import 'domain/usecases/cancel_activity.dart';
 import 'domain/usecases/create_activity.dart';
 import 'domain/usecases/create_quick_care_recipient.dart';
+import 'domain/usecases/csv_activity_parser.dart';
 import 'domain/usecases/delete_activity.dart';
 import 'domain/usecases/list_activities.dart';
 import 'domain/usecases/list_activity_registrations.dart';
@@ -51,6 +53,8 @@ class ActivitiesFeature {
       );
 }
 
+typedef ParseCsvActivities = CsvParseResult Function(String rawCsv);
+
 /// Câblage complet pour la gestion structure et catalogue Web.
 class ActivitiesUseCases {
   const ActivitiesUseCases({
@@ -69,6 +73,7 @@ class ActivitiesUseCases {
     required this.proposeActivity,
     required this.respondToProposal,
     required this.markAttendance,
+    this.parseCsv = parseActivitiesCsv,
   });
 
   final ListCatalogActivities listCatalog;
@@ -86,6 +91,7 @@ class ActivitiesUseCases {
   final ProposeManagedActivity proposeActivity;
   final RespondToProposal respondToProposal;
   final MarkAttendance markAttendance;
+  final ParseCsvActivities parseCsv;
 
   factory ActivitiesUseCases.fromRepository(
     ActivityManagementRepository repository,

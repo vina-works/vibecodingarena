@@ -350,4 +350,59 @@ void main() {
     expect(find.text('Sortie annulée'), findsOneWidget);
     expect(find.text('Atelier mémoire'), findsNothing);
   });
+
+  testWidgets('permet de prévisualiser et importer un programme CSV en lot',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Importer CSV'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Contenu CSV'),
+      'titre;theme;debut;fin;lieu;places\n'
+      'Gym douce;Sport doux;14/12/2026 10:00;14/12/2026 11:00;Gymnase;20\n'
+      'Ligne invalide;Chant;14/12/2026 10:00;14/12/2026 11:00;Mairie;0',
+    );
+    await tester.tap(find.text("Analyser l'aperçu"));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 activité(s) prête(s), 1 erreur(s)'), findsOneWidget);
+    expect(find.text('Gym douce (Sport doux)'), findsOneWidget);
+
+    await tester.tap(find.text('Importer (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 activité(s) importée(s).'), findsOneWidget);
+    expect(actRepo.activities.length, 1);
+    expect(actRepo.activities.single.title, 'Gym douce');
+  });
 }

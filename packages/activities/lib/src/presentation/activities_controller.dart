@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../composition.dart';
 import '../domain/entities/care_recipient_summary.dart';
+import '../domain/entities/csv_activity_row.dart';
 import '../domain/entities/managed_activity.dart';
 import '../domain/entities/registration_record.dart';
 
@@ -407,6 +408,54 @@ class ActivitiesController extends ChangeNotifier {
     busy = false;
     notifyListeners();
     return updated;
+  }
+
+  CsvParseResult previewCsvImport(String rawCsv) => _useCases.parseCsv(rawCsv);
+
+  Future<int> importCsvActivities({
+    required String organizationId,
+    required List<CsvActivityRow> rows,
+  }) async {
+    busy = true;
+    error = null;
+    info = null;
+    notifyListeners();
+
+    var importedCount = 0;
+    final createdList = <ManagedActivity>[];
+    for (final row in rows) {
+      final res = await _useCases.createActivity(
+        organizationId: organizationId,
+        title: row.title,
+        description: row.description,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        location: row.location,
+        capacity: row.capacity,
+        theme: row.theme,
+        stepFree: row.stepFree,
+        companionWelcome: row.companionWelcome,
+      );
+      res.when(
+        ok: (created) {
+          importedCount++;
+          createdList.add(created);
+        },
+        err: (e) => error ??= e.message,
+      );
+    }
+
+    if (createdList.isNotEmpty) {
+      organizationActivities = [...organizationActivities, ...createdList]
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+      catalog = [...catalog, ...createdList]
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+      info = '$importedCount activité(s) importée(s).';
+    }
+
+    busy = false;
+    notifyListeners();
+    return importedCount;
   }
 
   Future<bool> _runBusy(Future<bool> Function() action) async {
