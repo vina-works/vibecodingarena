@@ -75,6 +75,20 @@ class FakeTaskRepository implements TaskRepository {
     return payers;
   }
 
+  /// Les profils principaux du cercle, pour [isPrincipal]. Personne par défaut.
+  Set<String> principals = {};
+
+  /// Rendue par [isPrincipal] à la place de la réponse.
+  AppError? principalError;
+  (String, String)? lastPrincipalCheck;
+
+  @override
+  Future<Result<bool>> isPrincipal({required String careRecipientId, required String profileId}) async {
+    lastPrincipalCheck = (careRecipientId, profileId);
+    if (principalError case final error?) return Result.err(error);
+    return Result.ok(principals.contains(profileId));
+  }
+
   /// Rendue par [createTask] à la place d'un ajout.
   AppError? createError;
   int creations = 0;

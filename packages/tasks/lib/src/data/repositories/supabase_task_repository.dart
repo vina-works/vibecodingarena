@@ -75,6 +75,28 @@ class SupabaseTaskRepository implements TaskRepository {
     }
   }
 
+  /// Même logique que le bouton « Créer son compte Aîné » de la feature circle,
+  /// lue ici par le nom de la table (règle 8). La RLS `circle_members_select`
+  /// laisse toujours lire sa propre ligne : une liste vide veut dire « pas principal ».
+  @override
+  Future<Result<bool>> isPrincipal(
+      {required String careRecipientId, required String profileId}) async {
+    try {
+      final rows = await _client
+          .from('circle_members')
+          .select('profile_id')
+          .eq('care_recipient_id', careRecipientId)
+          .eq('profile_id', profileId)
+          .eq('role', 'principal')
+          .limit(1);
+      return Result.ok(rows.isNotEmpty);
+    } on PostgrestException catch (e) {
+      return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
+    } catch (_) {
+      return const Result.err(_payersFailed);
+    }
+  }
+
   /// La RLS (`tasks_insert`) refuse un membre d'un autre cercle et un
   /// `created_by` qui n'est pas l'utilisateur connecté.
   @override

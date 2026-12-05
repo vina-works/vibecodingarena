@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repositories/supabase_task_repository.dart';
 import 'domain/usecases/complete_task.dart';
 import 'domain/usecases/create_task.dart';
+import 'domain/usecases/get_equity_counter.dart';
 import 'domain/usecases/list_payers.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
@@ -30,6 +31,8 @@ class TasksFeature {
   late final ListPayers _listPayers = makeListPayers(repository: _repository);
   late final CreateTask _createTask =
       makeCreateTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+  late final GetEquityCounter _getEquityCounter =
+      makeGetEquityCounter(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
 
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,
@@ -40,5 +43,6 @@ class TasksFeature {
         completeTask: _completeTask,
         listPayers: _listPayers,
         createTask: _createTask,
+        getEquityCounter: _getEquityCounter,
       );
 }
