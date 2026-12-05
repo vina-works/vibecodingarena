@@ -3,6 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/care_recipient.dart';
 import '../domain/usecases/create_care_recipient.dart';
+import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
 import 'circle_members_section.dart';
@@ -16,6 +17,8 @@ class CirclePage extends StatefulWidget {
     required this.listMyCareRecipients,
     required this.createCareRecipient,
     required this.listCircleMembers,
+    this.currentProfileId,
+    this.createElderAccount,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -24,6 +27,10 @@ class CirclePage extends StatefulWidget {
   final ListMyCareRecipients listMyCareRecipients;
   final CreateCareRecipient createCareRecipient;
   final ListCircleMembers listCircleMembers;
+
+  /// Le profil connecté, pour montrer à l'aidant principal le bouton du compte Aîné.
+  final String? currentProfileId;
+  final CreateElderAccount? createElderAccount;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -110,6 +117,8 @@ class _CirclePageState extends State<CirclePage> {
             careRecipientId: selected.id,
             careRecipientName: selected.fullName,
             listCircleMembers: widget.listCircleMembers,
+            currentProfileId: widget.currentProfileId,
+            createElderAccount: widget.createElderAccount,
           ),
         ],
         const SizedBox(height: 24),

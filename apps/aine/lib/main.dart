@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
@@ -23,7 +24,13 @@ Future<void> main() async {
     composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
   );
   await auth.init();
-  runApp(App(auth: auth));
+  runApp(
+    App(
+      auth: auth,
+      getLinkedCareRecipient:
+          composeGetLinkedCareRecipient(Supabase.instance.client),
+    ),
+  );
 }
 
 class _MissingConfig extends StatelessWidget {

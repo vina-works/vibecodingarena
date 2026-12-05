@@ -30,7 +30,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **Compte** | `auth.users` (géré par Supabase Auth) | Ce qui permet de se connecter : une adresse e-mail et un mot de passe. Le code applicatif ne lit ni n'écrit cette table. | `user` pour la ligne de cette table (HOM-02) |
-| **Profil** | `Profile`, `profiles`, `profile_id` | Les données de l'application attachées à un compte : e-mail, pseudo, rôle. Une ligne par compte, créée automatiquement à l'inscription. | `account`, `utilisateur` (HOM-03) |
+| **Profil** | `Profile`, `profiles`, `profile_id` | Les données de l'application attachées à un compte : e-mail, pseudo, rôle. Une ligne par compte, créée automatiquement à l'inscription. | `account`, `utilisateur` (HOM-03) ; seule exception, la colonne `care_recipients.account_id` (voir **Compte Aîné lié**) |
 | **Pseudo** | `displayName` (Dart), `display_name` (SQL) ; libellé « Pseudo » à l'écran | Le nom affiché du profil, facultatif, de 1 à 60 caractères. | `username`, `nom`, `name` (D-01) |
 | **E-mail** | `email` | L'adresse du compte, aussi copiée dans le profil. | `mail`, `courriel` |
 | **Rôle** | `AppRole`, `public.app_role`, `profiles.role` | Ce que le profil a le droit de faire : `user`, `client`, `moderator` ou `admin`. Un seul rôle par profil, `user` par défaut. | `type`, `niveau` |
@@ -38,7 +38,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | **Administrateur** | `AppRole.admin`, `'admin'` | Le seul rôle qui peut changer le rôle d'un autre profil, jamais le sien. | `superuser`, `root` |
 | **Modérateur** | `AppRole.moderator`, `'moderator'` | Peut lire tous les profils, rien de plus pour l'instant (A-03). | `mod` |
 | **Changement de rôle** | `set_user_role(target, new_role)`, `Permission.changeRoles` | L'unique chemin pour modifier un rôle : une fonction SQL réservée aux administrateurs. La colonne `role` n'est jamais modifiable directement. | `update role`, `promote` dans un texte client |
-| **Inscription** | `signUp`, `makeSignUp` | Créer un compte, ce qui crée aussi son profil. Un e-mail de confirmation peut être exigé. | `register`, `signup` en un mot dans un identifiant |
+| **Inscription** | `signUp`, `makeSignUp` ; option `showSignUp` d'`AuthGate` | Créer un compte, ce qui crée aussi son profil. Un e-mail de confirmation peut être exigé. Une app peut masquer le lien « S'inscrire » (`showSignUp: false`, app Aîné). | `register`, `signup` en un mot dans un identifiant |
 | **Connexion** | `signIn`, `makeSignIn` | Ouvrir une session avec e-mail et mot de passe. | `login` dans un nouvel identifiant (la page existante s'appelle `LoginPage`) |
 | **Déconnexion** | `signOut`, `makeSignOut` | Fermer la session. | `logout` |
 | **Session** | `Session` (Supabase), `AuthGate` | La connexion en cours d'un appareil. Elle décide de l'écran affiché : connexion, nouveau mot de passe ou accueil. | aucun |
@@ -52,7 +52,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
-| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile. | aucun |
+| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile, mais sans lien « S'inscrire » (`AuthGate(showSignUp: false)`) : c'est la famille qui crée le compte. L'accueil salue la personne aidée liée au compte par son nom. | aucun |
 | **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
 | **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
 | **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`. Il ne connaît aucune feature. | `core`, `common`, `utils` |
@@ -109,6 +109,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | HOM-03 | **compte / profil** | Le **compte** (`auth.users`) sert à se connecter ; le **profil** (`profiles`) porte les données de l'application et le rôle. Le code applicatif ne manipule que le profil. |
 | HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
 | HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
+| HOM-06 | **staff** | Deux sens. (1) Le personnel d'une structure : les comptes rattachés par `organization_staff` (`is_staff_of_activity`). (2) Dans `profiles_select_staff`, les rôles `admin` et `moderator`. Dans un texte, dire « personnel de la structure » ou « modération », jamais « staff » seul. |
 
 ## À trancher
 
@@ -137,9 +138,12 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
-| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un profil rattaché porte son `organization_id`, posé uniquement par `create_organization`, qui crée la structure et y rattache son créateur. | `org`, `entité`, `partenaire` dans le code |
+| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un compte y est rattaché par `organization_staff` (voir **Rattachement**). | `org`, `entité`, `partenaire` dans le code |
+| **Rattachement** | `organization_staff`, `my_organization_id()` | Le lien entre un compte et sa structure : une ligne de `organization_staff` (`profile_id`, `organization_id`), une structure au plus par compte. Posé uniquement par `create_organization`, qui crée la structure et y rattache son créateur. Chacun lit le sien, par `my_organization_id()` ou sa propre ligne. Table de la feature structures, pas de `profiles` (règle 8). | `profiles.organization_id` (supprimée, #85) |
 | **Personne aidée** | `CareRecipient`, `care_recipients`, `care_recipient_id` | Le proche âgé au centre du cercle familial. | `senior`, `patient`, `bénéficiaire` dans le code |
+| **Compte Aîné lié** | `care_recipients.account_id`, `my_care_recipient_id()` ; côté Dart `GetLinkedCareRecipient`, `makeGetLinkedCareRecipient`, `CareRecipientRepository.linkedCareRecipient` | Le compte avec lequel la personne aidée se connecte à l'app Aîné. La famille le crée pour elle ; seule l'Edge Function `create-elder-account` (#96, à venir), avec la clé service, remplit `account_id`, jamais l'API. Un compte au plus par personne aidée. La clé étrangère passe par `profiles.id`, égal à l'id du compte (HOM-03) : `account_id` est le nom fixé par le ticket #95. Le compte lié lit sa propre fiche, sans être membre du cercle. | `profile_id`, `elder_id`, `user_id` pour cette colonne |
 | **Cercle familial** | `CircleMember`, `circle_members` | Les proches liés à une personne aidée, avec le rôle `principal` ou `membre`. | `groupe`, `famille` dans un identifiant |
+| **Création du compte Aîné** | `CreateElderAccount`, `makeCreateElderAccount`, `ElderAccountRepository`, `ElderAccountPage`, Edge Function `create-elder-account` ; bouton « Créer son compte Aîné » | L'aidant principal du cercle crée, depuis l'app Famille, le compte avec lequel la personne aidée se connecte à l'app Aîné : son propre e-mail et un mot de passe, qu'il lui transmet ensuite. Le compte créé est le **Compte Aîné lié** (#95). | `compte senior`, `compte patient` |
 | **Tâche** | `Task`, `tasks`, `task_id` | Une action du planning partagé (`rdv`, `course`, `depense`, `accompagnement`), avec un statut (`a_faire`, `en_attente`, `pris_en_charge`, `fait`). | `todo`, `event` |
 | **Activité** | `Activity`, `activities`, `activity_id` | Une animation publiée par une structure, avec horaire (`starts_at`, `ends_at`), lieu, places (`capacity`), thème et photos (`photos`). | `atelier`, `événement` dans le code |
 | **Inscription** | `Registration`, `registrations` | La participation d'une personne aidée à une activité : proposée (`proposee`), acceptée (`acceptee`, liée à une tâche `accompagnement`) ou refusée (`refusee`). | `participation`, `booking` |

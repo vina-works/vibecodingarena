@@ -45,20 +45,20 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
 
       final currentOrgId = await _myOrganizationId(user.id);
       if (currentOrgId == null) {
+        final newOrgId = await _client.rpc(
+          'create_organization',
+          params: {
+            'p_name': name,
+            'p_type': type.sqlValue,
+            'p_address': address,
+          },
+        ) as String;
+
         final inserted = await _client
             .from('organizations')
-            .insert({
-              'name': name,
-              'type': type.sqlValue,
-              'address': address,
-            })
             .select('id, name, type, address, created_at')
+            .eq('id', newOrgId)
             .single();
-
-        final newOrgId = inserted['id'] as String;
-        await _client
-            .from('profiles')
-            .update({'organization_id': newOrgId}).eq('id', user.id);
 
         return _mapOrganization(inserted);
       }
@@ -79,12 +79,12 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
   }
 
   Future<String?> _myOrganizationId(String userId) async {
-    final profile = await _client
-        .from('profiles')
+    final row = await _client
+        .from('organization_staff')
         .select('organization_id')
-        .eq('id', userId)
+        .eq('profile_id', userId)
         .maybeSingle();
-    return profile?['organization_id'] as String?;
+    return row?['organization_id'] as String?;
   }
 
   Organization _mapOrganization(Map<String, dynamic> row) {
