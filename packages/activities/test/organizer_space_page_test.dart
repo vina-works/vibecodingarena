@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+import 'activities_usecases_test.dart';
+
+class _FakeOrgRepository implements OrganizationRepository {
+  Organization? current;
+
+  @override
+  Future<Result<Organization?>> getMyOrganization() async => Result.ok(current);
+
+  @override
+  Future<Result<Organization>> saveMyOrganization({
+    required String name,
+    required OrganizationType type,
+    required String address,
+  }) async {
+    current = Organization(
+      id: 'org-1',
+      name: name,
+      type: type,
+      address: address,
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    return Result.ok(current!);
+  }
+}
+
+void main() {
+  testWidgets(
+      'affiche le formulaire de structure puis permet de publier une activité',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository();
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Inscrire ma structure'), findsWidgets);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nom de la structure'),
+      'Club des Lilas',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Adresse'),
+      '12 rue Nationale, Lille',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Inscrire ma structure'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Club des Lilas'), findsOneWidget);
+    expect(find.text('Publier une activité'), findsOneWidget);
+
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, "Titre de l'activité"),
+      'Atelier chant',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Lieu'),
+      'Salle polyvalente',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Atelier chant'), findsOneWidget);
+    expect(find.text('Inscrits et photos'), findsOneWidget);
+
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Inscrits'), findsOneWidget);
+
+    await tester.tap(find.text('Photos'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ou coller une adresse URL'),
+      'https://example.test/chant.jpg',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Ajouter'));
+    await tester.pumpAndSettle();
+    expect(actRepo.activities.single.photos, ['https://example.test/chant.jpg']);
+
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Supprimer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune activité publiée pour le moment.'), findsOneWidget);
+  });
+}

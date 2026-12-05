@@ -47,6 +47,17 @@ void main() {
     );
   });
 
+  // Le tri prend la table d'accents du noyau partagé (#147), qui connaît aussi ò.
+  test('trie « Òscar » avant « Paul »', () async {
+    expect(
+      await _sortedIds([
+        _member('paul', CircleMemberRole.membre, 'Paul'),
+        _member('oscar', CircleMemberRole.membre, 'Òscar'),
+      ]),
+      ['oscar', 'paul'],
+    );
+  });
+
   test('trie sur le pseudo quand le nom complet manque', () async {
     expect(
       await _sortedIds([

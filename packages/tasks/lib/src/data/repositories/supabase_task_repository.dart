@@ -127,8 +127,9 @@ class SupabaseTaskRepository implements TaskRepository {
 
   /// N'écrit que `assigned_to`, `status`, `note` et `paid_by`, des colonnes que la
   /// base laisse modifier à un membre du cercle. La RLS `tasks_update` cache les
-  /// autres tâches ; le trigger `tasks_guard_paid_by` refuse un payeur hors du
-  /// cercle (`23514`).
+  /// autres tâches. Deux refus portent le code `23514` : le trigger
+  /// `tasks_guard_paid_by` (payeur hors du cercle) et la contrainte
+  /// `tasks_paid_by_expense_only` (payeur sur une tâche qui n'est plus une dépense).
   ///
   /// Essaie [writes] dans l'ordre et s'arrête à la première qui modifie la
   /// tâche ; aucune ne la modifie : [nothingChanged].
@@ -152,9 +153,7 @@ class SupabaseTaskRepository implements TaskRepository {
     } on PostgrestException catch (e) {
       return Result.err(switch (e.code) {
         '42501' => _forbiddenUpdate,
-        // Seul le trigger du payeur peut lever 23514 ici : _updateFirst n'écrit
-        // aucune colonne qui porte un autre check (ni title, ni type).
-        '23514' => _payerOutsideCircle,
+        '23514' => _checkViolation(e.message),
         _ => _updateFailed,
       });
     } catch (_) {
@@ -166,8 +165,22 @@ class SupabaseTaskRepository implements TaskRepository {
 const _columns = 'id, care_recipient_id, title, type, due_at, status, amount, assigned_to, note, '
     'paid_by, assignee:profiles!assigned_to(display_name), payer:profiles!paid_by(display_name)';
 
+/// Le code `23514` ne dit pas quelle règle a refusé : seul le message le dit.
+/// Postgres nomme la contrainte dans le sien ; le trigger du payeur pose le
+/// texte de son `raise exception`. Un autre refus n'est attribué à aucun des deux.
+AppError _checkViolation(String message) {
+  if (message.contains('tasks_paid_by_expense_only')) return _paidByNotExpense;
+  if (message.contains('payer must be a member of the circle')) return _payerOutsideCircle;
+  return _updateFailed;
+}
+
 const _payerOutsideCircle = AppError(AppErrorCode.validation,
     "Cette personne ne fait plus partie du cercle. Choisis quelqu'un d'autre.");
+
+/// Le type de la tâche a changé depuis l'ouverture du détail : un autre membre
+/// en a fait autre chose qu'une dépense.
+const _paidByNotExpense = AppError(AppErrorCode.conflict,
+    "Cette tâche n'est plus une dépense : elle ne peut pas avoir de payeur.");
 
 const _payersFailed =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger.");
