@@ -163,6 +163,10 @@ const invalidInputs: [string, unknown, string][] = [
   ["e-mail sans arobase", { ...valid, email: "aine.example.org" }, MESSAGES.email],
   ["e-mail sans domaine", { ...valid, email: "aine@example" }, MESSAGES.email],
   ["e-mail avec un espace", { ...valid, email: "ai ne@example.org" }, MESSAGES.email],
+  ["e-mail avec deux points de suite", { ...valid, email: "jean@gmail..com" }, MESSAGES.email],
+  ["e-mail qui finit par un point", { ...valid, email: "jean@gmail.com." }, MESSAGES.email],
+  ["e-mail avec un accent", { ...valid, email: "hélène@orange.fr" }, MESSAGES.email],
+  ["e-mail avec un point en tête", { ...valid, email: ".jean@orange.fr" }, MESSAGES.email],
   ["e-mail trop long", { ...valid, email: `${"a".repeat(250)}@example.org` }, MESSAGES.email],
   ["mot de passe absent", { care_recipient_id: recipient, email }, MESSAGES.passwordShort],
   ["mot de passe de 7 caractères", { ...valid, password: "1234567" }, MESSAGES.passwordShort],
@@ -180,7 +184,13 @@ for (const [name, body, message] of invalidInputs) {
   });
 }
 
-Deno.test("400 : accepte un mot de passe de 8 caractères pile", async () => {
+Deno.test("201 : accepte une adresse avec un plus et un sous-domaine", async () => {
+  const { d } = deps();
+  const res = await createHandler(d)(post({ ...valid, email: "jean.dupont+aine@mail.orange.fr" }));
+  assertEquals(res.status, 201);
+});
+
+Deno.test("201 : accepte un mot de passe de 8 caractères pile", async () => {
   const { d } = deps();
   const res = await createHandler(d)(post({ ...valid, password: "12345678" }));
   assertEquals(res.status, 201);
@@ -239,6 +249,16 @@ Deno.test("400 : l'Auth juge le mot de passe trop faible", async () => {
   const res = await createHandler(d)(post(valid));
   assertEquals(res.status, 400);
   assertEquals(await messageOf(res), MESSAGES.passwordWeak);
+  assertEquals(spy.linkAccount.length, 0);
+});
+
+Deno.test("400 : l'Auth juge l'adresse invalide", async () => {
+  const { d, spy } = deps({
+    createUser: () => Promise.resolve({ ok: false, reason: "invalid_email" }),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 400);
+  assertEquals(await messageOf(res), MESSAGES.email);
   assertEquals(spy.linkAccount.length, 0);
 });
 
@@ -396,7 +416,15 @@ const authErrors: [string, number, unknown, CreateUserResult][] = [
     ok: false,
     reason: "weak_password",
   }],
-  ["autre 422", 422, { error_code: "validation_failed", msg: `${email} invalide` }, {
+  ["validation_failed", 400, { error_code: "validation_failed", msg: `${email} invalide` }, {
+    ok: false,
+    reason: "invalid_email",
+  }],
+  ["email_address_invalid", 400, { error_code: "email_address_invalid" }, {
+    ok: false,
+    reason: "invalid_email",
+  }],
+  ["autre 422", 422, { error_code: "unexpected_failure", msg: `${email} ?` }, {
     ok: false,
     reason: "failed",
   }],
@@ -422,6 +450,7 @@ Deno.test("http : la liaison ne remplit account_id que s'il est vide", async () 
   assertEquals(method, "PATCH");
   assertEquals(url.searchParams.get("id"), `eq.${recipient}`);
   assertEquals(url.searchParams.get("account_id"), "is.null");
+  assertEquals(url.searchParams.get("select"), "id");
   assertEquals(headers.get("prefer"), "return=representation");
   assertEquals(headers.get("authorization"), `Bearer ${serviceKey}`);
   assertEquals(body, { account_id: created });

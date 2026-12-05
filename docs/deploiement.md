@@ -124,7 +124,7 @@ Prérequis : la migration qui ajoute `care_recipients.account_id` (#95) est appl
 La fonction lit la clé secrète dans `SUPABASE_SERVICE_ROLE_KEY`, que le `docker-compose.yml` de Supabase auto-hébergé transmet déjà au service `functions`, avec `SUPABASE_URL` et `SUPABASE_ANON_KEY`. Vérifier qu'elle est bien là, sans l'afficher :
 
 ```
-ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec functions sh -c '\''test -n "$SUPABASE_SERVICE_ROLE_KEY" && echo presente || echo absente'\'''
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec -T functions sh -c '\''test -n "$SUPABASE_SERVICE_ROLE_KEY" && echo présente || echo absente'\'''
 ```
 
 Si elle manque, la fonction écrit « SUPABASE_SERVICE_ROLE_KEY absente » dans les logs (jamais la valeur) et répond 500 à toute demande.
@@ -143,7 +143,12 @@ Vérifier ensuite :
 - Avec le jeton d'un compte qui n'est pas aidant principal de la personne aidée (simple membre, ou hors du cercle), elle répond 403.
 - Avec le jeton de l'aidant principal et une adresse de test, elle répond 201. La ligne de `care_recipients` porte alors l'`account_id` rendu, et le compte se connecte dans l'app Aîné.
 - Un deuxième appel pour la même personne aidée répond 409, et aucun nouvel utilisateur n'apparaît dans `auth.users`.
-- Les logs du service `functions` ne contiennent jamais l'adresse e-mail, le mot de passe ni la clé : `docker compose logs functions | grep -c '<adresse de test>'` répond 0.
+- Les logs du service `functions` ne contiennent jamais l'adresse e-mail, le mot de passe ni la clé. Ces deux commandes répondent 0 :
+
+```
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -c "<adresse de test>"'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -c "<mot de passe de test>"'
+```
 
 ## Contrôles
 

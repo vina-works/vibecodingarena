@@ -13,7 +13,7 @@ export const MAX_EMAIL_LENGTH = 254;
 
 export type CreateUserResult =
   | { ok: true; id: string }
-  | { ok: false; reason: "email_taken" | "weak_password" | "failed" };
+  | { ok: false; reason: "email_taken" | "invalid_email" | "weak_password" | "failed" };
 
 export type Deps = {
   /** Identifiant du compte qui porte ce jeton, ou null si le jeton est refusé. */
@@ -35,7 +35,12 @@ export type Deps = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Aussi stricte que l'Auth : ASCII seulement, aucun point en trop ni label de
+// domaine vide. Sinon une faute de frappe passerait ici puis serait refusée par
+// l'Auth, et l'aidant recevrait une panne au lieu d'une erreur de saisie.
+const ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
+const EMAIL = new RegExp(`^${ATOM}(?:\\.${ATOM})*@${LABEL}(?:\\.${LABEL})+$`);
 
 export const MESSAGES = {
   method: "Cette adresse n'accepte que les demandes POST.",
@@ -159,6 +164,7 @@ export function createHandler(deps: Deps) {
       }
       if (!created.ok) {
         if (created.reason === "email_taken") throw new HttpError(409, MESSAGES.emailTaken);
+        if (created.reason === "invalid_email") throw new HttpError(400, MESSAGES.email);
         if (created.reason === "weak_password") throw new HttpError(400, MESSAGES.passwordWeak);
         throw new HttpError(500, MESSAGES.failed);
       }
@@ -279,11 +285,17 @@ export function supabaseDeps(config: Config): Deps {
         return { ok: false, reason: "email_taken" };
       }
       if (code === "weak_password") return { ok: false, reason: "weak_password" };
+      // L'Auth refuse l'adresse (format qu'elle juge invalide).
+      if (code === "validation_failed" || code === "email_address_invalid") {
+        return { ok: false, reason: "invalid_email" };
+      }
       return { ok: false, reason: "failed" };
     },
 
     async linkAccount(careRecipientId, accountId) {
       const query = new URLSearchParams({
+        // Seul l'id revient : la fonction n'a pas à recevoir la fiche entière.
+        select: "id",
         id: `eq.${careRecipientId}`,
         account_id: "is.null",
       });
