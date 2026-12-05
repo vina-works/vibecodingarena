@@ -16,6 +16,17 @@ String taskStatusLabel(TaskStatus status) => switch (status) {
       TaskStatus.fait => 'Fait',
     };
 
+/// Responsable de [task], vu par le profil connecté [currentUserId].
+/// Quand la base ne laisse pas lire le pseudo d'un autre membre, on reste
+/// vague plutôt que de montrer un identifiant.
+String assigneeLabel(Task task, {required String? currentUserId}) {
+  final assignedTo = task.assignedTo;
+  if (assignedTo == null) return "Personne pour l'instant";
+  if (assignedTo == currentUserId) return 'Toi';
+  final name = task.assigneeName?.trim() ?? '';
+  return name.isEmpty ? 'Un membre du cercle' : name;
+}
+
 /// Montant en euros à la française, par exemple « 1 234,50 € », arrondi au centime.
 /// Les espaces sont insécables pour que le montant ne se coupe pas en fin de ligne.
 String amountLabel(double? amount) {

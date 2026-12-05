@@ -4,6 +4,7 @@ import 'package:vca_shared/vca_shared.dart';
 import '../domain/entities/task.dart';
 import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
+import 'task_detail_page.dart';
 import 'task_labels.dart';
 
 /// Les deux vues de l'écran : tout le planning, ou seulement les dépenses.
@@ -17,6 +18,7 @@ class TasksPage extends StatefulWidget {
     required this.careRecipientId,
     required this.listTasks,
     required this.listTasksOfType,
+    this.currentUserId,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -24,6 +26,9 @@ class TasksPage extends StatefulWidget {
 
   final ListTasks listTasks;
   final ListTasksOfType listTasksOfType;
+
+  /// Profil connecté, lu au moment d'ouvrir un détail. Null hors connexion.
+  final String? Function()? currentUserId;
 
   @override
   State<TasksPage> createState() => _TasksPageState();
@@ -136,13 +141,25 @@ class _TasksPageState extends State<TasksPage> {
   Widget _taskTile(Task task) => ListTile(
         title: Text(task.title),
         subtitle: Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
+        onTap: () => _openDetail(task),
       );
 
   Widget _expenseTile(Task task) => ListTile(
         title: Text(task.title),
         subtitle: Text('Statut : ${taskStatusLabel(task.status)}'),
         trailing: Text(amountLabel(task.amount)),
+        onTap: () => _openDetail(task),
       );
+
+  /// Le détail se pose par-dessus le planning sans le démonter : au retour,
+  /// la liste garde sa position de défilement et rien ne se recharge.
+  void _openDetail(Task task) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskDetailPage(task: task, currentUserId: widget.currentUserId?.call()),
+      ),
+    );
+  }
 }
 
 class _Message extends StatelessWidget {

@@ -69,4 +69,26 @@ void main() {
     expect(() => taskFromRow(_row(type: 'depense', amount: 'douze')), throwsFormatException);
     expect(() => taskFromRow(_row(type: 'depense', amount: true)), throwsFormatException);
   });
+
+  test('lit le responsable, son pseudo et la note', () {
+    final task = taskFromRow({
+      ..._row(),
+      'assigned_to': 'profil-2',
+      'note': 'Prendre la carte vitale.',
+      'assignee': {'display_name': 'Bob'},
+    });
+
+    expect(
+      [task.assignedTo, task.assigneeName, task.note],
+      ['profil-2', 'Bob', 'Prendre la carte vitale.'],
+    );
+  });
+
+  test('sans responsable ni note, ou quand la base cache le profil', () {
+    final plain = taskFromRow(_row());
+    expect([plain.assignedTo, plain.assigneeName, plain.note], [null, null, '']);
+
+    final hidden = taskFromRow({..._row(), 'assigned_to': 'profil-2', 'assignee': null});
+    expect([hidden.assignedTo, hidden.assigneeName], ['profil-2', null]);
+  });
 }

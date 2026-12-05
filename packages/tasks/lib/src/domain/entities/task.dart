@@ -39,6 +39,9 @@ class Task {
     required this.dueAt,
     this.status = TaskStatus.aFaire,
     this.amount,
+    this.assignedTo,
+    this.assigneeName,
+    this.note = '',
   });
 
   final String id;
@@ -54,4 +57,14 @@ class Task {
 
   /// Montant en euros d'une dépense. Null quand il n'est pas encore connu.
   final double? amount;
+
+  /// Profil du responsable (`tasks.assigned_to`). Null quand personne ne s'en occupe.
+  final String? assignedTo;
+
+  /// Pseudo du responsable. Null quand la base ne le laisse pas lire :
+  /// l'écran ne montre alors jamais l'identifiant à la place.
+  final String? assigneeName;
+
+  /// Note libre de la tâche. Vide quand il n'y en a pas, comme dans la base.
+  final String note;
 }
