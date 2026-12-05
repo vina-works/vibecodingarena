@@ -1,0 +1,24 @@
+# Lint des migrations Supabase : une migration qui verrouille une table, casse la relance
+# ou supprime des données sans garde échoue ici, avant la revue. Réglages : .squawk.toml.
+name: migrations
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - ".squawk.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  squawk:
+    name: squawk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx -y squawk-cli@2.74.0 -c .squawk.toml supabase/migrations/*.sql
