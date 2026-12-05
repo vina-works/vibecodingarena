@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_task_repository.dart';
+import 'domain/usecases/can_see_equity_counter.dart';
 import 'domain/usecases/complete_task.dart';
 import 'domain/usecases/create_task.dart';
 import 'domain/usecases/get_equity_counter.dart';
@@ -33,6 +34,8 @@ class TasksFeature {
       makeCreateTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
   late final GetEquityCounter _getEquityCounter =
       makeGetEquityCounter(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+  late final CanSeeEquityCounter _canSeeEquityCounter = makeCanSeeEquityCounter(
+      repository: _repository, currentUserId: () => client.auth.currentUser?.id);
 
   /// « Ajouter une tâche », pour les features qui ajoutent au planning sans
   /// passer par l'écran des tâches (la dictée, FAM-10).
@@ -48,5 +51,6 @@ class TasksFeature {
         listPayers: _listPayers,
         createTask: _createTask,
         getEquityCounter: _getEquityCounter,
+        canSeeEquityCounter: _canSeeEquityCounter,
       );
 }

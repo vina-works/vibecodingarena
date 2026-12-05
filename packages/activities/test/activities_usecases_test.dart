@@ -7,6 +7,7 @@ import 'package:vca_activities/src/domain/usecases/add_activity_photo.dart';
 import 'package:vca_activities/src/domain/usecases/create_activity.dart';
 import 'package:vca_activities/src/domain/usecases/create_quick_care_recipient.dart';
 import 'package:vca_activities/src/domain/usecases/list_catalog_activities.dart';
+import 'package:vca_activities/src/domain/usecases/mark_attendance.dart';
 import 'package:vca_activities/src/domain/usecases/propose_managed_activity.dart';
 import 'package:vca_activities/src/domain/usecases/respond_to_proposal.dart';
 import 'package:vca_activities/src/domain/usecases/upload_activity_photo.dart';
@@ -205,6 +206,22 @@ class FakeActivityRepository implements ActivityManagementRepository {
     );
     final idx = registrations.indexWhere((r) => r.id == registration.id);
     if (idx >= 0) registrations[idx] = updated;
+    return Result.ok(updated);
+  }
+
+  @override
+  Future<Result<RegistrationRecord>> markAttendance({
+    required String registrationId,
+    required AttendanceStatus attendance,
+    String? note,
+  }) async {
+    final idx = registrations.indexWhere((r) => r.id == registrationId);
+    final updated = registrations[idx].copyWith(
+      attendance: attendance,
+      attendanceNote: note,
+      clearAttendanceNote: note == null,
+    );
+    registrations[idx] = updated;
     return Result.ok(updated);
   }
 }
@@ -430,6 +447,50 @@ void main() {
       );
       expect(repo.lastSearch, isNull);
       expect(repo.lastTheme, 'Chant');
+    });
+  });
+
+  group('markAttendance', () {
+    test('refuse un identifiant vide ou une note de plus de 500 caractères',
+        () async {
+      final repo = FakeActivityRepository();
+      final resEmpty = await makeMarkAttendance(repository: repo)(
+        registrationId: '   ',
+        attendance: AttendanceStatus.venu,
+      );
+      expect(_code(resEmpty), AppErrorCode.validation);
+
+      final resLong = await makeMarkAttendance(repository: repo)(
+        registrationId: 'reg-1',
+        attendance: AttendanceStatus.venu,
+        note: 'a' * 501,
+      );
+      expect(_code(resLong), AppErrorCode.validation);
+    });
+
+    test('enregistre Venu avec un message nettoyé et permet Pas venu',
+        () async {
+      final repo = FakeActivityRepository();
+      await repo.proposeActivity(activityId: 'act-1', careRecipientId: 'cr-1');
+
+      final res = await makeMarkAttendance(repository: repo)(
+        registrationId: 'reg-1',
+        attendance: AttendanceStatus.venu,
+        note: '  Très bonne participation  ',
+      );
+      final updated = res.when(ok: (r) => r, err: (_) => throw StateError(''));
+      expect(updated.attendance, AttendanceStatus.venu);
+      expect(updated.attendanceNote, 'Très bonne participation');
+
+      final resAbsent = await makeMarkAttendance(repository: repo)(
+        registrationId: 'reg-1',
+        attendance: AttendanceStatus.pasVenu,
+        note: '   ',
+      );
+      final updatedAbsent =
+          resAbsent.when(ok: (r) => r, err: (_) => throw StateError(''));
+      expect(updatedAbsent.attendance, AttendanceStatus.pasVenu);
+      expect(updatedAbsent.attendanceNote, isNull);
     });
   });
 }
