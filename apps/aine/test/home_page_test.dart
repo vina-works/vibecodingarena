@@ -3,16 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/app.dart';
+import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_shared/vca_shared.dart';
 
-/// Faux backend en mémoire : un compte déjà connecté, sans réseau.
+/// Faux backend en mémoire : un compte connecté ou non, sans réseau.
 class _FakeBackend implements AuthRepository {
-  _FakeBackend({this.displayName});
+  _FakeBackend({this.displayName, this.signedIn = true});
 
   final String? displayName;
-  bool signedIn = true;
+  bool signedIn;
 
   /// Simule une déconnexion impossible, par exemple sans réseau.
   AppError? signOutFailure;
@@ -64,54 +66,145 @@ class _FakeBackend implements AuthRepository {
   Stream<void> get passwordRecoveryStarted => const Stream<void>.empty();
 }
 
-Future<_FakeBackend> _launch(WidgetTester tester, {String? displayName}) async {
-  final backend = _FakeBackend(displayName: displayName);
+/// Fausse lecture de la fiche liée : rend [result] et compte les appels.
+class _FakeLinkedCareRecipient {
+  _FakeLinkedCareRecipient(this.result);
+
+  Result<CareRecipient?> result;
+  int calls = 0;
+
+  Future<Result<CareRecipient?>> call() async {
+    calls++;
+    return result;
+  }
+}
+
+const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
+
+Future<_FakeBackend> _launch(
+  WidgetTester tester, {
+  String? displayName,
+  bool signedIn = true,
+  _FakeLinkedCareRecipient? linked,
+}) async {
+  final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
-  await tester.pumpWidget(App(auth: controller));
+  final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  await tester.pumpWidget(
+    App(auth: controller, getLinkedCareRecipient: loader.call),
+  );
   await tester.pumpAndSettle();
   return backend;
 }
 
 void main() {
-  testWidgets('connectée, la personne aidée est saluée par son pseudo',
+  testWidgets('la connexion de l\'app Aîné ne propose pas de s\'inscrire',
       (tester) async {
-    await _launch(tester, displayName: 'Mamie Jeanne');
-    expect(find.text('Bonjour Mamie Jeanne'), findsOneWidget);
+    await _launch(tester, signedIn: false);
+    expect(find.text('Connexion'), findsOneWidget);
+    expect(find.textContaining("S'inscrire"), findsNothing);
+    expect(find.text('Mot de passe oublié ?'), findsOneWidget);
+  });
+
+  testWidgets('connectée, la personne aidée est saluée par son nom',
+      (tester) async {
+    await _launch(tester, displayName: 'Mamie');
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.text('Bonjour Mamie'), findsNothing);
+    expect(find.text(noLinkedCareRecipientMessage), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
-  testWidgets('sans pseudo, l\'accueil dit simplement bonjour', (tester) async {
-    await _launch(tester);
+  testWidgets('sans fiche liée, une phrase dit de demander à sa famille',
+      (tester) async {
+    await _launch(
+      tester,
+      displayName: 'Mamie',
+      linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+    );
     expect(find.text('Bonjour'), findsOneWidget);
+    expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
     expect(find.textContaining('example.test'), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Se déconnecter'), findsOneWidget);
+  });
+
+  testWidgets('une fiche qui ne se charge pas : message clair et réessai',
+      (tester) async {
+    const message = "Ton accueil n'a pas pu se charger. Réessaie.";
+    final linked = _FakeLinkedCareRecipient(
+      const Result.err(AppError(AppErrorCode.unexpected, message)),
+    );
+    await _launch(tester, linked: linked);
+    expect(find.text(message), findsOneWidget);
+    expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Se déconnecter'), findsOneWidget);
+
+    linked.result = const Result.ok(_jeanne);
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(linked.calls, 2);
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.text(message), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
+  });
+
+  testWidgets('pendant le chargement, un indicateur remplace la salutation',
+      (tester) async {
+    final pending = Completer<Result<CareRecipient?>>();
+    final backend = _FakeBackend();
+    final controller = AuthController(AuthUseCases.fromRepository(backend));
+    await controller.init();
+    await tester.pumpWidget(
+      App(auth: controller, getLinkedCareRecipient: () => pending.future),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.textContaining('Bonjour'), findsNothing);
+    expect(find.text('Se déconnecter'), findsOneWidget);
+
+    pending.complete(const Result.ok(_jeanne));
+    await tester.pumpAndSettle();
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+  });
+
+  testWidgets('la fiche n\'est pas relue à chaque changement du contrôleur',
+      (tester) async {
+    final linked = _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+    final backend = await _launch(tester, linked: linked);
+    backend.signOutFailure =
+        const AppError(AppErrorCode.unexpected, 'Pas de connexion internet.');
+    await tester.tap(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+    expect(linked.calls, 1);
   });
 
   testWidgets('se déconnecter ramène à l\'écran de connexion', (tester) async {
-    final backend = await _launch(tester, displayName: 'Mamie Jeanne');
+    final backend = await _launch(tester);
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(backend.signedIn, isFalse);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Bonjour Mamie Jeanne'), findsNothing);
+    expect(find.text('Bonjour Jeanne Martin'), findsNothing);
   });
 
   testWidgets('une déconnexion impossible est expliquée sur l\'accueil',
       (tester) async {
     const message = 'Pas de connexion internet. Réessaie dans un moment.';
-    final backend = await _launch(tester, displayName: 'Mamie Jeanne');
+    final backend = await _launch(tester);
     backend.signOutFailure =
         const AppError(AppErrorCode.unexpected, message);
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
-    expect(find.text('Bonjour Mamie Jeanne'), findsOneWidget);
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text(message), findsOneWidget);
   });
 
   testWidgets('le texte est agrandi et le bouton de déconnexion est large',
       (tester) async {
-    await _launch(tester, displayName: 'Mamie Jeanne');
-    final context = tester.element(find.text('Bonjour Mamie Jeanne'));
+    await _launch(tester);
+    final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 10 * minTextScale);
     final button = tester.getSize(find.byType(OutlinedButton));
     expect(button.height, greaterThanOrEqualTo(minTapTarget));
@@ -120,8 +213,8 @@ void main() {
   testWidgets('un réglage système plus grand n\'est pas réduit', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await _launch(tester, displayName: 'Mamie Jeanne');
-    final context = tester.element(find.text('Bonjour Mamie Jeanne'));
+    await _launch(tester);
+    final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
   });
 }

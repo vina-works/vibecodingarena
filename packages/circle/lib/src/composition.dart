@@ -5,6 +5,7 @@ import 'data/repositories/supabase_care_recipient_repository.dart';
 import 'data/repositories/supabase_elder_account_repository.dart';
 import 'domain/usecases/create_care_recipient.dart';
 import 'domain/usecases/create_elder_account.dart';
+import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'presentation/circle_page.dart';
@@ -33,3 +34,8 @@ class CircleFeature {
         createElderAccount: _createElderAccount,
       );
 }
+
+/// Pour l'app Aîné : la personne aidée liée au compte connecté. Une fonction à part
+/// plutôt qu'un membre de [CircleFeature], dont la signature ne change pas.
+GetLinkedCareRecipient composeGetLinkedCareRecipient(SupabaseClient client) =>
+    makeGetLinkedCareRecipient(repository: SupabaseCareRecipientRepository(client));

@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_circle/vca_circle.dart';
 
 import 'home_page.dart';
 import 'theme.dart';
 
 class App extends StatelessWidget {
-  const App({super.key, required this.auth});
+  const App({
+    super.key,
+    required this.auth,
+    required this.getLinkedCareRecipient,
+  });
 
   final AuthController auth;
+  final GetLinkedCareRecipient getLinkedCareRecipient;
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +23,12 @@ class App extends StatelessWidget {
       builder: (context, child) => ReadableTextScale(child: child!),
       home: AuthGate(
         controller: auth,
-        homeBuilder: (context, controller) => HomePage(controller: controller),
+        // Pas d'inscription ici : c'est la famille qui crée le compte Aîné.
+        showSignUp: false,
+        homeBuilder: (context, controller) => HomePage(
+          controller: controller,
+          getLinkedCareRecipient: getLinkedCareRecipient,
+        ),
       ),
     );
   }
