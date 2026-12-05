@@ -74,9 +74,14 @@ class _FakeBackend implements AuthRepository {
   Stream<void> get passwordRecoveryStarted => recoveryLinks.stream;
 }
 
-Future<(_FakeBackend, AuthController)> _launch(WidgetTester tester) async {
+Future<(_FakeBackend, AuthController)> _launch(
+  WidgetTester tester, {
+  Stream<AppError> linkFailed = const Stream<AppError>.empty(),
+}) async {
   final backend = _FakeBackend();
-  final controller = AuthController(AuthUseCases.fromRepository(backend));
+  final controller = AuthController(
+    AuthUseCases.fromRepository(backend, linkFailed: linkFailed),
+  );
   await controller.init();
   await tester.pumpWidget(App(auth: controller));
   await tester.pumpAndSettle();
@@ -173,6 +178,29 @@ void main() {
     await _tap(tester, 'Enregistrer');
     expect(find.textContaining('Bienvenue Alice'), findsOneWidget);
     expect(backend.accounts['alice@example.test'], 'nouveau-mdp-123');
+  });
+
+  testWidgets(
+      'un lien de récupération expiré m\'explique quoi faire, puis je redemande un lien',
+      (tester) async {
+    const message = 'Ce lien a expiré ou a déjà servi. '
+        'Redemande-en un avec « Mot de passe oublié ? ».';
+    final failures = StreamController<AppError>.broadcast();
+    final (backend, _) = await _launch(tester, linkFailed: failures.stream);
+
+    failures.add(const AppError(AppErrorCode.unauthenticated, message));
+    await tester.pumpAndSettle();
+    expect(find.text('Connexion'), findsOneWidget);
+    expect(find.text(message), findsOneWidget);
+
+    await _tap(tester, 'Mot de passe oublié ?');
+    expect(find.text(message), findsNothing);
+    expect(find.text('Mot de passe oublié'), findsOneWidget);
+
+    await _type(tester, 'E-mail', 'alice@example.test');
+    await _tap(tester, 'Envoyer le lien');
+    expect(backend.resetRequests, ['alice@example.test']);
+    await failures.close();
   });
 
   testWidgets('je me déconnecte et je reviens sur la connexion', (tester) async {
