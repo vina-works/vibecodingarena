@@ -1,0 +1,10 @@
+/// API publique de la feature auth. Les apps et les autres features n'importent que ce fichier.
+library;
+
+export 'package:vca_shared/vca_shared.dart' show AppRole;
+
+export 'src/composition.dart' show AuthUseCases, composeAuth;
+export 'src/domain/entities/profile.dart';
+export 'src/domain/repositories/auth_repository.dart';
+export 'src/presentation/auth_controller.dart';
+export 'src/presentation/auth_gate.dart';
