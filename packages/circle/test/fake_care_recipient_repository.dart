@@ -10,13 +10,11 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   final List<CareRecipient> careRecipients;
   AppError? listError;
   AppError? createError;
-  int listCalls = 0;
   int createCalls = 0;
   String? lastFullName;
 
   @override
   Future<Result<List<CareRecipient>>> listMyCareRecipients() async {
-    listCalls++;
     final error = listError;
     return error == null ? Result.ok([...careRecipients]) : Result.err(error);
   }
