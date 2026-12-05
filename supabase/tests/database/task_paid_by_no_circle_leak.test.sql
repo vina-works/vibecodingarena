@@ -28,7 +28,9 @@ set local role authenticated;
 -- Zoé, hors du cercle de Rose.
 set local request.jwt.claims = '{"sub":"11700000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 
--- 1. Avec un payeur membre du cercle de Rose : la RLS refuse.
+-- 1. Avec un payeur membre du cercle de Rose : la RLS refuse. C'était déjà le
+--    cas avant #117 : ce test sert de référence au test 2, qui est la preuve
+--    (il donnait 23514 avant la migration).
 select throws_ok(
   $$insert into public.tasks (care_recipient_id, title, type, created_by, paid_by)
     values ('41700000-0000-0000-0000-000000000001', 'Taxi', 'depense',
