@@ -60,4 +60,10 @@ abstract interface class ActivityManagementRepository {
     required RegistrationRecord registration,
     required bool accepted,
   });
+
+  Future<Result<RegistrationRecord>> markAttendance({
+    required String registrationId,
+    required AttendanceStatus attendance,
+    String? note,
+  });
 }

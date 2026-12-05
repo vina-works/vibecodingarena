@@ -86,4 +86,71 @@ void main() {
     expect(find.text('Atelier chant'), findsOneWidget);
     expect(find.text('Inscrits et photos'), findsOneWidget);
   });
+
+  testWidgets('permet de pointer Venu / Pas venu et joindre un mot aux familles',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Club des Lilas',
+        type: OrganizationType.association,
+        address: '12 rue Nationale, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Belote du mardi',
+      description: 'Partie conviviale',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Club des Lilas',
+      capacity: 10,
+      theme: 'Jeux',
+    );
+    actRepo.careRecipients.add(
+      const CareRecipientSummary(id: 'cr-1', fullName: 'Robert'),
+    );
+    await actRepo.proposeActivity(activityId: 'act-1', careRecipientId: 'cr-1');
+
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Robert'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Mot aux familles (optionnel)'),
+      'Très en forme',
+    );
+    await tester.tap(find.text('Venu'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Très en forme'), findsOneWidget);
+    expect(actRepo.registrations.single.attendance, AttendanceStatus.venu);
+    expect(actRepo.registrations.single.attendanceNote, 'Très en forme');
+
+    await tester.tap(find.text('Pas venu'));
+    await tester.pumpAndSettle();
+    expect(actRepo.registrations.single.attendance, AttendanceStatus.pasVenu);
+  });
 }

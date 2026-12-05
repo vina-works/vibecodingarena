@@ -21,12 +21,13 @@ class SupabaseActivityManagementRepository
 
   static const _registrationSelect =
       'id, activity_id, care_recipient_id, registered_by, task_id, status, '
-      'created_at, care_recipients(full_name), '
+      'attendance, attendance_note, created_at, care_recipients(full_name), '
       'activities(title, starts_at, ends_at, location, photos)';
 
   static const _organizerRegistrationSelect =
       'id, activity_id, care_recipient_id, registered_by, task_id, status, '
-      'created_at, activities(title, starts_at, ends_at, location, photos)';
+      'attendance, attendance_note, created_at, '
+      'activities(title, starts_at, ends_at, location, photos)';
 
   @override
   Future<Result<List<ManagedActivity>>> listCatalog({
@@ -187,22 +188,7 @@ class SupabaseActivityManagementRepository
           .eq('activity_id', activityId)
           .order('created_at', ascending: true);
 
-      final namesRaw = await _client.rpc(
-        'registered_care_recipient_names',
-        params: {'p_activity_id': activityId},
-      );
-      final namesById = <String, String>{};
-      if (namesRaw is List) {
-        for (final entry in namesRaw) {
-          if (entry is Map<String, dynamic>) {
-            final id = entry['care_recipient_id'] as String?;
-            final fullName = entry['full_name'] as String?;
-            if (id != null && fullName != null) {
-              namesById[id] = fullName;
-            }
-          }
-        }
-      }
+      final namesById = await _namesByCareRecipientId(activityId);
 
       return rows
           .map(
@@ -214,6 +200,26 @@ class SupabaseActivityManagementRepository
           )
           .toList();
     });
+  }
+
+  Future<Map<String, String>> _namesByCareRecipientId(String activityId) async {
+    final namesRaw = await _client.rpc(
+      'registered_care_recipient_names',
+      params: {'p_activity_id': activityId},
+    );
+    final namesById = <String, String>{};
+    if (namesRaw is List) {
+      for (final entry in namesRaw) {
+        if (entry is Map<String, dynamic>) {
+          final id = entry['care_recipient_id'] as String?;
+          final fullName = entry['full_name'] as String?;
+          if (id != null && fullName != null) {
+            namesById[id] = fullName;
+          }
+        }
+      }
+    }
+    return namesById;
   }
 
   @override
@@ -338,6 +344,38 @@ class SupabaseActivityManagementRepository
     });
   }
 
+  @override
+  Future<Result<RegistrationRecord>> markAttendance({
+    required String registrationId,
+    required AttendanceStatus attendance,
+    String? note,
+  }) {
+    return _guard(() async {
+      _requireUser();
+      await _client.rpc(
+        'mark_registration_attendance',
+        params: {
+          'p_registration_id': registrationId,
+          'p_attendance': attendance.sqlValue,
+          'p_note': note,
+        },
+      );
+
+      final row = await _client
+          .from('registrations')
+          .select(_organizerRegistrationSelect)
+          .eq('id', registrationId)
+          .single();
+      final namesById =
+          await _namesByCareRecipientId(row['activity_id'] as String);
+      return _mapRegistration(
+        row,
+        careRecipientNameOverride:
+            namesById[row['care_recipient_id'] as String?],
+      );
+    });
+  }
+
   Future<List<String>> _myCareRecipientIds(String userId) async {
     final ids = <String>{};
     final memberRows = await _client
@@ -439,6 +477,8 @@ class SupabaseActivityManagementRepository
       registeredBy: row['registered_by'] as String,
       taskId: row['task_id'] as String?,
       status: RegistrationStatus.fromName(row['status'] as String?),
+      attendance: AttendanceStatus.fromName(row['attendance'] as String?),
+      attendanceNote: row['attendance_note'] as String?,
       createdAt: createdAt,
     );
   }
