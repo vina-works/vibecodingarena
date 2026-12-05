@@ -4,6 +4,19 @@ import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 import 'package:vca_tasks/src/domain/repositories/task_repository.dart';
 
+/// Une tâche « Cardiologue » sans échéance, pour les tests de prise en charge.
+Task cardiologue({TaskStatus status = TaskStatus.aFaire, String? assignedTo, String note = ''}) =>
+    Task(
+      id: 't-1',
+      careRecipientId: 'proche-1',
+      title: 'Cardiologue',
+      type: TaskType.rdv,
+      dueAt: null,
+      status: status,
+      assignedTo: assignedTo,
+      note: note,
+    );
+
 /// Faux repository en mémoire : les tests ne touchent jamais le réseau.
 /// Une mise à jour réussie change la tâche dans [result], comme la vraie base.
 class FakeTaskRepository implements TaskRepository {
@@ -19,7 +32,6 @@ class FakeTaskRepository implements TaskRepository {
   /// Tant qu'il n'est pas complété, [takeTask] et [completeTask] restent en attente.
   Completer<void>? gate;
   int updates = 0;
-  String? lastAssigneeId;
   String? lastNote;
 
   @override
@@ -30,10 +42,8 @@ class FakeTaskRepository implements TaskRepository {
   }
 
   @override
-  Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) {
-    lastAssigneeId = assigneeId;
-    return _update(taskId, TaskStatus.prisEnCharge, assignedTo: assigneeId);
-  }
+  Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) =>
+      _update(taskId, TaskStatus.prisEnCharge, assignedTo: assigneeId);
 
   @override
   Future<Result<Task>> completeTask({required String taskId, String? note}) {

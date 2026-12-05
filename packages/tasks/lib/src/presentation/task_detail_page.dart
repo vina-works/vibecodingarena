@@ -9,8 +9,7 @@ import 'task_labels.dart';
 /// Détail d'une tâche du planning, avec « Je m'en occupe » et « Fait ».
 ///
 /// Il s'affiche à partir de la tâche déjà chargée par le planning : pas de
-/// requête de plus à l'ouverture. Sans [takeTask] ni [completeTask], il reste
-/// en lecture seule.
+/// requête de plus à l'ouverture. Sans use cases, il reste en lecture seule.
 class TaskDetailPage extends StatefulWidget {
   const TaskDetailPage({
     super.key,
@@ -29,8 +28,7 @@ class TaskDetailPage extends StatefulWidget {
   final TakeTask? takeTask;
   final CompleteTask? completeTask;
 
-  /// Appelé avec la tâche enregistrée après chaque action réussie, pour que
-  /// le planning se mette à jour au retour (flèche ou geste).
+  /// Reçoit la tâche enregistrée après chaque action réussie, pour le planning.
   final ValueChanged<Task>? onTaskChanged;
 
   @override
