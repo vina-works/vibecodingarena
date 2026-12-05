@@ -20,3 +20,57 @@ alter table public.tasks
 -- sur toute la table : le trigger couvre donc aussi l'insert.
 grant update (paid_by) on public.tasks to authenticated;
 
+create or replace function public.tasks_guard_paid_by()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Pas de payeur : rien à vérifier. Passe aussi la mise à null faite par
+  -- « on delete set null » quand le profil du payeur disparaît.
+  if new.paid_by is null then
+    return new;
+  end if;
+
+  -- Payeur inchangé sur la même personne aidée : on ne le revérifie pas. Un
+  -- membre parti du cercle reste le payeur des dépenses qu'il a réglées.
+  if tg_op = 'UPDATE'
+     and new.paid_by is not distinct from old.paid_by
+     and new.care_recipient_id = old.care_recipient_id then
+    return new;
+  end if;
+
+  if not exists (
+       select 1 from public.circle_members
+        where care_recipient_id = new.care_recipient_id
+          and profile_id = new.paid_by
+          and joined_at is not null
+     )
+     and not exists (
+       select 1 from public.care_recipients
+        where id = new.care_recipient_id
+          and created_by = new.paid_by
+     ) then
+    raise exception 'payer must be a member of the circle' using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.tasks_guard_paid_by() from public, anon, authenticated;
+
+drop trigger if exists tasks_guard_paid_by_insert on public.tasks;
+create trigger tasks_guard_paid_by_insert
+  before insert on public.tasks
+  for each row
+  execute function public.tasks_guard_paid_by();
+
+-- care_recipient_id n'est pas modifiable par l'API, mais un appel serveur le
+-- pourrait : changer de personne aidée revérifie le payeur.
+drop trigger if exists tasks_guard_paid_by_update on public.tasks;
+create trigger tasks_guard_paid_by_update
+  before update of paid_by, care_recipient_id on public.tasks
+  for each row
+  execute function public.tasks_guard_paid_by();
