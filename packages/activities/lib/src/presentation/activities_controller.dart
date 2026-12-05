@@ -183,6 +183,41 @@ class ActivitiesController extends ChangeNotifier {
     return updated;
   }
 
+  Future<Activity?> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    busy = true;
+    error = null;
+    info = null;
+    notifyListeners();
+
+    Activity? updated;
+    final res = await _useCases.uploadActivityPhoto(
+      activityId: activityId,
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+    res.when(
+      ok: (act) {
+        updated = act;
+        organizationActivities = organizationActivities
+            .map((a) => a.id == act.id ? act : a)
+            .toList();
+        catalog = catalog.map((a) => a.id == act.id ? act : a).toList();
+        info = 'Photo téléversée pour les participants.';
+      },
+      err: (e) => error = e.message,
+    );
+
+    busy = false;
+    notifyListeners();
+    return updated;
+  }
+
   Future<List<Registration>> loadActivityRegistrations(
     String activityId,
   ) async {

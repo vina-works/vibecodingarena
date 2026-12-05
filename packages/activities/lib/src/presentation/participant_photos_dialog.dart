@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'activity_photo_image.dart';
+
 /// Galerie des photos publiées par la structure pour les participants.
 class ParticipantPhotosDialog extends StatelessWidget {
   const ParticipantPhotosDialog({
@@ -30,22 +32,10 @@ class ParticipantPhotosDialog extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final url = photos[index];
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      url,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        height: 80,
-                        alignment: Alignment.center,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        child: Text(url, maxLines: 2),
-                      ),
-                    ),
+                  return ActivityPhotoImage(
+                    url: url,
+                    height: 200,
+                    width: double.infinity,
                   );
                 },
               ),

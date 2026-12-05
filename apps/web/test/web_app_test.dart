@@ -104,6 +104,15 @@ class _FakeActivityRepo implements ActivityRepository {
       Result.ok(_activities.first);
 
   @override
+  Future<Result<Activity>> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
   Future<Result<Activity>> createActivity({
     required String organizationId,
     required String title,

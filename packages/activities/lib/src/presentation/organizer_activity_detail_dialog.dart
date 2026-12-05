@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../domain/entities/activity.dart';
 import '../domain/entities/registration.dart';
 import 'activities_controller.dart';
+import 'activity_photo_image.dart';
 import 'date_format.dart';
+import 'photo_picker.dart';
 
 /// Détail d'une activité côté structure : liste des inscrits et photos partagées.
 class OrganizerActivityDetailDialog extends StatefulWidget {
@@ -63,6 +65,21 @@ class _OrganizerActivityDetailDialogState
         _activity = updated;
         _photoUrlCtrl.clear();
       });
+    }
+  }
+
+  Future<void> _uploadPhotoFromPc() async {
+    final picked = await pickPhotoFromDevice();
+    if (picked == null || !mounted) return;
+
+    final updated = await widget.controller.uploadActivityPhoto(
+      activityId: _activity.id,
+      bytes: picked.bytes,
+      fileName: picked.fileName,
+      contentType: picked.contentType,
+    );
+    if (updated != null && mounted) {
+      setState(() => _activity = updated);
     }
   }
 
@@ -166,6 +183,19 @@ class _OrganizerActivityDetailDialogState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: ctrl.busy ? null : _uploadPhotoFromPc,
+                icon: const Icon(Icons.upload_file),
+                label: Text(
+                  ctrl.busy
+                      ? 'Envoi en cours...'
+                      : 'Choisir une image depuis le PC',
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -173,7 +203,7 @@ class _OrganizerActivityDetailDialogState
                     controller: _photoUrlCtrl,
                     enabled: !ctrl.busy,
                     decoration: const InputDecoration(
-                      labelText: 'Adresse URL de la photo',
+                      labelText: 'Ou coller une adresse URL',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -222,17 +252,10 @@ class _OrganizerActivityDetailDialogState
                       itemBuilder: (context, index) {
                         final url = _activity.photos[index];
                         return ListTile(
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.network(
-                              url,
-                              width: 56,
-                              height: 56,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Icon(
-                                Icons.broken_image_outlined,
-                              ),
-                            ),
+                          leading: ActivityPhotoImage(
+                            url: url,
+                            width: 56,
+                            height: 56,
                           ),
                           title: Text(
                             'Photo ${index + 1}',

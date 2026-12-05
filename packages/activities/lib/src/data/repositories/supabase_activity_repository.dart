@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -112,6 +114,46 @@ class SupabaseActivityRepository implements ActivityRepository {
           .single();
       final current = _stringList(existing['photos']);
       final updated = [...current, photoUrl];
+
+      final row = await _client
+          .from('activities')
+          .update({'photos': updated})
+          .eq('id', activityId)
+          .select(_activitySelect)
+          .single();
+      return _mapActivity(row);
+    });
+  }
+
+  @override
+  Future<Result<Activity>> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) {
+    return _guard(() async {
+      _requireUser();
+      final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path =
+          '$activityId/${DateTime.now().millisecondsSinceEpoch}_$sanitized';
+
+      await _client.storage.from('activity-photos').uploadBinary(
+            path,
+            Uint8List.fromList(bytes),
+            fileOptions: FileOptions(contentType: contentType, upsert: true),
+          );
+
+      final publicUrl =
+          _client.storage.from('activity-photos').getPublicUrl(path);
+
+      final existing = await _client
+          .from('activities')
+          .select('photos')
+          .eq('id', activityId)
+          .single();
+      final current = _stringList(existing['photos']);
+      final updated = [...current, publicUrl];
 
       final row = await _client
           .from('activities')

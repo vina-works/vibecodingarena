@@ -13,6 +13,7 @@ import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/respond_to_proposal.dart';
+import 'domain/usecases/upload_activity_photo.dart';
 
 /// Seul fichier de la feature qui connaît les use cases ET la data.
 class ActivitiesUseCases {
@@ -22,6 +23,7 @@ class ActivitiesUseCases {
     required this.createActivity,
     required this.deleteActivity,
     required this.addActivityPhoto,
+    required this.uploadActivityPhoto,
     required this.listRegistrationsForActivity,
     required this.listMyCareRecipients,
     required this.createQuickCareRecipient,
@@ -35,6 +37,7 @@ class ActivitiesUseCases {
   final CreateActivity createActivity;
   final DeleteActivity deleteActivity;
   final AddActivityPhoto addActivityPhoto;
+  final UploadActivityPhoto uploadActivityPhoto;
   final ListActivityRegistrations listRegistrationsForActivity;
   final ListMyCareRecipients listMyCareRecipients;
   final CreateQuickCareRecipient createQuickCareRecipient;
@@ -51,6 +54,7 @@ class ActivitiesUseCases {
         createActivity: makeCreateActivity(repository: repository),
         deleteActivity: makeDeleteActivity(repository: repository),
         addActivityPhoto: makeAddActivityPhoto(repository: repository),
+        uploadActivityPhoto: makeUploadActivityPhoto(repository: repository),
         listRegistrationsForActivity: makeListActivityRegistrations(
           repository: repository,
         ),

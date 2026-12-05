@@ -27,6 +27,13 @@ abstract interface class ActivityRepository {
     required String photoUrl,
   });
 
+  Future<Result<Activity>> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  });
+
   Future<Result<List<Registration>>> listRegistrationsForActivity(
     String activityId,
   );

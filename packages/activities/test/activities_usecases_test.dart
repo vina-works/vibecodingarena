@@ -9,6 +9,7 @@ import 'package:vca_activities/src/domain/usecases/create_quick_care_recipient.d
 import 'package:vca_activities/src/domain/usecases/list_catalog_activities.dart';
 import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
 import 'package:vca_activities/src/domain/usecases/respond_to_proposal.dart';
+import 'package:vca_activities/src/domain/usecases/upload_activity_photo.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 class FakeActivityRepository implements ActivityRepository {
@@ -49,6 +50,19 @@ class FakeActivityRepository implements ActivityRepository {
     );
     activities[idx] = updated;
     return Result.ok(updated);
+  }
+
+  @override
+  Future<Result<Activity>> uploadActivityPhoto({
+    required String activityId,
+    required List<int> bytes,
+    required String fileName,
+    required String contentType,
+  }) {
+    return addActivityPhoto(
+      activityId: activityId,
+      photoUrl: 'https://storage.local/activity-photos/$activityId/$fileName',
+    );
   }
 
   @override
@@ -299,6 +313,53 @@ void main() {
       );
       expect(res.isOk, isTrue);
       expect(repo.activities.single.photos, ['https://example.test/photo.jpg']);
+    });
+  });
+
+  group('uploadActivityPhoto', () {
+    test('refuse un fichier vide ou non image', () async {
+      final repo = FakeActivityRepository();
+      final emptyRes = await makeUploadActivityPhoto(repository: repo)(
+        activityId: 'act-1',
+        bytes: const [],
+        fileName: 'photo.jpg',
+        contentType: 'image/jpeg',
+      );
+      expect(_code(emptyRes), AppErrorCode.validation);
+
+      final badMime = await makeUploadActivityPhoto(repository: repo)(
+        activityId: 'act-1',
+        bytes: const [1, 2, 3],
+        fileName: 'doc.pdf',
+        contentType: 'application/pdf',
+      );
+      expect(_code(badMime), AppErrorCode.validation);
+      expect(repo.photoCalls, 0);
+    });
+
+    test('téléverse une image valide et met à jour les photos', () async {
+      final repo = FakeActivityRepository();
+      await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier chant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle A',
+        capacity: 10,
+        theme: 'Chant',
+      );
+      final res = await makeUploadActivityPhoto(repository: repo)(
+        activityId: 'act-1',
+        bytes: const [137, 80, 78, 71],
+        fileName: 'barbieux.png',
+        contentType: 'image/png',
+      );
+      expect(res.isOk, isTrue);
+      expect(
+        repo.activities.single.photos,
+        ['https://storage.local/activity-photos/act-1/barbieux.png'],
+      );
     });
   });
 

@@ -92,6 +92,18 @@ class _WebHomeShellState extends State<WebHomeShell> {
     ]);
   }
 
+  void _selectTab(int nextIndex) {
+    setState(() => _index = nextIndex);
+    switch (nextIndex) {
+      case 0:
+        widget.activities.loadCatalog();
+      case 1:
+        widget.activities.loadFamilyData();
+      case 3:
+        widget.notifications.load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = widget.auth.profile!;
@@ -152,8 +164,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
                         NavigationRail(
                           selectedIndex: _index,
                           extended: constraints.maxWidth >= 1100,
-                          onDestinationSelected: (i) =>
-                              setState(() => _index = i),
+                          onDestinationSelected: _selectTab,
                           destinations: [
                             const NavigationRailDestination(
                               icon: Icon(Icons.event_available_outlined),
@@ -182,7 +193,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
                   ? null
                   : NavigationBar(
                       selectedIndex: _index,
-                      onDestinationSelected: (i) => setState(() => _index = i),
+                      onDestinationSelected: _selectTab,
                       destinations: [
                         const NavigationDestination(
                           icon: Icon(Icons.event_available_outlined),
