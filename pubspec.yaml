@@ -7,7 +7,9 @@ environment:
 
 workspace:
   - apps/mobile
+  - apps/web
   - packages/shared
   - packages/auth
   - packages/organizations
   - packages/activities
+  - packages/notifications

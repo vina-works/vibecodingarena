@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_notifications/src/domain/notification_rules.dart';
+import 'package:vca_notifications/vca_notifications.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+class _FakeNotificationRepository implements NotificationRepository {
+  _FakeNotificationRepository(this.items);
+
+  final List<AppNotification> items;
+
+  @override
+  Future<Result<List<AppNotification>>> listNotifications() async =>
+      Result.ok(List.of(items));
+}
+
+void main() {
+  group('buildNotificationsFromSnapshot', () {
+    final now = DateTime.utc(2026, 12, 5, 12);
+
+    test('signale les propositions en attente, accompagnants manquants et photos',
+        () {
+      final alerts = buildNotificationsFromSnapshot(
+        now: now,
+        hasFamilyCircle: true,
+        familyRegistrations: [
+          FamilyRegistrationAlertInput(
+            registrationId: 'r1',
+            activityTitle: 'Atelier chant',
+            careRecipientName: 'Simone',
+            startsAt: now.add(const Duration(hours: 24)),
+            status: 'proposee',
+            photosCount: 0,
+            createdAt: now,
+          ),
+          FamilyRegistrationAlertInput(
+            registrationId: 'r2',
+            activityTitle: 'Gym douce',
+            careRecipientName: 'Simone',
+            startsAt: now.add(const Duration(hours: 12)),
+            status: 'acceptee',
+            photosCount: 2,
+            createdAt: now,
+            hasAssignedEscort: false,
+          ),
+        ],
+        organizerActivities: [
+          OrganizerActivityAlertInput(
+            activityId: 'a1',
+            title: 'Jeux de société',
+            startsAt: now.add(const Duration(days: 2)),
+            capacity: 10,
+            activeRegistrationsCount: 9,
+          ),
+        ],
+      );
+
+      expect(
+        alerts.any((a) => a.title.contains('Accompagnement sans personne')),
+        isTrue,
+      );
+      expect(
+        alerts.any((a) => a.title.contains('Réponse attendue')),
+        isTrue,
+      );
+      expect(
+        alerts.any((a) => a.title.contains('Photos disponibles')),
+        isTrue,
+      );
+      expect(
+        alerts.any((a) => a.title.contains('Activité bientôt complète')),
+        isTrue,
+      );
+    });
+
+    test("signale l'absence d'activité à venir pour un cercle actif", () {
+      final alerts = buildNotificationsFromSnapshot(
+        now: now,
+        hasFamilyCircle: true,
+        familyRegistrations: const [],
+        organizerActivities: const [],
+      );
+
+      expect(alerts.single.id, 'no-upcoming-activity');
+    });
+  });
+
+  testWidgets('affiche les alertes et permet de simuler un rappel',
+      (tester) async {
+    final ctrl = NotificationsController(
+      NotificationsUseCases.fromRepository(
+        _FakeNotificationRepository([
+          AppNotification(
+            id: '1',
+            title: 'Atelier chant',
+            message: "Réponse attendue de Simone.",
+            severity: NotificationSeverity.warning,
+            audience: NotificationAudience.family,
+            createdAt: DateTime.utc(2026, 12, 5),
+          ),
+        ]),
+      ),
+    );
+    await ctrl.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: NotificationsPage(controller: ctrl)),
+      ),
+    );
+
+    expect(find.text('Atelier chant'), findsOneWidget);
+    await tester.tap(find.text('Simuler un rappel'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        "Rappel (H-1) : n'oublie pas d'accompagner ton proche à son activité.",
+      ),
+      findsOneWidget,
+    );
+  });
+}
