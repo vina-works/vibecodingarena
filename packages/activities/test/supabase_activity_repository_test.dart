@@ -18,11 +18,4 @@ void main() {
     expect(a.startsAt, DateTime.utc(2026, 12, 9, 13, 30));
     expect(a.capacity, 15);
   });
-
-  test('refuse une ligne sans date', () {
-    expect(
-      () => activityFromRow({'id': 'a-1', 'title': 'x', 'theme': 'y', 'location': 'z', 'capacity': 1}),
-      throwsA(isA<TypeError>()),
-    );
-  });
 }

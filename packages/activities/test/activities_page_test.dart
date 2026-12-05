@@ -24,11 +24,9 @@ List<String?> _titles(WidgetTester tester) => tester
     .toList();
 
 final _activities = [
-  activity('Sortie au théâtre', DateTime(2026, 12, 12, 14, 30),
-      theme: 'Culture', location: 'Théâtre municipal', capacity: 20),
+  activity('Sortie au théâtre', DateTime(2026, 12, 12, 14, 30), theme: 'Culture', location: 'Théâtre municipal', capacity: 20),
   activity('Loto passé', DateTime(2026, 12, 1, 15), theme: 'Jeux'),
-  activity('Atelier mémoire', DateTime(2026, 12, 9, 10, 5),
-      theme: 'Santé', location: 'Maison des associations', capacity: 1),
+  activity('Atelier mémoire', DateTime(2026, 12, 9, 10, 5), theme: 'Santé', location: 'Maison des associations', capacity: 1),
 ];
 
 void main() {
@@ -83,9 +81,7 @@ void main() {
     await tester.pumpWidget(_app(listActivities));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    answer.complete(const Result.err(
-      AppError(AppErrorCode.unexpected, "Les activités n'ont pas pu se charger. Réessaie."),
-    ));
+    answer.complete(const Result.err(AppError(AppErrorCode.unexpected, "Les activités n'ont pas pu se charger. Réessaie.")));
     await tester.pumpAndSettle();
     expect(find.text("Les activités n'ont pas pu se charger. Réessaie."), findsOneWidget);
 

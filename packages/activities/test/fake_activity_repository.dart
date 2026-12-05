@@ -19,18 +19,6 @@ class FakeActivityRepository implements ActivityRepository {
   }
 }
 
-Activity activity(
-  String title,
-  DateTime startsAt, {
-  String theme = 'Loisirs',
-  String location = 'Salle des fêtes',
-  int capacity = 12,
-}) =>
-    Activity(
-      id: title,
-      title: title,
-      theme: theme,
-      startsAt: startsAt,
-      location: location,
-      capacity: capacity,
-    );
+Activity activity(String title, DateTime startsAt,
+        {String theme = 'Loisirs', String location = 'Salle des fêtes', int capacity = 12}) =>
+    Activity(id: title, title: title, theme: theme, startsAt: startsAt, location: location, capacity: capacity);
