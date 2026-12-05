@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/repositories/supabase_task_repository.dart';
+import 'domain/usecases/list_tasks.dart';
 import 'presentation/tasks_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
@@ -10,5 +12,8 @@ class TasksFeature {
 
   final SupabaseClient client;
 
-  Widget page({required String? careRecipientId}) => TasksPage(careRecipientId: careRecipientId);
+  late final ListTasks _listTasks = makeListTasks(repository: SupabaseTaskRepository(client));
+
+  Widget page({required String? careRecipientId}) =>
+      TasksPage(careRecipientId: careRecipientId, listTasks: _listTasks);
 }
