@@ -260,6 +260,24 @@ Deno.test("smtp : une variable manquante, pas de configuration", () => {
   assertEquals(smtpConfig((k) => ({ ...full, SMTP_PORT: "abc" })[k]), null);
 });
 
+Deno.test("smtp : les valeurs factices du .env.example de Supabase comptent comme absentes", () => {
+  // Recopiées par setup.sh tant qu'aucun vrai SMTP n'est posé.
+  const placeholder: Record<string, string> = {
+    SMTP_HOST: "supabase-mail",
+    SMTP_PORT: "2500",
+    SMTP_USER: "fake_mail_user",
+    SMTP_PASS: "fake_mail_password",
+    SMTP_ADMIN_EMAIL: "admin@example.com",
+  };
+  assertEquals(smtpConfig((k) => placeholder[k]), null);
+  assertEquals(smtpConfig((k) => ({ ...placeholder, SMTP_HOST: "smtp.test" })[k]), null);
+});
+
+Deno.test("e-mail : le premier du mois et une heure du matin se lisent naturellement", () => {
+  const mail = buildMail(invitation({ expiresAt: "2027-01-01T08:05:00+00:00" }), token, "https://site.test");
+  assert(mail.text.includes("1er janvier 2027 à 9 h 05"), mail.text);
+});
+
 Deno.test("smtp : transport sans journal, STARTTLS exigé hors du port 465", async () => {
   const seen: { options?: TransportOptions; message?: unknown } = {};
   const send = smtpSender(

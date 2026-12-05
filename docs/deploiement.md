@@ -152,9 +152,9 @@ ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | gre
 
 ## 7. Edge Function `send-circle-invitation`
 
-La fonction envoie l'e-mail d'une invitation au cercle (FAM-03, #13). L'app reçoit le jeton en clair de `create_circle_invitation`, puis appelle la fonction avec : seul le serveur parle au SMTP. L'e-mail contient le lien `https://vca.tenkko.fr/invitation?token=...`, le nom de la personne aidée, celui de qui invite et la date d'expiration.
+La fonction envoie l'e-mail d'une invitation au cercle (FAM-03, #13). L'app reçoit le jeton en clair de `create_circle_invitation`, puis le passe à la fonction : seul le serveur parle au SMTP. L'e-mail contient le lien `https://vca.tenkko.fr/invitation?token=...`, le nom de la personne aidée, celui de qui invite et la date d'expiration.
 
-Contrat : `POST { token }` avec le jeton de session de l'appelant. Elle répond `202`, ou `400`, `401`, `403`, `409`, `502`, `503` avec `{ message }`, une phrase en français. Seul l'auteur de l'invitation peut l'envoyer, une seule fois, tant qu'elle est en attente. Si l'envoi SMTP échoue, `email_sent_at` revient à null et l'aidant peut réessayer.
+Contrat : `POST { token }` avec le jeton de session de l'appelant. Elle répond `202`, ou `400`, `401`, `403`, `405`, `409`, `500`, `502`, `503` avec `{ message }`, une phrase en français. `500` veut dire que la clé service manque ou qu'une erreur inattendue est survenue. Seul l'auteur de l'invitation peut l'envoyer, une seule fois, tant qu'elle est en attente. Si l'envoi SMTP échoue, `email_sent_at` revient à null et l'aidant peut réessayer.
 
 Prérequis : les migrations `20261206090000` à `20261206103000` sont appliquées (section 2).
 
@@ -168,11 +168,16 @@ Le service `functions` ne reçoit pas les variables SMTP par défaut. Dans `~/vi
       SMTP_PASS: ${SMTP_PASS}
       SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
+      SMTP_SENDER: ${SMTP_SENDER}
 ```
 
-`SMTP_SENDER` est facultatif : sans lui, l'expéditeur est `SMTP_ADMIN_EMAIL`. Sans `SITE_URL`, le lien part vers `https://vca.tenkko.fr`. Sur le port 465, la connexion est chiffrée dès le départ ; sur les autres, STARTTLS est exigé.
+`SMTP_SENDER` est facultatif : vide, l'expéditeur est `SMTP_ADMIN_EMAIL`. Sans `SITE_URL`, le lien part vers `https://vca.tenkko.fr`. Sur le port 465, la connexion est chiffrée dès le départ ; sur les autres, STARTTLS est exigé. STARTTLS (587) passe par la compatibilité Node de l'edge runtime, non vérifiée sur tenkko : si le 587 échoue en 502, préférer le 465.
 
-Si une variable SMTP manque, la fonction écrit « SMTP non configuré » dans les logs (jamais une valeur) et répond 503 sans toucher l'invitation.
+`setup.sh` remplit le `.env` de valeurs SMTP factices (`SMTP_HOST=supabase-mail`, `SMTP_USER=fake_mail_user`...). Remplace-les par celles d'un vrai SMTP. Tant qu'elles restent, la fonction les traite comme absentes.
+
+Si une variable SMTP manque ou reste factice, la fonction écrit « SMTP non configuré » dans les logs (jamais une valeur) et répond 503 sans toucher l'invitation.
+
+Au premier démarrage, l'edge runtime télécharge nodemailer depuis registry.npmjs.org : le conteneur `functions` doit pouvoir le joindre.
 
 Depuis un poste qui a le dépôt à jour sur `main` (le dossier entier : `index.ts` importe `handler.ts`) :
 

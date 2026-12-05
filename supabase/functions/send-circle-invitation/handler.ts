@@ -93,7 +93,8 @@ function frenchDate(iso: string): string {
       hourCycle: "h23",
     }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
   );
-  return `${parts.day} ${parts.month} ${parts.year} à ${parts.hour} h ${parts.minute}`;
+  const day = parts.day === "1" ? "1er" : parts.day;
+  return `${day} ${parts.month} ${parts.year} à ${Number(parts.hour)} h ${parts.minute}`;
 }
 
 /** Un nom saisi par un utilisateur, sans caractère de contrôle (sujet sur une ligne). */
@@ -230,7 +231,14 @@ export function smtpConfig(env: (key: string) => string | undefined): SmtpConfig
     .map((k) => env(k)?.trim() ?? "");
   const sender = env("SMTP_SENDER")?.trim() || env("SMTP_ADMIN_EMAIL")?.trim() || "";
   const port = Number(portText);
-  if (!host || !user || !pass || !sender || !Number.isInteger(port) || port < 1 || port > 65535) {
+  // Valeurs factices du .env.example de Supabase, recopiées par setup.sh : sans
+  // ce garde, l'envoi viserait un serveur absent et répondrait 502 au lieu de 503.
+  const placeholder = host === "supabase-mail" || user === "fake_mail_user" ||
+    pass === "fake_mail_password";
+  if (
+    placeholder || !host || !user || !pass || !sender || !Number.isInteger(port) || port < 1 ||
+    port > 65535
+  ) {
     return null;
   }
   return { host, port, user, pass, sender, senderName: env("SMTP_SENDER_NAME")?.trim() || undefined };
