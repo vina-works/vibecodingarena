@@ -2,7 +2,7 @@
 -- circle_members, tasks, activities, registrations, journal_entries).
 -- Lancer : npx supabase test db
 begin;
-select plan(46);
+select plan(49);
 
 -- Alice (association), Bob (famille de Simone), Carol (tiers), Dave (autre association),
 -- Erin (staff d'une EHPAD), Dina (membre du cercle de Simone).
@@ -93,7 +93,7 @@ select throws_ok(
     set organization_id = current_setting('test.alice_org')::uuid
     where id = '10000000-0000-0000-0000-0000000000b2'$$,
   '42501', null,
-  'Bob ne peut pas rattacher son profil à une structure déjà occupée'
+  'Bob ne peut pas rattacher son profil à la structure d''Alice par update'
 );
 
 select throws_ok(
@@ -473,6 +473,52 @@ select throws_ok(
     values ('40000000-0000-0000-0000-000000000001', 'Fausse tâche', 'course', '10000000-0000-0000-0000-0000000000c3')$$,
   '42501', null,
   'Carol, membre d''un autre cercle, ne peut pas ajouter de tâche au planning de Simone'
+);
+
+-- 9. Attaques du tour 3 de revue.
+
+-- 9.1 Carol lie l'inscription de Leurre à une tâche du cercle de Simone.
+select throws_ok(
+  $$insert into public.registrations (activity_id, care_recipient_id, registered_by, task_id)
+    values (
+      '30000000-0000-0000-0000-000000000002',
+      '40000000-0000-0000-0000-000000000004',
+      '10000000-0000-0000-0000-0000000000c3',
+      '60000000-0000-0000-0000-000000000001'
+    )$$,
+  '42501', null,
+  'Carol ne lie pas une inscription à la tâche d''un autre cercle'
+);
+
+-- 9.2 Bob refuse l'activité d'Alice pour Simone : Alice ne lit plus sa fiche.
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+update public.registrations set status = 'refusee'
+  where id = '50000000-0000-0000-0000-000000000001';
+
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.care_recipients where id = '40000000-0000-0000-0000-000000000001'),
+  0,
+  'Alice ne lit plus la fiche de Simone une fois l''inscription refusée'
+);
+
+-- 9.3 La politique restrictive tient seule : si une migration remplace
+--     registrations_insert par une règle sans lien, Dave reste refusé.
+reset role;
+drop policy "registrations_insert" on public.registrations;
+create policy "registrations_insert" on public.registrations for insert to authenticated with check (true);
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+
+select throws_ok(
+  $$insert into public.registrations (activity_id, care_recipient_id, registered_by)
+    values (
+      '30000000-0000-0000-0000-000000000002',
+      '40000000-0000-0000-0000-000000000001',
+      '10000000-0000-0000-0000-0000000000d4'
+    )$$,
+  '42501', null,
+  'registrations_insert_linked_care_recipient refuse seule l''inscription d''une personne aidée non liée'
 );
 
 select * from finish();

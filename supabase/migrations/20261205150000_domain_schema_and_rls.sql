@@ -133,9 +133,9 @@ security definer
 set search_path = ''
 as $$
 declare
-  caller      uuid := (select auth.uid());
-  current_org uuid;
-  new_org     uuid;
+  caller               uuid := (select auth.uid());
+  current_organization uuid;
+  new_organization     uuid;
 begin
   if caller is null then
     raise exception 'not authenticated' using errcode = '42501';
@@ -143,7 +143,7 @@ begin
 
   -- Le verrou sur la ligne du profil empêche deux appels simultanés de créer
   -- deux structures dont une resterait sans staff.
-  select organization_id into current_org
+  select organization_id into current_organization
     from public.profiles
     where id = caller
     for update;
@@ -152,19 +152,19 @@ begin
     raise exception 'profile not found' using errcode = '42501';
   end if;
 
-  if current_org is not null then
+  if current_organization is not null then
     raise exception 'already attached to an organization' using errcode = '42501';
   end if;
 
   insert into public.organizations (name, type, address)
     values (p_name, p_type, p_address)
-    returning id into new_org;
+    returning id into new_organization;
 
   update public.profiles
-    set organization_id = new_org
+    set organization_id = new_organization
     where id = caller;
 
-  return new_org;
+  return new_organization;
 end;
 $$;
 
@@ -210,6 +210,7 @@ $$;
 revoke all on function public.is_staff_of_activity(uuid) from public, anon;
 grant execute on function public.is_staff_of_activity(uuid) to authenticated;
 
+-- Une inscription refusée ne laisse pas la structure lire la fiche de la personne aidée.
 create or replace function public.is_registered_in_my_org(target_care_recipient uuid)
 returns boolean
 language sql
@@ -222,6 +223,7 @@ as $$
     from public.registrations r
     join public.activities a on a.id = r.activity_id
     where r.care_recipient_id = target_care_recipient
+      and r.status <> 'refusee'
       and a.organization_id = public.my_organization_id()
   );
 $$;
@@ -521,15 +523,22 @@ create policy "registrations_insert"
 -- Même règle en politique restrictive, sous un autre nom : elle tient encore si
 -- une migration ultérieure remplace registrations_insert et oublie le lien.
 -- Sans elle, une structure inscrirait n'importe quelle personne aidée, puis
--- lirait sa fiche par is_registered_in_my_org.
+-- lirait sa fiche par is_registered_in_my_org. Elle porte aussi le contrôle de
+-- task_id que registrations_update fait à l'update.
 drop policy if exists "registrations_insert_linked_care_recipient" on public.registrations;
 create policy "registrations_insert_linked_care_recipient"
   on public.registrations
   as restrictive
   for insert to authenticated
   with check (
-    public.is_in_circle(care_recipient_id)
-    or public.is_my_resident(care_recipient_id)
+    (
+      public.is_in_circle(care_recipient_id)
+      or public.is_my_resident(care_recipient_id)
+    )
+    and (
+      task_id is null
+      or public.task_belongs_to_care_recipient(task_id, care_recipient_id)
+    )
   );
 
 drop policy if exists "registrations_update" on public.registrations;
