@@ -143,11 +143,11 @@ Vérifier ensuite :
 - Avec le jeton d'un compte qui n'est pas aidant principal de la personne aidée (simple membre, ou hors du cercle), elle répond 403.
 - Avec le jeton de l'aidant principal et une adresse de test, elle répond 201. La ligne de `care_recipients` porte alors l'`account_id` rendu, et le compte se connecte dans l'app Aîné.
 - Un deuxième appel pour la même personne aidée répond 409, et aucun nouvel utilisateur n'apparaît dans `auth.users`.
-- Les logs du service `functions` ne contiennent jamais l'adresse e-mail, le mot de passe ni la clé. Ces deux commandes répondent 0 :
+- Les logs du service `functions` ne contiennent jamais l'adresse e-mail, le mot de passe ni la clé. Choisis un mot de passe de test sans `$`, guillemet ni apostrophe, puis vérifie que ces deux commandes répondent 0 :
 
 ```
-ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -c "<adresse de test>"'
-ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -c "<mot de passe de test>"'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -cF "<adresse de test>"'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -cF "<mot de passe de test>"'
 ```
 
 ## Contrôles
