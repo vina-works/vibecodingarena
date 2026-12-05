@@ -6,6 +6,8 @@ import '../domain/usecases/create_care_recipient.dart';
 import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
+import '../domain/usecases/update_care_recipient_city.dart';
+import 'care_recipient_city_section.dart';
 import 'circle_members_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
@@ -19,6 +21,7 @@ class CirclePage extends StatefulWidget {
     required this.listCircleMembers,
     this.currentProfileId,
     this.createElderAccount,
+    this.updateCareRecipientCity,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -32,12 +35,16 @@ class CirclePage extends StatefulWidget {
   final String? currentProfileId;
   final CreateElderAccount? createElderAccount;
 
+  /// Sans elle, la ville du proche choisi ne se modifie pas depuis cet écran.
+  final UpdateCareRecipientCity? updateCareRecipientCity;
+
   @override
   State<CirclePage> createState() => _CirclePageState();
 }
 
 class _CirclePageState extends State<CirclePage> {
   final _name = TextEditingController();
+  final _city = TextEditingController();
 
   /// Null pendant le chargement.
   Result<List<CareRecipient>>? _list;
@@ -54,6 +61,7 @@ class _CirclePageState extends State<CirclePage> {
   @override
   void dispose() {
     _name.dispose();
+    _city.dispose();
     super.dispose();
   }
 
@@ -82,12 +90,13 @@ class _CirclePageState extends State<CirclePage> {
       _submitting = true;
       _formError = null;
     });
-    final res = await widget.createCareRecipient(fullName: _name.text);
+    final res = await widget.createCareRecipient(fullName: _name.text, city: _city.text);
     if (!mounted) return;
     setState(() => _submitting = false);
     res.when(
       ok: (created) {
         _name.clear();
+        _city.clear();
         _select(created.id);
         ScaffoldMessenger.maybeOf(context)
             ?.showSnackBar(SnackBar(content: Text('Le cercle de ${created.fullName} est créé.')));
@@ -111,9 +120,20 @@ class _CirclePageState extends State<CirclePage> {
         const SizedBox(height: 8),
         ..._listSection(),
         if (_selected() case final selected?) ...[
+          if (widget.updateCareRecipientCity case final update?) ...[
+            const SizedBox(height: 16),
+            // Une clé par section : deux enfants du même ListView ne partagent
+            // jamais une clé, sinon il les confond et recrée l'une d'elles.
+            CareRecipientCitySection(
+              key: ValueKey(('ville', selected.id)),
+              careRecipient: selected,
+              updateCareRecipientCity: update,
+              onSaved: (_) => _load(),
+            ),
+          ],
           const SizedBox(height: 24),
           CircleMembersSection(
-            key: ValueKey(selected.id),
+            key: ValueKey(('membres', selected.id)),
             careRecipientId: selected.id,
             careRecipientName: selected.fullName,
             listCircleMembers: widget.listCircleMembers,
@@ -127,9 +147,16 @@ class _CirclePageState extends State<CirclePage> {
         TextField(
           controller: _name,
           enabled: !_submitting,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(labelText: 'Nom de ton proche'),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _city,
+          enabled: !_submitting,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submitting ? null : _create(),
-          decoration: const InputDecoration(labelText: 'Nom de ton proche'),
+          decoration: const InputDecoration(labelText: 'Ville de ton proche (facultatif)'),
         ),
         if (_formError case final error?)
           Padding(
@@ -166,6 +193,7 @@ class _CirclePageState extends State<CirclePage> {
               for (final c in careRecipients)
                 ListTile(
                   title: Text(c.fullName),
+                  subtitle: c.city == null ? null : Text(c.city!),
                   selected: c.id == _selectedId,
                   trailing: c.id == _selectedId ? const Icon(Icons.check) : null,
                   onTap: () => _select(c.id),
