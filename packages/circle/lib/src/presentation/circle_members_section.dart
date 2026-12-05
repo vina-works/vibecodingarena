@@ -64,7 +64,7 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
     }
     return members.when(
       ok: (list) => list.isEmpty
-          ? const [Text("Personne n'est encore inscrit dans ce cercle.")]
+          ? const [Text("Ce cercle n'a encore aucun membre.")]
           : [
               for (final m in list)
                 ListTile(

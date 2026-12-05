@@ -116,7 +116,7 @@ void main() {
     await tester.pumpWidget(_section(makeListCircleMembers(repository: FakeCareRecipientRepository())));
     await tester.pumpAndSettle();
 
-    expect(find.text("Personne n'est encore inscrit dans ce cercle."), findsOneWidget);
+    expect(find.text("Ce cercle n'a encore aucun membre."), findsOneWidget);
     expect(find.byType(ListTile), findsNothing);
   });
 
