@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 import 'package:vca_tasks/src/domain/usecases/complete_task.dart';
+import 'package:vca_tasks/src/domain/usecases/list_tasks.dart';
+import 'package:vca_tasks/src/domain/usecases/list_tasks_of_type.dart';
 import 'package:vca_tasks/src/domain/usecases/take_task.dart';
 import 'package:vca_tasks/src/presentation/task_detail_page.dart';
+import 'package:vca_tasks/src/presentation/tasks_page.dart';
 
 import 'fake_task_repository.dart';
 
@@ -100,6 +103,35 @@ void main() {
     expect(_button('Fait'), findsNothing);
     expect(find.text('Tâche marquée faite.'), findsOneWidget);
     expect(_changes.single.status, TaskStatus.fait);
+  });
+
+  testWidgets('au retour, le planning montre le nouveau statut sans se recharger', (tester) async {
+    final repo = FakeTaskRepository(Result.ok([_task()]));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TasksPage(
+          careRecipientId: 'proche-1',
+          listTasks: makeListTasks(repository: repo),
+          listTasksOfType: makeListTasksOfType(repository: repo),
+          currentUserId: () => 'moi',
+          takeTask: makeTakeTask(repository: repo, currentUserId: () => 'moi'),
+          completeTask: makeCompleteTask(repository: repo),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Personne'), findsOneWidget);
+
+    await tester.tap(find.text('Cardiologue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_take));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TaskDetailPage), findsNothing);
+    expect(find.text('Pris en charge'), findsOneWidget);
+    expect(repo.calls, 1);
   });
 
   testWidgets("pendant l'envoi les boutons sont désactivés, puis l'erreur s'affiche", (tester) async {
