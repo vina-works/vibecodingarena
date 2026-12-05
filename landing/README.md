@@ -14,7 +14,9 @@ Ouvre `landing/index.html` dans un navigateur, ou sers le dossier : `npx serve l
 
 ## Brancher les boutons des stores
 
-Quand l'appli est publiée, remplace dans `index.html` chaque `<a class="store" role="link" aria-disabled="true" ...>` par un lien `href` vers la fiche du store, retire `role`, `aria-disabled` et la pastille « Bientôt ». Apple et Google imposent leurs badges officiels sur une page qui renvoie vers leur store : les télécharger à ce moment-là.
+Les badges sont les badges officiels en français (`img/badge-app-store-fr.png`, `img/badge-google-play-fr.png`), sans retouche, conformément aux règles d'Apple et de Google. Quand l'appli est publiée, remplace dans `index.html` chaque `<a class="badge" role="link" aria-disabled="true" ...>` par un lien `href` vers la fiche du store, retire `role`, `aria-disabled` et la note sous les badges.
+
+Reste à fournir avant la mise en ligne : une adresse de contact pour les structures, les pages mentions légales et confidentialité, l'adresse de la landing sur tenkko.
 
 ## Mise en ligne sur tenkko
 

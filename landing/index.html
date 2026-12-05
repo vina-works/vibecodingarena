@@ -13,139 +13,309 @@
 <body>
   <a class="saut" href="#contenu">Aller au contenu</a>
 
+  <div class="annonce">
+    <div class="cadre">
+      <p>Communes, CCAS, associations : Simone remplit vos ateliers.</p>
+      <a href="#pros">Découvrir l'offre structures</a>
+    </div>
+  </div>
+
   <header class="entete">
     <div class="cadre">
-      <a class="marque" href="#" aria-label="Simone, accueil">
-        <img src="img/simone-symbole.svg" alt="" width="44" height="44">
+      <a class="marque" href="#contenu">
+        <img src="img/simone-symbole.svg" alt="" width="40" height="40">
         <span>Simone</span>
       </a>
-      <nav aria-label="Navigation principale">
-        <a class="lien-nav" href="#comment">Comment ça marche</a>
-        <a class="lien-nav" href="#pour-qui">Pour qui</a>
-        <button class="btn" type="button" id="grand-texte" aria-pressed="false">Grand texte</button>
+      <nav class="nav" aria-label="Navigation principale">
+        <a href="#comment">Comment ça marche</a>
+        <a href="#aine">Pour l'aîné</a>
+        <a href="#tarifs">Tarifs</a>
+        <a href="#pros">Structures</a>
+        <a href="#faq">Questions</a>
       </nav>
+      <div class="entete-actions">
+        <button class="btn btn-fin" type="button" id="grand-texte" aria-pressed="false"><span aria-hidden="true" class="aa">Aa</span> Grand texte</button>
+        <a class="btn btn-action" href="#telecharger">Télécharger l'appli</a>
+      </div>
     </div>
   </header>
 
   <main id="contenu">
     <section class="hero" aria-labelledby="titre">
-      <div class="cadre">
-        <div>
-          <p class="signature">L'appli de gestion des aînés</p>
-          <h1 id="titre">Fini les prises de tête <em>familiales.</em></h1>
-          <p class="chapo">Simone réunit le cercle autour de l'aîné. Les sorties près de chez lui, qui donne du temps, qui avance l'argent : toute la famille voit la même chose. Et c'est l'aîné qui choisit.</p>
-
-          <div class="stores" role="group" aria-label="Télécharger l'appli">
-            <a class="store" role="link" aria-disabled="true" aria-describedby="note-stores">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.6c-.02-2.33 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.8-3.37-1.83-1.43-.15-2.8.84-3.53.84-.73 0-1.85-.82-3.04-.8-1.56.02-3.01.91-3.81 2.31-1.63 2.82-.42 6.99 1.17 9.28.78 1.12 1.7 2.38 2.91 2.33 1.17-.05 1.61-.75 3.02-.75s1.81.75 3.04.73c1.26-.02 2.05-1.14 2.82-2.27.89-1.3 1.25-2.56 1.27-2.62-.03-.01-2.43-.93-2.47-3.72zM14.05 5.76c.64-.78 1.08-1.86.96-2.94-.93.04-2.05.62-2.72 1.39-.6.69-1.12 1.79-.98 2.85 1.04.08 2.1-.53 2.74-1.3z"/></svg>
-              <span><small>Télécharger dans</small><strong>l'App Store</strong></span>
-              <span class="bientot" aria-hidden="true">Bientôt</span>
-            </a>
-            <a class="store" role="link" aria-disabled="true" aria-describedby="note-stores">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.4.7-.4 1.3v17.8c0 .6.2 1 .4 1.3l.1.1 10-10v-.2L3.7 1.7l-.1.1zm13.4 13.4-3.3-3.3v-.2l3.3-3.3.1.1 3.9 2.2c1.1.6 1.1 1.7 0 2.3l-3.9 2.2h-.1zm-.1.1L13.5 12 3.6 21.9c.4.4 1 .4 1.7.1l11.6-6.7M16.9 8.7 5.3 2c-.7-.4-1.3-.3-1.7.1l9.9 9.9 3.4-3.3z"/></svg>
-              <span><small>Disponible sur</small><strong>Google Play</strong></span>
-              <span class="bientot" aria-hidden="true">Bientôt</span>
-            </a>
+      <div class="cadre hero-grille">
+        <div class="hero-texte">
+          <p class="pastille-info"><span class="point" aria-hidden="true"></span> Bientôt sur iPhone et Android</p>
+          <h1 id="titre">Fini les prises de tête familiales.</h1>
+          <p class="chapo">Simone réunit le cercle autour de l'aîné : les sorties près de chez lui, qui donne du temps, qui avance l'argent. Toute la famille voit la même chose. Et c'est l'aîné qui choisit.</p>
+          <div class="badges" id="telecharger">
+            <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store" width="177" height="56"></a>
+            <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play" width="188" height="56"></a>
           </div>
-          <p class="note-stores" id="note-stores">L'appli arrive bientôt sur iPhone et Android.</p>
+          <p class="badge-note" id="badge-note">L'appli n'est pas encore publiée. Les liens arrivent avec la sortie.</p>
+          <ul class="atouts">
+            <li>L'aîné ne paie jamais</li>
+            <li>Tout s'écoute</li>
+            <li>Gratuit pour les associations</li>
+          </ul>
         </div>
 
-        <div class="visuel">
-          <img class="anneau" src="img/simone-symbole.svg" alt="">
-          <div class="photo">
-            <img src="img/grand-mere-escargot.jpg" alt="Une grand-mère montre un escargot à sa petite-fille, en forêt" width="1095" height="730">
+        <div class="hero-visuel" aria-hidden="true">
+          <div class="panneau">
+            <img src="img/grand-mere-escargot.jpg" alt="" width="1095" height="730">
           </div>
-          <div class="telephone" aria-hidden="true">
-            <div class="barre"></div>
-            <p class="tel-quand">Jeudi 15 h, à la mairie</p>
-            <p class="tel-quoi">Atelier chant</p>
-            <p class="tel-qui"><u>Kate</u> vous le propose. <u>Maxime</u> vous accompagne.</p>
-            <span class="tel-oui">Oui</span>
-            <span class="tel-non">Pas cette fois</span>
+          <div class="tel">
+            <div class="tel-ecran">
+              <div class="tel-haut"><span>9:41</span><span class="ilot"></span><span>100 %</span></div>
+              <p class="tel-pour">Pour Robert</p>
+              <p class="tel-titre">Cette semaine</p>
+              <div class="tache">
+                <p class="tache-quand">Jeudi, 10 h</p>
+                <p class="tache-quoi">Courses au marché</p>
+                <p class="statut"><span class="rond-vide"></span>Personne encore</p>
+                <span class="tache-btn">Je m'en occupe</span>
+              </div>
+              <div class="tache">
+                <p class="tache-quand">Samedi, 15 h</p>
+                <p class="tache-quoi">Atelier chant</p>
+                <p class="statut ok"><span class="coche"></span><u>Maxime</u> accompagne</p>
+              </div>
+              <div class="jauge-bloc">
+                <p class="tel-titre petit">Temps donné ce mois-ci</p>
+                <div class="jauge"><span style="width:40%;background:#24543E"></span><span style="width:34%;background:#A84B26"></span><span style="width:26%;background:#A8C3A0"></span></div>
+                <p class="jauge-leg"><i style="background:#24543E"></i>Antoine <i style="background:#A84B26"></i>Kate <i style="background:#A8C3A0"></i>Maxime</p>
+              </div>
+              <div class="tel-nav"><span class="actif">Semaine</span><span>Sorties</span><span>Cercle</span></div>
+            </div>
+          </div>
+          <div class="carte-aine">
+            <p class="ca-quand">Samedi 15 h, salle des fêtes</p>
+            <p class="ca-quoi">Atelier chant</p>
+            <p class="ca-qui"><u>Kate</u> vous le propose.</p>
+            <div class="ca-btns"><span class="oui">Oui</span><span class="non">Pas cette fois</span></div>
           </div>
         </div>
       </div>
     </section>
 
-    <div class="bandeau">
+    <section class="piliers" aria-label="Ce que Simone montre au cercle">
       <ul class="cadre">
-        <li>Les sorties de la mairie et des associations</li>
-        <li>Qui donne du temps, et quand</li>
-        <li>Qui a avancé quoi, sans gêne</li>
+        <li><strong>Les sorties</strong><span>Mairies et associations, proposées par la famille.</span></li>
+        <li><strong>Le temps</strong><span>Qui donne du temps, et quand.</span></li>
+        <li><strong>L'argent</strong><span>Qui a avancé quoi, sans gêne.</span></li>
+        <li><strong>Le choix</strong><span>On propose, l'aîné dit oui.</span></li>
       </ul>
-    </div>
+    </section>
 
     <section class="bloc" id="comment" aria-labelledby="titre-comment">
       <div class="cadre">
-        <h2 id="titre-comment">Le cercle qui fait sortir l'aîné.</h2>
-        <p class="intro">Les tensions en famille naissent de ce que personne ne voit. Simone le montre à tout le cercle.</p>
+        <p class="surtitre">Comment ça marche</p>
+        <h2 id="titre-comment">Trois gestes, et le cercle tourne.</h2>
         <ol class="etapes">
-          <li><h3>On crée le cercle</h3><p>Un proche invite la famille, les voisins, les amis. Chacun a sa place, à parts égales.</p></li>
-          <li><h3>Chacun prend sa part</h3><p>Courses, rendez-vous, visite du jeudi : un bouton, « Je m'en occupe ».</p></li>
-          <li><h3>L'aîné dit oui</h3><p>Les ateliers et les sorties près de chez lui. On propose, il choisit. Gros boutons, tout s'écoute.</p></li>
-          <li><h3>Les nouvelles reviennent</h3><p>Une photo, une présence, le journal du mois sur papier. Et la famille sait qui a fait quoi.</p></li>
+          <li>
+            <span class="num">1</span>
+            <h3>On crée le cercle</h3>
+            <p>Un proche invite la famille, un voisin, une amie. Chacun a sa place, à parts égales.</p>
+            <div class="mini"><span class="avatars"><i style="background:#24543E">A</i><i style="background:#A84B26">K</i><i style="background:#A8C3A0;color:#1F2A2E">M</i><i class="plus">+</i></span><span>Inviter</span></div>
+          </li>
+          <li>
+            <span class="num">2</span>
+            <h3>Chacun prend sa part</h3>
+            <p>Courses, rendez-vous, visite du jeudi : un bouton suffit. Tout le monde voit qui s'en occupe.</p>
+            <div class="mini"><span>Jeudi, courses</span><span class="mini-action">Je m'en occupe</span></div>
+          </li>
+          <li>
+            <span class="num">3</span>
+            <h3>L'aîné sort, les nouvelles reviennent</h3>
+            <p>Il choisit ses sorties. Une photo, une présence, et le journal du mois arrive sur papier.</p>
+            <div class="mini"><span>Atelier chant</span><span class="mini-oui">Oui</span></div>
+          </li>
         </ol>
       </div>
     </section>
 
-    <section class="bloc cibles" id="pour-qui" aria-labelledby="titre-cibles">
-      <div class="cadre">
-        <h2 id="titre-cibles">Trois cercles, une seule appli.</h2>
-        <p class="intro">Pour les aînés encore assez autonomes pour sortir, et pour tous ceux qui les entourent.</p>
-        <div class="trio">
-          <article>
-            <img src="img/bal-en-plein-air.jpg" alt="Deux femmes dansent au bal du quartier" width="1168" height="730" loading="lazy">
-            <div class="txt">
-              <h3>Les aînés</h3>
-              <blockquote>« Ce que j'aime, c'est qu'on me demande mon avis. »</blockquote>
-              <p>Une question par écran, de grands boutons, tout s'écoute. L'aîné ne paie jamais.</p>
-            </div>
-          </article>
-          <article>
-            <img src="img/cartes-au-parc.jpg" alt="Une partie de cartes entre amis dans un parc" width="1112" height="730" loading="lazy">
-            <div class="txt">
-              <h3>Les familles</h3>
-              <blockquote>« C'est toujours moi qui m'en occupe. »</blockquote>
-              <p>Savoir qui fait quoi, partager le temps et l'argent, sans compter à voix haute.</p>
-            </div>
-          </article>
-          <article>
-            <div class="pastille"><img src="img/simone-symbole.svg" alt=""></div>
-            <div class="txt">
-              <h3>Communes, CCAS et associations</h3>
-              <blockquote>« Nos ateliers ont des places. »</blockquote>
-              <p>Publier vos activités, remplir vos ateliers, repérer qui ne sort plus.</p>
-            </div>
-          </article>
+    <section class="bloc bloc-sauge" aria-labelledby="titre-sorties">
+      <div class="cadre duo">
+        <div class="duo-img"><img src="img/bal-en-plein-air.jpg" alt="Deux femmes dansent au bal du quartier" width="1168" height="730" loading="lazy"></div>
+        <div>
+          <p class="surtitre">Les sorties</p>
+          <h2 id="titre-sorties">Le bal, la chorale, la pétanque. Près de chez lui.</h2>
+          <p class="texte">Les mairies et les associations publient leurs activités. La famille propose, l'aîné accepte ou passe son tour. Quelqu'un du cercle l'accompagne, et tout le monde le sait.</p>
+          <ul class="liste">
+            <li>Le programme de la commune, au même endroit</li>
+            <li>Qui accompagne, qui vient chercher</li>
+            <li>Une photo après la sortie, pour tout le cercle</li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <section class="bloc final" aria-labelledby="titre-final">
+    <section class="bloc" aria-labelledby="titre-equite">
+      <div class="cadre duo duo-inverse">
+        <div class="duo-ui">
+          <div class="carte-ui">
+            <p class="ui-titre">Ce mois-ci, pour Robert</p>
+            <p class="ui-label">Temps</p>
+            <div class="jauge grande"><span style="width:45%;background:#24543E"></span><span style="width:30%;background:#A84B26"></span><span style="width:25%;background:#A8C3A0"></span></div>
+            <p class="ui-label">Argent</p>
+            <div class="jauge grande"><span style="width:55%;background:#24543E"></span><span style="width:45%;background:#A84B26"></span></div>
+            <p class="ui-leg"><i style="background:#24543E"></i>Antoine <i style="background:#A84B26"></i>Kate <i style="background:#A8C3A0"></i>Maxime</p>
+            <p class="ui-phrase">Maxime donne du temps, pas d'argent ce mois-ci. C'est très bien comme ça.</p>
+          </div>
+        </div>
+        <div>
+          <p class="surtitre">L'équité</p>
+          <h2 id="titre-equite">Le temps et l'argent, à parts égales.</h2>
+          <p class="texte">Ce qui fâche en famille, c'est ce qu'on ne voit pas. Simone montre qui donne du temps et qui avance l'argent. Sans classement, sans rouge, sans « en retard ».</p>
+          <ul class="liste">
+            <li>Une couleur par proche, partout dans l'appli</li>
+            <li>Les dépenses partagées, sans calcul de tête</li>
+            <li>Une vue sur un an, mois par mois</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloc bloc-creme" id="aine" aria-labelledby="titre-aine">
+      <div class="cadre duo">
+        <div class="duo-img"><img src="img/cartes-au-parc.jpg" alt="Une partie de cartes entre amis dans un parc" width="1112" height="730" loading="lazy"></div>
+        <div>
+          <p class="surtitre">Pour l'aîné</p>
+          <h2 id="titre-aine">Gros boutons, une question par écran.</h2>
+          <p class="texte">L'aîné a sa propre appli, pensée pour une vue qui baisse et une mémoire qui flanche. On lui demande son avis, on ne décide pas à sa place.</p>
+          <ul class="liste">
+            <li>Tout s'écoute, avec un bouton Écouter</li>
+            <li>Chaque prénom ouvre une fiche « Qui est-ce ? » avec la photo</li>
+            <li>Grand texte et contraste élevé en un geste</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloc" id="tarifs" aria-labelledby="titre-tarifs">
       <div class="cadre">
-        <img class="grand" src="img/simone-symbole.svg" alt="">
-        <h2 id="titre-final">Créez votre cercle.</h2>
-        <p class="intro">Simone arrive sur iPhone et Android. Le point au centre, c'est l'aîné. Les arcs, ce sont ceux qui l'entourent, à parts égales.</p>
-        <div class="stores" role="group" aria-label="Télécharger l'appli">
-          <a class="store" role="link" aria-disabled="true" aria-describedby="note-stores">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.6c-.02-2.33 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.8-3.37-1.83-1.43-.15-2.8.84-3.53.84-.73 0-1.85-.82-3.04-.8-1.56.02-3.01.91-3.81 2.31-1.63 2.82-.42 6.99 1.17 9.28.78 1.12 1.7 2.38 2.91 2.33 1.17-.05 1.61-.75 3.02-.75s1.81.75 3.04.73c1.26-.02 2.05-1.14 2.82-2.27.89-1.3 1.25-2.56 1.27-2.62-.03-.01-2.43-.93-2.47-3.72zM14.05 5.76c.64-.78 1.08-1.86.96-2.94-.93.04-2.05.62-2.72 1.39-.6.69-1.12 1.79-.98 2.85 1.04.08 2.1-.53 2.74-1.3z"/></svg>
-            <span><small>Télécharger dans</small><strong>l'App Store</strong></span>
-            <span class="bientot" aria-hidden="true">Bientôt</span>
-          </a>
-          <a class="store" role="link" aria-disabled="true" aria-describedby="note-stores">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.4.7-.4 1.3v17.8c0 .6.2 1 .4 1.3l.1.1 10-10v-.2L3.7 1.7l-.1.1zm13.4 13.4-3.3-3.3v-.2l3.3-3.3.1.1 3.9 2.2c1.1.6 1.1 1.7 0 2.3l-3.9 2.2h-.1zm-.1.1L13.5 12 3.6 21.9c.4.4 1 .4 1.7.1l11.6-6.7M16.9 8.7 5.3 2c-.7-.4-1.3-.3-1.7.1l9.9 9.9 3.4-3.3z"/></svg>
-            <span><small>Disponible sur</small><strong>Google Play</strong></span>
-            <span class="bientot" aria-hidden="true">Bientôt</span>
-          </a>
+        <p class="surtitre">Tarifs</p>
+        <h2 id="titre-tarifs">La famille paie. L'aîné, jamais.</h2>
+        <div class="tarifs">
+          <article class="tarif">
+            <h3>Simone</h3>
+            <p class="prix">6,99 €<small> par mois</small></p>
+            <p class="prix-an">ou 69 € par an, par aîné</p>
+            <ul class="liste"><li>Le cercle familial complet</li><li>Les sorties de la commune</li><li>Le temps et l'argent partagés</li></ul>
+          </article>
+          <article class="tarif tarif-fort">
+            <p class="etiquette">Le plus complet</p>
+            <h3>Famille+</h3>
+            <p class="prix">11,99 €<small> par mois</small></p>
+            <p class="prix-an">ou 119 € par an, par aîné</p>
+            <ul class="liste"><li>Tout Simone</li><li>Le journal du mois imprimé, posté chez l'aîné et chez tout le cercle</li><li>Les ateliers Made by Simone</li></ul>
+          </article>
+          <article class="tarif">
+            <h3>Communes et CCAS</h3>
+            <p class="prix">1 500 €<small> par an</small></p>
+            <p class="prix-an">à partir de</p>
+            <ul class="liste"><li>Vos activités publiées</li><li>Vos ateliers remplis</li><li>Repérer qui ne sort plus</li></ul>
+          </article>
+          <article class="tarif">
+            <h3>Associations</h3>
+            <p class="prix">Gratuit</p>
+            <p class="prix-an">pour publier vos activités</p>
+            <ul class="liste"><li>Vos activités publiées</li><li>Les inscriptions des aînés</li><li>Les familles prévenues</li></ul>
+          </article>
+        </div>
+        <p class="note">Tarifs de lancement, susceptibles d'évoluer avant la sortie.</p>
+      </div>
+    </section>
+
+    <section class="pros" id="pros" aria-labelledby="titre-pros">
+      <div class="cadre duo">
+        <div>
+          <p class="surtitre clair">Communes, CCAS, associations</p>
+          <h2 id="titre-pros">Vos ateliers ont des places. Les familles cherchent des sorties.</h2>
+          <p class="texte">Publiez votre programme une fois : Simone le montre aux familles de votre territoire, qui le proposent à leurs aînés. Vous voyez qui s'inscrit, et qui ne sort plus.</p>
+          <a class="btn btn-clair" href="#contact">Nous contacter</a>
+        </div>
+        <ul class="pros-liste">
+          <li><strong>Publier</strong><span>Vos activités, avec l'accessibilité de chaque lieu.</span></li>
+          <li><strong>Remplir</strong><span>Les familles proposent, les aînés s'inscrivent.</span></li>
+          <li><strong>Repérer</strong><span>Les aînés qui ne sortent plus, pour aller vers eux.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="bloc" id="faq" aria-labelledby="titre-faq">
+      <div class="cadre faq-grille">
+        <div>
+          <p class="surtitre">Questions</p>
+          <h2 id="titre-faq">Ce qu'on nous demande souvent.</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Qui paie l'abonnement ?</summary>
+            <p>La famille. L'aîné ne paie jamais. Une commune peut aussi prendre en charge les aînés que personne n'entoure.</p>
+          </details>
+          <details>
+            <summary>L'aîné peut-il refuser une sortie ?</summary>
+            <p>Oui. On lui propose, il répond « Oui » ou « Pas cette fois ». Rien ne se décide à sa place.</p>
+          </details>
+          <details>
+            <summary>D'où viennent les activités ?</summary>
+            <p>Des mairies, des CCAS et des associations de sa commune, qui publient leur programme dans Simone.</p>
+          </details>
+          <details>
+            <summary>Et si l'aîné voit ou entend mal ?</summary>
+            <p>Tout s'écoute grâce au bouton Écouter. Le mode grand texte et le thème contraste élevé s'activent en un geste.</p>
+          </details>
+          <details>
+            <summary>Quand l'appli sort-elle ?</summary>
+            <p>Bientôt, sur iPhone et Android. Les boutons de téléchargement de cette page deviendront actifs à la sortie.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final" aria-labelledby="titre-final">
+      <div class="cadre final-grille">
+        <img src="img/simone-symbole.svg" alt="" width="132" height="132" class="final-logo">
+        <div>
+          <h2 id="titre-final">Créez votre cercle.</h2>
+          <p>Le point au centre, c'est l'aîné. Les arcs, ce sont ceux qui l'entourent, à parts égales.</p>
+        </div>
+        <div class="badges">
+          <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-app-store-fr.png" alt="Télécharger dans l'App Store" width="177" height="56" loading="lazy"></a>
+          <a class="badge" role="link" aria-disabled="true" aria-describedby="badge-note"><img src="img/badge-google-play-fr.png" alt="Disponible sur Google Play" width="188" height="56" loading="lazy"></a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="pied">
-    <div class="cadre">
-      <span>Simone, l'appli de gestion des aînés.</span>
-      <span>Photos : Sergiu Vălenaș, Kylli Kittus, alexandr Kornienko (Unsplash).</span>
+  <footer class="pied" id="contact">
+    <div class="cadre pied-grille">
+      <div class="pied-marque">
+        <a class="marque" href="#contenu"><img src="img/simone-symbole.svg" alt="" width="40" height="40"><span>Simone</span></a>
+        <p>L'appli de gestion des aînés.</p>
+      </div>
+      <nav aria-label="L'appli">
+        <h2>L'appli</h2>
+        <a href="#comment">Comment ça marche</a>
+        <a href="#aine">Pour l'aîné</a>
+        <a href="#tarifs">Tarifs</a>
+        <a href="#faq">Questions</a>
+      </nav>
+      <nav aria-label="Pour qui">
+        <h2>Pour qui</h2>
+        <a href="#comment">Familles</a>
+        <a href="#pros">Communes et CCAS</a>
+        <a href="#pros">Associations</a>
+      </nav>
+      <div>
+        <h2>Nous écrire</h2>
+        <p>Vous êtes une famille ? Dites-nous ce qui vous manque.</p>
+        <a href="https://forms.gle/n3F4gWQd6RHTfbsa6">Répondre au questionnaire</a>
+      </div>
+    </div>
+    <div class="cadre pied-bas">
+      <span>© 2026 Simone</span>
+      <span>Photos Unsplash : Sergiu Vălenaș, Kylli Kittus, alexandr Kornienko.</span>
     </div>
   </footer>
 
