@@ -3,8 +3,10 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/care_recipient.dart';
 import '../domain/entities/care_recipient_interests.dart';
+import '../domain/usecases/accept_circle_invitation.dart';
 import '../domain/usecases/create_care_recipient.dart';
 import '../domain/usecases/create_elder_account.dart';
+import '../domain/usecases/invite_to_circle.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
 import '../domain/usecases/update_care_recipient_city.dart';
@@ -12,6 +14,7 @@ import '../domain/usecases/update_care_recipient_interests.dart';
 import 'care_recipient_city_section.dart';
 import 'care_recipient_interests_field.dart';
 import 'care_recipient_interests_section.dart';
+import 'circle_invitation_section.dart';
 import 'circle_members_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
@@ -27,6 +30,9 @@ class CirclePage extends StatefulWidget {
     this.createElderAccount,
     this.updateCareRecipientCity,
     this.updateCareRecipientInterests,
+    this.inviteToCircle,
+    this.acceptCircleInvitation,
+    this.invitationToken,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -46,6 +52,13 @@ class CirclePage extends StatefulWidget {
   /// Sans elle, les centres d'intérêt du proche choisi ne se modifient pas depuis cet écran.
   final UpdateCareRecipientInterests? updateCareRecipientInterests;
 
+  /// Sans elle, cet écran n'invite personne.
+  final InviteToCircle? inviteToCircle;
+
+  /// Accepte [invitationToken], le jeton du lien reçu par e-mail, à l'ouverture.
+  final AcceptCircleInvitation? acceptCircleInvitation;
+  final String? invitationToken;
+
   @override
   State<CirclePage> createState() => _CirclePageState();
 }
@@ -63,10 +76,30 @@ class _CirclePageState extends State<CirclePage> {
   bool _submitting = false;
   String? _formError;
 
+  /// Le résultat de l'acceptation du lien d'invitation, s'il y en a un.
+  String? _invitationMessage;
+
   @override
   void initState() {
     super.initState();
+    _acceptInvitation();
     _load();
+  }
+
+  Future<void> _acceptInvitation() async {
+    final accept = widget.acceptCircleInvitation;
+    final token = widget.invitationToken;
+    if (accept == null || token == null || token.isEmpty) return;
+    final res = await accept(token);
+    if (!mounted) return;
+    res.when(
+      ok: (careRecipientId) {
+        setState(() => _invitationMessage = 'Tu as rejoint le cercle.');
+        _select(careRecipientId);
+        _load();
+      },
+      err: (error) => setState(() => _invitationMessage = error.message),
+    );
   }
 
   @override
@@ -152,6 +185,10 @@ class _CirclePageState extends State<CirclePage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_invitationMessage case final message?) ...[
+          Semantics(liveRegion: true, child: Text(message)),
+          const SizedBox(height: 16),
+        ],
         Text('Mes proches', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         ..._listSection(),
@@ -185,6 +222,15 @@ class _CirclePageState extends State<CirclePage> {
             currentProfileId: widget.currentProfileId,
             createElderAccount: widget.createElderAccount,
           ),
+          if (widget.inviteToCircle case final invite?) ...[
+            const SizedBox(height: 24),
+            CircleInvitationSection(
+              key: ValueKey(('invitation', selected.id)),
+              careRecipientId: selected.id,
+              careRecipientName: selected.fullName,
+              inviteToCircle: invite,
+            ),
+          ],
         ],
         const SizedBox(height: 24),
         Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),
