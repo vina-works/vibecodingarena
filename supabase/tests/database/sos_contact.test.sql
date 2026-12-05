@@ -1,4 +1,4 @@
--- Tests pgTAP du numéro SOS (migration 20261205230000_sos_contact.sql, #111) :
+-- Tests pgTAP du numéro SOS (migration 20261205250000_sos_contact.sql, #111) :
 -- le compte Aîné lit le nom et le téléphone de son aidant principal par
 -- my_sos_contact(), seulement si celui-ci a choisi de le partager dans ce
 -- cercle. Personne d'autre ne l'obtient, personne ne coche le choix d'un autre,
