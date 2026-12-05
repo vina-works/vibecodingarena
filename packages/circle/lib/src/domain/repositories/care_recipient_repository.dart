@@ -8,6 +8,10 @@ abstract interface class CareRecipientRepository {
   /// Les personnes aidées dont l'utilisateur fait partie du cercle familial.
   Future<Result<List<CareRecipient>>> listMyCareRecipients();
 
+  /// La personne aidée dont le compte connecté est le compte Aîné lié
+  /// (`care_recipients.account_id`), ou `null` si aucune fiche n'y est liée.
+  Future<Result<CareRecipient?>> linkedCareRecipient();
+
   /// Crée la personne aidée et inscrit l'utilisateur comme membre `principal`
   /// de son cercle. [fullName] est déjà validé par le use case.
   Future<Result<CareRecipient>> createCareRecipient({required String fullName});

@@ -19,6 +19,16 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   AppError? membersError;
   String? lastMembersCareRecipientId;
 
+  /// La fiche liée au compte connecté, comme le compte Aîné la voit.
+  CareRecipient? linked;
+  AppError? linkedError;
+
+  @override
+  Future<Result<CareRecipient?>> linkedCareRecipient() async {
+    final error = linkedError;
+    return error == null ? Result.ok(linked) : Result.err(error);
+  }
+
   @override
   Future<Result<List<CareRecipient>>> listMyCareRecipients() async {
     final error = listError;

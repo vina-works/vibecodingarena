@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.18.3
   vca_auth: any
+  vca_circle: any
   vca_shared: any
 
 dev_dependencies:

@@ -6,9 +6,16 @@ import 'auth_form_shell.dart';
 enum _Mode { signIn, signUp, forgot }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.controller});
+  const LoginPage({
+    super.key,
+    required this.controller,
+    this.showSignUp = true,
+  });
 
   final AuthController controller;
+
+  /// Faux : le lien vers l'inscription disparaît (voir `AuthGate.showSignUp`).
+  final bool showSignUp;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -112,20 +119,21 @@ class _LoginPageState extends State<LoginPage> {
                 onPressed: c.busy ? null : () => _setMode(_Mode.forgot),
                 child: const Text('Mot de passe oublié ?'),
               ),
-            TextButton(
-              onPressed: c.busy
-                  ? null
-                  : () => _setMode(
-                        _mode == _Mode.signIn ? _Mode.signUp : _Mode.signIn,
-                      ),
-              child: Text(
-                switch (_mode) {
-                  _Mode.signIn => "Pas encore de compte ? S'inscrire",
-                  _Mode.signUp => "J'ai déjà un compte",
-                  _Mode.forgot => 'Retour à la connexion',
-                },
+            if (_mode != _Mode.signIn || widget.showSignUp)
+              TextButton(
+                onPressed: c.busy
+                    ? null
+                    : () => _setMode(
+                          _mode == _Mode.signIn ? _Mode.signUp : _Mode.signIn,
+                        ),
+                child: Text(
+                  switch (_mode) {
+                    _Mode.signIn => "Pas encore de compte ? S'inscrire",
+                    _Mode.signUp => "J'ai déjà un compte",
+                    _Mode.forgot => 'Retour à la connexion',
+                  },
+                ),
               ),
-            ),
           ],
         );
       },

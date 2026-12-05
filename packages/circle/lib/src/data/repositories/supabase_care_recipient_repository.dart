@@ -25,6 +25,16 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
         return [for (final row in rows) careRecipientFromRow(row)];
       });
 
+  /// Le filtre sur `account_id` est obligatoire : la RLS laisse aussi lire les
+  /// fiches du cercle, et un compte de la famille connecté à l'app Aîné verrait
+  /// sinon le nom d'un de ses proches. `account_id` est unique : une ligne au plus.
+  @override
+  Future<Result<CareRecipient?>> linkedCareRecipient() => _guard(_linkedError, (uid) async {
+        final row =
+            await _client.from('care_recipients').select('id, full_name').eq('account_id', uid).maybeSingle();
+        return row == null ? null : careRecipientFromRow(row);
+      });
+
   /// Deux insertions, dans l'ordre que la RLS impose : la personne aidée d'abord
   /// (`created_by` rend son créateur membre au sens de `is_in_circle`), puis la
   /// ligne `principal` dans `circle_members`, que `circle_members_insert` accepte alors.
@@ -87,7 +97,8 @@ class _Partial implements Exception {
 const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
 const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu se charger. Réessaie.");
-const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
+const _linkedError = AppError(AppErrorCode.unexpected, "Ta fiche n'a pas pu se charger. Réessaie.");
+const _createError =AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
 const _membersError =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
 const _partialError = AppError(
