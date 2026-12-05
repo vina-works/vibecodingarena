@@ -44,37 +44,37 @@ const _sessionPayload = {
 };
 
 Future<(MyPhoneUseCases, _FakeHttp)> _signedIn(List<(int, Object?)> responses) async {
-  final http = _FakeHttp([(200, _sessionPayload), ...responses]);
+  final server = _FakeHttp([(200, _sessionPayload), ...responses]);
   final client = SupabaseClient(
     'https://example.test',
     'cle-publishable-de-test',
-    httpClient: http,
+    httpClient: server,
     authOptions: const AuthClientOptions(autoRefreshToken: false),
   );
   addTearDown(client.dispose);
   await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
-  http.requests.clear();
-  return (composeMyPhone(client), http);
+  server.requests.clear();
+  return (composeMyPhone(client), server);
 }
 
 void main() {
   test('lit son numéro par my_phone()', () async {
-    final (phone, http) = await _signedIn([(200, '0612345678')]);
+    final (phone, server) = await _signedIn([(200, '0612345678')]);
 
     final res = await phone.getMyPhone();
 
     expect(res.when(ok: (v) => v, err: (e) => fail(e.message)), '0612345678');
-    expect(http.requests.single.$1, 'POST');
-    expect(http.requests.single.$2.path, '/rest/v1/rpc/my_phone');
+    expect(server.requests.single.$1, 'POST');
+    expect(server.requests.single.$2.path, '/rest/v1/rpc/my_phone');
   });
 
   test('enregistre le numéro nettoyé sur sa propre ligne de profiles', () async {
-    final (phone, http) = await _signedIn([(204, null)]);
+    final (phone, server) = await _signedIn([(204, null)]);
 
     final res = await phone.updateMyPhone('06 12 34 56 78');
 
     expect(res.isOk, isTrue);
-    final (method, url, body) = http.requests.single;
+    final (method, url, body) = server.requests.single;
     expect(method, 'PATCH');
     expect(url.path, '/rest/v1/profiles');
     expect(url.queryParameters['id'], 'eq.user-1');
@@ -82,10 +82,10 @@ void main() {
   });
 
   test('un champ vide envoie un null explicite pour effacer le numéro', () async {
-    final (phone, http) = await _signedIn([(204, null)]);
+    final (phone, server) = await _signedIn([(204, null)]);
 
     expect((await phone.updateMyPhone('  ')).isOk, isTrue);
-    expect(jsonDecode(http.requests.single.$3), {'phone': null});
+    expect(jsonDecode(server.requests.single.$3), {'phone': null});
   });
 
   test("une erreur de la base devient une phrase, sans trace", () async {
@@ -102,11 +102,11 @@ void main() {
   });
 
   test('sans session, rien ne part et la phrase dit de se reconnecter', () async {
-    final http = _FakeHttp([]);
+    final server = _FakeHttp([]);
     final client = SupabaseClient(
       'https://example.test',
       'cle-publishable-de-test',
-      httpClient: http,
+      httpClient: server,
       authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
     addTearDown(client.dispose);
@@ -114,6 +114,6 @@ void main() {
     final res = await composeMyPhone(client).getMyPhone();
 
     expect(res.when(ok: (_) => null, err: (e) => e.code), AppErrorCode.unauthenticated);
-    expect(http.requests, isEmpty);
+    expect(server.requests, isEmpty);
   });
 }
