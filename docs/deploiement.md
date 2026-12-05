@@ -150,6 +150,53 @@ ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | gre
 ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | grep -cF "<mot de passe de test>"'
 ```
 
+## 7. Edge Function `send-circle-invitation`
+
+La fonction envoie l'e-mail d'une invitation au cercle (FAM-03, #13). L'app reçoit le jeton en clair de `create_circle_invitation`, puis appelle la fonction avec : seul le serveur parle au SMTP. L'e-mail contient le lien `https://vca.tenkko.fr/invitation?token=...`, le nom de la personne aidée, celui de qui invite et la date d'expiration.
+
+Contrat : `POST { token }` avec le jeton de session de l'appelant. Elle répond `202`, ou `400`, `401`, `403`, `409`, `502`, `503` avec `{ message }`, une phrase en français. Seul l'auteur de l'invitation peut l'envoyer, une seule fois, tant qu'elle est en attente. Si l'envoi SMTP échoue, `email_sent_at` revient à null et l'aidant peut réessayer.
+
+Prérequis : les migrations `20261206090000` à `20261206103000` sont appliquées (section 2).
+
+Le service `functions` ne reçoit pas les variables SMTP par défaut. Dans `~/vibecodingarena/supabase/docker-compose.yml`, ajouter à la section `environment:` du service `functions` (les valeurs restent dans `.env`, celles de l'Auth, section 1) :
+
+```
+      SITE_URL: ${SITE_URL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
+```
+
+`SMTP_SENDER` est facultatif : sans lui, l'expéditeur est `SMTP_ADMIN_EMAIL`. Sans `SITE_URL`, le lien part vers `https://vca.tenkko.fr`. Sur le port 465, la connexion est chiffrée dès le départ ; sur les autres, STARTTLS est exigé.
+
+Si une variable SMTP manque, la fonction écrit « SMTP non configuré » dans les logs (jamais une valeur) et répond 503 sans toucher l'invitation.
+
+Depuis un poste qui a le dépôt à jour sur `main` (le dossier entier : `index.ts` importe `handler.ts`) :
+
+```
+scp -r supabase/functions/send-circle-invitation tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+`up -d` recrée le conteneur et lui donne les nouvelles variables ; `restart` les ignorerait. Vérifier qu'elles sont là, par leur nom seul, sans les valeurs :
+
+```
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec -T functions env | cut -d= -f1 | grep -E "^(SMTP_|SITE_URL)"'
+```
+
+Vérifier aussi que le conteneur joint le serveur SMTP sur son port (pare-feu sortant de Scaleway ou de l'hébergeur SMTP) : sinon la fonction répond 502.
+
+Vérifier ensuite :
+
+- Sans jeton, la fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/send-circle-invitation` répond 401.
+- Avec le jeton de l'aidant qui a créé une invitation vers une adresse de test, elle répond 202 et l'e-mail arrive, avec un lien qui ouvre l'aperçu de l'invitation. `email_sent_at` est rempli.
+- Un deuxième appel avec le même jeton répond 409. Avec le jeton d'un autre compte, elle répond 403.
+- Les logs du service `functions` ne contiennent jamais l'adresse ni le jeton : `docker compose logs functions | grep -cF "<adresse de test>"` répond 0.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.
