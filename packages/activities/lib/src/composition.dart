@@ -18,6 +18,7 @@ import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
 import 'domain/usecases/load_suggestion_criteria.dart';
+import 'domain/usecases/mark_attendance.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/propose_managed_activity.dart';
 import 'domain/usecases/respond_to_proposal.dart';
@@ -63,6 +64,7 @@ class ActivitiesUseCases {
     required this.listMyRegistrations,
     required this.proposeActivity,
     required this.respondToProposal,
+    required this.markAttendance,
   });
 
   final ListCatalogActivities listCatalog;
@@ -77,6 +79,7 @@ class ActivitiesUseCases {
   final ListMyRegistrations listMyRegistrations;
   final ProposeManagedActivity proposeActivity;
   final RespondToProposal respondToProposal;
+  final MarkAttendance markAttendance;
 
   factory ActivitiesUseCases.fromRepository(
     ActivityManagementRepository repository,
@@ -100,6 +103,7 @@ class ActivitiesUseCases {
         listMyRegistrations: makeListMyRegistrations(repository: repository),
         proposeActivity: makeProposeManagedActivity(repository: repository),
         respondToProposal: makeRespondToProposal(repository: repository),
+        markAttendance: makeMarkAttendance(repository: repository),
       );
 }
 

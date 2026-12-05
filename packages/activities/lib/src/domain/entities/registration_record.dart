@@ -1,3 +1,22 @@
+/// Statut de présence pointé par la structure organisatrice après inscription.
+enum AttendanceStatus {
+  venu('venu', 'Venu'),
+  pasVenu('pas_venu', 'Pas venu');
+
+  const AttendanceStatus(this.sqlValue, this.label);
+
+  final String sqlValue;
+  final String label;
+
+  static AttendanceStatus? fromName(String? value) {
+    if (value == null) return null;
+    for (final status in AttendanceStatus.values) {
+      if (status.sqlValue == value) return status;
+    }
+    return null;
+  }
+}
+
 /// Statut d'une inscription dans le schéma SQL `public.registrations`.
 enum RegistrationStatus {
   proposee('proposee', 'En attente de la réponse'),
@@ -32,6 +51,8 @@ class RegistrationRecord {
     required this.status,
     required this.createdAt,
     this.taskId,
+    this.attendance,
+    this.attendanceNote,
   });
 
   final String id;
@@ -46,5 +67,34 @@ class RegistrationRecord {
   final String registeredBy;
   final String? taskId;
   final RegistrationStatus status;
+  final AttendanceStatus? attendance;
+  final String? attendanceNote;
   final DateTime createdAt;
+
+  RegistrationRecord copyWith({
+    String? taskId,
+    RegistrationStatus? status,
+    AttendanceStatus? attendance,
+    String? attendanceNote,
+    bool clearAttendanceNote = false,
+  }) {
+    return RegistrationRecord(
+      id: id,
+      activityId: activityId,
+      activityTitle: activityTitle,
+      activityStartsAt: activityStartsAt,
+      activityEndsAt: activityEndsAt,
+      activityLocation: activityLocation,
+      activityPhotos: activityPhotos,
+      careRecipientId: careRecipientId,
+      careRecipientName: careRecipientName,
+      registeredBy: registeredBy,
+      taskId: taskId ?? this.taskId,
+      status: status ?? this.status,
+      attendance: attendance ?? this.attendance,
+      attendanceNote:
+          clearAttendanceNote ? null : (attendanceNote ?? this.attendanceNote),
+      createdAt: createdAt,
+    );
+  }
 }
