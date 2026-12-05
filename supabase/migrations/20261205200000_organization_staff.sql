@@ -24,8 +24,8 @@ create policy "organization_staff_select_own"
   on public.organization_staff for select to authenticated
   using (profile_id = (select auth.uid()));
 
--- Les politiques des structures filtrent sur organization_id par
--- my_organization_id() : sans cet index, chaque appel parcourrait la table.
+-- my_organization_id() passe par la clé primaire. Cet index sert au
+-- on delete cascade depuis organizations et à lister le personnel d'une structure.
 create index if not exists organization_staff_organization_id_idx
   on public.organization_staff (organization_id);
 
@@ -64,7 +64,7 @@ grant execute on function public.my_organization_id() to authenticated;
 
 -- Seul moyen de se rattacher à une structure : la créer. La structure et le
 -- rattachement de son créateur naissent dans la même transaction, si bien
--- qu'aucun compte ne peut prendre une structure existante, même sans staff.
+-- qu'aucun compte ne peut prendre une structure existante, même sans personnel.
 create or replace function public.create_organization(p_name text, p_type text, p_address text)
 returns uuid
 language plpgsql
@@ -80,7 +80,7 @@ begin
   end if;
 
   -- Le verrou sur la ligne du profil empêche deux appels simultanés de créer
-  -- deux structures dont une resterait sans staff : le second attend, puis
+  -- deux structures dont une resterait sans personnel : le second attend, puis
   -- voit le rattachement du premier.
   perform 1
     from public.profiles
@@ -112,7 +112,19 @@ grant execute on function public.create_organization(text, text, text) to authen
 -- 4. La colonne quitte profiles. Aucune politique, vue ni fonction ne la lit
 --    plus : my_organization_id() et create_organization viennent d'être
 --    réécrites, et les politiques passent par my_organization_id().
-revoke select (organization_id) on public.profiles from authenticated;
+-- La garde évite qu'une relance échoue sur une colonne déjà supprimée.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'organization_id'
+  ) then
+    revoke select (organization_id) on public.profiles from authenticated;
+  end if;
+end
+$$;
 
 -- squawk refuse par défaut un drop column, qui casse le code encore déployé
 -- qui lirait la colonne. Ici, c'est le but du ticket (#85) : aucun package
