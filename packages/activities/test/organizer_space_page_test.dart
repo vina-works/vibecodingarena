@@ -174,7 +174,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(actRepo.registrations.single.attendance, AttendanceStatus.pasVenu);
   });
-<<<<<<< HEAD
 
   testWidgets(
       'gère les options plain-pied / accompagnant, édition et annulation',
