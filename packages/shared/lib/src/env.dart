@@ -10,6 +10,13 @@ abstract final class Env {
   /// Facultatif sur le web (on prend l'adresse de la page).
   static const siteUrl = String.fromEnvironment('SITE_URL');
 
+  /// Adresse et clé de la passerelle OCR (facultatives).
+  static const ocrApiUrl = String.fromEnvironment('OCR_API_URL');
+  static const ocrApiKey = String.fromEnvironment('OCR_API_KEY');
+
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+  static bool get isOcrConfigured =>
+      ocrApiUrl.isNotEmpty && ocrApiKey.isNotEmpty;
 }
