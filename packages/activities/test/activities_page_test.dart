@@ -23,6 +23,7 @@ Widget _app(ListActivities listActivities, {ListPastActivities? listPastActiviti
           listPastActivities: listPastActivities ?? _pastListing(const Result.ok([])),
           proposeActivity: makeProposeActivity(repository: FakeRegistrationRepository()),
           photoBuilder: fakePhoto,
+          now: () => _now,
         ),
       ),
     );
@@ -53,6 +54,21 @@ void main() {
     expect(find.text('le 9 décembre 2026 à 10 h 05, Maison des associations, 1 place'), findsOneWidget);
     expect(find.text('le 12 décembre 2026 à 14 h 30, Théâtre municipal, 20 places'), findsOneWidget);
     expect(find.text('Loto passé'), findsNothing);
+  });
+
+  testWidgets('dit « En cours » sur la ligne d\'une activité commencée', (tester) async {
+    await tester.pumpWidget(_app(_listing(Result.ok([
+      activity('Gym douce', DateTime(2026, 12, 5, 9), endsAt: DateTime(2026, 12, 5, 11)),
+      activity('Sortie au théâtre', DateTime(2026, 12, 12, 14, 30), endsAt: DateTime(2026, 12, 12, 17)),
+    ]))));
+    await tester.pumpAndSettle();
+
+    expect(_titles(tester), ['Gym douce', 'Sortie au théâtre']);
+    expect(find.text('En cours'), findsOneWidget);
+    expect(
+      find.descendant(of: find.widgetWithText(ListTile, 'Gym douce'), matching: find.text('En cours')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ne garde que les activités dont le titre ou le thème contient le mot', (tester) async {

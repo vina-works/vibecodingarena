@@ -8,14 +8,18 @@ class Activity {
     required this.location,
     required this.capacity,
     this.photos = const [],
+    this.endsAt,
   });
 
   final String id;
   final String title;
   final String theme;
 
-  /// Début de l'activité. C'est lui qui dit si elle est à venir ou passée.
+  /// Début de l'activité.
   final DateTime startsAt;
+
+  /// Fin de l'activité. Null si on ne la connaît pas : le début fait alors foi.
+  final DateTime? endsAt;
 
   final String location;
 
@@ -25,4 +29,11 @@ class Activity {
   /// Adresses des photos publiées après l'activité, dans l'ordre de publication.
   /// Vide tant que la structure n'en a publié aucune.
   final List<String> photos;
+
+  /// Terminée à [now] : sa fin (ou, à défaut, son début) est avant [now].
+  /// Une activité commencée reste donc à venir jusqu'à sa fin.
+  bool isOverAt(DateTime now) => (endsAt ?? startsAt).isBefore(now);
+
+  /// Commencée mais pas terminée à [now]. Jamais vrai sans fin connue.
+  bool isOngoingAt(DateTime now) => endsAt != null && !startsAt.isAfter(now) && !isOverAt(now);
 }
