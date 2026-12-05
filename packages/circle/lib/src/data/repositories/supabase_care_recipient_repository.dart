@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../../domain/entities/care_recipient.dart';
+import '../../domain/entities/circle_member.dart';
 import '../../domain/repositories/care_recipient_repository.dart';
 
 class SupabaseCareRecipientRepository implements CareRecipientRepository {
@@ -50,6 +51,19 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
         return careRecipient;
       });
 
+  /// Le nom vient de `profiles` par la clé étrangère `profile_id`. Quand la RLS de
+  /// `profiles` cache le profil d'un autre membre, PostgREST renvoie `profiles: null` :
+  /// le membre reste dans la liste, sans nom.
+  @override
+  Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId}) =>
+      _guard(_membersError, (_) async {
+        final rows = await _client
+            .from('circle_members')
+            .select('id, profile_id, role, profiles(full_name)')
+            .eq('care_recipient_id', careRecipientId);
+        return [for (final row in rows) circleMemberFromRow(row)];
+      });
+
   Future<Result<T>> _guard<T>(AppError fallback, Future<T> Function(String uid) run) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return const Result.err(_signedOut);
@@ -74,6 +88,8 @@ const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré.
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
 const _listError = AppError(AppErrorCode.unexpected, "Tes proches n'ont pas pu se charger. Réessaie.");
 const _createError = AppError(AppErrorCode.unexpected, "Ton proche n'a pas pu être créé. Réessaie.");
+const _membersError =
+    AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
 const _partialError = AppError(
   AppErrorCode.unexpected,
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
@@ -82,3 +98,17 @@ const _partialError = AppError(
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
 CareRecipient careRecipientFromRow(Map<String, dynamic> row) =>
     CareRecipient(id: row['id'] as String, fullName: row['full_name'] as String);
+
+/// Transforme une ligne de `public.circle_members`, avec son profil joint, en [CircleMember].
+/// Un rôle inconnu lève une erreur, que `_guard` change en message pour l'utilisateur.
+CircleMember circleMemberFromRow(Map<String, dynamic> row) {
+  final role = CircleMemberRole.fromName(row['role'] as String?);
+  if (role == null) throw FormatException('Rôle de membre inconnu : ${row['role']}');
+  final name = (row['profiles'] as Map<String, dynamic>?)?['full_name'] as String?;
+  return CircleMember(
+    id: row['id'] as String,
+    profileId: row['profile_id'] as String,
+    role: role,
+    fullName: name == null || name.trim().isEmpty ? null : name.trim(),
+  );
+}
