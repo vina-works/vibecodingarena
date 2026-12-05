@@ -11,6 +11,7 @@ Widget _shell() => MaterialApp(
         tasksPage: (id) => Text('planning de $id'),
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
+        dictationPage: (id) => Scaffold(body: Text('dictée pour $id')),
         onSignOut: () {},
       ),
     );
@@ -45,5 +46,35 @@ void main() {
     await tester.tap(find.text('Journal'));
     await tester.pumpAndSettle();
     expect(find.text('journal de proche-1'), findsOneWidget);
+  });
+
+  testWidgets('Dicter ne paraît que sur Planning, une fois un proche choisi', (tester) async {
+    await tester.pumpWidget(_shell());
+    final dictate = find.byTooltip('Dicter');
+    expect(dictate, findsNothing);
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(dictate, findsNothing);
+    await tester.tap(find.text('Cercle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pump();
+    expect(dictate, findsNothing);
+    await tester.tap(find.text('Journal'));
+    await tester.pumpAndSettle();
+    expect(dictate, findsNothing);
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(dictate, findsOneWidget);
+  });
+
+  testWidgets("Dicter ouvre l'écran de dictée pour le proche choisi", (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Dicter'));
+    await tester.pumpAndSettle();
+    expect(find.text('dictée pour proche-1'), findsOneWidget);
   });
 }

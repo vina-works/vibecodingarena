@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
       tasks: TasksFeature(client),
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
+      dictation: DictationFeature(client),
     ),
   ));
 }
