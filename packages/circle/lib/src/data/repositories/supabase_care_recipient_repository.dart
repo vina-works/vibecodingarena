@@ -44,7 +44,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_createError, (uid) async {
         final row = await _client
             .from('care_recipients')
-            .insert({'full_name': fullName, 'created_by': uid, 'city': ?city, 'interests': interests})
+            .insert(careRecipientInsertRow(fullName: fullName, createdBy: uid, city: city, interests: interests))
             .select(_columns)
             .single();
         final careRecipient = careRecipientFromRow(row);
@@ -70,7 +70,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_updateCityError, (_) async {
         final row = await _client
             .from('care_recipients')
-            .update({'city': city})
+            .update(careRecipientCityUpdate(city))
             .eq('id', careRecipientId)
             .select(_columns)
             .maybeSingle();
@@ -85,7 +85,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_updateInterestsError, (_) async {
         final row = await _client
             .from('care_recipients')
-            .update({'interests': interests})
+            .update(careRecipientInterestsUpdate(interests))
             .eq('id', careRecipientId)
             .select(_columns)
             .maybeSingle();
@@ -151,6 +151,18 @@ const _partialError = AppError(
   AppErrorCode.unexpected,
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
 );
+
+/// La ligne écrite dans `public.care_recipients` à la création. Sans ville, `city`
+/// n'est pas envoyée.
+Map<String, Object?> careRecipientInsertRow(
+        {required String fullName, required String createdBy, required String? city, required List<String> interests}) =>
+    {'full_name': fullName, 'created_by': createdBy, 'city': ?city, 'interests': interests};
+
+/// Les colonnes écrites quand le cercle modifie la ville. `null` l'efface.
+Map<String, Object?> careRecipientCityUpdate(String? city) => {'city': city};
+
+/// Les colonnes écrites quand le cercle modifie les centres d'intérêt.
+Map<String, Object?> careRecipientInterestsUpdate(List<String> interests) => {'interests': interests};
 
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
 /// `city` et `interests` peuvent manquer : `linkedCareRecipient` ne les demande pas.

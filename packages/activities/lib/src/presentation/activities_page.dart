@@ -244,7 +244,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   /// La section « Suggestions pour ton proche » au-dessus de la liste, l'invitation
-  /// à renseigner sa ville, ou rien : sans proche, pendant le chargement, ou
+  /// à renseigner sa ville ou ses centres d'intérêt, ou rien : sans proche, pendant le chargement, ou
   /// quand aucune activité ne correspond.
   List<Widget> _suggestions(List<Activity> upcoming, DateTime now) {
     final criteria = _criteria;
@@ -254,7 +254,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         if (criteria.isEmpty) {
           return [
             _SuggestionNote(
-              text: 'Renseigne la ville de ton proche dans l\'onglet Cercle pour voir ici '
+              text: 'Renseigne la ville ou les centres d\'intérêt de ton proche dans l\'onglet Cercle pour voir ici '
                   'des activités qui lui correspondent.',
               action: TextButton(onPressed: _refreshCriteria, child: const Text('Actualiser')),
             ),
