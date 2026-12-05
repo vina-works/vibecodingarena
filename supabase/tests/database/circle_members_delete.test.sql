@@ -1,0 +1,195 @@
+-- Tests pgTAP de la politique circle_members_delete (migration
+-- 20261206010000_circle_members_delete_principal.sql, #106) : seul l'aidant
+-- principal qui a accepté, ou le créateur de la personne aidée, retire un
+-- membre du cercle. Chaque membre peut quitter le cercle.
+-- Lancer : npx supabase test db
+--
+-- Un delete refusé par la RLS ne lève pas d'erreur : il ne supprime aucune
+-- ligne. Chaque tentative est donc suivie d'un comptage en superutilisateur,
+-- qui ne dépend pas de ce que l'appelant a le droit de lire.
+begin;
+select plan(16);
+
+-- Données posées en superutilisateur : Paul a créé Rose sans être inscrit dans
+-- son cercle. Léa en est la principale (a accepté), Mia est membre (a accepté),
+-- Ivan est invité (n'a pas encore accepté), Hugo est invité comme principal
+-- mais n'a pas accepté.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('10600000-0000-0000-0000-0000000000a1', 'paul-depart@example.test', '{"display_name":"Paul"}'),
+  ('10600000-0000-0000-0000-0000000000b2', 'mia-depart@example.test', '{"display_name":"Mia"}'),
+  ('10600000-0000-0000-0000-0000000000c3', 'ivan-depart@example.test', '{"display_name":"Ivan"}'),
+  ('10600000-0000-0000-0000-0000000000d4', 'lea-depart@example.test', '{"display_name":"Léa"}'),
+  ('10600000-0000-0000-0000-0000000000e5', 'hugo-depart@example.test', '{"display_name":"Hugo"}');
+
+insert into public.care_recipients (id, full_name, created_by) values
+  ('40600000-0000-0000-0000-000000000001', 'Rose', '10600000-0000-0000-0000-0000000000a1');
+
+insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
+  ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000d4', 'principal', now()),
+  ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000b2', 'membre', now()),
+  ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000c3', 'membre', null),
+  ('40600000-0000-0000-0000-000000000001', '10600000-0000-0000-0000-0000000000e5', 'principal', null);
+
+-- Mia, membre qui a accepté.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+-- 1. Mia ne retire pas Léa, la principale.
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000d4'$$,
+  'le delete de Mia sur la ligne de Léa ne lève pas d''erreur'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000d4'),
+  1,
+  'un membre ne retire pas l''aidant principal'
+);
+
+-- 2. Mia ne retire pas Ivan, un autre membre.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000c3'$$,
+  'le delete de Mia sur la ligne d''Ivan ne lève pas d''erreur'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000c3'),
+  1,
+  'un membre ne retire pas un autre membre'
+);
+
+-- 3. Ivan, invité qui n'a pas accepté, ne retire pas Mia.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000b2'$$,
+  'le delete d''Ivan sur la ligne de Mia ne lève pas d''erreur'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000b2'),
+  1,
+  'un invité ne retire pas un membre'
+);
+
+-- 4. Hugo, principal invité qui n'a pas accepté, ne retire pas Mia.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000e5","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000b2'$$,
+  'le delete d''Hugo sur la ligne de Mia ne lève pas d''erreur'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000b2'),
+  1,
+  'un principal qui n''a pas accepté ne retire personne'
+);
+
+-- 5. Léa, principale qui a accepté, retire Hugo.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000e5'$$,
+  'la principale lance le retrait d''Hugo'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000e5'),
+  0,
+  'l''aidant principal retire un membre'
+);
+
+-- 6. Paul, créateur de Rose sans ligne dans le cercle, retire Ivan.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000c3'$$,
+  'le créateur lance le retrait d''Ivan'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000c3'),
+  0,
+  'le créateur de la personne aidée retire un membre'
+);
+
+-- 7. Mia quitte le cercle.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000b2'$$,
+  'Mia lance son départ'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000b2'),
+  0,
+  'un membre quitte le cercle'
+);
+
+-- 8. Léa, la principale, quitte aussi le cercle.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"10600000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+
+select lives_ok(
+  $$delete from public.circle_members
+     where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+       and profile_id = '10600000-0000-0000-0000-0000000000d4'$$,
+  'Léa lance son départ'
+);
+
+reset role;
+select is(
+  (select count(*)::int from public.circle_members
+    where care_recipient_id = '40600000-0000-0000-0000-000000000001'
+      and profile_id = '10600000-0000-0000-0000-0000000000d4'),
+  0,
+  'l''aidant principal quitte le cercle'
+);
+
+select * from finish();
+rollback;
