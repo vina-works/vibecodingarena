@@ -101,6 +101,30 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     );
   }
 
+  Future<void> _openTeamDialog() async {
+    widget.organizationController.clearMessages();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Équipe de la structure'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: OrganizationTeamCard(
+              controller: widget.organizationController,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -185,6 +209,11 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              OutlinedButton.icon(
+                                onPressed: _openTeamDialog,
+                                icon: const Icon(Icons.group_outlined),
+                                label: const Text('Équipe'),
+                              ),
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     setState(() => _editingOrg = true),

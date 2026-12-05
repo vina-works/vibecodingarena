@@ -26,6 +26,21 @@ class _FakeOrgRepository implements OrganizationRepository {
     );
     return Result.ok(current!);
   }
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) async =>
+      Result.ok(
+        OrganizationMember(
+          profileId: 'u-2',
+          email: email,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
 }
 
 void main() {
@@ -99,7 +114,6 @@ void main() {
     expect(find.text('Modifier ma structure'), findsOneWidget);
     expect(savedOrg?.name, 'Club des Lilas');
   });
-
   testWidgets('affiche et conserve le type réel après chargement différé',
       (tester) async {
     final repo = _FakeOrgRepository()

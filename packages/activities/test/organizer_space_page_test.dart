@@ -27,6 +27,22 @@ class _FakeOrgRepository implements OrganizationRepository {
     );
     return Result.ok(current!);
   }
+
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) async =>
+      Result.ok(
+        OrganizationMember(
+          profileId: 'u-2',
+          email: email,
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
 }
 
 void main() {
@@ -404,5 +420,46 @@ void main() {
     expect(find.text('1 activité(s) importée(s).'), findsOneWidget);
     expect(actRepo.activities.length, 1);
     expect(actRepo.activities.single.title, 'Gym douce');
+  });
+
+  testWidgets('ouvre la boîte de dialogue Équipe de la structure',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Équipe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Équipe de la structure'), findsOneWidget);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Équipe de la structure'), findsNothing);
   });
 }
