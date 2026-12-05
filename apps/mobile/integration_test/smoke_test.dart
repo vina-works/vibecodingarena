@@ -28,9 +28,11 @@ void main() {
     await _waitFor(tester, find.text('Mes proches'));
     await _waitFor(tester, find.text(E2eConfig.careRecipient));
 
-    // Session déjà ouverte pour ce compte : pas de nouveau passage par l'écran.
+    // Session déjà ouverte pour ce compte : pas de reconnexion, donc le même jeton.
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    expect(token, isNotNull);
     await ensureSignedIn(tester, principal);
-    expect(find.text('Connexion'), findsNothing);
+    expect(Supabase.instance.client.auth.currentSession?.accessToken, token);
 
     await tester.tap(find.byTooltip('Se déconnecter'));
     await _waitFor(tester, find.text('Connexion'));
