@@ -9,13 +9,15 @@ class SupabaseActivityRepository implements ActivityRepository {
 
   final SupabaseClient _client;
 
-  /// Toute personne connectée lit les activités (RLS `activities_select_authenticated`).
+  /// Toute personne connectée lit les activités (RLS `activities_select_authenticated`)
+  /// et les structures (`organizations_select_authenticated`), dont l'adresse sert
+  /// aux suggestions.
   @override
   Future<Result<List<Activity>>> listUpcomingActivities({required DateTime from}) async {
     try {
       final rows = await _client
           .from('activities')
-          .select('id, title, theme, starts_at, ends_at, location, capacity')
+          .select('id, title, theme, starts_at, ends_at, location, capacity, organizations(address)')
           .or(upcomingFilter(from))
           .order('starts_at', ascending: true);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
@@ -59,8 +61,13 @@ String pastFilter(DateTime now) {
 
 /// Transforme une ligne de `public.activities` en [Activity]. Lève une erreur
 /// sur une ligne illisible : le repository la change en [AppError].
-/// Une ligne lue sans la colonne `photos` donne une liste vide.
+/// Une ligne lue sans la colonne `photos` donne une liste vide, sans la
+/// structure jointe une adresse null.
 Activity activityFromRow(Map<String, dynamic> row) => Activity(
+      organizationAddress: switch (row['organizations']) {
+        {'address': final String address} => address,
+        _ => null,
+      },
       id: row['id'] as String,
       title: row['title'] as String,
       theme: row['theme'] as String,
