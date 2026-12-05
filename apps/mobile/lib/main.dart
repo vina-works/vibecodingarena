@@ -1,10 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_tasks/vca_tasks.dart';
 
 import 'app.dart';
+import 'shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,9 +23,17 @@ Future<void> main() async {
     publishableKey: Env.supabasePublishableKey,
   );
 
-  final auth = AuthController(composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()));
+  final client = Supabase.instance.client;
+  final auth = AuthController(composeAuth(client, redirectTo: _redirectUrl()));
   await auth.init();
-  runApp(App(auth: auth));
+  runApp(App(
+    auth: auth,
+    features: FamilyFeatures(
+      circle: CircleFeature(client),
+      tasks: TasksFeature(client),
+      activities: ActivitiesFeature(client),
+    ),
+  ));
 }
 
 class _MissingConfig extends StatelessWidget {
