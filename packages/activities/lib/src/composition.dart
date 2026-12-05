@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
+import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
 import 'domain/usecases/create_activity.dart';
@@ -16,6 +17,7 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
+import 'domain/usecases/load_suggestion_criteria.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/propose_managed_activity.dart';
 import 'domain/usecases/respond_to_proposal.dart';
@@ -34,12 +36,15 @@ class ActivitiesFeature {
   late final ListPastActivities _listPastActivities = makeListPastActivities(repository: _repository);
   late final ProposeActivity _proposeActivity =
       makeProposeActivity(repository: SupabaseRegistrationRepository(client));
+  late final LoadSuggestionCriteria _loadSuggestionCriteria =
+      makeLoadSuggestionCriteria(repository: SupabaseSuggestionCriteriaRepository(client));
 
   Widget page({required String? careRecipientId}) => ActivitiesPage(
         careRecipientId: careRecipientId,
         listActivities: _listActivities,
         listPastActivities: _listPastActivities,
         proposeActivity: _proposeActivity,
+        loadSuggestionCriteria: _loadSuggestionCriteria,
       );
 }
 

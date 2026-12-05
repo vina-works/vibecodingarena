@@ -47,12 +47,16 @@ class FakeTaskRepository implements TaskRepository {
       _update(taskId, TaskStatus.prisEnCharge, assignedTo: assigneeId);
 
   String? lastPaidBy;
+  String? lastAssigneeId;
 
+  /// Comme la vraie base : [assigneeId] n'écrase pas un responsable déjà posé.
   @override
-  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy}) {
+  Future<Result<Task>> completeTask(
+      {required String taskId, String? note, String? paidBy, String? assigneeId}) {
     lastNote = note;
     lastPaidBy = paidBy;
-    return _update(taskId, TaskStatus.fait, note: note, paidBy: paidBy);
+    lastAssigneeId = assigneeId;
+    return _update(taskId, TaskStatus.fait, note: note, paidBy: paidBy, assignedTo: assigneeId);
   }
 
   /// Rendue par [listPayers] : par défaut, le profil `moi` et Mia.
@@ -62,7 +66,7 @@ class FakeTaskRepository implements TaskRepository {
   ]);
   int payerLoads = 0;
 
-  /// Le pseudo que la base rendrait par la jointure sur `paid_by`.
+  /// Le pseudo que la base rendrait par la jointure sur `paid_by` ou `assigned_to`.
   String? _payerName(String profileId) => switch (payers) {
         Ok(:final value) => value.where((p) => p.profileId == profileId).firstOrNull?.displayName,
         _ => null,
@@ -73,6 +77,20 @@ class FakeTaskRepository implements TaskRepository {
     payerLoads++;
     lastCareRecipientId = careRecipientId;
     return payers;
+  }
+
+  /// Les profils principaux du cercle, pour [isPrincipal]. Personne par défaut.
+  Set<String> principals = {};
+
+  /// Rendue par [isPrincipal] à la place de la réponse.
+  AppError? principalError;
+  (String, String)? lastPrincipalCheck;
+
+  @override
+  Future<Result<bool>> isPrincipal({required String careRecipientId, required String profileId}) async {
+    lastPrincipalCheck = (careRecipientId, profileId);
+    if (principalError case final error?) return Result.err(error);
+    return Result.ok(principals.contains(profileId));
   }
 
   /// Rendue par [createTask] à la place d'un ajout.
@@ -110,8 +128,10 @@ class FakeTaskRepository implements TaskRepository {
       dueAt: t.dueAt,
       status: status,
       amount: t.amount,
-      assignedTo: assignedTo ?? t.assignedTo,
-      assigneeName: t.assigneeName,
+      assignedTo: t.assignedTo ?? assignedTo,
+      assigneeName: t.assignedTo != null || assignedTo == null
+          ? t.assigneeName
+          : _payerName(assignedTo),
       note: note ?? t.note,
       paidBy: paidBy ?? t.paidBy,
       payerName: paidBy == null ? t.payerName : _payerName(paidBy),

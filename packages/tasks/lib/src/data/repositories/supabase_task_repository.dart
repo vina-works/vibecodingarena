@@ -37,18 +37,24 @@ class SupabaseTaskRepository implements TaskRepository {
   /// Les conditions sur `assigned_to` et `status` évitent d'écraser un responsable
   /// posé entre-temps : aucune ligne modifiée veut dire que la tâche n'est plus libre.
   @override
-  Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) => _update(
+  Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) =>
+      _updateFirst(
         taskId,
-        {'assigned_to': assigneeId, 'status': TaskStatus.prisEnCharge.dbName},
-        onlyUnassigned: true,
+        [
+          (
+            values: {'assigned_to': assigneeId, 'status': TaskStatus.prisEnCharge.dbName},
+            onlyUnassigned: true,
+          ),
+        ],
         nothingChanged: "Quelqu'un vient de la prendre.",
       );
 
   @override
-  Future<Result<Task>> completeTask({required String taskId, String? note, String? paidBy}) =>
-      _update(
+  Future<Result<Task>> completeTask(
+          {required String taskId, String? note, String? paidBy, String? assigneeId}) =>
+      _updateFirst(
         taskId,
-        {'status': TaskStatus.fait.dbName, 'note': ?note, 'paid_by': ?paidBy},
+        taskCompletionWrites(note: note, paidBy: paidBy, assigneeId: assigneeId),
         nothingChanged: "Cette tâche est déjà faite, ou tu n'y as plus accès.",
       );
 
@@ -72,6 +78,26 @@ class SupabaseTaskRepository implements TaskRepository {
       return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
     } catch (_) {
       return const Result.err(_payersFailed);
+    }
+  }
+
+  /// Même logique que le bouton « Créer son compte Aîné » de la feature circle,
+  /// lue ici par le nom de la table (règle 8). La RLS `circle_members_select`
+  /// laisse toujours lire sa propre ligne : une liste vide veut dire « pas principal ».
+  @override
+  Future<Result<bool>> isPrincipal(
+      {required String careRecipientId, required String profileId}) async {
+    try {
+      final rows = await _client
+          .from('circle_members')
+          .select('profile_id')
+          .eq('care_recipient_id', careRecipientId)
+          .eq('profile_id', profileId)
+          .eq('role', 'principal')
+          .limit(1);
+      return Result.ok(rows.isNotEmpty);
+    } catch (_) {
+      return const Result.err(_roleCheckFailed);
     }
   }
 
@@ -100,26 +126,30 @@ class SupabaseTaskRepository implements TaskRepository {
   /// base laisse modifier à un membre du cercle. La RLS `tasks_update` cache les
   /// autres tâches ; le trigger `tasks_guard_paid_by` refuse un payeur hors du
   /// cercle (`23514`).
-  Future<Result<Task>> _update(
+  ///
+  /// Essaie [writes] dans l'ordre et s'arrête à la première qui modifie la
+  /// tâche ; aucune ne la modifie : [nothingChanged].
+  Future<Result<Task>> _updateFirst(
     String taskId,
-    Map<String, Object> values, {
-    bool onlyUnassigned = false,
+    List<TaskWrite> writes, {
     required String nothingChanged,
   }) async {
     try {
-      var query = _client
-          .from('tasks')
-          .update(values)
-          .eq('id', taskId)
-          .neq('status', TaskStatus.fait.dbName);
-      if (onlyUnassigned) query = query.isFilter('assigned_to', null);
-      final rows = await query.select(_columns);
-      if (rows.isEmpty) return Result.err(AppError(AppErrorCode.conflict, nothingChanged));
-      return Result.ok(taskFromRow(rows.first));
+      for (final write in writes) {
+        var query = _client
+            .from('tasks')
+            .update(write.values)
+            .eq('id', taskId)
+            .neq('status', TaskStatus.fait.dbName);
+        if (write.onlyUnassigned) query = query.isFilter('assigned_to', null);
+        final rows = await query.select(_columns);
+        if (rows.isNotEmpty) return Result.ok(taskFromRow(rows.first));
+      }
+      return Result.err(AppError(AppErrorCode.conflict, nothingChanged));
     } on PostgrestException catch (e) {
       return Result.err(switch (e.code) {
         '42501' => _forbiddenUpdate,
-        // Seul le trigger du payeur peut lever 23514 ici : _update n'écrit
+        // Seul le trigger du payeur peut lever 23514 ici : _updateFirst n'écrit
         // aucune colonne qui porte un autre check (ni title, ni type).
         '23514' => _payerOutsideCircle,
         _ => _updateFailed,
@@ -139,6 +169,9 @@ const _payerOutsideCircle = AppError(AppErrorCode.validation,
 const _payersFailed =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger.");
 
+const _roleCheckFailed =
+    AppError(AppErrorCode.unexpected, "Ton rôle dans le cercle n'a pas pu se vérifier. Réessaie.");
+
 const _forbiddenPayers =
     AppError(AppErrorCode.forbidden, "Tu n'as pas accès aux membres de ce cercle.");
 
@@ -150,6 +183,22 @@ const _forbiddenUpdate =
 
 const _forbiddenCreate =
     AppError(AppErrorCode.forbidden, "Tu n'as pas le droit d'ajouter une tâche pour ce proche.");
+
+/// Une mise à jour de `public.tasks` : les colonnes écrites, et si elle ne
+/// vaut que pour une tâche encore sans responsable (`assigned_to is null`).
+typedef TaskWrite = ({Map<String, Object> values, bool onlyUnassigned});
+
+/// Les écritures de « Fait », dans l'ordre où les essayer. Avec [assigneeId],
+/// la première pose aussi le responsable, seulement si la tâche n'en a pas ;
+/// si quelqu'un l'a prise entre-temps, elle ne modifie rien et la seconde
+/// passe la tâche en `fait` en gardant ce responsable.
+List<TaskWrite> taskCompletionWrites({String? note, String? paidBy, String? assigneeId}) {
+  final values = {'status': TaskStatus.fait.dbName, 'note': ?note, 'paid_by': ?paidBy};
+  return [
+    if (assigneeId != null) (values: {...values, 'assigned_to': assigneeId}, onlyUnassigned: true),
+    (values: values, onlyUnassigned: false),
+  ];
+}
 
 /// La ligne à insérer dans `public.tasks`. Ni `status`, ni `assigned_to`, ni
 /// `source` : la base pose leurs valeurs par défaut (`a_faire`, personne, `manuel`).
