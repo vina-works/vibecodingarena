@@ -1,0 +1,35 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_circle/src/data/repositories/supabase_care_recipient_repository.dart';
+import 'package:vca_circle/src/domain/entities/circle_member.dart';
+
+CircleMember _row(String role, Map<String, dynamic>? profile) =>
+    circleMemberFromRow({'id': 'm1', 'profile_id': 'p1', 'role': role, 'profiles': profile});
+
+void main() {
+  test('lit le rôle, le nom et le pseudo du profil joint', () {
+    final m = _row('principal', {'full_name': ' Yann ', 'display_name': 'yannou'});
+    expect(
+      (m.role, m.profileId, m.fullName, m.displayName, m.name),
+      (CircleMemberRole.principal, 'p1', 'Yann', 'yannou', 'Yann'),
+    );
+
+    // Sans nom complet, le pseudo sert de nom.
+    expect(_row('membre', {'full_name': null, 'display_name': 'Bob'}).name, 'Bob');
+  });
+
+  // Ce que PostgREST renvoie quand la RLS de `profiles` cache le profil, ou quand le nom est vide.
+  for (final profile in [
+    null,
+    <String, dynamic>{'full_name': null},
+    <String, dynamic>{'full_name': ' ', 'display_name': ' '},
+  ]) {
+    test('garde le membre sans nom quand le profil joint vaut $profile', () {
+      final m = _row('membre', profile);
+      expect((m.role, m.name), (CircleMemberRole.membre, null));
+    });
+  }
+
+  test('refuse un rôle inconnu', () {
+    expect(() => _row('invite', null), throwsFormatException);
+  });
+}

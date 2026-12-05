@@ -3,15 +3,19 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/care_recipient.dart';
 import '../domain/usecases/create_care_recipient.dart';
+import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
+import 'circle_members_section.dart';
 
-/// Accueil du cercle : la liste de mes proches et le formulaire pour en créer un.
+/// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
+/// choisi et le formulaire pour en créer un.
 class CirclePage extends StatefulWidget {
   const CirclePage({
     super.key,
     required this.onCareRecipientSelected,
     required this.listMyCareRecipients,
     required this.createCareRecipient,
+    required this.listCircleMembers,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -19,6 +23,7 @@ class CirclePage extends StatefulWidget {
 
   final ListMyCareRecipients listMyCareRecipients;
   final CreateCareRecipient createCareRecipient;
+  final ListCircleMembers listCircleMembers;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -98,6 +103,15 @@ class _CirclePageState extends State<CirclePage> {
         Text('Mes proches', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         ..._listSection(),
+        if (_selected() case final selected?) ...[
+          const SizedBox(height: 24),
+          CircleMembersSection(
+            key: ValueKey(selected.id),
+            careRecipientId: selected.id,
+            careRecipientName: selected.fullName,
+            listCircleMembers: widget.listCircleMembers,
+          ),
+        ],
         const SizedBox(height: 24),
         Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -124,6 +138,12 @@ class _CirclePageState extends State<CirclePage> {
       ],
     );
   }
+
+  /// Le proche choisi, s'il est dans la liste chargée.
+  CareRecipient? _selected() => _list?.when(
+        ok: (careRecipients) => careRecipients.where((c) => c.id == _selectedId).firstOrNull,
+        err: (_) => null,
+      );
 
   List<Widget> _listSection() {
     final list = _list;
