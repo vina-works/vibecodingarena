@@ -15,7 +15,7 @@ import import_activities as imp
 ORG_COLUMNS = ['id', 'nom', 'type', 'adresse', 'code_postal', 'commune']
 ACT_COLUMNS = [
     'id', 'organisation_id', 'made_by_simone', 'titre', 'description', 'theme', 'score_seniors',
-    'date_debut', 'date_fin', 'heure_debut', 'lieu', 'commune', 'latitude', 'longitude',
+    'date_debut', 'date_fin', 'heure_debut', 'recurrence', 'dates_texte', 'lieu', 'commune', 'latitude', 'longitude',
     'tarif_type', 'prix_eur', 'lien_inscription', 'accessible_pmr', 'statut', 'source_url', 'doublon_de',
 ]
 TODAY = datetime.date(2026, 12, 6)
@@ -71,7 +71,8 @@ def act(id, **kw):
     row = {c: None for c in ACT_COLUMNS}
     row.update(id=id, organisation_id='MAIRIE-05177', made_by_simone='Non', titre='Thé dansant',
                description='Après-midi dansant', theme='culture_spectacle', score_seniors='3',
-               date_debut='2026-12-20', date_fin='2026-12-20', heure_debut='15:00', lieu='Salle des fêtes',
+               date_debut='2026-12-20', date_fin='2026-12-20', heure_debut='15:00', recurrence='ponctuel',
+               dates_texte='Dimanche 20 décembre, 15h00', lieu='Salle des fêtes',
                commune='Veynes', statut='programme', doublon_de=id)
     row.update(kw)
     return [row[c] for c in ACT_COLUMNS]
@@ -149,6 +150,18 @@ class ImportTest(unittest.TestCase):
     def test_theme_inconnu_devient_autre(self):
         result = run([org('MAIRIE-05177')], [act('OA-1', theme='inconnu')])
         self.assertEqual(result.activities[0]['theme'], 'Autre')
+
+    def test_dates_separees_ecrites_dans_la_description(self):
+        # « 14 septembre et 31 décembre » n'est pas une activité continue : la source ne
+        # garde que la première et la dernière date. Le texte des dates est conservé.
+        a = run([org('MAIRIE-05177')], [
+            act('1', recurrence='plusieurs_dates', dates_texte='14 septembre et 31 décembre'),
+            act('2', recurrence='plusieurs_dates', dates_texte='12 et 19 décembre', description=None),
+            act('3', recurrence='ponctuel', dates_texte='Dimanche 20 décembre, 15h00'),
+        ]).activities
+        self.assertEqual(a[0]['description'], 'Après-midi dansant\n\nDates : 14 septembre et 31 décembre')
+        self.assertEqual(a[1]['description'], 'Dates : 12 et 19 décembre')
+        self.assertEqual(a[2]['description'], 'Après-midi dansant')
 
     def test_horaires_avec_heure(self):
         a = run([org('MAIRIE-05177')], [act('OA-1', date_debut='2026-12-20', date_fin='2026-12-20',

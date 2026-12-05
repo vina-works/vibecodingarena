@@ -21,6 +21,7 @@ Ce qu'il garde : les activités au score seniors 2 ou plus, une seule fois par i
 ## Choix à connaître
 
 - Heures : la source ne donne jamais l'heure de fin et rarement l'heure de début. Sans heure, l'activité va de 00 h 00 au soir du dernier jour. Avec une heure, un événement d'un jour finit à son début. Les heures sont lues en heure de Paris.
+- Dates séparées : quand la source donne plusieurs dates (« 14 septembre et 31 décembre »), elle ne garde que la première et la dernière. Le texte des dates est ajouté à la description (« Dates : ... »), et l'horaire reste la période complète.
 - Places : vides (`capacity` est null), la source ne les donne pas.
 - Thèmes : écrits en français. Quatre reprennent ceux de l'app (`Numérique`, `Atelier créatif`, `Sport doux`, `Sortie`), les autres sont nouveaux et n'ont pas encore de filtre dans le catalogue.
 - Adresse d'une structure : adresse, code postal et commune de la source ; « Adresse non communiquée » quand elle n'en donne aucune (c'est le cas de la plupart des agendas).

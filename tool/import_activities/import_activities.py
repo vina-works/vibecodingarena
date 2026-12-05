@@ -205,12 +205,18 @@ def build_import(workbook, today, min_score=2):
         # à son début ; sinon elle couvre jusqu'à la fin de la dernière journée.
         ends_at = starts_at if hour and end == start else f'{end} 23:59:59'
 
+        # Plusieurs dates séparées : la source ne garde que la première et la dernière.
+        # On écrit donc ses dates en toutes lettres plutôt que d'en faire une durée continue.
+        description = row.get('description') or ''
+        if row.get('recurrence') not in (None, 'ponctuel') and row.get('dates_texte'):
+            description = f"{description}\n\nDates : {row['dates_texte']}" if description else f"Dates : {row['dates_texte']}"
+
         price_type = row.get('tarif_type') if row.get('tarif_type') in PRICE_TYPES else None
         activities.append({
             'external_id': ident,
             'organization_external_id': org['id'],
             'title': title[:120],
-            'description': row.get('description') or '',
+            'description': description,
             'starts_at': starts_at,
             'ends_at': ends_at,
             'location': _location(row, org.get('nom') or ''),
