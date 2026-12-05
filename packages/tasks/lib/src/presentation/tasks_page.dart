@@ -141,8 +141,16 @@ class _TasksPageState extends State<TasksPage> {
 
   Widget _taskTile(Task task) => ListTile(
         title: Text(task.title),
-        subtitle: Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
-        trailing: TaskStatusBadge(indication: task.statusIndication),
+        // La pastille passe sous le sous-titre, pas en `trailing` : avec un texte
+        // agrandi, elle mangerait toute la largeur de la ligne.
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${taskTypeLabel(task.type)}, ${dueAtLabel(task.dueAt)}'),
+            const SizedBox(height: 6),
+            TaskStatusBadge(indication: task.statusIndication),
+          ],
+        ),
         onTap: () => _openDetail(task),
       );
 

@@ -50,9 +50,13 @@ class TaskStatusBadge extends StatelessWidget {
                 child: const SizedBox.square(dimension: 10),
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: _textColor),
+              // Flexible : avec un texte très agrandi, le libellé passe à la ligne
+              // au lieu de déborder.
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: _textColor),
+                ),
               ),
             ],
           ),

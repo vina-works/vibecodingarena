@@ -75,6 +75,36 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('tient sur 375 px avec un texte agrandi deux fois', (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final task = Task(
+      id: 't-1',
+      careRecipientId: 'proche-1',
+      title: 'Accompagner maman chez le cardiologue',
+      type: TaskType.accompagnement,
+      dueAt: DateTime(2026, 12, 9, 14, 30),
+      status: TaskStatus.prisEnCharge,
+      assignedTo: 'profil-1',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TasksPage(
+          careRecipientId: 'proche-1',
+          listTasks: makeListTasks(repository: FakeTaskRepository(Result.ok([task]))),
+          listTasksOfType: _noExpenses,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Pris en charge'), findsOneWidget);
+  });
+
   testWidgets('le libellé reste foncé, même sur le fond jaune', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(body: TaskStatusBadge(indication: TaskStatusIndication.waiting)),
