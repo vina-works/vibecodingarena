@@ -9,3 +9,6 @@ workspace:
   - apps/mobile
   - packages/shared
   - packages/auth
+  - packages/circle
+  - packages/tasks
+  - packages/activities
