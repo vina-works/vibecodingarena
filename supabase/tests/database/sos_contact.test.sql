@@ -1,4 +1,4 @@
--- Tests pgTAP du numéro SOS (migration 20261205250000_sos_contact.sql, #111) :
+-- Tests pgTAP du numéro SOS (migration 20261206110000_sos_contact.sql, #111) :
 -- le compte Aîné lit le nom et le téléphone de son aidant principal par
 -- my_sos_contact(), seulement si celui-ci a choisi de le partager dans ce
 -- cercle. Personne d'autre ne l'obtient, personne ne coche le choix d'un autre,
@@ -219,8 +219,8 @@ select throws_ok(
          and profile_id = '16000000-0000-0000-0000-0000000000a1'
        returning care_recipient_id, profile_id, role
     )
-    insert into public.circle_members (care_recipient_id, profile_id, role, joined_at, phone_shared_with_elder)
-    select care_recipient_id, profile_id, role, now(), true from gone$$,
+    insert into public.circle_members (care_recipient_id, profile_id, role, phone_shared_with_elder)
+    select care_recipient_id, profile_id, role, true from gone$$,
   '42501', null,
   'Oscar ne supprime pas Paula pour la réinsérer déjà cochée'
 );

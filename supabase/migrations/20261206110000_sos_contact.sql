@@ -76,14 +76,12 @@ as $$
   select
     coalesce(nullif(btrim(p.full_name), ''), p.display_name) as name,
     btrim(p.phone) as phone
-  from public.care_recipients cr
-  join public.circle_members cm
-    on cm.care_recipient_id = cr.id
-   and cm.role = 'principal'
-   and cm.joined_at is not null
-   and cm.phone_shared_with_elder
+  from public.circle_members cm
   join public.profiles p on p.id = cm.profile_id
-  where cr.account_id = (select auth.uid())
+  where cm.care_recipient_id = public.my_care_recipient_id()
+    and cm.role = 'principal'
+    and cm.joined_at is not null
+    and cm.phone_shared_with_elder
     and nullif(btrim(p.phone), '') is not null
   order by cm.joined_at, cm.id
   limit 1;
