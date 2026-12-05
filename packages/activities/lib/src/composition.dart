@@ -6,6 +6,7 @@ import 'data/repositories/supabase_activity_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
+import 'domain/usecases/cancel_activity.dart';
 import 'domain/usecases/create_activity.dart';
 import 'domain/usecases/create_quick_care_recipient.dart';
 import 'domain/usecases/delete_activity.dart';
@@ -20,6 +21,7 @@ import 'domain/usecases/mark_attendance.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/propose_managed_activity.dart';
 import 'domain/usecases/respond_to_proposal.dart';
+import 'domain/usecases/update_activity.dart';
 import 'domain/usecases/upload_activity_photo.dart';
 import 'presentation/activities_page.dart';
 
@@ -50,6 +52,8 @@ class ActivitiesUseCases {
     required this.listCatalog,
     required this.listByOrganization,
     required this.createActivity,
+    required this.updateActivity,
+    required this.cancelActivity,
     required this.deleteActivity,
     required this.addActivityPhoto,
     required this.uploadActivityPhoto,
@@ -65,6 +69,8 @@ class ActivitiesUseCases {
   final ListCatalogActivities listCatalog;
   final ListOrganizationActivities listByOrganization;
   final CreateActivity createActivity;
+  final UpdateActivity updateActivity;
+  final CancelActivity cancelActivity;
   final DeleteActivity deleteActivity;
   final AddActivityPhoto addActivityPhoto;
   final UploadActivityPhoto uploadActivityPhoto;
@@ -85,6 +91,8 @@ class ActivitiesUseCases {
           repository: repository,
         ),
         createActivity: makeCreateActivity(repository: repository),
+        updateActivity: makeUpdateActivity(repository: repository),
+        cancelActivity: makeCancelActivity(repository: repository),
         deleteActivity: makeDeleteActivity(repository: repository),
         addActivityPhoto: makeAddActivityPhoto(repository: repository),
         uploadActivityPhoto: makeUploadActivityPhoto(repository: repository),

@@ -57,7 +57,10 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     }
   }
 
-  Future<void> _openPublishDialog(Organization org) async {
+  Future<void> _openPublishDialog(
+    Organization org, {
+    ManagedActivity? initialActivity,
+  }) async {
     widget.activitiesController.error = null;
     widget.activitiesController.info = null;
     await showDialog<bool>(
@@ -65,6 +68,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
       builder: (_) => PublishActivityDialog(
         controller: widget.activitiesController,
         organizationId: org.id,
+        initialActivity: initialActivity,
       ),
     );
   }
@@ -251,17 +255,65 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                                   Text(
                                     '${activity.location} | ${activity.registeredCount}/${activity.capacity} inscrits | ${activity.photos.length} photo(s)',
                                   ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      if (activity.stepFree)
+                                        const Chip(
+                                          label: Text('Plain-pied, sans marche'),
+                                        ),
+                                      if (activity.companionWelcome)
+                                        const Chip(
+                                          label: Text('Accompagnant bienvenu'),
+                                        ),
+                                      if (activity.isCancelled)
+                                        Chip(
+                                          backgroundColor:
+                                              theme.colorScheme.errorContainer,
+                                          label: Text(
+                                            'Annulée',
+                                            style: TextStyle(
+                                              color: theme
+                                                  .colorScheme.onErrorContainer,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
                             trailing: Wrap(
                               spacing: 4,
+                              runSpacing: 4,
                               children: [
                                 OutlinedButton(
                                   onPressed: () =>
                                       _openActivityDetail(activity),
                                   child: const Text('Inscrits et photos'),
                                 ),
+                                IconButton(
+                                  tooltip: "Modifier l'activité",
+                                  onPressed: actCtrl.busy
+                                      ? null
+                                      : () => _openPublishDialog(
+                                            org,
+                                            initialActivity: activity,
+                                          ),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                if (!activity.isCancelled)
+                                  IconButton(
+                                    tooltip: "Annuler l'activité",
+                                    onPressed: actCtrl.busy
+                                        ? null
+                                        : () => actCtrl.cancelActivity(
+                                              activity.id,
+                                            ),
+                                    icon: const Icon(Icons.event_busy_outlined),
+                                  ),
                                 IconButton(
                                   tooltip: 'Supprimer',
                                   onPressed: actCtrl.busy
