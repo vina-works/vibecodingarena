@@ -47,7 +47,7 @@ Future<void> _openExpenses(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-const _nbsp = ' ';
+final _nbsp = String.fromCharCode(0xa0);
 
 void main() {
   testWidgets('montre les dépenses avec titre, montant et statut, sans les autres tâches',
