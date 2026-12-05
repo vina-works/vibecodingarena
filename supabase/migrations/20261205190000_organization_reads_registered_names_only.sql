@@ -31,6 +31,8 @@ drop function if exists public.is_registered_in_my_org(uuid);
 -- la structure du compte connecté. Avec p_activity_id, seulement cette activité.
 -- Un compte sans structure n'obtient rien : my_organization_id() est vide et
 -- l'égalité avec une valeur vide n'est jamais vraie.
+-- La politique restrictive registrations_insert_linked_care_recipient garde son
+-- rôle : sans elle, une structure inscrirait n'importe qui pour obtenir son nom ici.
 create or replace function public.registered_care_recipient_names(p_activity_id uuid default null)
 returns table (care_recipient_id uuid, full_name text)
 language sql
