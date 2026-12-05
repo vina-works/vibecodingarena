@@ -11,3 +11,14 @@ String startsAtLabel(DateTime startsAt) {
 
 /// « 1 place », « 12 places ».
 String capacityLabel(int capacity) => capacity > 1 ? '$capacity places' : '$capacity place';
+
+/// « aucune photo », « 1 photo », « 3 photos ».
+String photoCountLabel(int count) => switch (count) {
+      0 => 'aucune photo',
+      1 => '1 photo',
+      _ => '$count photos',
+    };
+
+/// Texte alternatif d'une photo, par exemple « Photo 2 sur 5 de Loto du club ».
+String photoLabel(String activityTitle, int index, int count) =>
+    'Photo ${index + 1} sur $count de $activityTitle';

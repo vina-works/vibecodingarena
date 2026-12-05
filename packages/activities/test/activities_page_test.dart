@@ -4,16 +4,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/src/domain/entities/activity.dart';
 import 'package:vca_activities/src/domain/usecases/list_activities.dart';
+import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_activity_repository.dart';
+import 'fake_photo.dart';
 
 final _now = DateTime(2026, 12, 5, 10);
 
-Widget _app(ListActivities listActivities) => MaterialApp(
-      home: Scaffold(body: ActivitiesPage(careRecipientId: 'proche-1', listActivities: listActivities)),
+Widget _app(ListActivities listActivities, {ListPastActivities? listPastActivities}) => MaterialApp(
+      home: Scaffold(
+        body: ActivitiesPage(
+          careRecipientId: 'proche-1',
+          listActivities: listActivities,
+          listPastActivities: listPastActivities ?? _pastListing(const Result.ok([])),
+          photoBuilder: fakePhoto,
+        ),
+      ),
     );
+
+ListPastActivities _pastListing(Result<List<Activity>> result) =>
+    makeListPastActivities(repository: FakeActivityRepository(result), now: () => _now);
 
 ListActivities _listing(Result<List<Activity>> result) =>
     makeListActivities(repository: FakeActivityRepository(result), now: () => _now);
@@ -68,6 +80,62 @@ void main() {
 
     expect(find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."), findsOneWidget);
     expect(find.byType(ListTile), findsNothing);
+  });
+
+  testWidgets('bascule sur les activités passées, la plus récente en premier, avec leurs photos', (tester) async {
+    var pastCalls = 0;
+    final listPast = _pastListing(Result.ok([
+      ..._activities,
+      activity('Atelier cuisine', DateTime(2026, 11, 20, 14), location: 'Cuisine du foyer', photos: ['a', 'b']),
+    ]));
+    await tester.pumpWidget(_app(
+      _listing(Result.ok(_activities)),
+      listPastActivities: () {
+        pastCalls++;
+        return listPast();
+      },
+    ));
+    await tester.pumpAndSettle();
+    expect(pastCalls, 0);
+
+    await tester.tap(find.text('Passées'));
+    await tester.pumpAndSettle();
+    expect(_titles(tester), ['Loto passé', 'Atelier cuisine']);
+    expect(find.text('le 20 novembre 2026 à 14 h 00, Cuisine du foyer, 2 photos'), findsOneWidget);
+    expect(find.text('le 1 décembre 2026 à 15 h 00, Salle des fêtes, aucune photo'), findsOneWidget);
+
+    await tester.tap(find.text('À venir'));
+    await tester.pumpAndSettle();
+    expect(_titles(tester), ['Atelier mémoire', 'Sortie au théâtre']);
+
+    await tester.tap(find.text('Passées'));
+    await tester.pumpAndSettle();
+    expect(pastCalls, 1);
+  });
+
+  testWidgets('ouvre la galerie d\'une activité passée d\'un tap', (tester) async {
+    await tester.pumpWidget(_app(
+      _listing(Result.ok(_activities)),
+      listPastActivities: _pastListing(Result.ok([
+        activity('Atelier cuisine', DateTime(2026, 11, 20), photos: ['https://example.test/1.jpg']),
+      ])),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Passées'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Atelier cuisine'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('https://example.test/1.jpg')), findsOneWidget);
+  });
+
+  testWidgets('le dit en une phrase quand aucune activité n\'est passée', (tester) async {
+    await tester.pumpWidget(_app(_listing(Result.ok(_activities))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Passées'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Aucune activité n'est encore passée. Les photos arrivent après chaque activité."), findsOneWidget);
   });
 
   testWidgets('montre le chargement, puis l\'erreur en phrase, et réessaie', (tester) async {

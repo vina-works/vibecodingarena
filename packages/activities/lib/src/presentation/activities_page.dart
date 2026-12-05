@@ -3,48 +3,89 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/activity.dart';
 import '../domain/usecases/list_activities.dart';
+import '../domain/usecases/list_past_activities.dart';
 import 'activity_labels.dart';
+import 'activity_photos_page.dart';
 
-/// Écran Activités : les activités à venir des structures, avec une recherche par mot.
+/// Écran Activités : les activités à venir des structures, avec une recherche par mot,
+/// et les activités passées, dont on ouvre les photos d'un tap.
 class ActivitiesPage extends StatefulWidget {
-  const ActivitiesPage({super.key, required this.careRecipientId, required this.listActivities});
+  const ActivitiesPage({
+    super.key,
+    required this.careRecipientId,
+    required this.listActivities,
+    required this.listPastActivities,
+    this.photoBuilder = networkPhoto,
+  });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
   /// La liste ne dépend pas d'elle : elle servira à proposer une activité (FAM-14).
   final String? careRecipientId;
 
   final ListActivities listActivities;
+  final ListPastActivities listPastActivities;
+  final PhotoBuilder photoBuilder;
 
   @override
   State<ActivitiesPage> createState() => _ActivitiesPageState();
 }
 
+enum _Period { upcoming, past }
+
 class _ActivitiesPageState extends State<ActivitiesPage> {
-  /// Null pendant le chargement.
-  Result<List<Activity>>? _result;
+  _Period _period = _Period.upcoming;
+
+  /// Une liste par période, chargée la première fois qu'on l'affiche. Absente
+  /// pendant le chargement.
+  final Map<_Period, Result<List<Activity>>> _results = {};
   String _word = '';
 
   @override
   void initState() {
     super.initState();
-    _fetch();
+    _fetch(_Period.upcoming);
+  }
+
+  void _show(_Period period) {
+    setState(() => _period = period);
+    if (!_results.containsKey(period)) _fetch(period);
   }
 
   void _retry() {
-    setState(() => _result = null);
-    _fetch();
+    setState(() => _results.remove(_period));
+    _fetch(_period);
   }
 
-  Future<void> _fetch() async {
-    final result = await widget.listActivities();
+  Future<void> _fetch(_Period period) async {
+    final result = await switch (period) {
+      _Period.upcoming => widget.listActivities(),
+      _Period.past => widget.listPastActivities(),
+    };
     if (!mounted) return;
-    setState(() => _result = result);
+    setState(() => _results[period] = result);
+  }
+
+  void _openPhotos(Activity activity) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ActivityPhotosPage(activity: activity, photoBuilder: widget.photoBuilder),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: SegmentedButton<_Period>(
+            segments: const [
+              ButtonSegment(value: _Period.upcoming, label: Text('À venir')),
+              ButtonSegment(value: _Period.past, label: Text('Passées')),
+            ],
+            selected: {_period},
+            onSelectionChanged: (selection) => _show(selection.single),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: TextField(
@@ -63,7 +104,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   Widget _content() {
-    final result = _result;
+    final past = _period == _Period.past;
+    final result = _results[_period];
     if (result == null) {
       return const Center(
         child: CircularProgressIndicator(semanticsLabel: 'Chargement des activités'),
@@ -72,8 +114,10 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     return result.when(
       ok: (all) {
         if (all.isEmpty) {
-          return const _Message(
-            text: "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
+          return _Message(
+            text: past
+                ? "Aucune activité n'est encore passée. Les photos arrivent après chaque activité."
+                : "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
           );
         }
         final shown = filterByWord(all, _word);
@@ -88,6 +132,14 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (_, i) {
             final a = shown[i];
+            if (past) {
+              return ListTile(
+                title: Text(a.title),
+                subtitle: Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${photoCountLabel(a.photos.length)}'),
+                trailing: const Icon(Icons.photo_library_outlined),
+                onTap: () => _openPhotos(a),
+              );
+            }
             return ListTile(
               title: Text(a.title),
               subtitle: Text(
