@@ -5,7 +5,8 @@ Flutter (web, mobile) + Supabase auto-hébergé. Clean architecture, feature-fir
 ## Commandes
 
 - `flutter pub get` : dépendances
-- `flutter analyze && flutter test` : à lancer avant de conclure une tâche
+- `flutter analyze && flutter test && flutter test acceptance` : à lancer avant de conclure une tâche
+- `acceptance/` : scénarios écrits par un humain, protégés par CODEOWNERS. Une PR de ticket n'y touche jamais.
 - `flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` : lance l'app
 - Sans les deux `--dart-define`, l'app affiche un écran « Configuration manquante ».
 
