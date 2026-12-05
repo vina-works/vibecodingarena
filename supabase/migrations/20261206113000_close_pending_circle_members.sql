@@ -64,6 +64,10 @@ create policy "circle_members_insert"
 --    et une ligne en attente `principal` ferait entrer son invité principal,
 --    là où le lien fait toujours entrer en `membre`. Le trigger
 --    circle_members_guard_joined_at reste en place, sans effet pour l'API.
+--    De même, les branches INSERT de circle_members_guard_role et
+--    circle_members_guard_phone_shared ne sont plus atteintes par l'API : seule
+--    la propre ligne du créateur passe la politique d'insert. Elles restent en
+--    défense en profondeur, sans test qui les exerce sur l'insert.
 --    accept_circle_invitation (security definer) et les appels serveur sans
 --    compte ne passent pas par ce droit.
 revoke update (joined_at) on public.circle_members from authenticated;
