@@ -17,9 +17,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
 insert into public.organizations (id, name, type, address) values
   ('21000000-0000-0000-0000-000000000001', 'EHPAD des Tilleuls', 'ehpad', '3 place du Marché, Arras');
 
-update public.profiles
-  set organization_id = '21000000-0000-0000-0000-000000000001'
-  where id = '11000000-0000-0000-0000-0000000000a1';
+insert into public.organization_staff (profile_id, organization_id)
+  values ('11000000-0000-0000-0000-0000000000a1', '21000000-0000-0000-0000-000000000001');
 
 insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme) values
   ('31000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001', 'Atelier chant',

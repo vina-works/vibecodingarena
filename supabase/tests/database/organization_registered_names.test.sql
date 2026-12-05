@@ -21,12 +21,10 @@ insert into public.organizations (id, name, type, address) values
   ('23000000-0000-0000-0000-000000000002', 'Club des Saules', 'association', '2 rue des Saules, Lens'),
   ('23000000-0000-0000-0000-000000000003', 'EHPAD des Ormes', 'ehpad', '3 rue des Ormes, Lens');
 
-update public.profiles set organization_id = '23000000-0000-0000-0000-000000000001'
-  where id = '13000000-0000-0000-0000-0000000000a1';
-update public.profiles set organization_id = '23000000-0000-0000-0000-000000000002'
-  where id = '13000000-0000-0000-0000-0000000000d4';
-update public.profiles set organization_id = '23000000-0000-0000-0000-000000000003'
-  where id = '13000000-0000-0000-0000-0000000000e5';
+insert into public.organization_staff (profile_id, organization_id) values
+  ('13000000-0000-0000-0000-0000000000a1', '23000000-0000-0000-0000-000000000001'),
+  ('13000000-0000-0000-0000-0000000000d4', '23000000-0000-0000-0000-000000000002'),
+  ('13000000-0000-0000-0000-0000000000e5', '23000000-0000-0000-0000-000000000003');
 
 -- Deux activités d'Alice, une de Dave.
 insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme) values

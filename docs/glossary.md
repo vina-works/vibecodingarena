@@ -109,6 +109,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | HOM-03 | **compte / profil** | Le **compte** (`auth.users`) sert à se connecter ; le **profil** (`profiles`) porte les données de l'application et le rôle. Le code applicatif ne manipule que le profil. |
 | HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
 | HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
+| HOM-06 | **staff** | Deux sens. (1) Le personnel d'une structure : les comptes rattachés par `organization_staff` (`is_staff_of_activity`). (2) Dans `profiles_select_staff`, les rôles `admin` et `moderator`. Dans un texte, dire « personnel de la structure » ou « modération », jamais « staff » seul. |
 
 ## À trancher
 
@@ -137,7 +138,8 @@ Une notion écrite sous deux noms dans le code, à unifier dans une PR à part.
 
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
-| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un profil rattaché porte son `organization_id`, posé uniquement par `create_organization`, qui crée la structure et y rattache son créateur. | `org`, `entité`, `partenaire` dans le code |
+| **Structure** | `Organization`, `organizations`, `organization_id` | Une organisation partenaire : `association`, `ccas`, `ehpad` ou `mairie`. Un compte y est rattaché par `organization_staff` (voir **Rattachement**). | `org`, `entité`, `partenaire` dans le code |
+| **Rattachement** | `organization_staff`, `my_organization_id()` | Le lien entre un compte et sa structure : une ligne de `organization_staff` (`profile_id`, `organization_id`), une structure au plus par compte. Posé uniquement par `create_organization`, qui crée la structure et y rattache son créateur. Chacun lit le sien, par `my_organization_id()` ou sa propre ligne. Table de la feature structures, pas de `profiles` (règle 8). | `profiles.organization_id` (supprimée, #85) |
 | **Personne aidée** | `CareRecipient`, `care_recipients`, `care_recipient_id` | Le proche âgé au centre du cercle familial. | `senior`, `patient`, `bénéficiaire` dans le code |
 | **Cercle familial** | `CircleMember`, `circle_members` | Les proches liés à une personne aidée, avec le rôle `principal` ou `membre`. | `groupe`, `famille` dans un identifiant |
 | **Tâche** | `Task`, `tasks`, `task_id` | Une action du planning partagé (`rdv`, `course`, `depense`, `accompagnement`), avec un statut (`a_faire`, `en_attente`, `pris_en_charge`, `fait`). | `todo`, `event` |
