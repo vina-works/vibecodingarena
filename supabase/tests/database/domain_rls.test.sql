@@ -2,7 +2,7 @@
 -- circle_members, tasks, activities, registrations, journal_entries).
 -- Lancer : npx supabase test db
 begin;
-select plan(39);
+select plan(44);
 
 -- Alice (association), Bob (famille de Simone), Carol (tiers), Dave (autre association),
 -- Erin (staff d'une EHPAD), Dina (membre du cercle de Simone).
@@ -333,6 +333,38 @@ select is(
   'Carol, hors du cercle, ne lit pas le profil de Dina'
 );
 
+-- 7.5 Carol ajoute Dina à un cercle à elle pour lire son profil. Une invitation
+--     reste possible, mais seule Dina peut la marquer acceptée (joined_at).
+insert into public.care_recipients (id, full_name, created_by) values
+  ('40000000-0000-0000-0000-000000000004', 'Leurre', '10000000-0000-0000-0000-0000000000c3');
+
+select throws_ok(
+  $$insert into public.circle_members (care_recipient_id, profile_id, role, joined_at)
+    values ('40000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-0000000000f6', 'membre', now())$$,
+  '42501', null,
+  'Carol ne peut pas ajouter Dina à son cercle comme si Dina avait accepté'
+);
+
+select lives_ok(
+  $$insert into public.circle_members (care_recipient_id, profile_id, role)
+    values ('40000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-0000000000f6', 'membre')$$,
+  'Carol peut inviter Dina dans son cercle'
+);
+
+select throws_ok(
+  $$update public.circle_members set joined_at = now()
+    where care_recipient_id = '40000000-0000-0000-0000-000000000004'
+      and profile_id = '10000000-0000-0000-0000-0000000000f6'$$,
+  '42501', null,
+  'Carol ne peut pas accepter l''invitation à la place de Dina'
+);
+
+select is(
+  (select count(*)::int from public.profiles where id = '10000000-0000-0000-0000-0000000000f6'),
+  0,
+  'Carol ne lit toujours pas le profil de Dina, invitée sans avoir accepté'
+);
+
 -- 8. Les usages légitimes restent ouverts.
 
 -- 8.1 Erin inscrit Paul, son résident, à l'activité de son EHPAD, puis écrit dans son journal.
@@ -414,6 +446,16 @@ select throws_ok(
     where id = '10000000-0000-0000-0000-0000000000b2'$$,
   '42501', null,
   'Bob ne se rattache à aucune structure par update'
+);
+
+-- 8.4 Dina accepte elle-même l'invitation de Carol.
+set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000f6","role":"authenticated"}';
+
+select lives_ok(
+  $$update public.circle_members set joined_at = now()
+    where care_recipient_id = '40000000-0000-0000-0000-000000000004'
+      and profile_id = '10000000-0000-0000-0000-0000000000f6'$$,
+  'Dina peut accepter une invitation dans un cercle'
 );
 
 select * from finish();

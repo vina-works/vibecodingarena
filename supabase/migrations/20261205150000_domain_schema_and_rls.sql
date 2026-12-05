@@ -264,8 +264,10 @@ $$;
 revoke all on function public.is_my_resident(uuid) from public, anon;
 grant execute on function public.is_my_resident(uuid) to authenticated;
 
--- Vrai si le compte connecté et target_profile font partie d'un même cercle,
--- au sens de is_in_circle (ligne de circle_members ou créateur de la personne aidée).
+-- Vrai si le compte connecté et target_profile font partie d'un même cercle :
+-- créateur de la personne aidée, ou membre qui a accepté (joined_at rempli).
+-- Une invitation en attente ne suffit pas : on ne lit pas le profil d'un
+-- inconnu en l'invitant.
 create or replace function public.shares_circle_with(target_profile uuid)
 returns boolean
 language sql
@@ -274,12 +276,14 @@ security definer
 set search_path = ''
 as $$
   with mine as (
-    select care_recipient_id as id from public.circle_members where profile_id = (select auth.uid())
+    select care_recipient_id as id from public.circle_members
+      where profile_id = (select auth.uid()) and joined_at is not null
     union
     select id from public.care_recipients where created_by = (select auth.uid())
   ),
   theirs as (
-    select care_recipient_id as id from public.circle_members where profile_id = target_profile
+    select care_recipient_id as id from public.circle_members
+      where profile_id = target_profile and joined_at is not null
     union
     select id from public.care_recipients where created_by = target_profile
   )
@@ -377,10 +381,42 @@ create policy "circle_members_select"
     or profile_id = (select auth.uid())
   );
 
+-- Ajouter quelqu'un d'autre au cercle, c'est l'inviter : joined_at reste vide
+-- jusqu'à ce qu'il accepte. Sans ça, n'importe quel compte se ferait un cercle,
+-- y mettrait un inconnu « déjà membre » et lirait son profil (profiles_select_circle).
 drop policy if exists "circle_members_insert" on public.circle_members;
 create policy "circle_members_insert"
   on public.circle_members for insert to authenticated
-  with check (public.is_in_circle(care_recipient_id));
+  with check (
+    public.is_in_circle(care_recipient_id)
+    and (profile_id = (select auth.uid()) or joined_at is null)
+  );
+
+-- Une politique ne voit pas l'ancienne ligne : ce trigger réserve au membre
+-- lui-même le changement de son joined_at (accepter l'invitation).
+create or replace function public.circle_members_guard_joined_at()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.joined_at is distinct from old.joined_at
+     and (select auth.uid()) is not null
+     and new.profile_id is distinct from (select auth.uid()) then
+    raise exception 'only the member can accept an invitation' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.circle_members_guard_joined_at() from public, anon, authenticated;
+
+drop trigger if exists circle_members_guard_joined_at on public.circle_members;
+create trigger circle_members_guard_joined_at
+  before update of joined_at on public.circle_members
+  for each row
+  execute function public.circle_members_guard_joined_at();
 
 drop policy if exists "circle_members_update" on public.circle_members;
 create policy "circle_members_update"
