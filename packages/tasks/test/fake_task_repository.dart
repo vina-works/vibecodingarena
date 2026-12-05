@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 import 'package:vca_tasks/src/domain/repositories/task_repository.dart';
 
@@ -45,10 +46,51 @@ class FakeTaskRepository implements TaskRepository {
   Future<Result<Task>> takeTask({required String taskId, required String assigneeId}) =>
       _update(taskId, TaskStatus.prisEnCharge, assignedTo: assigneeId);
 
+  String? lastPaidBy;
+  String? lastAssigneeId;
+
+  /// Comme la vraie base : [assigneeId] n'écrase pas un responsable déjà posé.
   @override
-  Future<Result<Task>> completeTask({required String taskId, String? note}) {
+  Future<Result<Task>> completeTask(
+      {required String taskId, String? note, String? paidBy, String? assigneeId}) {
     lastNote = note;
-    return _update(taskId, TaskStatus.fait, note: note);
+    lastPaidBy = paidBy;
+    lastAssigneeId = assigneeId;
+    return _update(taskId, TaskStatus.fait, note: note, paidBy: paidBy, assignedTo: assigneeId);
+  }
+
+  /// Rendue par [listPayers] : par défaut, le profil `moi` et Mia.
+  Result<List<Payer>> payers = const Result.ok([
+    Payer(profileId: 'moi', displayName: 'Moi'),
+    Payer(profileId: 'profil-mia', displayName: 'Mia'),
+  ]);
+  int payerLoads = 0;
+
+  /// Le pseudo que la base rendrait par la jointure sur `paid_by` ou `assigned_to`.
+  String? _payerName(String profileId) => switch (payers) {
+        Ok(:final value) => value.where((p) => p.profileId == profileId).firstOrNull?.displayName,
+        _ => null,
+      };
+
+  @override
+  Future<Result<List<Payer>>> listPayers({required String careRecipientId}) async {
+    payerLoads++;
+    lastCareRecipientId = careRecipientId;
+    return payers;
+  }
+
+  /// Les profils principaux du cercle, pour [isPrincipal]. Personne par défaut.
+  Set<String> principals = {};
+
+  /// Rendue par [isPrincipal] à la place de la réponse.
+  AppError? principalError;
+  (String, String)? lastPrincipalCheck;
+
+  @override
+  Future<Result<bool>> isPrincipal({required String careRecipientId, required String profileId}) async {
+    lastPrincipalCheck = (careRecipientId, profileId);
+    if (principalError case final error?) return Result.err(error);
+    return Result.ok(principals.contains(profileId));
   }
 
   /// Rendue par [createTask] à la place d'un ajout.
@@ -70,7 +112,8 @@ class FakeTaskRepository implements TaskRepository {
     return Result.ok(task);
   }
 
-  Future<Result<Task>> _update(String id, TaskStatus status, {String? assignedTo, String? note}) async {
+  Future<Result<Task>> _update(String id, TaskStatus status,
+      {String? assignedTo, String? note, String? paidBy}) async {
     updates++;
     await gate?.future;
     if (updateError case final error?) return Result.err(error);
@@ -85,9 +128,13 @@ class FakeTaskRepository implements TaskRepository {
       dueAt: t.dueAt,
       status: status,
       amount: t.amount,
-      assignedTo: assignedTo ?? t.assignedTo,
-      assigneeName: t.assigneeName,
+      assignedTo: t.assignedTo ?? assignedTo,
+      assigneeName: t.assignedTo != null || assignedTo == null
+          ? t.assigneeName
+          : _payerName(assignedTo),
       note: note ?? t.note,
+      paidBy: paidBy ?? t.paidBy,
+      payerName: paidBy == null ? t.payerName : _payerName(paidBy),
     );
     result = Result.ok(tasks);
     return Result.ok(tasks[i]);

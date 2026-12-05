@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_tasks/src/data/repositories/supabase_task_repository.dart';
+import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
 
 Map<String, dynamic> _row({
@@ -92,6 +93,24 @@ void main() {
     expect([hidden.assignedTo, hidden.assigneeName], ['profil-2', null]);
   });
 
+  test('lit le payeur et son pseudo, ou rien quand il manque ou que la base le cache', () {
+    final paid = taskFromRow({..._row(type: 'depense'), 'paid_by': 'profil-mia', 'payer': {'display_name': 'Mia'}});
+    expect([paid.paidBy, paid.payerName], ['profil-mia', 'Mia']);
+
+    final plain = taskFromRow(_row(type: 'depense'));
+    expect([plain.paidBy, plain.payerName], [null, null]);
+
+    final hidden = taskFromRow({..._row(type: 'depense'), 'paid_by': 'profil-mia', 'payer': null});
+    expect([hidden.paidBy, hidden.payerName], ['profil-mia', null]);
+  });
+
+  test("lit un payeur possible depuis circle_members, même quand la base cache son pseudo", () {
+    expect(payerFromRow({'profile_id': 'profil-mia', 'profiles': {'display_name': 'Mia'}}),
+        const Payer(profileId: 'profil-mia', displayName: 'Mia'));
+    expect(payerFromRow({'profile_id': 'profil-mia', 'profiles': null}),
+        const Payer(profileId: 'profil-mia'));
+  });
+
   test("l'ajout n'écrit ni statut, ni responsable, ni source : la base les pose", () {
     expect(
       taskInsertRow(careRecipientId: 'proche-1', title: 'Taxi', type: TaskType.depense,
@@ -103,5 +122,22 @@ void main() {
     // Sans échéance ni montant, ces colonnes ne partent pas : la base garde null.
     expect(taskInsertRow(careRecipientId: 'p', title: 't', type: TaskType.rdv, note: '', createdBy: 'm').keys,
         ['care_recipient_id', 'title', 'type', 'note', 'created_by']);
+  });
+
+  test('« Fait » sans responsable à poser : une seule écriture, sans assigned_to', () {
+    final writes = taskCompletionWrites(note: 'Ok', paidBy: 'profil-mia');
+    expect(writes, hasLength(1));
+    expect(writes.single.values, {'status': 'fait', 'note': 'Ok', 'paid_by': 'profil-mia'});
+    expect(writes.single.onlyUnassigned, isFalse);
+  });
+
+  test("« Fait » avec un responsable à poser : assigned_to seulement si la tâche n'en a pas, "
+      "puis la tâche passe en fait sans toucher au responsable posé entre-temps", () {
+    final writes = taskCompletionWrites(assigneeId: 'moi');
+    expect([for (final w in writes) w.values], [
+      {'status': 'fait', 'assigned_to': 'moi'},
+      {'status': 'fait'},
+    ]);
+    expect([for (final w in writes) w.onlyUnassigned], [true, false]);
   });
 }

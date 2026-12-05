@@ -2,3 +2,5 @@
 library;
 
 export 'src/composition.dart' show TasksFeature;
+export 'src/domain/entities/task.dart' show TaskType;
+export 'src/domain/usecases/create_task.dart' show CreateTask;

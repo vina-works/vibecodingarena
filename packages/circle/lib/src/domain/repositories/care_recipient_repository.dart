@@ -13,8 +13,18 @@ abstract interface class CareRecipientRepository {
   Future<Result<CareRecipient?>> linkedCareRecipient();
 
   /// Crée la personne aidée et inscrit l'utilisateur comme membre `principal`
-  /// de son cercle. [fullName] est déjà validé par le use case.
-  Future<Result<CareRecipient>> createCareRecipient({required String fullName});
+  /// de son cercle. [fullName], [city] et [interests] sont déjà validés par le use case.
+  Future<Result<CareRecipient>> createCareRecipient(
+      {required String fullName, String? city, List<String> interests = const []});
+
+  /// Change la ville de la personne aidée [careRecipientId], ou l'efface si [city]
+  /// est `null`. [city] est déjà validée par le use case. Retourne la fiche à jour.
+  Future<Result<CareRecipient>> updateCareRecipientCity({required String careRecipientId, required String? city});
+
+  /// Remplace les centres d'intérêt de la personne aidée [careRecipientId]. Une liste
+  /// vide les efface. [interests] est déjà validée par le use case. Retourne la fiche à jour.
+  Future<Result<CareRecipient>> updateCareRecipientInterests(
+      {required String careRecipientId, required List<String> interests});
 
   /// Les membres du cercle familial de la personne aidée [careRecipientId], dans n'importe quel ordre.
   Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId});

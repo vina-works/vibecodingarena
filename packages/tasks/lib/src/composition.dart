@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/repositories/supabase_task_repository.dart';
 import 'domain/usecases/complete_task.dart';
 import 'domain/usecases/create_task.dart';
+import 'domain/usecases/get_equity_counter.dart';
+import 'domain/usecases/list_payers.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
 import 'domain/usecases/take_task.dart';
@@ -24,9 +26,17 @@ class TasksFeature {
   /// l'écran ne connaissent la session Supabase.
   late final TakeTask _takeTask =
       makeTakeTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
-  late final CompleteTask _completeTask = makeCompleteTask(repository: _repository);
+  late final CompleteTask _completeTask =
+      makeCompleteTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+  late final ListPayers _listPayers = makeListPayers(repository: _repository);
   late final CreateTask _createTask =
       makeCreateTask(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+  late final GetEquityCounter _getEquityCounter =
+      makeGetEquityCounter(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+
+  /// « Ajouter une tâche », pour les features qui ajoutent au planning sans
+  /// passer par l'écran des tâches (la dictée, FAM-10).
+  CreateTask get createTask => _createTask;
 
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,
@@ -35,6 +45,8 @@ class TasksFeature {
         currentUserId: () => client.auth.currentUser?.id,
         takeTask: _takeTask,
         completeTask: _completeTask,
+        listPayers: _listPayers,
         createTask: _createTask,
+        getEquityCounter: _getEquityCounter,
       );
 }
