@@ -8,68 +8,57 @@ import 'fake_care_recipient_repository.dart';
 CircleMember _member(String id, CircleMemberRole role, [String? fullName]) =>
     CircleMember(id: id, profileId: 'profil-$id', role: role, fullName: fullName);
 
-List<String> _ids(Result<List<CircleMember>> r) =>
-    r.when(ok: (members) => [for (final m in members) m.id], err: (e) => fail('erreur inattendue : ${e.message}'));
+/// Les identifiants des membres dans l'ordre rendu par le use case.
+Future<List<String>> _sortedIds(List<CircleMember> members) async {
+  final repo = FakeCareRecipientRepository()..circleMembers['proche-1'] = members;
+  final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
+  expect(repo.lastMembersCareRecipientId, 'proche-1');
+  return res.when(ok: (list) => [for (final m in list) m.id], err: (e) => fail('erreur inattendue : ${e.message}'));
+}
 
 void main() {
   test('met le principal en premier, puis trie par nom, les membres sans nom à la fin', () async {
-    final repo = FakeCareRecipientRepository();
-    repo.circleMembers['proche-1'] = [
-      _member('sans-nom', CircleMemberRole.membre),
-      _member('zoe', CircleMemberRole.membre, 'Zoé'),
-      _member('bruno', CircleMemberRole.membre, 'bruno'),
-      _member('yann', CircleMemberRole.principal, 'Yann'),
-      _member('alice', CircleMemberRole.membre, 'Alice'),
-    ];
-
-    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), ['yann', 'alice', 'bruno', 'zoe', 'sans-nom']);
-    expect(repo.lastMembersCareRecipientId, 'proche-1');
+    expect(
+      await _sortedIds([
+        _member('sans-nom', CircleMemberRole.membre),
+        _member('zoe', CircleMemberRole.membre, 'Zoé'),
+        _member('bruno', CircleMemberRole.membre, 'bruno'),
+        _member('yann', CircleMemberRole.principal, 'Yann'),
+        _member('alice', CircleMemberRole.membre, 'Alice'),
+      ]),
+      ['yann', 'alice', 'bruno', 'zoe', 'sans-nom'],
+    );
+    // Un principal sans nom reste devant les membres.
+    expect(
+      await _sortedIds([_member('alice', CircleMemberRole.membre, 'Alice'), _member('p', CircleMemberRole.principal)]),
+      ['p', 'alice'],
+    );
   });
 
   test('trie les noms accentués à leur place, pas après le Z', () async {
-    final repo = FakeCareRecipientRepository();
-    repo.circleMembers['proche-1'] = [
-      _member('zoe', CircleMemberRole.membre, 'Zoé'),
-      _member('emile', CircleMemberRole.membre, 'Émile'),
-      _member('denis', CircleMemberRole.membre, 'Denis'),
-      _member('elodie', CircleMemberRole.membre, 'élodie'),
-    ];
-
-    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), ['denis', 'elodie', 'emile', 'zoe']);
+    expect(
+      await _sortedIds([
+        _member('zoe', CircleMemberRole.membre, 'Zoé'),
+        _member('emile', CircleMemberRole.membre, 'Émile'),
+        _member('denis', CircleMemberRole.membre, 'Denis'),
+        _member('elodie', CircleMemberRole.membre, 'élodie'),
+      ]),
+      ['denis', 'elodie', 'emile', 'zoe'],
+    );
   });
 
   test('trie sur le pseudo quand le nom complet manque', () async {
-    final repo = FakeCareRecipientRepository();
-    repo.circleMembers['proche-1'] = [
-      _member('zoe', CircleMemberRole.membre, 'Zoé'),
-      const CircleMember(id: 'pseudo', profileId: 'p', role: CircleMemberRole.membre, displayName: 'Bob'),
-    ];
-
-    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), ['pseudo', 'zoe']);
-  });
-
-  test('un principal sans nom passe quand même avant les membres', () async {
-    final repo = FakeCareRecipientRepository();
-    repo.circleMembers['proche-1'] = [
-      _member('alice', CircleMemberRole.membre, 'Alice'),
-      _member('principal', CircleMemberRole.principal),
-    ];
-
-    final res = await makeListCircleMembers(repository: repo)(careRecipientId: 'proche-1');
-
-    expect(_ids(res), ['principal', 'alice']);
+    expect(
+      await _sortedIds([
+        _member('zoe', CircleMemberRole.membre, 'Zoé'),
+        const CircleMember(id: 'pseudo', profileId: 'p', role: CircleMemberRole.membre, displayName: 'Bob'),
+      ]),
+      ['pseudo', 'zoe'],
+    );
   });
 
   test('retourne une liste vide quand le cercle n\'a aucun membre lisible', () async {
-    final res = await makeListCircleMembers(repository: FakeCareRecipientRepository())(careRecipientId: 'proche-1');
-
-    expect(_ids(res), isEmpty);
+    expect(await _sortedIds([]), isEmpty);
   });
 
   test('transmet l\'erreur du repository', () async {

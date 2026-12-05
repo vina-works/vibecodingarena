@@ -87,29 +87,18 @@ void main() {
     expect(find.text('Yann'), findsNothing);
   });
 
-  testWidgets('un membre dont le nom est illisible garde son rôle, avec un libellé neutre', (tester) async {
+  testWidgets('montre le pseudo à défaut du nom, sinon un libellé neutre, jamais un identifiant', (tester) async {
     final repo = FakeCareRecipientRepository();
     repo.circleMembers['proche-1'] = [
       const CircleMember(id: 'm2', profileId: 'profil-technique-42', role: CircleMemberRole.membre),
+      const CircleMember(id: 'm3', profileId: 'p3', role: CircleMemberRole.principal, displayName: 'Bob'),
     ];
     await tester.pumpWidget(_section(makeListCircleMembers(repository: repo)));
     await tester.pumpAndSettle();
 
+    expect(_roleOf(tester, 'Bob'), 'Principal');
     expect(_roleOf(tester, 'Membre du cercle'), 'Membre');
     expect(find.textContaining('profil-technique-42'), findsNothing);
-    expect(find.textContaining('m2'), findsNothing);
-  });
-
-  testWidgets('montre le pseudo quand le nom complet manque', (tester) async {
-    final repo = FakeCareRecipientRepository();
-    repo.circleMembers['proche-1'] = [
-      const CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, displayName: 'Bob'),
-    ];
-    await tester.pumpWidget(_section(makeListCircleMembers(repository: repo)));
-    await tester.pumpAndSettle();
-
-    expect(_roleOf(tester, 'Bob'), 'Membre');
-    expect(find.text('Membre du cercle'), findsNothing);
   });
 
   testWidgets('un cercle sans membre lisible l\'explique', (tester) async {

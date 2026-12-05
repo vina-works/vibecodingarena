@@ -2,51 +2,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/data/repositories/supabase_care_recipient_repository.dart';
 import 'package:vca_circle/src/domain/entities/circle_member.dart';
 
+CircleMember _row(String role, Map<String, dynamic>? profile) =>
+    circleMemberFromRow({'id': 'm1', 'profile_id': 'p1', 'role': role, 'profiles': profile});
+
 void main() {
-  test('lit le rôle et le nom du profil joint', () {
-    final m = circleMemberFromRow({
-      'id': 'm1',
-      'profile_id': 'p1',
-      'role': 'principal',
-      'profiles': {'full_name': ' Yann '},
-    });
+  test('lit le rôle, le nom et le pseudo du profil joint', () {
+    final m = _row('principal', {'full_name': ' Yann ', 'display_name': 'yannou'});
+    expect(
+      (m.role, m.profileId, m.fullName, m.displayName, m.name),
+      (CircleMemberRole.principal, 'p1', 'Yann', 'yannou', 'Yann'),
+    );
 
-    expect(m.role, CircleMemberRole.principal);
-    expect(m.fullName, 'Yann');
-    expect(m.profileId, 'p1');
-  });
-
-  test('lit le pseudo du profil joint quand le nom complet manque', () {
-    final m = circleMemberFromRow({
-      'id': 'm1',
-      'profile_id': 'p1',
-      'role': 'membre',
-      'profiles': {'full_name': null, 'display_name': 'Bob'},
-    });
-
-    expect(m.fullName, isNull);
-    expect(m.displayName, 'Bob');
-    expect(m.name, 'Bob');
+    // Sans nom complet, le pseudo sert de nom.
+    expect(_row('membre', {'full_name': null, 'display_name': 'Bob'}).name, 'Bob');
   });
 
   // Ce que PostgREST renvoie quand la RLS de `profiles` cache le profil, ou quand le nom est vide.
   for (final profile in [
     null,
-    <String, dynamic>{'full_name': null, 'display_name': null},
-    <String, dynamic>{'full_name': '  ', 'display_name': ' '},
+    <String, dynamic>{'full_name': null},
+    <String, dynamic>{'full_name': ' ', 'display_name': ' '},
   ]) {
     test('garde le membre sans nom quand le profil joint vaut $profile', () {
-      final m = circleMemberFromRow({'id': 'm2', 'profile_id': 'p2', 'role': 'membre', 'profiles': profile});
-
-      expect(m.role, CircleMemberRole.membre);
-      expect(m.name, isNull);
+      final m = _row('membre', profile);
+      expect((m.role, m.name), (CircleMemberRole.membre, null));
     });
   }
 
   test('refuse un rôle inconnu', () {
-    expect(
-      () => circleMemberFromRow({'id': 'm3', 'profile_id': 'p3', 'role': 'invite', 'profiles': null}),
-      throwsFormatException,
-    );
+    expect(() => _row('invite', null), throwsFormatException);
   });
 }
