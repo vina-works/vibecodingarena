@@ -270,7 +270,18 @@ Deno.test("smtp : les valeurs factices du .env.example de Supabase comptent comm
     SMTP_ADMIN_EMAIL: "admin@example.com",
   };
   assertEquals(smtpConfig((k) => placeholder[k]), null);
-  assertEquals(smtpConfig((k) => ({ ...placeholder, SMTP_HOST: "smtp.test" })[k]), null);
+  // Chaque garde seul, sur une base de vraies valeurs.
+  const real: Record<string, string> = {
+    SMTP_HOST: "smtp.test",
+    SMTP_PORT: "587",
+    SMTP_USER: "u",
+    SMTP_PASS: "p",
+    SMTP_ADMIN_EMAIL: "noreply@site.test",
+  };
+  assert(smtpConfig((k) => real[k]) !== null);
+  for (const key of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"]) {
+    assertEquals(smtpConfig((k) => ({ ...real, [key]: placeholder[key] })[k]), null, key);
+  }
 });
 
 Deno.test("e-mail : le premier du mois et une heure du matin se lisent naturellement", () => {

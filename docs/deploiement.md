@@ -168,12 +168,12 @@ Le service `functions` ne reçoit pas les variables SMTP par défaut. Dans `~/vi
       SMTP_PASS: ${SMTP_PASS}
       SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
-      SMTP_SENDER: ${SMTP_SENDER}
+      SMTP_SENDER: ${SMTP_SENDER:-}
 ```
 
 `SMTP_SENDER` est facultatif : vide, l'expéditeur est `SMTP_ADMIN_EMAIL`. Sans `SITE_URL`, le lien part vers `https://vca.tenkko.fr`. Sur le port 465, la connexion est chiffrée dès le départ ; sur les autres, STARTTLS est exigé. STARTTLS (587) passe par la compatibilité Node de l'edge runtime, non vérifiée sur tenkko : si le 587 échoue en 502, préférer le 465.
 
-`setup.sh` remplit le `.env` de valeurs SMTP factices (`SMTP_HOST=supabase-mail`, `SMTP_USER=fake_mail_user`...). Remplace-les par celles d'un vrai SMTP. Tant qu'elles restent, la fonction les traite comme absentes.
+`setup.sh` remplit le `.env` de valeurs SMTP factices (`SMTP_HOST=supabase-mail`, `SMTP_USER=fake_mail_user`, `SMTP_PASS=fake_mail_password`, `SMTP_ADMIN_EMAIL=admin@example.com`, `SMTP_SENDER_NAME=fake_sender`). Remplace-les toutes par celles d'un vrai SMTP. Tant que l'hôte, l'utilisateur ou le mot de passe reste factice, la fonction les traite comme absents. Une adresse d'expédition oubliée (`admin@example.com`) n'est pas détectée : l'e-mail risque d'être refusé, et la fonction répond 502.
 
 Si une variable SMTP manque ou reste factice, la fonction écrit « SMTP non configuré » dans les logs (jamais une valeur) et répond 503 sans toucher l'invitation.
 
