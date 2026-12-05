@@ -174,4 +174,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(actRepo.registrations.single.attendance, AttendanceStatus.pasVenu);
   });
+
+  testWidgets(
+      'gère les options plain-pied / accompagnant, édition et annulation',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Thé dansant',
+      description: 'Orchestre',
+      startsAt: DateTime.utc(2026, 12, 13, 15),
+      endsAt: DateTime.utc(2026, 12, 13, 17),
+      location: 'Salle des fêtes',
+      capacity: 40,
+      theme: 'Sortie',
+    );
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip("Modifier l'activité"));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, "Titre de l'activité"),
+      'Thé dansant du CCAS',
+    );
+    await tester.ensureVisible(find.text('Plain-pied, sans marche'));
+    await tester.tap(find.text('Plain-pied, sans marche'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thé dansant du CCAS'), findsOneWidget);
+    expect(find.text('Plain-pied, sans marche'), findsOneWidget);
+    expect(actRepo.activities.single.stepFree, isTrue);
+
+    await tester.tap(find.byTooltip("Annuler l'activité"));
+    await tester.pumpAndSettle();
+    expect(find.text('Annulée'), findsOneWidget);
+    expect(actRepo.activities.single.isCancelled, isTrue);
+  });
 }

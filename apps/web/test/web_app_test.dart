@@ -122,7 +122,28 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  }) async =>
+      Result.ok(_activities.first);
+
+  @override
+  Future<Result<ManagedActivity>> cancelActivity(String activityId) async =>
       Result.ok(_activities.first);
 
   @override

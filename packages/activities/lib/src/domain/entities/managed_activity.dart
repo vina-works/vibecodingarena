@@ -15,6 +15,9 @@ class ManagedActivity {
     required this.theme,
     required this.photos,
     required this.createdAt,
+    this.stepFree = false,
+    this.companionWelcome = true,
+    this.cancelledAt,
   });
 
   final String id;
@@ -30,7 +33,12 @@ class ManagedActivity {
   final int registeredCount;
   final String theme;
   final List<String> photos;
+  final bool stepFree;
+  final bool companionWelcome;
+  final DateTime? cancelledAt;
   final DateTime createdAt;
+
+  bool get isCancelled => cancelledAt != null;
 
   int get remainingSeats =>
       (capacity - registeredCount).clamp(0, capacity);

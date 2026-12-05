@@ -4,12 +4,14 @@ import 'package:vca_activities/src/domain/entities/managed_activity.dart';
 import 'package:vca_activities/src/domain/entities/registration_record.dart';
 import 'package:vca_activities/src/domain/repositories/activity_management_repository.dart';
 import 'package:vca_activities/src/domain/usecases/add_activity_photo.dart';
+import 'package:vca_activities/src/domain/usecases/cancel_activity.dart';
 import 'package:vca_activities/src/domain/usecases/create_activity.dart';
 import 'package:vca_activities/src/domain/usecases/create_quick_care_recipient.dart';
 import 'package:vca_activities/src/domain/usecases/list_catalog_activities.dart';
 import 'package:vca_activities/src/domain/usecases/mark_attendance.dart';
 import 'package:vca_activities/src/domain/usecases/propose_managed_activity.dart';
 import 'package:vca_activities/src/domain/usecases/respond_to_proposal.dart';
+import 'package:vca_activities/src/domain/usecases/update_activity.dart';
 import 'package:vca_activities/src/domain/usecases/upload_activity_photo.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -76,6 +78,8 @@ class FakeActivityRepository implements ActivityManagementRepository {
     required String location,
     required int capacity,
     required String theme,
+    bool stepFree = false,
+    bool companionWelcome = true,
   }) async {
     createCalls++;
     final act = ManagedActivity(
@@ -92,10 +96,77 @@ class FakeActivityRepository implements ActivityManagementRepository {
       registeredCount: 0,
       theme: theme,
       photos: const [],
+      stepFree: stepFree,
+      companionWelcome: companionWelcome,
       createdAt: DateTime.utc(2026, 12, 5),
     );
     activities.add(act);
     return Result.ok(act);
+  }
+
+  @override
+  Future<Result<ManagedActivity>> updateActivity({
+    required String activityId,
+    required String title,
+    required String description,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    required String location,
+    required int capacity,
+    required String theme,
+    required bool stepFree,
+    required bool companionWelcome,
+  }) async {
+    final idx = activities.indexWhere((a) => a.id == activityId);
+    final old = activities[idx];
+    final updated = ManagedActivity(
+      id: old.id,
+      organizationId: old.organizationId,
+      organizationName: old.organizationName,
+      organizationType: old.organizationType,
+      title: title,
+      description: description,
+      startsAt: startsAt,
+      endsAt: endsAt,
+      location: location,
+      capacity: capacity,
+      registeredCount: old.registeredCount,
+      theme: theme,
+      photos: old.photos,
+      stepFree: stepFree,
+      companionWelcome: companionWelcome,
+      cancelledAt: old.cancelledAt,
+      createdAt: old.createdAt,
+    );
+    activities[idx] = updated;
+    return Result.ok(updated);
+  }
+
+  @override
+  Future<Result<ManagedActivity>> cancelActivity(String activityId) async {
+    final idx = activities.indexWhere((a) => a.id == activityId);
+    final old = activities[idx];
+    final updated = ManagedActivity(
+      id: old.id,
+      organizationId: old.organizationId,
+      organizationName: old.organizationName,
+      organizationType: old.organizationType,
+      title: old.title,
+      description: old.description,
+      startsAt: old.startsAt,
+      endsAt: old.endsAt,
+      location: old.location,
+      capacity: old.capacity,
+      registeredCount: old.registeredCount,
+      theme: old.theme,
+      photos: old.photos,
+      stepFree: old.stepFree,
+      companionWelcome: old.companionWelcome,
+      cancelledAt: DateTime.utc(2026, 12, 6),
+      createdAt: old.createdAt,
+    );
+    activities[idx] = updated;
+    return Result.ok(updated);
   }
 
   @override
@@ -491,6 +562,61 @@ void main() {
           resAbsent.when(ok: (r) => r, err: (_) => throw StateError(''));
       expect(updatedAbsent.attendance, AttendanceStatus.pasVenu);
       expect(updatedAbsent.attendanceNote, isNull);
+    });
+  });
+
+  group('updateActivity et cancelActivity', () {
+    test('refuse un identifiant vide et met à jour les options accessibilité',
+        () async {
+      final repo = FakeActivityRepository();
+      await repo.createActivity(
+        organizationId: 'org-1',
+        title: 'Thé dansant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: 40,
+        theme: 'Sortie',
+      );
+
+      final invalid = await makeUpdateActivity(repository: repo)(
+        activityId: ' ',
+        title: 'Thé dansant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: 40,
+        theme: 'Sortie',
+        stepFree: true,
+        companionWelcome: false,
+      );
+      expect(_code(invalid), AppErrorCode.validation);
+
+      final updatedRes = await makeUpdateActivity(repository: repo)(
+        activityId: 'act-1',
+        title: 'Thé dansant adapté',
+        description: 'Avec orchestre',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: 35,
+        theme: 'Sortie',
+        stepFree: true,
+        companionWelcome: false,
+      );
+      final updated =
+          updatedRes.when(ok: (a) => a, err: (_) => throw StateError(''));
+      expect(updated.title, 'Thé dansant adapté');
+      expect(updated.stepFree, isTrue);
+      expect(updated.companionWelcome, isFalse);
+
+      final cancelledRes =
+          await makeCancelActivity(repository: repo)('act-1');
+      final cancelled =
+          cancelledRes.when(ok: (a) => a, err: (_) => throw StateError(''));
+      expect(cancelled.isCancelled, isTrue);
     });
   });
 }

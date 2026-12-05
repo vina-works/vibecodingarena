@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../domain/entities/managed_activity.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 
-/// Boîte de dialogue pour publier une activité depuis l'espace structure.
+/// Boîte de dialogue pour publier ou modifier une activité depuis l'espace structure.
 class PublishActivityDialog extends StatefulWidget {
   const PublishActivityDialog({
     super.key,
     required this.controller,
     required this.organizationId,
+    this.initialActivity,
   });
 
   final ActivitiesController controller;
   final String organizationId;
+  final ManagedActivity? initialActivity;
 
   @override
   State<PublishActivityDialog> createState() => _PublishActivityDialogState();
@@ -28,12 +31,36 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
   late DateTime _date;
   TimeOfDay _startTime = const TimeOfDay(hour: 14, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 16, minute: 0);
+  bool _stepFree = false;
+  bool _companionWelcome = true;
+
+  bool get _isEditing => widget.initialActivity != null;
 
   @override
   void initState() {
     super.initState();
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
-    _date = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+    final initial = widget.initialActivity;
+    if (initial != null) {
+      _titleCtrl.text = initial.title;
+      _descriptionCtrl.text = initial.description;
+      _locationCtrl.text = initial.location;
+      _capacityCtrl.text = '${initial.capacity}';
+      _theme = activityThemes.contains(initial.theme)
+          ? initial.theme
+          : activityThemes.first;
+      _date = DateTime(
+        initial.startsAt.year,
+        initial.startsAt.month,
+        initial.startsAt.day,
+      );
+      _startTime = TimeOfDay.fromDateTime(initial.startsAt);
+      _endTime = TimeOfDay.fromDateTime(initial.endsAt);
+      _stepFree = initial.stepFree;
+      _companionWelcome = initial.companionWelcome;
+    } else {
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      _date = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+    }
   }
 
   @override
@@ -90,16 +117,34 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _endTime.minute,
     );
 
-    final ok = await widget.controller.createActivity(
-      organizationId: widget.organizationId,
-      title: _titleCtrl.text,
-      description: _descriptionCtrl.text,
-      startsAt: startsAt,
-      endsAt: endsAt,
-      location: _locationCtrl.text,
-      capacity: capacity,
-      theme: _theme,
-    );
+    final bool ok;
+    if (_isEditing) {
+      ok = await widget.controller.updateActivity(
+        activityId: widget.initialActivity!.id,
+        title: _titleCtrl.text,
+        description: _descriptionCtrl.text,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        location: _locationCtrl.text,
+        capacity: capacity,
+        theme: _theme,
+        stepFree: _stepFree,
+        companionWelcome: _companionWelcome,
+      );
+    } else {
+      ok = await widget.controller.createActivity(
+        organizationId: widget.organizationId,
+        title: _titleCtrl.text,
+        description: _descriptionCtrl.text,
+        startsAt: startsAt,
+        endsAt: endsAt,
+        location: _locationCtrl.text,
+        capacity: capacity,
+        theme: _theme,
+        stepFree: _stepFree,
+        companionWelcome: _companionWelcome,
+      );
+    }
 
     if (ok && mounted) {
       Navigator.of(context).pop(true);
@@ -114,7 +159,9 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       builder: (context, _) {
         final ctrl = widget.controller;
         return AlertDialog(
-          title: const Text('Publier une activité'),
+          title: Text(
+            _isEditing ? "Modifier l'activité" : 'Publier une activité',
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
@@ -208,6 +255,23 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _stepFree,
+                    onChanged: ctrl.busy
+                        ? null
+                        : (v) => setState(() => _stepFree = v ?? false),
+                    title: const Text('Plain-pied, sans marche'),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _companionWelcome,
+                    onChanged: ctrl.busy
+                        ? null
+                        : (v) => setState(() => _companionWelcome = v ?? true),
+                    title: const Text('Accompagnant bienvenu'),
+                  ),
                   if (ctrl.error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -231,7 +295,11 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
             ),
             FilledButton(
               onPressed: ctrl.busy ? null : _submit,
-              child: Text(ctrl.busy ? 'Publication...' : 'Publier'),
+              child: Text(
+                ctrl.busy
+                    ? 'Enregistrement...'
+                    : (_isEditing ? 'Enregistrer' : 'Publier'),
+              ),
             ),
           ],
         );
