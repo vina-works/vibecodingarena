@@ -56,7 +56,58 @@ Widget _shell() => MaterialApp(
       ),
     );
 
+/// Un 6 décembre 2026 : l'en-tête de Planning et d'Équité porte le mois.
+final _gateDecembre = SubscriptionGate(
+  getSubscription: _activeGate.getSubscription,
+  isPrincipal: _activeGate.isPrincipal,
+  paywallPage: _activeGate.paywallPage,
+  now: () => DateTime(2026, 12, 6),
+);
+
+SimoneEnTete _enTete(WidgetTester tester) => tester.widget<SimoneEnTete>(find.byType(SimoneEnTete));
+
 void main() {
+  testWidgets('chaque onglet a son en-tête Simone, plus de bandeau « Simone Famille »', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSimoneTheme(),
+        home: FamilyShell(
+          circlePage: (onSelected) => TextButton(
+            onPressed: () => onSelected('proche-1'),
+            child: const Text('Choisir Mamie'),
+          ),
+          tasksPage: (id) => Text('planning de $id'),
+          activitiesPage: (id) => Text('activités de $id'),
+          journalPage: (id) => Text('journal de $id'),
+          weekPage: (id) => Text('semaine de $id'),
+          equityPage: (id) => Text('équité de $id'),
+          dictationPage: (id) => Scaffold(body: Text('dictée pour $id')),
+          subscriptionGate: _gateDecembre,
+          onSignOut: () {},
+        ),
+      ),
+    );
+    expect(find.text('Simone Famille'), findsNothing);
+    expect(find.byType(AppBar), findsNothing);
+    expect(_enTete(tester).titre, 'Le cercle');
+
+    final attendus = {
+      'Accueil': ('Les 7 jours', 'Pour tout le cercle', true),
+      'Planning': ('Décembre 2026', 'Le planning', false),
+      'Activités': ('Sorties et ateliers', 'À faire ensemble', true),
+      'Équité': ('Décembre', 'Équité, ce mois-ci', false),
+    };
+    for (final MapEntry(key: onglet, value: (titre, surtitre, foret)) in attendus.entries) {
+      await tester.tap(find.text(onglet));
+      await tester.pumpAndSettle();
+      expect(_enTete(tester).titre, titre, reason: onglet);
+      expect(_enTete(tester).surtitre, surtitre, reason: onglet);
+      expect(_enTete(tester).foret, foret, reason: onglet);
+    }
+    // Se déconnecter reste joignable depuis l'en-tête, sur tous les onglets.
+    expect(find.descendant(of: find.byType(SimoneEnTete), matching: find.byTooltip('Se déconnecter')), findsOneWidget);
+  });
+
   testWidgets('la barre a cinq entrées, Cercle au centre sur le dôme, choisi au départ', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(_shell());

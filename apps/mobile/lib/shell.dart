@@ -320,6 +320,28 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     if (id != null && tab != _cercleTab && _access != null && _access is! _Open) _loadAccess(id);
   }
 
+  static const _mois = [
+    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+  ];
+
+  /// L'en-tête de chaque onglet, d'après les maquettes (docs/marque/ecrans).
+  /// Les titres évitent le libellé de l'onglet : la barre le dit déjà.
+  ({String titre, String? surtitre, bool foret}) _enTeteDe(int tab) {
+    final mois = _mois[widget.subscriptionGate.now().month - 1];
+    return switch (tab) {
+      _weekTab => (titre: 'Les 7 jours', surtitre: 'Pour tout le cercle', foret: true),
+      _planningTab => (
+          titre: '$mois ${widget.subscriptionGate.now().year}',
+          surtitre: 'Le planning',
+          foret: false,
+        ),
+      _activitiesTab => (titre: 'Sorties et ateliers', surtitre: 'À faire ensemble', foret: true),
+      _equityTab => (titre: mois, surtitre: 'Équité, ce mois-ci', foret: false),
+      _ => (titre: 'Le cercle', surtitre: null, foret: false),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = _careRecipientId;
@@ -338,36 +360,43 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
       ),
       id == null ? const _NoCareRecipient() : _gated(id, _equityTab, widget.equityPage),
     ];
+    final enTete = _enTeteDe(_tab);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Simone Famille'),
-        actions: [
-          if (id != null && hasAccess && widget.recapsPage != null)
-            IconButton(
-              tooltip: 'Carnets du mois',
-              onPressed: () => _openRecaps(id),
-              icon: const Icon(Icons.auto_stories_outlined),
-            ),
-          if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
-            IconButton(
-              tooltip: 'Lire un document',
-              onPressed: () => _openDocument(id),
-              icon: const Icon(Icons.document_scanner_outlined),
-            ),
-          if (_tab == _planningTab && id != null && hasAccess)
-            IconButton(
-              tooltip: 'Dicter',
-              onPressed: () => _openDictation(id),
-              icon: const Icon(Icons.mic),
-            ),
-          IconButton(
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onSignOut,
-            icon: const Icon(Icons.logout),
+      body: Column(
+        children: [
+          SimoneEnTete(
+            titre: enTete.titre,
+            surtitre: enTete.surtitre,
+            foret: enTete.foret,
+            actions: [
+                if (id != null && hasAccess && widget.recapsPage != null)
+                  IconButton(
+                    tooltip: 'Carnets du mois',
+                    onPressed: () => _openRecaps(id),
+                    icon: const Icon(Icons.auto_stories_outlined),
+                  ),
+                if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
+                  IconButton(
+                    tooltip: 'Lire un document',
+                    onPressed: () => _openDocument(id),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                  ),
+                if (_tab == _planningTab && id != null && hasAccess)
+                  IconButton(
+                    tooltip: 'Dicter',
+                    onPressed: () => _openDictation(id),
+                    icon: const Icon(Icons.mic),
+                  ),
+                IconButton(
+                  tooltip: 'Se déconnecter',
+                  onPressed: widget.onSignOut,
+                  icon: const Icon(Icons.logout),
+                ),
+            ],
           ),
+          Expanded(child: IndexedStack(index: _tab, children: pages)),
         ],
       ),
-      body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: SimoneBarre(
         selectedIndex: _tab,
         centre: _cercleTab,

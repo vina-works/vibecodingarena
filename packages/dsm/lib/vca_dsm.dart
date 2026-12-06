@@ -12,3 +12,4 @@ export 'src/taille.dart' show SimoneTaille;
 export 'src/theme.dart' show buildSimoneTheme;
 export 'src/barre.dart' show SimoneBarre, SimoneDestination;
 export 'src/symbole.dart' show SimoneSymbole;
+export 'src/en_tete.dart' show SimoneEnTete;
