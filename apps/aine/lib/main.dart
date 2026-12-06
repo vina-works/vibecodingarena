@@ -6,6 +6,9 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
+import 'sos/call_platform.dart';
+import 'sos/place_sos_call.dart';
+import 'sos/sos_contact.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +32,10 @@ Future<void> main() async {
       auth: auth,
       getLinkedCareRecipient:
           composeGetLinkedCareRecipient(Supabase.instance.client),
+      getSosContact: () => fetchSosContact(Supabase.instance.client),
+      placeSosCall: makePlaceSosCall(
+        platform: const MethodChannelCallPlatform(),
+      ),
     ),
   );
 }

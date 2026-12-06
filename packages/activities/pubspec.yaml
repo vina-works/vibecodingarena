@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.3
+  vca_ocr: any
   vca_organizations: any
   vca_shared: any
   web: ^1.1.1

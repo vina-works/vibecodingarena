@@ -5,6 +5,19 @@ import 'package:vca_activities/src/data/repositories/supabase_suggestion_criteri
 // Seule la lecture d'une ligne se teste ici : la requête passe par le réseau,
 // et la RLS est vérifiée par les tests pgTAP de la base.
 void main() {
+  test('lit une activité sans nombre de places (capacity vide)', () {
+    final a = activityFromRow({
+      'id': 'a-2',
+      'title': 'Marché de Noël',
+      'theme': 'Sortie et voyage',
+      'starts_at': '2026-12-19T08:00:00+00:00',
+      'ends_at': null,
+      'location': 'Place du marché, Veynes',
+      'capacity': null,
+    });
+    expect(a.capacity, isNull);
+  });
+
   test('lit une ligne de public.activities', () {
     final a = activityFromRow({
       'id': 'a-1',

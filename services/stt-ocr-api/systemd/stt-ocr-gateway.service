@@ -1,0 +1,20 @@
+[Unit]
+Description=Passerelle API STT et OCR sur Tailscale (omarchy)
+After=network-online.target stt-api.service ocr-api.service
+Wants=stt-api.service ocr-api.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/stt-ocr-api
+Environment=PYTHONPATH=%h/stt-ocr-api
+EnvironmentFile=%h/.config/stt-ocr-api/api.env
+Environment=STT_UPSTREAM_URL=http://127.0.0.1:8011
+Environment=OCR_UPSTREAM_URL=http://127.0.0.1:8012
+Environment=MAX_UPLOAD_BYTES=20971520
+Environment=MAX_PENDING=6
+ExecStart=%h/stt-ocr-api/venv-gateway/bin/python -m uvicorn gateway.main:app --host 100.117.32.27 --port 8010 --limit-concurrency 32 --timeout-keep-alive 5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
