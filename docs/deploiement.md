@@ -225,7 +225,7 @@ Variables, à poser dans `~/vibecodingarena/supabase/.env` puis à transmettre a
       SITE_URL: ${SITE_URL}
 ```
 
-- `STRIPE_SECRET_KEY` : la clé secrète de l'API Stripe. Sans elle, les deux fonctions répondent `503`.
+- `STRIPE_SECRET_KEY` : la clé secrète de l'API Stripe. Sans elle, les deux fonctions répondent `503`. Avec une clé restreinte, donner l'écriture sur Customers, Checkout Sessions et Customer portal, et la lecture sur Subscriptions (Checkout demande à Stripe les abonnements du client avant d'ouvrir une session).
 - `STRIPE_PRICE_ID` : l'identifiant du prix de l'abonnement (`price_...`). Sans lui, Checkout répond `503`.
 - `SITE_URL` : déjà posée pour les invitations (section 7). Stripe y renvoie l'aidant, vers `/abonnement?retour=ok` ou `/abonnement?retour=annule` pour Checkout, `/abonnement` pour le portail.
 
@@ -251,6 +251,7 @@ Vérifier ensuite, avec une clé Stripe de test d'abord :
 - Avec le jeton d'un simple membre du cercle, ou d'un compte hors du cercle, elles répondent 403.
 - Avec le jeton de l'aidant principal, Checkout répond 200 et une adresse `https://checkout.stripe.com/...`. Une fois le paiement de test fait, un deuxième appel répond 409 (Stripe connaît l'abonnement, même avant le webhook).
 - Le portail répond 200 une fois le client Stripe créé par Checkout.
+- Les clients Stripe créés avec la clé de test restent dans `subscriptions.stripe_customer_id` : avec la clé live, Stripe répond « No such customer » et Checkout comme le portail répondent 502. Avant de passer en live, vider ces colonnes sur le serveur, avec un `WHERE` : `update public.subscriptions set stripe_customer_id = null where stripe_customer_id is not null and stripe_subscription_id is null;`.
 
 ## Contrôles
 

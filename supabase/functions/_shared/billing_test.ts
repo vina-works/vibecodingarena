@@ -207,6 +207,15 @@ Deno.test("checkout : Stripe connaît un abonnement en vie que la base ignore en
   }
 });
 
+Deno.test("checkout : si Stripe ne répond pas sur les abonnements du client, 502 et aucune session", async () => {
+  const { deps, spy } = setup({}, { customerId: "cus_fake1", status: "canceled" }, {
+    hasLiveSubscription: () => Promise.reject(new Error("stripe /subscriptions : 403")),
+  });
+  const res = await createBillingHandler("checkout", deps)(post(ask));
+  assertEquals(res.status, 502);
+  assertEquals(spy.checkouts.length, 0);
+});
+
 Deno.test("checkout : une demande simultanée a déjà enregistré un autre client Stripe, c'est lui qui sert", async () => {
   const { deps, spy } = setup({ saveCustomerId: () => Promise.resolve("cus_fake_gagnant") });
   const res = await createBillingHandler("checkout", deps)(post(ask));

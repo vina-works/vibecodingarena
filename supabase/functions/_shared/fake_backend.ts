@@ -16,9 +16,19 @@ export const FAKE_ENV: Record<string, string> = {
 /** Un aidant principal dont l'abonnement est annulé, avec un client Stripe déjà connu. */
 export function fakeBackend() {
   const calls: string[] = [];
-  const doFetch = ((input: string | URL) => {
+  /** Ce que chaque appel a envoyé : pour vérifier les clés, le prix et les adresses. */
+  const requests: { path: string; authorization: string | null; apikey: string | null; body: URLSearchParams }[] = [];
+  const doFetch = ((input: string | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     calls.push(url.pathname);
+    const headers = new Headers(init?.headers);
+    const raw = typeof init?.body === "string" ? init.body : String(init?.body ?? "");
+    requests.push({
+      path: url.pathname,
+      authorization: headers.get("authorization"),
+      apikey: headers.get("apikey"),
+      body: new URLSearchParams(raw),
+    });
     let body: unknown = [];
     if (url.pathname === "/auth/v1/user") body = { id: FAKE_CALLER };
     else if (url.pathname === "/rest/v1/circle_members") body = [{ id: "membre" }];
@@ -29,7 +39,7 @@ export function fakeBackend() {
     else if (url.pathname === "/v1/billing_portal/sessions") body = { url: "https://portail.exemple.test/s" };
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
   }) as typeof fetch;
-  return { calls, doFetch };
+  return { calls, requests, doFetch };
 }
 
 export function fakeRequest(): Request {
