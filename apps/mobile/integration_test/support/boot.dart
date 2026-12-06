@@ -9,6 +9,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_mobile/app.dart';
 import 'package:vca_mobile/shell.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
 import 'e2e_config.dart';
@@ -48,6 +49,7 @@ Future<Widget> buildE2eApp({
       tasks: tasks,
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
+      subscription: SubscriptionFeature(client),
       dictation: makeDictation(client, tasks.createTask),
     ),
   );
