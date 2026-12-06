@@ -34,7 +34,6 @@ void main() {
       400: AppErrorCode.validation,
       401: AppErrorCode.unauthenticated,
       403: AppErrorCode.forbidden,
-      404: AppErrorCode.notFound,
       409: AppErrorCode.conflict,
     };
     codes.forEach((status, code) {
@@ -49,7 +48,26 @@ void main() {
     expect(e.message, isNot(contains('boom')));
   });
 
-  test('un message vide ou qui ne vient pas de la fonction retombe sur la phrase par défaut', () {
+  test("un 404 du relais Supabase (fonction non déployée) ne dit pas que la personne aidée n'existe pas", () {
+    final e = _error(
+      hostedPageResult(status: 404, body: {'code': 'NOT_FOUND', 'message': 'Requested function was not found'}),
+    )!;
+    expect(e.code, AppErrorCode.unexpected);
+    expect(e.message, isNot(contains('personne aidée')));
+  });
+
+  test('un 404 de la fonction elle-même, avec sa phrase, garde sa nature', () {
+    final e = _error(hostedPageResult(status: 404, body: {'error': "Cette personne aidée n'existe pas."}))!;
+    expect(e.code, AppErrorCode.notFound);
+  });
+
+  test("le corps du relais (sans clé error) retombe sur la phrase par défaut du code", () {
+    final e = _error(hostedPageResult(status: 401, body: {'message': 'Invalid JWT'}))!;
+    expect(e.code, AppErrorCode.unauthenticated);
+    expect(e.message, isNot(contains('JWT')));
+  });
+
+  test('un message vide retombe sur la phrase par défaut', () {
     final e = _error(hostedPageResult(status: 409, body: {'error': '  '}))!;
     expect(e.code, AppErrorCode.conflict);
     expect(e.message.trim(), isNotEmpty);
