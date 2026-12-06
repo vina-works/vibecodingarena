@@ -40,7 +40,8 @@ create policy "circle_messages_insert"
   );
 
 -- Le type de retour change (caregivers_only) : il faut supprimer la fonction.
--- Aucun client ne l'appelle encore (vca_messages, #397, n'est pas fusionné).
+-- Suppression et création tiennent dans la transaction de la migration :
+-- vca_messages (#397), qui l'appelle, ne la voit jamais absente.
 -- squawk-ignore ban-drop-function
 drop function if exists public.list_circle_messages(uuid, integer);
 
