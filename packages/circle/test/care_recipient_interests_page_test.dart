@@ -40,6 +40,8 @@ void main() {
       final repo = FakeCareRecipientRepository();
       await tester.pumpWidget(_app(repo));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Ajouter un proche'));
+      await tester.pumpAndSettle();
 
       await tester.enterText(find.widgetWithText(TextField, 'Nom de ton proche'), 'Simone');
       await _add(tester, _draft, ' Jeux ');
@@ -62,6 +64,8 @@ void main() {
       final repo = FakeCareRecipientRepository();
       await tester.pumpWidget(_app(repo));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Ajouter un proche'));
+      await tester.pumpAndSettle();
 
       await tester.enterText(find.widgetWithText(TextField, 'Nom de ton proche'), 'Simone');
       await _add(tester, _draft, 'Jeux');
@@ -78,6 +82,8 @@ void main() {
     testWidgets('retirer une étiquette efface le message d\'erreur', (tester) async {
       await tester.pumpWidget(_app(FakeCareRecipientRepository()));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Ajouter un proche'));
+      await tester.pumpAndSettle();
 
       await _add(tester, _draft, 'Jeux');
       await _add(tester, _draft, 'JEUX');
@@ -91,6 +97,8 @@ void main() {
 
     testWidgets('refuse un texte vide ou trop long avec un message', (tester) async {
       await tester.pumpWidget(_app(FakeCareRecipientRepository()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Ajouter un proche'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Ajouter'));

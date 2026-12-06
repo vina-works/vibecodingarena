@@ -49,7 +49,56 @@ Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => Materia
       ),
     );
 
+Future<void> _openAddSheet(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(FloatingActionButton, 'Ajouter un proche'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('le bouton flottant ajoute un autre proche depuis un panneau', (tester) async {
+    tester.view.physicalSize = const Size(400, 845);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final selected = <String?>[];
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone]);
+    await tester.pumpWidget(_app(repo, selected));
+    await tester.pumpAndSettle();
+    expect(_nameField, findsNothing);
+
+    await _openAddSheet(tester);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.enterText(_nameField, 'Marcel');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    final confirm = find.text('Créer le cercle');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.widgetWithText(ListTile, 'Marcel'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
+    expect(selected, ['proche-1', 'proche-2']);
+  });
+
+  testWidgets("fermer le panneau garde le proche affiché et n'ajoute rien", (tester) async {
+    final selected = <String?>[];
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone]);
+    await tester.pumpWidget(_app(repo, selected));
+    await tester.pumpAndSettle();
+    await _openAddSheet(tester);
+    await tester.enterText(_nameField, 'Marcel');
+    await tester.tap(find.byTooltip('Fermer'));
+    await tester.pumpAndSettle();
+
+    expect(_nameField, findsNothing);
+    expect(repo.createCalls, 0);
+    expect(selected, ['proche-1']);
+    await _openAddSheet(tester);
+    expect(_text(tester, _nameField), isEmpty);
+  });
+
   testWidgets('affiche mes proches, et choisir un proche prévient l\'app', (tester) async {
     final selected = <String?>[];
     await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone, _marcel]), selected));
@@ -77,8 +126,9 @@ void main() {
     final selected = <String?>[];
     await tester.pumpWidget(_app(repo, selected));
     await tester.pumpAndSettle();
-    expect(find.text("Tu n'as pas encore de proche. Crée son cercle ci-dessous."), findsOneWidget);
+    expect(find.textContaining("Tu n’as pas encore de proche."), findsOneWidget);
 
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, ' Simone ');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
@@ -88,7 +138,7 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Simone'), findsOneWidget);
     expect(find.text('Le cercle de Simone est créé.'), findsOneWidget);
     expect(selected, ['proche-1']);
-    expect(_text(tester, _nameField), isEmpty);
+    expect(find.byType(BottomSheet), findsNothing);
   });
 
   testWidgets('crée un proche avec sa ville : elle est enregistrée et montrée', (tester) async {
@@ -96,6 +146,7 @@ void main() {
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
 
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, 'Simone');
     await tester.enterText(_newCityField, ' Arras ');
     await tester.tap(find.text('Créer le cercle'));
@@ -103,7 +154,7 @@ void main() {
 
     expect(repo.lastCity, 'Arras');
     expect(find.descendant(of: find.widgetWithText(ListTile, 'Simone'), matching: find.text('Arras')), findsOneWidget);
-    expect(_text(tester, _newCityField), isEmpty);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(_text(tester, _cityField), 'Arras');
   });
 
@@ -112,6 +163,7 @@ void main() {
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
 
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, 'Simone');
     await tester.enterText(_newCityField, 'A');
     await tester.tap(find.text('Créer le cercle'));
@@ -129,6 +181,7 @@ void main() {
     await tester.pumpWidget(_app(repo, selected));
     await tester.pumpAndSettle();
 
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, '   ');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
@@ -143,6 +196,7 @@ void main() {
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
 
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, '   ');
     await tester.tap(find.text('Créer le cercle'));
     await tester.pumpAndSettle();
@@ -167,6 +221,7 @@ void main() {
     // Création à moitié faite : la personne aidée existe, la réponse est une erreur.
     repo.careRecipients.add(_simone);
     repo.createError = const AppError(AppErrorCode.unexpected, 'Ne le recrée pas.');
+    await _openAddSheet(tester);
     await tester.enterText(_nameField, 'Simone');
     await tester.enterText(_newCityField, 'Arras');
     await tester.tap(find.text('Créer le cercle'));

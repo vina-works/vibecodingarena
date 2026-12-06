@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/care_recipient.dart';
-import '../domain/entities/care_recipient_interests.dart';
 import '../domain/usecases/create_care_recipient.dart';
 import '../domain/usecases/create_circle_invitation.dart';
 import '../domain/usecases/create_elder_account.dart';
@@ -12,14 +11,14 @@ import '../domain/usecases/list_pending_invitations.dart';
 import '../domain/usecases/revoke_circle_invitation.dart';
 import '../domain/usecases/update_care_recipient_city.dart';
 import '../domain/usecases/update_care_recipient_interests.dart';
+import 'add_care_recipient_sheet.dart';
 import 'care_recipient_city_section.dart';
-import 'care_recipient_interests_field.dart';
 import 'care_recipient_interests_section.dart';
 import 'circle_members_section.dart';
 import 'sos_phone_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
-/// choisi et le formulaire pour en créer un.
+/// choisi et le bouton pour ajouter un proche.
 class CirclePage extends StatefulWidget {
   const CirclePage({
     super.key,
@@ -69,30 +68,14 @@ class CirclePage extends StatefulWidget {
 }
 
 class _CirclePageState extends State<CirclePage> {
-  final _name = TextEditingController();
-  final _city = TextEditingController();
-  final _interestDraft = TextEditingController();
-  var _interests = <String>[];
-  String? _interestError;
-
   /// Null pendant le chargement.
   Result<List<CareRecipient>>? _list;
   String? _selectedId;
-  bool _submitting = false;
-  String? _formError;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _city.dispose();
-    _interestDraft.dispose();
-    super.dispose();
   }
 
   /// Numéro du dernier chargement lancé : une réponse plus ancienne qui arrive
@@ -121,65 +104,30 @@ class _CirclePageState extends State<CirclePage> {
     widget.onCareRecipientSelected(id);
   }
 
-  /// L'erreur parlait de la saisie d'avant : on la retire dès qu'on retape.
-  void _clearFormError() {
-    if (_formError != null) setState(() => _formError = null);
-  }
-
-  void _addInterest() {
-    switch (addCareRecipientInterest(_interests, _interestDraft.text)) {
-      case Ok(:final value):
-        setState(() {
-          _interests = value;
-          _interestError = null;
-        });
-        _interestDraft.clear();
-      case Err(:final error):
-        setState(() => _interestError = error.message);
-    }
-  }
-
-  Future<void> _create() async {
-    final List<String> interests;
-    switch (interestsWithDraft(_interests, _interestDraft.text)) {
-      case Ok(:final value):
-        interests = value;
-      case Err(:final error):
-        setState(() => _interestError = error.message);
-        return;
-    }
-    setState(() {
-      _submitting = true;
-      _formError = null;
-      _interestError = null;
-    });
-    final res = await widget.createCareRecipient(fullName: _name.text, city: _city.text, interests: interests);
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    res.when(
-      ok: (created) {
-        _name.clear();
-        _city.clear();
-        _interestDraft.clear();
-        setState(() => _interests = []);
-        _select(created.id);
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text('Le cercle de ${created.fullName} est créé.')));
-        _load();
-      },
-      err: (error) {
-        setState(() => _formError = error.message);
-        // Une création à moitié faite laisse un proche en base : la liste doit le
-        // montrer, sinon on le recrée.
-        if (error.code != AppErrorCode.validation) _load();
-      },
+  Future<void> _openAddCareRecipient() async {
+    final created = await showModalBottomSheet<CareRecipient>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (context) => AddCareRecipientSheet(
+        createCareRecipient: widget.createCareRecipient,
+        onCreationError: _load,
+      ),
     );
+    if (!mounted || created == null) return;
+    _select(created.id);
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text('Le cercle de ${created.fullName} est créé.')),
+    );
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final body = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
       children: [
         Text('Mes proches', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
@@ -230,52 +178,17 @@ class _CirclePageState extends State<CirclePage> {
             ),
           ],
         ],
-        const SizedBox(height: 24),
-        Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _name,
-          enabled: !_submitting,
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => _clearFormError(),
-          decoration: const InputDecoration(labelText: 'Nom de ton proche'),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _city,
-          enabled: !_submitting,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => _clearFormError(),
-          onSubmitted: (_) => _submitting ? null : _create(),
-          decoration: const InputDecoration(labelText: 'Ville de ton proche (facultatif)'),
-        ),
-        const SizedBox(height: 8),
-        CareRecipientInterestsField(
-          interests: _interests,
-          draft: _interestDraft,
-          enabled: !_submitting,
-          error: _interestError,
-          onAdd: _addInterest,
-          // Comme dans la section : l'erreur parlait de la liste d'avant.
-          onRemove: (interest) => setState(() {
-            _interests = [..._interests]..remove(interest);
-            _interestError = null;
-          }),
-        ),
-        if (_formError case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-          ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _submitting ? null : _create,
-          child: const Text('Créer le cercle'),
-        ),
       ],
+    );
+    return Scaffold(
+      primary: false,
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: _openAddCareRecipient,
+        icon: const Icon(Icons.person_add_outlined),
+        label: const Text('Ajouter un proche'),
+      ),
+      body: body,
     );
   }
 
@@ -292,7 +205,7 @@ class _CirclePageState extends State<CirclePage> {
     }
     return list.when(
       ok: (careRecipients) => careRecipients.isEmpty
-          ? const [Text("Tu n'as pas encore de proche. Crée son cercle ci-dessous.")]
+          ? const [Text("Tu n’as pas encore de proche. Appuie sur « Ajouter un proche » pour créer son cercle.")]
           : [
               for (final c in careRecipients)
                 ListTile(
