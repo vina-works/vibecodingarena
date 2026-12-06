@@ -104,7 +104,7 @@ class _EquityPageState extends State<EquityPage> {
   }
 
   List<Widget> _content(EquityCounter counter) {
-    if (counter.shares.every((s) => s.minutes == 0 && s.paidCents == 0)) {
+    if (counter.shares.every((s) => s.doneTasks == 0 && s.paidCents == 0)) {
       return [
         const _Message(
           "Rien encore sur cette période : le temps donné et l'argent avancé "
@@ -114,6 +114,11 @@ class _EquityPageState extends State<EquityPage> {
     }
     final minutes = counter.shares.fold(0, (sum, s) => sum + s.minutes);
     final cents = counter.shares.fold(0, (sum, s) => sum + s.paidCents);
+    final missing = switch (counter.withoutDuration) {
+      0 => null,
+      1 => '1 tâche faite sans heure de fin : comptée sans durée.',
+      final n => '$n tâches faites sans heure de fin : comptées sans durée.',
+    };
     if (_year) {
       final scheme = Theme.of(context).colorScheme;
       return [
@@ -128,6 +133,7 @@ class _EquityPageState extends State<EquityPage> {
             ),
           ),
         ),
+        if (missing != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(missing)),
         const SizedBox(height: 12),
         _MonthBars(
           'Heures par mois',
@@ -163,7 +169,6 @@ class _EquityPageState extends State<EquityPage> {
     ];
     final selected = members.where((m) => m.share.profileId == _selected).firstOrNull;
     final off = couleurs?.aidantEteint ?? scheme.surfaceContainerHighest;
-    final missing = counter.withoutDuration;
     return [
       _GaugeCard(
         'Temps donné',
@@ -174,11 +179,7 @@ class _EquityPageState extends State<EquityPage> {
         off: off,
         top: 'Les plus présents',
         part: 'du temps du cercle',
-        note: missing == 0
-            ? null
-            : missing == 1
-            ? '1 tâche faite sans heure de fin : comptée sans durée.'
-            : '$missing tâches faites sans heure de fin : comptées sans durée.',
+        note: missing,
       ),
       const SizedBox(height: 12),
       _GaugeCard(
@@ -279,7 +280,9 @@ class _GaugeCard extends StatelessWidget {
     final chosen = selected;
     final ranked = [...members.where((m) => value(m.share) > 0)]
       ..sort((a, b) => value(b.share) - value(a.share));
-    final summary = chosen == null
+    final summary = chosen == null && ranked.isEmpty
+        ? 'Rien sur cette période.'
+        : chosen == null
         ? '$top : ${ranked.take(3).map((m) => '${m.label} ${format(value(m.share))}').join(', ')}.'
         : value(chosen.share) == 0
         ? 'Rien pour ${chosen.label} sur cette période.'

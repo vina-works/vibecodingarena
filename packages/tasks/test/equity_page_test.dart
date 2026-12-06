@@ -113,12 +113,31 @@ void main() {
     expect(find.text('2 tâches faites sans heure de fin : comptées sans durée.'), findsOneWidget);
   });
 
+  testWidgets("des tâches faites sans heure de fin ne passent pas pour « rien »", (tester) async {
+    await tester.pumpWidget(
+      _app(
+        (_, {period}) async => const Result.ok(
+          EquityCounter([
+            EquityShare(profileId: 'moi', displayName: 'Antoine', doneTasks: 1),
+          ], withoutDuration: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Rien encore'), findsNothing);
+    expect(find.text('1 tâche faite sans heure de fin : comptée sans durée.'), findsOneWidget);
+  });
+
   testWidgets("« Sur 1 an » montre l'année, mois par mois", (tester) async {
     final periods = <EquityPeriod?>[];
     await tester.pumpWidget(
       _app((_, {period}) async {
         periods.add(period);
-        return Result.ok(_counter);
+        return Result.ok(EquityCounter(_counter.shares,
+          withoutDuration: 1,
+          monthlyMinutes: _counter.monthlyMinutes,
+          monthlyCents: _counter.monthlyCents));
       }),
     );
     await tester.pumpAndSettle();
@@ -127,6 +146,7 @@ void main() {
 
     expect(periods.last, EquityPeriod.year(DateTime(2026)));
     expect(find.text(_n('En 2026 : 4 h 30 et 320,50 €')), findsOneWidget);
+    expect(find.text('1 tâche faite sans heure de fin : comptée sans durée.'), findsOneWidget);
     expect(find.text('Heures par mois'), findsOneWidget);
     expect(find.text(_n('Mois le plus chargé : juillet (3 h).')), findsOneWidget);
     expect(find.text('Euros par mois'), findsOneWidget);
