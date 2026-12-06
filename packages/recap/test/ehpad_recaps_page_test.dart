@@ -5,7 +5,12 @@ import 'package:vca_shared/vca_shared.dart';
 
 class _FakeRecapRepo implements RecapRepository {
   final List<RecapResident> residents = const [
-    RecapResident(id: 'cr-1', fullName: 'Simone Martin'),
+    RecapResident(
+      id: 'cr-1',
+      fullName: 'Simone Martin',
+      photoPath: 'cr-1/photo.jpg',
+      photoUrl: 'https://storage.test/simone.jpg',
+    ),
     RecapResident(id: 'cr-2', fullName: 'Paul Durand'),
   ];
 
@@ -170,6 +175,38 @@ void main() {
       await tester.tap(find.text('Générer le carnet'));
       await tester.pumpAndSettle();
       expect(find.text('Accès refusé pour ce résident.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'EhpadRecapsPage affiche les avatars ou initiales des résidents',
+    (tester) async {
+      final repo = _FakeRecapRepo();
+      final controller = RecapController(
+        _makeUseCases(repo),
+        now: () => DateTime.utc(2026, 12, 6),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EhpadRecapsPage(
+              ehpadId: 'ehpad-1',
+              ehpadName: 'EHPAD Les Mimosas',
+              controller: controller,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CircleAvatar), findsWidgets);
+      expect(find.byType(Image), findsOneWidget);
+
+      await controller.selectResident('cr-2');
+      await tester.pumpAndSettle();
+      expect(find.text('PD'), findsWidgets);
     },
   );
 }

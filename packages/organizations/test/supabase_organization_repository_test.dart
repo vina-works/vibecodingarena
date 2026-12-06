@@ -237,6 +237,39 @@ void main() {
     expect(fallbackRes.when(ok: (m) => m, err: (_) => null), isEmpty);
   });
 
+  test('listOrganizationStaff signe photo_path si présent et retombe sur null', () async {
+    final client = await signedInClient([
+      (
+        200,
+        [
+          {
+            'profile_id': 'u-1',
+            'display_name': 'Alice',
+            'email': 'alice@mairie.fr',
+            'photo_path': 'u-1/photo.jpg',
+            'created_at': '2026-12-05T10:00:00+00:00',
+          },
+          {
+            'profile_id': 'u-2',
+            'display_name': 'Bob',
+            'email': 'bob@mairie.fr',
+            'photo_path': 'u-2/photo.jpg',
+            'created_at': '2026-12-05T10:00:00+00:00',
+          },
+        ],
+      ),
+      (200, {'signedURL': '/object/sign/profile-photos/u-1/photo.jpg?token=abc'}),
+      (403, {'error': 'forbidden'}),
+    ]);
+
+    final res = await composeOrganizations(client).listOrganizationStaff();
+    final members = res.when(ok: (m) => m, err: (e) => throw StateError('$e'));
+    expect(members[0].photoPath, 'u-1/photo.jpg');
+    expect(members[0].photoUrl, contains('/object/sign/profile-photos/u-1/photo.jpg?token=abc'));
+    expect(members[1].photoPath, 'u-2/photo.jpg');
+    expect(members[1].photoUrl, isNull);
+  });
+
   test('addOrganizationStaff exige une session, mappe réponse et erreurs RPC',
       () async {
     final unauthClient = SupabaseClient(

@@ -12,6 +12,11 @@ from gateway.tokens import MediaTokenVerifier, parse_bearer_value
 
 ASGIApp = Callable[[dict[str, Any], Callable[[], Awaitable[dict[str, Any]]], Callable[[dict[str, Any]], Awaitable[None]]], Awaitable[None]]
 
+_ASGI_HTTP_RESPONSE_START = "http.response.start"
+_ASGI_HTTP_RESPONSE_BODY = "http.response.body"
+_CONTENT_TYPE_JSON = b"application/json; charset=utf-8"
+_ERR_PAYLOAD_TOO_LARGE = "Fichier trop volumineux."
+
 
 class _PayloadTooLargeError(Exception):
     """Signal interne levé quand le flux entrant dépasse MAX_UPLOAD_BYTES."""
@@ -84,13 +89,45 @@ async def _send_json(
 ) -> None:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers: list[tuple[bytes, bytes]] = [
-        (b"content-type", b"application/json; charset=utf-8"),
+        (b"content-type", _CONTENT_TYPE_JSON),
         (b"content-length", str(len(body)).encode("ascii")),
     ]
     if extra_headers:
         headers.extend(extra_headers)
-    await send({"type": "http.response.start", "status": status, "headers": headers})
-    await send({"type": "http.response.body", "body": body, "more_body": False})
+    await send({"type": _ASGI_HTTP_RESPONSE_START, "status": status, "headers": headers})
+    await send({"type": _ASGI_HTTP_RESPONSE_BODY, "body": body, "more_body": False})
+
+
+async def _send_preflight(
+    send: Callable[[dict[str, Any]], Awaitable[None]],
+    cors_headers: list[tuple[bytes, bytes]],
+) -> None:
+    preflight_headers: list[tuple[bytes, bytes]] = [
+        *cors_headers,
+        (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
+        (b"access-control-allow-headers", b"Content-Type, Authorization, X-API-Key"),
+        (b"access-control-max-age", b"600"),
+        (b"content-length", b"0"),
+    ]
+    await send({"type": _ASGI_HTTP_RESPONSE_START, "status": 204, "headers": preflight_headers})
+    await send({"type": _ASGI_HTTP_RESPONSE_BODY, "body": b"", "more_body": False})
+
+
+def _wrap_send_with_cors(
+    send: Callable[[dict[str, Any]], Awaitable[None]],
+    cors_headers: list[tuple[bytes, bytes]],
+) -> Callable[[dict[str, Any]], Awaitable[None]]:
+    async def send_with_cors(message: dict[str, Any]) -> None:
+        if cors_headers and message.get("type") == _ASGI_HTTP_RESPONSE_START:
+            existing = list(message.get("headers", []))
+            existing_names = {k.lower() for k, _ in existing}
+            merged = existing + [
+                (k, v) for k, v in cors_headers if k.lower() not in existing_names
+            ]
+            message = {**message, "headers": merged}
+        await send(message)
+
+    return send_with_cors
 
 
 class ApiGuardMiddleware:
@@ -137,6 +174,96 @@ class ApiGuardMiddleware:
             ]
         return []
 
+    async def _handle_websocket(
+        self,
+        scope: dict[str, Any],
+        receive: Callable[[], Awaitable[dict[str, Any]]],
+        send: Callable[[dict[str, Any]], Awaitable[None]],
+    ) -> None:
+        # Ne consomme pas le jeton Bearer ici pour éviter une double consommation
+        # du jti anti-rejeu : la route WebSocket gère l'authentification complète.
+        headers = scope.get("headers", [])
+        provided = extract_header_bytes(headers, b"x-api-key")
+        if provided is not None and not is_valid_api_key_bytes(provided, self.api_key_bytes):
+            await send({"type": "websocket.close", "code": 4401, "reason": "Clé API invalide."})
+            return
+        await self.app(scope, receive, send)
+
+    def _authenticate_http(
+        self,
+        scope: dict[str, Any],
+        headers: list[tuple[bytes, bytes]],
+        path: str,
+    ) -> str | None:
+        if has_secret_query_param(scope.get("query_string", b"")):
+            return "Aucun jeton ni clé ne doit passer dans l'URL."
+
+        provided_key = extract_header_bytes(headers, b"x-api-key")
+        if is_valid_api_key_bytes(provided_key, self.api_key_bytes):
+            return None
+
+        expected_scope = _scope_for_http_path(path)
+        if self.token_verifier is not None and expected_scope is not None:
+            bearer = extract_bearer_token(headers)
+            token_ok, _ = self.token_verifier.verify(bearer, expected_scope=expected_scope)
+            if token_ok:
+                return None
+
+        return "Authentification absente ou invalide."
+
+    def _exceeds_announced_content_length(self, headers: list[tuple[bytes, bytes]]) -> bool:
+        content_length_raw = extract_header_bytes(headers, b"content-length")
+        if content_length_raw is None:
+            return False
+        try:
+            announced = int(content_length_raw.decode("ascii").strip())
+        except ValueError:
+            return False
+        return announced > self.max_upload_bytes
+
+    async def _try_acquire_slot(self) -> bool:
+        async with self._lock:
+            if self._in_flight >= self.max_pending:
+                return False
+            self._in_flight += 1
+            return True
+
+    async def _forward_with_body_limit(
+        self,
+        scope: dict[str, Any],
+        receive: Callable[[], Awaitable[dict[str, Any]]],
+        send_with_cors: Callable[[dict[str, Any]], Awaitable[None]],
+    ) -> None:
+        received_bytes = 0
+        response_started = False
+        limit_exceeded = False
+
+        async def limited_receive() -> dict[str, Any]:
+            nonlocal received_bytes, limit_exceeded
+            message = await receive()
+            if message.get("type") != "http.request":
+                return message
+            chunk = message.get("body", b"")
+            received_bytes += len(chunk)
+            if received_bytes > self.max_upload_bytes:
+                limit_exceeded = True
+                raise _PayloadTooLargeError()
+            return message
+
+        async def guarded_send(message: dict[str, Any]) -> None:
+            nonlocal response_started
+            if limit_exceeded:
+                return
+            if message.get("type") == _ASGI_HTTP_RESPONSE_START:
+                response_started = True
+            await send_with_cors(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except _PayloadTooLargeError:
+            if not response_started:
+                await _send_json(send_with_cors, 413, {"detail": _ERR_PAYLOAD_TOO_LARGE})
+
     async def __call__(
         self,
         scope: dict[str, Any],
@@ -146,14 +273,7 @@ class ApiGuardMiddleware:
         scope_type = scope.get("type")
 
         if scope_type == "websocket":
-            # Ne consomme pas le jeton Bearer ici pour éviter une double consommation
-            # du jti anti-rejeu : la route WebSocket gère l'authentification complète.
-            headers = scope.get("headers", [])
-            provided = extract_header_bytes(headers, b"x-api-key")
-            if provided is not None and not is_valid_api_key_bytes(provided, self.api_key_bytes):
-                await send({"type": "websocket.close", "code": 4401, "reason": "Clé API invalide."})
-                return
-            await self.app(scope, receive, send)
+            await self._handle_websocket(scope, receive, send)
             return
 
         if scope_type != "http":
@@ -166,103 +286,37 @@ class ApiGuardMiddleware:
         cors_headers = self._cors_headers(extract_header_bytes(headers, b"origin"))
 
         if method == "OPTIONS":
-            preflight_headers: list[tuple[bytes, bytes]] = [
-                *cors_headers,
-                (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
-                (b"access-control-allow-headers", b"Content-Type, Authorization, X-API-Key"),
-                (b"access-control-max-age", b"600"),
-                (b"content-length", b"0"),
-            ]
-            await send({"type": "http.response.start", "status": 204, "headers": preflight_headers})
-            await send({"type": "http.response.body", "body": b"", "more_body": False})
+            await _send_preflight(send, cors_headers)
             return
 
-        async def send_with_cors(message: dict[str, Any]) -> None:
-            if cors_headers and message.get("type") == "http.response.start":
-                existing = list(message.get("headers", []))
-                existing_names = {k.lower() for k, _ in existing}
-                merged = existing + [
-                    (k, v) for k, v in cors_headers if k.lower() not in existing_names
-                ]
-                message = {**message, "headers": merged}
-            await send(message)
+        send_with_cors = _wrap_send_with_cors(send, cors_headers)
 
         # /health reste accessible sans clé pour la supervision.
         if path == "/health" and method == "GET":
             await self.app(scope, receive, send_with_cors)
             return
 
-        if has_secret_query_param(scope.get("query_string", b"")):
-            await _send_json(
-                send_with_cors,
-                401,
-                {"detail": "Aucun jeton ni clé ne doit passer dans l'URL."},
-            )
-            return
-
-        provided_key = extract_header_bytes(headers, b"x-api-key")
-        key_ok = is_valid_api_key_bytes(provided_key, self.api_key_bytes)
-
-        expected_scope = _scope_for_http_path(path)
-        token_ok = False
-        if not key_ok and self.token_verifier is not None and expected_scope is not None:
-            bearer = extract_bearer_token(headers)
-            token_ok, _ = self.token_verifier.verify(bearer, expected_scope=expected_scope)
-
-        if not key_ok and not token_ok:
-            await _send_json(send_with_cors, 401, {"detail": "Authentification absente ou invalide."})
+        auth_error = self._authenticate_http(scope, headers, path)
+        if auth_error is not None:
+            await _send_json(send_with_cors, 401, {"detail": auth_error})
             return
 
         # Rejet immédiat si Content-Length annonce déjà un dépassement.
-        content_length_raw = extract_header_bytes(headers, b"content-length")
-        if content_length_raw is not None:
-            try:
-                announced = int(content_length_raw.decode("ascii").strip())
-                if announced > self.max_upload_bytes:
-                    await _send_json(send_with_cors, 413, {"detail": "Fichier trop volumineux."})
-                    return
-            except ValueError:
-                pass
+        if self._exceeds_announced_content_length(headers):
+            await _send_json(send_with_cors, 413, {"detail": _ERR_PAYLOAD_TOO_LARGE})
+            return
 
-        async with self._lock:
-            if self._in_flight >= self.max_pending:
-                await _send_json(
-                    send_with_cors,
-                    503,
-                    {"detail": "Trop de requêtes en attente, réessaie dans un instant."},
-                    extra_headers=[(b"retry-after", str(self.retry_after_seconds).encode("ascii"))],
-                )
-                return
-            self._in_flight += 1
-
-        received_bytes = 0
-        response_started = False
-        limit_exceeded = False
-
-        async def limited_receive() -> dict[str, Any]:
-            nonlocal received_bytes, limit_exceeded
-            message = await receive()
-            if message.get("type") == "http.request":
-                chunk = message.get("body", b"")
-                received_bytes += len(chunk)
-                if received_bytes > self.max_upload_bytes:
-                    limit_exceeded = True
-                    raise _PayloadTooLargeError()
-            return message
-
-        async def guarded_send(message: dict[str, Any]) -> None:
-            nonlocal response_started
-            if limit_exceeded:
-                return
-            if message.get("type") == "http.response.start":
-                response_started = True
-            await send_with_cors(message)
+        if not await self._try_acquire_slot():
+            await _send_json(
+                send_with_cors,
+                503,
+                {"detail": "Trop de requêtes en attente, réessaie dans un instant."},
+                extra_headers=[(b"retry-after", str(self.retry_after_seconds).encode("ascii"))],
+            )
+            return
 
         try:
-            await self.app(scope, limited_receive, guarded_send)
-        except _PayloadTooLargeError:
-            if not response_started:
-                await _send_json(send_with_cors, 413, {"detail": "Fichier trop volumineux."})
+            await self._forward_with_body_limit(scope, receive, send_with_cors)
         finally:
             async with self._lock:
                 self._in_flight -= 1

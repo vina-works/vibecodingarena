@@ -118,7 +118,7 @@ select throws_ok(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'bob', public.propose_visit(
     '46000000-0000-0000-0000-000000000001',
     now() + interval '2 days', now() + interval '2 days 1 hour', 'Je passe avec des gâteaux'
@@ -149,7 +149,7 @@ select is(
 );
 
 -- Un champ « lieu » laissé vide ou rempli d'espaces n'est pas un lieu.
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'bob-blanc', public.propose_visit(
     '46000000-0000-0000-0000-000000000001',
     now() + interval '3 days', now() + interval '3 days 1 hour', '', ''
@@ -165,7 +165,7 @@ select is(
 -- Un visiteur sans pseudo donne quand même un nom à la visite : le prénom de son
 -- nom complet, sinon ce qui précède l'arobase de son adresse.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000aa","role":"authenticated"}';
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'ines', public.propose_visit(
     '46000000-0000-0000-0000-000000000001',
     now() + interval '6 days', now() + interval '6 days 1 hour', ''
@@ -177,7 +177,7 @@ select is(
 );
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a9","role":"authenticated"}';
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'hugo', public.propose_visit(
     '46000000-0000-0000-0000-000000000001',
     now() + interval '6 days', now() + interval '6 days 1 hour', ''
@@ -352,7 +352,7 @@ select throws_ok(
 
 -- Un visiteur qui quitte le cercle ne lit plus la visite qu'il avait proposée.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'carl', public.propose_visit(
     '46000000-0000-0000-0000-000000000001',
     now() + interval '5 days', now() + interval '5 days 1 hour', ''
@@ -410,7 +410,7 @@ select throws_ok(
   'un lieu fait d''espaces insécables ne vaut pas un lieu non plus'
 );
 
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'alice', public.propose_visit(
     '46000000-0000-0000-0000-000000000002',
     now() + interval '4 days', now() + interval '4 days 1 hour', '', 'Chambre 12'
@@ -452,7 +452,7 @@ select is(
 
 -- Sans compte Aîné, le cercle répond à la place de la personne aidée, sauf le
 -- visiteur : il ne répond pas à sa propre visite (décision de Terence).
-insert into visit_ids
+insert into visit_ids (label, activity_id)
   select 'dora', public.propose_visit(
     '46000000-0000-0000-0000-000000000002',
     now() + interval '7 days', now() + interval '7 days 1 hour', ''
@@ -616,5 +616,5 @@ select throws_ok(
   'un visiteur anonyme ne propose rien'
 );
 
-select * from finish();
+select finish();
 rollback;

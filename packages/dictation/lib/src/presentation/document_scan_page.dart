@@ -63,7 +63,7 @@ class _DocumentScanPageState extends State<DocumentScanPage> {
       _proposals = null;
       _error = null;
     });
-    _extract();
+    await _extract();
   }
 
   Future<void> _extract() async {

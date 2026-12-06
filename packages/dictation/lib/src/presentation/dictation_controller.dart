@@ -58,15 +58,17 @@ class DictationController extends ChangeNotifier {
       },
     );
     _sessionFuture = future;
-    future.then((result) {
-      if (_disposed) return;
-      if (result case Err(error: final e)) {
-        if (step == DictationStep.recording) {
-          recorder.stop();
-          _fail(e);
+    unawaited(
+      future.then((result) {
+        if (_disposed) return;
+        if (result case Err(error: final e)) {
+          if (step == DictationStep.recording) {
+            recorder.stop();
+            _fail(e);
+          }
         }
-      }
-    });
+      }),
+    );
 
     _go(DictationStep.recording);
   }

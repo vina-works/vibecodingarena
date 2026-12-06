@@ -148,5 +148,5 @@ select policy_roles_are(
   'La politique du compte Aîné lié existe pour authenticated'
 );
 
-select * from finish();
+select finish();
 rollback;
