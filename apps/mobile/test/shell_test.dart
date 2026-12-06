@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_mobile/shell.dart';
+import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 /// Compte ses montages : un nouveau montage, c'est un planning rechargé.
 class _CountingPlanning extends StatefulWidget {
@@ -22,6 +25,14 @@ class _CountingPlanningState extends State<_CountingPlanning> {
   Widget build(BuildContext context) => const Text('planning');
 }
 
+/// Un abonnement actif : ces tests regardent le cadre, pas le paywall (voir shell_subscription_test.dart).
+final _activeGate = SubscriptionGate(
+  getSubscription: ({required careRecipientId}) async =>
+      Result.ok(Subscription(careRecipientId: careRecipientId, status: 'active')),
+  isPrincipal: (_) async => const Result.ok(true),
+  paywallPage: (id, audience) => Text('paywall de $id'),
+);
+
 Widget _shell() => MaterialApp(
       home: FamilyShell(
         circlePage: (onSelected) => TextButton(
@@ -32,11 +43,39 @@ Widget _shell() => MaterialApp(
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(body: Text('dictée pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     );
 
 void main() {
+  testWidgets('la barre a trois entrées, Cercle au centre sur le dôme, choisi au départ', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_shell());
+    final barre = find.byType(SimoneBarre);
+    expect(barre, findsOneWidget);
+    final libelles = tester.widget<SimoneBarre>(barre).destinations.map((d) => d.label);
+    expect(libelles, ['Planning', 'Cercle', 'Activités']);
+    expect(tester.widget<SimoneBarre>(barre).centre, 1);
+    expect(find.descendant(of: barre, matching: find.byType(SimoneSymbole)), findsOneWidget);
+    expect(tester.getSemantics(find.bySemanticsLabel('Cercle')), isSemantics(isSelected: true));
+    handle.dispose();
+  });
+
+  testWidgets('Activités a deux onglets, À venir et Journal', (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Activités'));
+    await tester.pumpAndSettle();
+    expect(find.text('activités de proche-1'), findsOneWidget);
+    await tester.tap(find.text('Journal'));
+    await tester.pumpAndSettle();
+    expect(find.text('journal de proche-1'), findsOneWidget);
+    await tester.tap(find.text('À venir'));
+    await tester.pumpAndSettle();
+    expect(find.text('activités de proche-1'), findsOneWidget);
+  });
+
   testWidgets('Planning attend qu\'un proche soit choisi', (tester) async {
     await tester.pumpWidget(_shell());
     await tester.tap(find.text('Planning'));
@@ -55,17 +94,19 @@ void main() {
     expect(find.text('activités de proche-1'), findsOneWidget);
   });
 
-  testWidgets('Journal attend un proche, puis reçoit celui choisi dans Cercle', (tester) async {
+  testWidgets('Journal, onglet d\'Activités, attend un proche puis reçoit celui choisi dans Cercle', (tester) async {
     await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Activités'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Journal'));
     await tester.pumpAndSettle();
     expect(find.text('Crée ou choisis d\'abord un proche dans l\'onglet Cercle.'), findsOneWidget);
     await tester.tap(find.text('Cercle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Choisir Mamie'));
-    await tester.tap(find.text('Journal'));
+    await tester.tap(find.text('Activités'));
     await tester.pumpAndSettle();
-    expect(find.text('journal de proche-1'), findsOneWidget);
+    expect(find.text('journal de proche-1'), findsOneWidget, reason: "Activités garde l'onglet Journal ouvert.");
   });
 
   testWidgets('Dicter ne paraît que sur Planning, une fois un proche choisi', (tester) async {
@@ -80,7 +121,7 @@ void main() {
     await tester.tap(find.text('Choisir Mamie'));
     await tester.pump();
     expect(dictate, findsNothing);
-    await tester.tap(find.text('Journal'));
+    await tester.tap(find.text('Activités'));
     await tester.pumpAndSettle();
     expect(dictate, findsNothing);
     await tester.tap(find.text('Planning'));
@@ -110,6 +151,7 @@ void main() {
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     ));
@@ -150,6 +192,7 @@ void main() {
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
         documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     ));

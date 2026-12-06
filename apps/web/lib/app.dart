@@ -200,6 +200,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
               ehpadName: org.name,
               controller: widget.journal,
               dictation: widget.dictation,
+              ocrController: widget.ocr,
             ),
           if (showRecaps)
             EhpadRecapsPage(

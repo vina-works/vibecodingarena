@@ -14,11 +14,15 @@ class SupabaseJournalRepository implements JournalRepository {
   /// proche dont l'utilisateur est membre du cercle, ou de son EHPAD : le filtre
   /// ci-dessous choisit la personne aidée, il ne protège rien.
   @override
-  Future<Result<List<JournalEntry>>> listJournalEntries({required String careRecipientId}) async {
+  Future<Result<List<JournalEntry>>> listJournalEntries({
+    required String careRecipientId,
+  }) async {
     try {
       final rows = await _client
           .from('journal_entries')
-          .select('id, care_recipient_id, content, mood, meal, entry_date, created_at')
+          .select(
+            'id, care_recipient_id, content, mood, meal, entry_date, created_at',
+          )
           .eq('care_recipient_id', careRecipientId)
           .order('entry_date', ascending: false)
           .order('created_at', ascending: false);
@@ -126,22 +130,28 @@ class SupabaseJournalRepository implements JournalRepository {
   }
 }
 
-const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas accès à ce journal.");
-const _unexpected = AppError(AppErrorCode.unexpected, "Le journal n'a pas pu se charger. Réessaie.");
+const _forbidden = AppError(
+  AppErrorCode.forbidden,
+  "Tu n'as pas accès à ce journal.",
+);
+const _unexpected = AppError(
+  AppErrorCode.unexpected,
+  "Le journal n'a pas pu se charger. Réessaie.",
+);
 
 /// Lit une ligne de `public.journal_entries`. Une ligne illisible lève une exception,
 /// que [SupabaseJournalRepository.listJournalEntries] change en erreur.
 JournalEntry journalEntryFromRow(Map<String, dynamic> row) => JournalEntry(
-      id: row['id'] as String,
-      careRecipientId: row['care_recipient_id'] as String,
-      content: row['content'] as String,
-      mood: _filledOrNull(row['mood']),
-      meal: _filledOrNull(row['meal']),
-      // `entry_date` est une date sans heure (« 2026-12-05 ») : elle se lit en
-      // jour local, sans passer par le fuseau UTC qui pourrait changer le jour.
-      entryDate: DateTime.parse(row['entry_date'] as String),
-      createdAt: DateTime.parse(row['created_at'] as String),
-    );
+  id: row['id'] as String,
+  careRecipientId: row['care_recipient_id'] as String,
+  content: row['content'] as String,
+  mood: _filledOrNull(row['mood']),
+  meal: _filledOrNull(row['meal']),
+  // `entry_date` est une date sans heure (« 2026-12-05 ») : elle se lit en
+  // jour local, sans passer par le fuseau UTC qui pourrait changer le jour.
+  entryDate: DateTime.parse(row['entry_date'] as String),
+  createdAt: DateTime.parse(row['created_at'] as String),
+);
 
 /// Une humeur ou un repas fait d'espaces n'est pas renseigné.
 String? _filledOrNull(Object? value) {

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_journal/src/data/repositories/supabase_elder_journal_repository.dart';
 import 'package:vca_journal/src/data/repositories/supabase_journal_repository.dart';
+import 'package:vca_shared/vca_shared.dart';
 
 // Un faux client HTTP : on vérifie ce que les repositories demandent à la base,
 // sans réseau. Une nouvelle n'a plus de colonne `title` : la demander ferait
@@ -73,8 +74,9 @@ void main() {
     final fake = _RecordingHttp([
       (200, [_row]),
     ]);
-    final result = await SupabaseJournalRepository(_client(fake))
-        .listJournalEntries(careRecipientId: 'proche-1');
+    final result = await SupabaseJournalRepository(
+      _client(fake),
+    ).listJournalEntries(careRecipientId: 'proche-1');
 
     expect(result.when(ok: (e) => e.length, err: (_) => -1), 1);
     final columns = fake.requests.single.url.queryParameters['select']!;
@@ -88,14 +90,55 @@ void main() {
       (200, {'name': 'EHPAD des Tilleuls'}),
       (200, [_row]),
     ]);
-    final result = await SupabaseElderJournalRepository(_client(fake))
-        .loadElderJournal(careRecipientId: 'proche-1');
+    final result = await SupabaseElderJournalRepository(
+      _client(fake),
+    ).loadElderJournal(careRecipientId: 'proche-1');
 
     expect(result.when(ok: (j) => j.entries.length, err: (_) => -1), 1);
     expect(fake.requests, hasLength(3));
     expect(
       fake.requests.last.url.queryParameters['select'],
       isNot(contains('title')),
+    );
+  });
+
+  // Ces phrases sont lues par la personne aidée : elles se disent à « vous ».
+  test('les nouvelles de l\'aîné sans fiche visible : phrase au vouvoiement',
+      () async {
+    // La RLS cache la fiche : la base ne rend aucune ligne.
+    final fake = _RecordingHttp([(200, null)]);
+    final result = await SupabaseElderJournalRepository(_client(fake))
+        .loadElderJournal(careRecipientId: 'proche-1');
+
+    result.when(
+      ok: (_) => fail('une erreur était attendue'),
+      err: (error) {
+        expect(error.code, AppErrorCode.forbidden);
+        expect(
+          error.message,
+          "Vous n'avez pas accès aux nouvelles de cet établissement.",
+        );
+      },
+    );
+  });
+
+  test('les nouvelles de l\'aîné qui ne chargent pas : phrase au vouvoiement',
+      () async {
+    final fake = _RecordingHttp([
+      (500, {'code': 'XX000', 'message': 'boom'}),
+    ]);
+    final result = await SupabaseElderJournalRepository(_client(fake))
+        .loadElderJournal(careRecipientId: 'proche-1');
+
+    result.when(
+      ok: (_) => fail('une erreur était attendue'),
+      err: (error) {
+        expect(error.code, AppErrorCode.unexpected);
+        expect(
+          error.message,
+          "Les nouvelles n'ont pas pu se charger. Réessayez.",
+        );
+      },
     );
   });
 
@@ -114,8 +157,10 @@ void main() {
     expect(result.when(ok: (e) => e.id, err: (_) => 'err'), 'j-1');
     final insert = fake.requests.last;
     expect(insert.url.queryParameters['select'], isNot(contains('title')));
-    expect(jsonDecode(fake.bodies.last) as Map<String, dynamic>,
-        isNot(contains('title')));
+    expect(
+      jsonDecode(fake.bodies.last) as Map<String, dynamic>,
+      isNot(contains('title')),
+    );
   });
 
   test('listEhpadResidents lit photo_path, signe l URL et retombe sur null en erreur',

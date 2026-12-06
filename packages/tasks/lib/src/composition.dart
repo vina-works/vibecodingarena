@@ -10,6 +10,7 @@ import 'domain/usecases/list_payers.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
 import 'domain/usecases/take_task.dart';
+import 'presentation/equity_page.dart';
 import 'presentation/tasks_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
@@ -52,5 +53,12 @@ class TasksFeature {
         createTask: _createTask,
         getEquityCounter: _getEquityCounter,
         canSeeEquityCounter: _canSeeEquityCounter,
+      );
+
+  /// L'onglet Équité de l'app Famille, ouvert à tout le cercle.
+  Widget equityPage({required String careRecipientId}) => EquityPage(
+        careRecipientId: careRecipientId,
+        getEquityCounter: _getEquityCounter,
+        currentUserId: () => client.auth.currentUser?.id,
       );
 }

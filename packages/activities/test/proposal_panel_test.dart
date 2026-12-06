@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('On te propose'), findsOneWidget);
+      expect(find.text('On vous propose'), findsOneWidget);
       expect(find.text('Atelier poterie'), findsOneWidget);
       expect(
         find.text(

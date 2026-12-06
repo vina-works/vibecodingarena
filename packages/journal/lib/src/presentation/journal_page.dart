@@ -8,7 +8,11 @@ import 'journal_dates.dart';
 /// Écran Journal : les nouvelles publiées par l'EHPAD sur la personne aidée,
 /// la plus récente en haut.
 class JournalPage extends StatefulWidget {
-  const JournalPage({super.key, required this.careRecipientId, required this.listJournalEntries});
+  const JournalPage({
+    super.key,
+    required this.careRecipientId,
+    required this.listJournalEntries,
+  });
 
   /// La personne aidée choisie dans l'onglet Cercle.
   final String careRecipientId;
@@ -45,7 +49,9 @@ class _JournalPageState extends State<JournalPage> {
   Future<void> _fetch() async {
     if (_result != null) setState(() => _result = null);
     final request = ++_request;
-    final result = await widget.listJournalEntries(careRecipientId: widget.careRecipientId);
+    final result = await widget.listJournalEntries(
+      careRecipientId: widget.careRecipientId,
+    );
     if (!mounted || request != _request) return;
     setState(() => _result = result);
   }
@@ -54,11 +60,17 @@ class _JournalPageState extends State<JournalPage> {
   Widget build(BuildContext context) {
     final result = _result;
     if (result == null) {
-      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement du journal'));
+      return const Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Chargement du journal',
+        ),
+      );
     }
     return result.when(
       ok: (entries) => entries.isEmpty
-          ? _message("Pas de nouvelle pour l'instant. Si ton proche est dans un EHPAD, ses nouvelles apparaîtront ici.")
+          ? _message(
+              "Pas de nouvelle pour l'instant. Si ton proche est dans un EHPAD, ses nouvelles apparaîtront ici.",
+            )
           : ListView.separated(
               itemCount: entries.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -72,27 +84,30 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   Widget _entryTile(JournalEntry entry) => ListTile(
-        title: Text(entryDateLabel(entry.entryDate)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(entry.content),
-            if (entry.mood case final mood?) Text('Humeur : $mood'),
-            if (entry.meal case final meal?) Text('Repas : $meal'),
-          ],
-        ),
-      );
+    title: Text(entryDateLabel(entry.entryDate)),
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(entry.content),
+        if (entry.mood case final mood?) Text('Humeur : $mood'),
+        if (entry.meal case final meal?) Text('Repas : $meal'),
+      ],
+    ),
+  );
 
   Widget _message(String text, {Widget? action}) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(liveRegion: true, child: Text(text, textAlign: TextAlign.center)),
-              ?action,
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(text, textAlign: TextAlign.center),
           ),
-        ),
-      );
+          ?action,
+        ],
+      ),
+    ),
+  );
 }

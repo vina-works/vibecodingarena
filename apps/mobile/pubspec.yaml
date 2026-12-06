@@ -45,6 +45,7 @@ dependencies:
   vca_journal: any
   vca_ocr: any
   vca_shared: any
+  vca_subscription: any
   vca_tasks: any
 
 dev_dependencies:
