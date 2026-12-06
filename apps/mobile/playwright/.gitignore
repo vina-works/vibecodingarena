@@ -2,3 +2,10 @@ node_modules/
 shots/
 planches/
 results.json
+shots-ecriture/
+results-ecriture.json
+ecriture-etat.json
+probe-*
+run.log
+planches-ecriture/
+planches-gen.js
