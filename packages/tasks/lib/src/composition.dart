@@ -51,6 +51,8 @@ class TasksFeature {
         listWeekTasks: _listWeekTasks,
         takeTask: _takeTask,
         currentUserId: () => client.auth.currentUser?.id,
+        createTask: _createTask,
+        completeTask: _completeTask,
       );
 
   Widget page({required String? careRecipientId}) => TasksPage(
