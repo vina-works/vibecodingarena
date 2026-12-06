@@ -5,6 +5,8 @@
 @font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-latin-var.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 
 :root {
+  /* Une couleur par aidant, valeurs du design system (tokens aidant-1 à 3). */
+  --aidant-1: #24543E; --aidant-2: #A84B26; --aidant-3: #A8C3A0;
   --papier: #F6F1E7;
   --creme: #EFE7D6;
   --carte: #FFFDF8;
@@ -26,6 +28,7 @@
 }
 /* Thème sombre : fond forêt profond, textes papier, comme le logo monochrome. */
 :root[data-theme="sombre"] {
+  --aidant-1: #9CCBB1; --aidant-2: #E08A62; --aidant-3: #5E7D5A;
   --papier: #24543E;
   --creme: #1E4734;
   --carte: #2B5F47;
@@ -45,6 +48,8 @@ body { margin: 0; background: var(--papier); color: var(--encre); font: 400 var(
 img { max-width: 100%; display: block; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--encre); outline-offset: 3px; border-radius: 4px; }
+/* Sur les bandes foncées, le contour encre disparaît : il passe en papier, dans les deux thèmes. */
+.annonce :focus-visible, .pros :focus-visible, .final :focus-visible, .tarif-fort :focus-visible { outline-color: #F6F1E7; }
 h1, h2, h3 { font-family: var(--titre); font-weight: 800; margin: 0; letter-spacing: -0.015em; text-wrap: balance; }
 p { margin: 0; }
 .cadre { width: min(1200px, 100% - 48px); margin-inline: auto; }
@@ -90,7 +95,7 @@ p { margin: 0; }
 
 .jauge { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 3px; }
 .jauge span { display: block; height: 100%; }
-.jauge.grande { height: 26px; border-radius: 8px; }
+.jauge.grande { height: 26px; border-radius: 8px; border: 2px solid var(--encre); background: var(--carte); }
 .ui-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-weight: 700; }
 .ui-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: -6px; }
 
