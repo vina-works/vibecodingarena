@@ -206,6 +206,52 @@ Vérifier ensuite :
 - Un deuxième appel avec le même jeton répond 409. Avec le jeton d'un autre compte, elle répond 403.
 - Les logs du service `functions` ne contiennent jamais l'adresse ni le jeton : `docker compose logs functions | grep -cF "<adresse de test>"` répond 0.
 
+## 8. Edge Functions `create-checkout-session` et `create-billing-portal`
+
+Les deux fonctions ouvrent le paiement de l'abonnement d'une personne aidée (#258). Le paiement se fait sur Stripe Checkout hébergé, dans le navigateur : jamais d'achat dans l'app. Seul l'aidant principal accepté du cercle peut les appeler. La fonction le vérifie avec le jeton de l'appelant, donc par la RLS de `circle_members`.
+
+Contrat commun : `POST { care_recipient_id }` avec le jeton de l'appelant. Elles répondent `200 { url }`, ou `400`, `401`, `403`, `404`, `405`, `409`, `502`, `503` avec `{ error }`, une phrase en français.
+
+- `create-checkout-session` crée ou retrouve le client Stripe de la personne aidée (`subscriptions.stripe_customer_id`), puis ouvre une session d'abonnement au prix `STRIPE_PRICE_ID`. Le prix ne vient jamais de l'appelant. Elle répond `409` si un abonnement `active`, `trialing`, `past_due`, `unpaid` ou `paused` existe déjà : on le gère alors par le portail.
+- `create-billing-portal` ouvre le portail client Stripe (changer de carte, annuler). Elle répond `404` tant que la personne aidée n'a aucun client Stripe.
+
+Prérequis : la migration `20261206160000_subscriptions.sql` est appliquée (section 2), et Terence a créé le compte Stripe, le produit et le prix (#256). Le portail client doit aussi être configuré dans le tableau de bord Stripe (Réglages, Facturation, Portail client), sinon Stripe refuse d'ouvrir la session.
+
+Variables, à poser dans `~/vibecodingarena/supabase/.env` puis à transmettre au service `functions` dans la section `environment:` de son `docker-compose.yml` (jamais dans le dépôt) :
+
+```
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID}
+      SITE_URL: ${SITE_URL}
+```
+
+- `STRIPE_SECRET_KEY` : la clé secrète de l'API Stripe. Sans elle, les deux fonctions répondent `503`.
+- `STRIPE_PRICE_ID` : l'identifiant du prix de l'abonnement (`price_...`). Sans lui, Checkout répond `503`.
+- `SITE_URL` : déjà posée pour les invitations (section 7). Stripe y renvoie l'aidant, vers `/abonnement?retour=ok` ou `/abonnement?retour=annule` pour Checkout, `/abonnement` pour le portail.
+
+Les fonctions lisent aussi `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`, déjà transmises au service `functions`. Les journaux ne contiennent jamais de clé, d'identifiant Stripe ni de réponse de Stripe.
+
+Depuis un poste qui a le dépôt à jour sur `main`. Le dossier `_shared` est importé par les deux fonctions : il part avec elles.
+
+```
+scp -r supabase/functions/_shared supabase/functions/create-checkout-session supabase/functions/create-billing-portal tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+`up -d` recrée le conteneur et lui donne les nouvelles variables. Vérifier qu'elles sont là, par leur nom seul :
+
+```
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec -T functions env | cut -d= -f1 | grep -E "^STRIPE_"'
+```
+
+Vérifier ensuite, avec une clé Stripe de test d'abord :
+
+- Sans jeton, chaque fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/create-checkout-session` répond 401, de même pour `create-billing-portal`.
+- Avec le jeton d'un simple membre du cercle, ou d'un compte hors du cercle, elles répondent 403.
+- Avec le jeton de l'aidant principal, Checkout répond 200 et une adresse `https://checkout.stripe.com/...`. Un deuxième appel après un paiement de test répond 409.
+- Le portail répond 200 une fois le client Stripe créé par Checkout.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.
