@@ -4,6 +4,7 @@
 // garde sous `dart run tool/check.dart`.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 
 import '../integration_test/support/checks.dart';
 import '../integration_test/support/cleanup.dart';
@@ -171,12 +172,12 @@ void main() {
               selected: const {0},
               onSelectionChanged: (_) {},
             ),
-            bottomNavigationBar: NavigationBar(
+            bottomNavigationBar: SimoneBarre(
               selectedIndex: selected,
               onDestinationSelected: (i) => setState(() => selected = i),
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.people_outline), label: 'Cercle'),
-                NavigationDestination(icon: Icon(Icons.event_note_outlined), label: 'Planning'),
+                SimoneDestination(icon: Icons.people_outline, label: 'Cercle'),
+                SimoneDestination(icon: Icons.event_note_outlined, label: 'Planning'),
               ],
             ),
           ),

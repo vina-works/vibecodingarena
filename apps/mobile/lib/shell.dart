@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
@@ -22,7 +23,8 @@ class FamilyFeatures {
   final DictationFeature dictation;
 }
 
-/// Écran principal une fois connecté : quatre onglets, Cercle, Planning, Activités et Journal.
+/// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
+/// qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant et après).
 ///
 /// Il reçoit des fonctions qui construisent les pages, pour se tester sans client Supabase.
 class FamilyShell extends StatefulWidget {
@@ -37,21 +39,26 @@ class FamilyShell extends StatefulWidget {
     required this.onSignOut,
   });
 
-  FamilyShell.fromFeatures(FamilyFeatures features, {Key? key, required VoidCallback? onSignOut})
-      : this(
-          key: key,
-          circlePage: (onSelected) => features.circle.page(onCareRecipientSelected: onSelected),
-          tasksPage: (id) => features.tasks.page(careRecipientId: id),
-          activitiesPage: (id) => features.activities.page(careRecipientId: id),
-          journalPage: (id) => features.journal.page(careRecipientId: id),
-          dictationPage: (id) => features.dictation.page(careRecipientId: id),
-          documentPage: features.dictation.canScanDocument
-              ? (id) => features.dictation.documentPage(careRecipientId: id)!
-              : null,
-          onSignOut: onSignOut,
-        );
+  FamilyShell.fromFeatures(
+    FamilyFeatures features, {
+    Key? key,
+    required VoidCallback? onSignOut,
+  }) : this(
+         key: key,
+         circlePage: (onSelected) =>
+             features.circle.page(onCareRecipientSelected: onSelected),
+         tasksPage: (id) => features.tasks.page(careRecipientId: id),
+         activitiesPage: (id) => features.activities.page(careRecipientId: id),
+         journalPage: (id) => features.journal.page(careRecipientId: id),
+         dictationPage: (id) => features.dictation.page(careRecipientId: id),
+         documentPage: features.dictation.canScanDocument
+             ? (id) => features.dictation.documentPage(careRecipientId: id)!
+             : null,
+         onSignOut: onSignOut,
+       );
 
-  final Widget Function(ValueChanged<String?> onCareRecipientSelected) circlePage;
+  final Widget Function(ValueChanged<String?> onCareRecipientSelected)
+  circlePage;
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
@@ -70,9 +77,11 @@ class FamilyShell extends StatefulWidget {
 }
 
 class _FamilyShellState extends State<FamilyShell> {
-  static const _planningTab = 1;
+  static const _planningTab = 0;
+  static const _cercleTab = 1;
 
-  int _tab = 0;
+  // On arrive sur Cercle : Planning et Activités attendent qu'un proche y soit choisi.
+  int _tab = _cercleTab;
 
   /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
   String? _careRecipientId;
@@ -84,12 +93,17 @@ class _FamilyShellState extends State<FamilyShell> {
   Future<void> _openDictation(String id) =>
       _openFullScreen((id) => widget.dictationPage(id), id);
 
-  Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
+  Future<void> _openDocument(String id) =>
+      _openFullScreen(widget.documentPage, id);
 
-  Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
+  Future<void> _openFullScreen(
+    Widget Function(String id)? page,
+    String id,
+  ) async {
     if (page == null) return;
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => page(id)));
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page(id)));
     if (mounted) setState(() => _planningVersion++);
   }
 
@@ -97,12 +111,19 @@ class _FamilyShellState extends State<FamilyShell> {
   Widget build(BuildContext context) {
     final id = _careRecipientId;
     final pages = [
-      widget.circlePage((id) => setState(() => _careRecipientId = id)),
       id == null
           ? const _NoCareRecipient()
-          : KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id)),
-      id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
-      id == null ? const _NoCareRecipient() : widget.journalPage(id),
+          : KeyedSubtree(
+              key: ValueKey(_planningVersion),
+              child: widget.tasksPage(id),
+            ),
+      widget.circlePage((id) => setState(() => _careRecipientId = id)),
+      _ActivitiesTabs(
+        upcoming: id == null
+            ? const _NoCareRecipient()
+            : widget.activitiesPage(id),
+        journal: id == null ? const _NoCareRecipient() : widget.journalPage(id),
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -128,14 +149,48 @@ class _FamilyShellState extends State<FamilyShell> {
         ],
       ),
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SimoneBarre(
         selectedIndex: _tab,
+        centre: _cercleTab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.people_outline), label: 'Cercle'),
-          NavigationDestination(icon: Icon(Icons.event_note_outlined), label: 'Planning'),
-          NavigationDestination(icon: Icon(Icons.local_activity_outlined), label: 'Activités'),
-          NavigationDestination(icon: Icon(Icons.article_outlined), label: 'Journal'),
+          SimoneDestination(
+            icon: Icons.calendar_month_outlined,
+            selectedIcon: Icons.calendar_month,
+            label: 'Planning',
+          ),
+          SimoneDestination(icon: Icons.people_outline, label: 'Cercle'),
+          SimoneDestination(
+            icon: Icons.local_activity_outlined,
+            selectedIcon: Icons.local_activity,
+            label: 'Activités',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Activités en deux onglets : ce qui est à venir, puis le Journal de ce qui a eu lieu.
+class _ActivitiesTabs extends StatelessWidget {
+  const _ActivitiesTabs({required this.upcoming, required this.journal});
+
+  final Widget upcoming;
+  final Widget journal;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: 'À venir'),
+              Tab(text: 'Journal'),
+            ],
+          ),
+          Expanded(child: TabBarView(children: [upcoming, journal])),
         ],
       ),
     );
