@@ -18,13 +18,23 @@ const anonKey = "cle-publique-de-test";
 
 type Spy = {
   createUser: { email: string; password: string }[];
+  createdFor: string[];
   linkAccount: { careRecipientId: string; accountId: string }[];
   deleteUser: string[];
   isPrincipal: { token: string; callerId: string; careRecipientId: string }[];
+  /** Appels de reprise, dans l'ordre : `find`, `traces:<id>`, `password:<id>`. */
+  recovery: string[];
 };
 
 function deps(over: Partial<Deps> = {}) {
-  const spy: Spy = { createUser: [], linkAccount: [], deleteUser: [], isPrincipal: [] };
+  const spy: Spy = {
+    createUser: [],
+    createdFor: [],
+    linkAccount: [],
+    deleteUser: [],
+    isPrincipal: [],
+    recovery: [],
+  };
   const d: Deps = {
     callerId: (token) => Promise.resolve(token === "jeton-appelant" ? caller : null),
     isPrincipal: (token, callerId, careRecipientId) => {
@@ -32,9 +42,23 @@ function deps(over: Partial<Deps> = {}) {
       return Promise.resolve(true);
     },
     linkedAccount: () => Promise.resolve(null),
-    createUser: (email, password) => {
+    createUser: (email, password, careRecipientId) => {
       spy.createUser.push({ email, password });
+      spy.createdFor.push(careRecipientId);
       return Promise.resolve({ ok: true, id: created } as CreateUserResult);
+    },
+    // Par défaut aucun compte n'est retrouvé : « e-mail déjà pris » reste un 409.
+    findUserByEmail: () => {
+      spy.recovery.push("find");
+      return Promise.resolve(null);
+    },
+    hasTraces: (id) => {
+      spy.recovery.push(`traces:${id}`);
+      return Promise.resolve(false);
+    },
+    setPassword: (id) => {
+      spy.recovery.push(`password:${id}`);
+      return Promise.resolve("ok" as const);
     },
     linkAccount: (careRecipientId, accountId) => {
       spy.linkAccount.push({ careRecipientId, accountId });
@@ -242,6 +266,144 @@ Deno.test("409 : l'e-mail est déjà pris, rien n'est lié", async () => {
   assertEquals(spy.deleteUser.length, 0);
 });
 
+// --- Reprise d'un compte orphelin (#104) -------------------------------------
+
+const taken = (): Promise<CreateUserResult> =>
+  Promise.resolve({ ok: false, reason: "email_taken" });
+const orphan = { id: created, elderFor: recipient, signedIn: false };
+
+Deno.test("201 : un compte orphelin créé pour cette personne aidée est repris et lié", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 201);
+  assertEquals(await res.json(), { account_id: created });
+  // Le mot de passe saisi cette fois remplace celui du premier essai, avant la liaison.
+  assertEquals(spy.recovery, [`traces:${created}`, `password:${created}`]);
+  assertEquals(spy.linkAccount, [{ careRecipientId: recipient, accountId: created }]);
+  assertEquals(spy.deleteUser, []);
+});
+
+Deno.test("201 : la création marque le compte avec la personne aidée", async () => {
+  const { d, spy } = deps();
+  await createHandler(d)(post(valid));
+  assertEquals(spy.createdFor, [recipient]);
+});
+
+const notRecoverable: [string, Partial<Deps>][] = [
+  ["aucun utilisateur trouvé", { findUserByEmail: () => Promise.resolve(null) }],
+  [
+    "compte qui n'a pas été créé par cette fonction",
+    { findUserByEmail: () => Promise.resolve({ ...orphan, elderFor: null }) },
+  ],
+  [
+    "compte créé pour une autre personne aidée",
+    {
+      findUserByEmail: () =>
+        Promise.resolve({ ...orphan, elderFor: "7b1d2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e" }),
+    },
+  ],
+  [
+    "compte déjà utilisé pour se connecter",
+    { findUserByEmail: () => Promise.resolve({ ...orphan, signedIn: true }) },
+  ],
+  [
+    "compte qui sert déjà à quelqu'un",
+    {
+      findUserByEmail: () => Promise.resolve(orphan),
+      hasTraces: () => Promise.resolve(true),
+    },
+  ],
+];
+for (const [name, over] of notRecoverable) {
+  Deno.test(`409 : pas de reprise, ${name}`, async () => {
+    const { d, spy } = deps({ createUser: taken, ...over });
+    const res = await createHandler(d)(post(valid));
+    assertEquals(res.status, 409);
+    assertEquals(await messageOf(res), MESSAGES.emailTaken);
+    assertEquals(spy.linkAccount.length, 0);
+    assertEquals(spy.deleteUser.length, 0);
+    assert(!spy.recovery.some((c) => c.startsWith("password:")), "mot de passe retouché");
+  });
+}
+
+Deno.test("502 : la recherche du compte échoue, rien n'est lié ni supprimé", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.reject(new Error("réseau")),
+  });
+  const { result: res, logs } = await captureLogs(() => createHandler(d)(post(valid)));
+  assertEquals(res.status, 502);
+  assertEquals(await messageOf(res), MESSAGES.failed);
+  assertEquals(spy.linkAccount.length, 0);
+  assertEquals(spy.deleteUser.length, 0);
+  assertNoSecrets(logs);
+});
+
+Deno.test("502 : la vérification des traces échoue, rien n'est lié", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+    hasTraces: () => Promise.reject(new Error("base")),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 502);
+  assertEquals(spy.linkAccount.length, 0);
+  assertEquals(spy.deleteUser.length, 0);
+});
+
+Deno.test("400 : le mot de passe est trop faible pour l'Auth, rien n'est lié", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+    setPassword: () => Promise.resolve("weak_password"),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 400);
+  assertEquals(await messageOf(res), MESSAGES.passwordWeak);
+  assertEquals(spy.linkAccount.length, 0);
+  assertEquals(spy.deleteUser.length, 0);
+});
+
+Deno.test("502 : le mot de passe ne peut pas être remplacé, rien n'est lié", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+    setPassword: () => Promise.reject(new Error("auth")),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 502);
+  assertEquals(spy.linkAccount.length, 0);
+  assertEquals(spy.deleteUser.length, 0);
+});
+
+Deno.test("409 : un compte a été lié entre-temps, le compte repris n'est PAS supprimé", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+    linkAccount: () => Promise.resolve(0),
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 409);
+  assertEquals(await messageOf(res), MESSAGES.alreadyLinked);
+  assertEquals(spy.deleteUser, []);
+});
+
+Deno.test("500 : la liaison échoue, le compte repris n'est PAS supprimé", async () => {
+  const { d, spy } = deps({
+    createUser: taken,
+    findUserByEmail: () => Promise.resolve(orphan),
+    linkAccount: () => Promise.reject(new Error("base")),
+  });
+  const { result: res, logs } = await captureLogs(() => createHandler(d)(post(valid)));
+  assertEquals(res.status, 500);
+  assertEquals(await messageOf(res), MESSAGES.failed);
+  assertEquals(spy.deleteUser, []);
+  assertNoSecrets(logs);
+});
+
 Deno.test("400 : l'Auth juge le mot de passe trop faible", async () => {
   const { d, spy } = deps({
     createUser: () => Promise.resolve({ ok: false, reason: "weak_password" }),
@@ -392,15 +554,20 @@ Deno.test("http : colonne account_id absente, la lecture échoue", async () => {
   assert(failed);
 });
 
-Deno.test("http : l'utilisateur est créé avec l'e-mail confirmé", async () => {
+Deno.test("http : l'utilisateur est créé avec l'e-mail confirmé et la personne aidée en marque", async () => {
   const { d, calls } = http(() => jsonRes(200, { id: created }));
-  assertEquals(await d.createUser(email, password), { ok: true, id: created });
+  assertEquals(await d.createUser(email, password, recipient), { ok: true, id: created });
   const { url, method, headers, body } = calls[0];
   assertEquals(url.pathname, "/auth/v1/admin/users");
   assertEquals(method, "POST");
   assertEquals(headers.get("authorization"), `Bearer ${serviceKey}`);
   assertEquals(headers.get("apikey"), serviceKey);
-  assertEquals(body, { email, password, email_confirm: true });
+  assertEquals(body, {
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { elder_for: recipient },
+  });
 });
 
 const authErrors: [string, number, unknown, CreateUserResult][] = [
@@ -436,11 +603,178 @@ for (const [name, status, body, expected] of authErrors) {
     const { d } = http(() =>
       typeof body === "string" ? new Response(body, { status }) : jsonRes(status, body)
     );
-    const { result, logs } = await captureLogs(() => d.createUser(email, password));
+    const { result, logs } = await captureLogs(() => d.createUser(email, password, recipient));
     assertEquals(result, expected);
     assertNoSecrets(logs);
   });
 }
+
+const authUser = (over: Record<string, unknown> = {}) => ({
+  id: created,
+  email,
+  app_metadata: { provider: "email", elder_for: recipient },
+  ...over,
+});
+
+Deno.test("http : l'utilisateur est cherché par l'API admin, adresse exacte seulement", async () => {
+  const { d, calls } = http(() =>
+    jsonRes(200, {
+      users: [
+        authUser({ id: "autre", email: `x${email}` }),
+        authUser({ email: email.toUpperCase() }),
+      ],
+    })
+  );
+  assertEquals(await d.findUserByEmail(email), {
+    id: created,
+    elderFor: recipient,
+    signedIn: false,
+  });
+  const { url, method, headers } = calls[0];
+  assertEquals(method, "GET");
+  assertEquals(url.pathname, "/auth/v1/admin/users");
+  assertEquals(url.searchParams.get("filter"), email);
+  assertEquals(headers.get("authorization"), `Bearer ${serviceKey}`);
+});
+
+Deno.test("http : un utilisateur déjà connecté ou sans marque est signalé comme tel", async () => {
+  const { d } = http(() =>
+    jsonRes(200, {
+      users: [authUser({ last_sign_in_at: "2026-12-01T10:00:00Z", app_metadata: {} })],
+    })
+  );
+  assertEquals(await d.findUserByEmail(email), { id: created, elderFor: null, signedIn: true });
+});
+
+Deno.test("http : aucun utilisateur ne porte cette adresse", async () => {
+  const { d } = http(() => jsonRes(200, { users: [authUser({ email: `x${email}` })] }));
+  assertEquals(await d.findUserByEmail(email), null);
+});
+
+Deno.test("http : la recherche échoue sans citer l'adresse", async () => {
+  const { d } = http(() => jsonRes(500, { msg: email }));
+  let message = "";
+  try {
+    await d.findUserByEmail(email);
+  } catch (e) {
+    message = String(e);
+  }
+  assert(message.length > 0, "la recherche aurait dû échouer");
+  assert(!message.includes(email), "le message d'erreur cite l'adresse");
+});
+
+function tracesRoutes(rows: Record<string, unknown[]>) {
+  return ({ url }: Call) => jsonRes(200, rows[url.pathname.split("/").pop()!] ?? []);
+}
+
+Deno.test("http : aucune trace, le compte est libre", async () => {
+  const { d, calls } = http(tracesRoutes({ profiles: [{ role: "user" }] }));
+  assertEquals(await d.hasTraces(created), false);
+  const byTable = Object.fromEntries(calls.map((c) => [c.url.pathname.split("/").pop(), c]));
+  assertEquals(byTable.care_recipients.url.searchParams.get("account_id"), `eq.${created}`);
+  assertEquals(byTable.circle_members.url.searchParams.get("profile_id"), `eq.${created}`);
+  assertEquals(byTable.organization_staff.url.searchParams.get("profile_id"), `eq.${created}`);
+  assertEquals(byTable.profiles.url.searchParams.get("id"), `eq.${created}`);
+  for (const c of calls) assertEquals(c.headers.get("authorization"), `Bearer ${serviceKey}`);
+});
+
+const traceCases: [string, Record<string, unknown[]>][] = [
+  ["lié à une personne aidée", { profiles: [{ role: "user" }], care_recipients: [{ id: "x" }] }],
+  ["membre d'un cercle", { profiles: [{ role: "user" }], circle_members: [{ id: "x" }] }],
+  ["personnel d'une structure", { profiles: [{ role: "user" }], organization_staff: [{}] }],
+  ["profil d'un autre rôle", { profiles: [{ role: "admin" }] }],
+  ["profil introuvable", { profiles: [] }],
+];
+for (const [name, rows] of traceCases) {
+  Deno.test(`http : une trace suffit, ${name}`, async () => {
+    const { d } = http(tracesRoutes(rows));
+    assertEquals(await d.hasTraces(created), true);
+  });
+}
+
+Deno.test("http : une lecture des traces qui échoue remonte, jamais « libre »", async () => {
+  const { d } = http(({ url }) =>
+    url.pathname.endsWith("circle_members") ? jsonRes(500, {}) : jsonRes(200, [{ role: "user" }])
+  );
+  let failed = false;
+  try {
+    await d.hasTraces(created);
+  } catch {
+    failed = true;
+  }
+  assert(failed);
+});
+
+Deno.test("http : le mot de passe est remplacé par l'API admin", async () => {
+  const { d, calls } = http(() => jsonRes(200, { id: created }));
+  assertEquals(await d.setPassword(created, password), "ok");
+  const { url, method, body, headers } = calls[0];
+  assertEquals(url.pathname, `/auth/v1/admin/users/${created}`);
+  assertEquals(method, "PUT");
+  assertEquals(body, { password });
+  assertEquals(headers.get("authorization"), `Bearer ${serviceKey}`);
+});
+
+Deno.test("http : un mot de passe trop faible est signalé, sans le journaliser", async () => {
+  const { d } = http(() => jsonRes(422, { error_code: "weak_password", msg: password }));
+  const { result, logs } = await captureLogs(() => d.setPassword(created, password));
+  assertEquals(result, "weak_password");
+  assertNoSecrets(logs);
+});
+
+Deno.test("http : un autre refus de l'Auth sur le mot de passe remonte", async () => {
+  const { d } = http(() => jsonRes(500, { msg: "boom" }));
+  let failed = false;
+  try {
+    await d.setPassword(created, password);
+  } catch {
+    failed = true;
+  }
+  assert(failed);
+});
+
+Deno.test("http : bout en bout, réponse perdue puis nouvel essai : le compte est repris", async () => {
+  let attempts = 0;
+  let linked: unknown = null;
+  const { d, calls } = http(({ url, method, body }) => {
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return jsonRes(200, { id: caller });
+    if (path === "/rest/v1/circle_members" && url.searchParams.has("role")) {
+      return jsonRes(200, [{ id: "m" }]);
+    }
+    if (path === "/rest/v1/care_recipients" && method === "GET" && url.searchParams.has("id")) {
+      return jsonRes(200, [{ account_id: linked }]);
+    }
+    if (path === "/auth/v1/admin/users" && method === "POST") {
+      attempts++;
+      // 1er essai : l'Auth crée le compte mais la réponse se perd (coupure). 2e : adresse prise.
+      if (attempts === 1) throw new TypeError("connexion perdue");
+      return jsonRes(422, { error_code: "email_exists", msg: `${email} existe` });
+    }
+    if (path === "/auth/v1/admin/users" && method === "GET") {
+      return jsonRes(200, { users: [authUser()] });
+    }
+    if (path === `/auth/v1/admin/users/${created}` && method === "PUT") {
+      return jsonRes(200, { id: created });
+    }
+    if (path === "/rest/v1/profiles") return jsonRes(200, [{ role: "user" }]);
+    if (method === "GET") return jsonRes(200, []); // care_recipients.account_id, circle_members, staff
+    if (method === "PATCH") {
+      linked = (body as { account_id: string }).account_id;
+      return jsonRes(200, [{ id: recipient }]);
+    }
+    return jsonRes(404, {});
+  });
+  const handler = createHandler(d);
+  const first = await captureLogs(() => handler(post(valid)));
+  assertEquals(first.result.status, 502);
+  const second = await captureLogs(() => handler(post(valid)));
+  assertEquals(second.result.status, 201);
+  assertEquals(await second.result.json(), { account_id: created });
+  assertEquals(linked, created);
+  assert(!calls.some((c) => c.method === "DELETE"), "aucun compte ne doit être supprimé");
+  assertNoSecrets(first.logs + second.logs);
+});
 
 Deno.test("http : la liaison ne remplit account_id que s'il est vide", async () => {
   const { d, calls } = http(() => jsonRes(200, [{ id: recipient }]));

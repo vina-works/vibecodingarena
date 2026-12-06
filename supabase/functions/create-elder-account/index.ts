@@ -15,6 +15,15 @@ export type CreateUserResult =
   | { ok: true; id: string }
   | { ok: false; reason: "email_taken" | "invalid_email" | "weak_password" | "failed" };
 
+/** Ce que la reprise d'un compte orphelin a besoin de savoir de l'Auth. */
+export type AuthUser = {
+  id: string;
+  /** Valeur de `app_metadata.elder_for`, null si le compte n'a pas été créé ici. */
+  elderFor: string | null;
+  /** Vrai si quelqu'un s'est déjà connecté avec ce compte. */
+  signedIn: boolean;
+};
+
 export type Deps = {
   /** Identifiant du compte qui porte ce jeton, ou null si le jeton est refusé. */
   callerId: (token: string) => Promise<string | null>;
@@ -25,7 +34,26 @@ export type Deps = {
   isPrincipal: (token: string, callerId: string, careRecipientId: string) => Promise<boolean>;
   /** Compte déjà lié à la personne aidée (null s'il n'y en a pas). Clé secrète. */
   linkedAccount: (careRecipientId: string) => Promise<string | null>;
-  createUser: (email: string, password: string) => Promise<CreateUserResult>;
+  /**
+   * Crée l'utilisateur et le marque `elder_for: careRecipientId` dans
+   * `app_metadata`, que seule la clé secrète écrit : c'est ce qui permet de
+   * reconnaître plus tard un compte laissé orphelin par cette fonction.
+   */
+  createUser: (
+    email: string,
+    password: string,
+    careRecipientId: string,
+  ) => Promise<CreateUserResult>;
+  /** Utilisateur de l'Auth portant cette adresse, ou null. */
+  findUserByEmail: (email: string) => Promise<AuthUser | null>;
+  /**
+   * Dit si le compte sert déjà à quelqu'un : lié à une personne aidée, membre
+   * d'un cercle, du personnel d'une structure, ou profil d'un autre rôle que
+   * `user`.
+   */
+  hasTraces: (userId: string) => Promise<boolean>;
+  /** Remplace le mot de passe d'un compte, ou dit que l'Auth le juge trop faible. */
+  setPassword: (userId: string, password: string) => Promise<"ok" | "weak_password">;
   /**
    * Remplit `account_id` seulement s'il est encore vide. Rend le nombre de
    * lignes touchées : 0 veut dire qu'un autre compte a été lié entre-temps.
@@ -112,6 +140,51 @@ async function rollback(deps: Deps, id: string): Promise<void> {
   }
 }
 
+/**
+ * Reprend le compte qu'un essai précédent a créé sans pouvoir le lier (réponse
+ * de l'Auth perdue, fin du worker), pour qu'un nouvel essai aboutisse. Rend
+ * son identifiant, ou répond 409 « adresse déjà utilisée » si l'adresse
+ * appartient à quelqu'un. Un compte n'est repris que si TOUT est vrai :
+ * créé par cette fonction pour cette personne aidée (marque dans
+ * `app_metadata`, que seule la clé secrète écrit), jamais connecté, sans
+ * aucune trace. Sans la marque, un aidant pourrait s'emparer du compte tout
+ * neuf d'un inconnu en saisissant son adresse.
+ */
+async function recoverOrphan(
+  deps: Deps,
+  email: string,
+  password: string,
+  careRecipientId: string,
+): Promise<string> {
+  let user: AuthUser | null;
+  let traces = true;
+  try {
+    user = await deps.findUserByEmail(email);
+    if (user && user.elderFor === careRecipientId && !user.signedIn) {
+      traces = await deps.hasTraces(user.id);
+    }
+  } catch {
+    console.error("create-elder-account : recherche du compte existant impossible");
+    throw new HttpError(502, MESSAGES.failed);
+  }
+  if (!user || user.elderFor !== careRecipientId || user.signedIn || traces) {
+    throw new HttpError(409, MESSAGES.emailTaken);
+  }
+
+  // Le premier essai a posé un mot de passe que l'aidant a peut-être changé
+  // depuis : c'est celui de cette demande que l'Aîné tapera. Aucun humain ne
+  // s'est jamais connecté à ce compte, il n'y a donc personne à déloger.
+  let outcome: "ok" | "weak_password";
+  try {
+    outcome = await deps.setPassword(user.id, password);
+  } catch {
+    console.error("create-elder-account : remplacement du mot de passe impossible");
+    throw new HttpError(502, MESSAGES.failed);
+  }
+  if (outcome === "weak_password") throw new HttpError(400, MESSAGES.passwordWeak);
+  return user.id;
+}
+
 export function createHandler(deps: Deps) {
   return async (req: Request): Promise<Response> => {
     try {
@@ -157,33 +230,43 @@ export function createHandler(deps: Deps) {
 
       let created: CreateUserResult;
       try {
-        created = await deps.createUser(email, password);
+        created = await deps.createUser(email, password, careRecipientId);
       } catch {
         console.error("create-elder-account : l'Auth ne répond pas");
         throw new HttpError(502, MESSAGES.failed);
       }
-      if (!created.ok) {
-        if (created.reason === "email_taken") throw new HttpError(409, MESSAGES.emailTaken);
-        if (created.reason === "invalid_email") throw new HttpError(400, MESSAGES.email);
-        if (created.reason === "weak_password") throw new HttpError(400, MESSAGES.passwordWeak);
+      // Un compte repris n'est jamais supprimé : après un échec de la liaison, on
+      // ne sait pas s'il a été lié ailleurs entre-temps. Le prochain essai le reprend.
+      let accountId: string;
+      let recovered = false;
+      if (created.ok) {
+        accountId = created.id;
+      } else if (created.reason === "email_taken") {
+        accountId = await recoverOrphan(deps, email, password, careRecipientId);
+        recovered = true;
+      } else if (created.reason === "invalid_email") {
+        throw new HttpError(400, MESSAGES.email);
+      } else if (created.reason === "weak_password") {
+        throw new HttpError(400, MESSAGES.passwordWeak);
+      } else {
         throw new HttpError(500, MESSAGES.failed);
       }
 
       let linked: number;
       try {
-        linked = await deps.linkAccount(careRecipientId, created.id);
+        linked = await deps.linkAccount(careRecipientId, accountId);
       } catch {
         console.error("create-elder-account : liaison de account_id impossible");
-        await rollback(deps, created.id);
+        if (!recovered) await rollback(deps, accountId);
         throw new HttpError(500, MESSAGES.failed);
       }
       if (linked === 0) {
         // Un autre compte a été lié entre la lecture et la liaison.
-        await rollback(deps, created.id);
+        if (!recovered) await rollback(deps, accountId);
         throw new HttpError(409, MESSAGES.alreadyLinked);
       }
 
-      return json(201, { account_id: created.id });
+      return json(201, { account_id: accountId });
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { message: e.message });
       console.error("create-elder-account : erreur inattendue");
@@ -265,12 +348,17 @@ export function supabaseDeps(config: Config): Deps {
       return typeof id === "string" ? id : null;
     },
 
-    async createUser(email, password) {
+    async createUser(email, password, careRecipientId) {
       const res = await doFetch(`${base}/auth/v1/admin/users`, {
         method: "POST",
         headers: { ...service, "content-type": "application/json" },
         // E-mail confirmé d'office : aucun SMTP n'est nécessaire.
-        body: JSON.stringify({ email, password, email_confirm: true }),
+        body: JSON.stringify({
+          email,
+          password,
+          email_confirm: true,
+          app_metadata: { elder_for: careRecipientId },
+        }),
       });
       if (res.ok) {
         const user = await res.json() as { id?: unknown };
@@ -290,6 +378,59 @@ export function supabaseDeps(config: Config): Deps {
         return { ok: false, reason: "invalid_email" };
       }
       return { ok: false, reason: "failed" };
+    },
+
+    async findUserByEmail(email) {
+      // `filter` cherche une sous-chaîne : on garde l'adresse exacte seulement.
+      // Les messages d'erreur ne citent jamais l'adresse.
+      const query = new URLSearchParams({ filter: email, per_page: "50" });
+      const res = await doFetch(`${base}/auth/v1/admin/users?${query}`, { headers: service });
+      if (!res.ok) throw new Error(`admin/users : ${res.status}`);
+      const body = await res.json() as { users?: Record<string, unknown>[] };
+      const wanted = email.toLowerCase();
+      const user = (body.users ?? []).find((u) =>
+        typeof u.email === "string" && u.email.toLowerCase() === wanted &&
+        typeof u.id === "string"
+      );
+      if (!user) return null;
+      const marker = (user.app_metadata as Record<string, unknown> | undefined)?.elder_for;
+      return {
+        id: user.id as string,
+        elderFor: typeof marker === "string" ? marker : null,
+        signedIn: Boolean(user.last_sign_in_at),
+      };
+    },
+
+    async hasTraces(userId) {
+      const rows = async (table: string, params: Record<string, string>) => {
+        const query = new URLSearchParams({ ...params, limit: "1" });
+        const res = await doFetch(`${base}/rest/v1/${table}?${query}`, { headers: service });
+        if (!res.ok) throw new Error(`${table} : ${res.status}`);
+        const body = await res.json();
+        return Array.isArray(body) ? body : [];
+      };
+      const [linked, member, staff, profile] = await Promise.all([
+        rows("care_recipients", { select: "id", account_id: `eq.${userId}` }),
+        rows("circle_members", { select: "id", profile_id: `eq.${userId}` }),
+        rows("organization_staff", { select: "profile_id", profile_id: `eq.${userId}` }),
+        rows("profiles", { select: "role", id: `eq.${userId}` }),
+      ]);
+      // Un profil absent ou d'un autre rôle que `user` n'est pas un compte neuf.
+      return linked.length > 0 || member.length > 0 || staff.length > 0 ||
+        profile[0]?.role !== "user";
+    },
+
+    async setPassword(userId, password) {
+      const res = await doFetch(`${base}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+        method: "PUT",
+        headers: { ...service, "content-type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) return "ok";
+      const code = await authErrorCode(res);
+      console.error(`create-elder-account : l'Auth a répondu ${res.status} (${code})`);
+      if (code === "weak_password") return "weak_password";
+      throw new Error(`admin/users : ${res.status}`);
     },
 
     async linkAccount(careRecipientId, accountId) {

@@ -117,6 +117,8 @@ Vérifier ensuite :
 
 La fonction crée le compte Aîné d'une personne aidée (AIN-01). Seul l'aidant principal du cercle, qui a accepté son invitation, peut l'appeler. Elle crée l'utilisateur avec l'API d'administration de l'Auth, e-mail confirmé d'office (aucun SMTP nécessaire), puis remplit `care_recipients.account_id`. Si la liaison échoue, elle supprime l'utilisateur créé.
 
+Si la réponse de l'Auth se perd, l'utilisateur existe mais n'est lié à personne. La fonction marque chaque utilisateur qu'elle crée (`app_metadata.elder_for`, l'identifiant de la personne aidée). Au nouvel essai, quand l'Auth répond « adresse déjà utilisée », elle reprend ce compte, remplace son mot de passe par celui de la demande et le lie. Elle ne le reprend que s'il porte cette marque pour cette même personne aidée, ne s'est jamais connecté et n'a aucune trace (lien, cercle, structure, rôle autre que `user`). Sinon elle répond 409 comme avant. Un compte repris n'est jamais supprimé. Un utilisateur orphelin créé avant cette marque ne se reprend pas : le supprimer à la main dans `auth.users`.
+
 Contrat : `POST { care_recipient_id, email, password }` avec le jeton de l'appelant. Elle répond `201 { account_id }`, ou `400`, `401`, `403`, `409` avec `{ message }`, une phrase en français.
 
 Prérequis : la migration qui ajoute `care_recipients.account_id` (#95) est appliquée (section 2). Sans elle, la fonction ne peut pas lire la colonne : elle répond 500 et ne crée aucun utilisateur.
