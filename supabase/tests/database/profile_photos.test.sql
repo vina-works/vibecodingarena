@@ -1,15 +1,16 @@
--- Tests pgTAP de la photo de profil (migration 20261206160000_profile_photos.sql) :
+-- Tests pgTAP de la photo de profil (migration 20261206151000_profile_photos.sql) :
 -- colonnes photo_path, bucket privé profile-photos et ses politiques.
 -- Antoine crée la fiche de Robert, Kate a rejoint son cercle, Carol n'en est
 -- pas, et Robert se connecte avec son compte Aîné lié.
 begin;
-select plan(15);
+select plan(19);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('16000000-0000-0000-0000-0000000000a1', 'antoine-photo@example.test', '{"display_name":"Antoine"}'),
   ('16000000-0000-0000-0000-0000000000b2', 'kate-photo@example.test', '{"display_name":"Kate"}'),
   ('16000000-0000-0000-0000-0000000000c3', 'carol-photo@example.test', '{"display_name":"Carol"}'),
-  ('16000000-0000-0000-0000-0000000000d4', 'robert-photo@example.test', '{"display_name":"Robert"}');
+  ('16000000-0000-0000-0000-0000000000d4', 'robert-photo@example.test', '{"display_name":"Robert"}'),
+  ('16000000-0000-0000-0000-0000000000e5', 'eve-photo@example.test', '{"display_name":"Eve"}');
 
 insert into public.care_recipients (id, full_name, created_by, account_id) values
   ('26000000-0000-0000-0000-000000000001', 'Robert', '16000000-0000-0000-0000-0000000000a1',
@@ -17,7 +18,9 @@ insert into public.care_recipients (id, full_name, created_by, account_id) value
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('26000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000a1', 'principal', now()),
-  ('26000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000b2', 'membre', now());
+  ('26000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000b2', 'membre', now()),
+  -- Eve est invitée mais n'a pas encore rejoint le cercle.
+  ('26000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000e5', 'membre', null);
 
 insert into storage.objects (bucket_id, name) values
   ('profile-photos', '16000000-0000-0000-0000-0000000000a1/photo.jpg'),
@@ -129,6 +132,37 @@ select is(
   (select photo_path from public.profiles where id = '16000000-0000-0000-0000-0000000000a1'),
   '16000000-0000-0000-0000-0000000000a1/photo.jpg',
   'Kate lit le chemin de la photo d''Antoine'
+);
+
+-- Une invitée en attente ne voit pas encore les photos du cercle.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
+select is(
+  (select count(*)::int from storage.objects where bucket_id = 'profile-photos'),
+  0,
+  'Eve, invitée en attente, ne voit aucune photo du cercle'
+);
+
+-- Carol crée une personne aidée qui porte l'id du profil d'Antoine : elle
+-- n'obtient pas pour autant le dossier de la photo d'Antoine.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select lives_ok(
+  $$insert into public.care_recipients (id, full_name, created_by)
+    values ('16000000-0000-0000-0000-0000000000a1', 'Leurre',
+            '16000000-0000-0000-0000-0000000000c3')$$,
+  'Carol crée une personne aidée avec l''id du profil d''Antoine'
+);
+select is(
+  (select count(*)::int from storage.objects
+    where bucket_id = 'profile-photos'
+      and name like '16000000-0000-0000-0000-0000000000a1/%'),
+  0,
+  'Carol ne lit pas la photo d''Antoine par cette personne aidée'
+);
+select throws_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('profile-photos', '16000000-0000-0000-0000-0000000000a1/autre.jpg')$$,
+  '42501', null,
+  'Carol n''écrit pas dans le dossier de la photo d''Antoine'
 );
 
 select * from finish();

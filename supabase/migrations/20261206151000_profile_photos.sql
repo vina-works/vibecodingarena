@@ -60,6 +60,9 @@ as $$
       select 1 from public.care_recipients cr
       where cr.id::text = folder
         and (public.is_in_circle(cr.id) or cr.account_id = (select auth.uid()))
+        -- Un id de personne aidée se choisit à l'insert : un dossier qui est
+        -- l'id d'un profil reste celui du profil, jamais celui d'une fiche.
+        and not exists (select 1 from public.profiles p where p.id = cr.id)
     );
 $$;
 
@@ -80,6 +83,9 @@ as $$
     or exists (
       select 1 from public.care_recipients cr
       where cr.id::text = folder and public.is_in_circle(cr.id)
+        -- Un id de personne aidée se choisit à l'insert : un dossier qui est
+        -- l'id d'un profil reste celui du profil, jamais celui d'une fiche.
+        and not exists (select 1 from public.profiles p where p.id = cr.id)
     );
 $$;
 
