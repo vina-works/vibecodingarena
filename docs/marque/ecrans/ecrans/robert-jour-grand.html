@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr" data-cible="grand" data-theme="contraste">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Jeudi 10 décembre</title>
+<meta name="description" content="Robert, mode grand texte et contraste élevé : un jour par écran">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<main class="ecran-corps" id="contenu">
+  <h1 class="t-affiche" style="font-size:3rem;line-height:3.25rem">Jeudi<br>10 décembre</h1>
+  <section class="s-carte s-carte--jour s-carte--grande" aria-labelledby="t-quoi">
+    <p class="s-agenda__heure" style="text-align:left;font-size:3rem;line-height:3.25rem">14 h</p>
+    <h2 class="t-titre-1" id="t-quoi" style="font-size:2.5rem;line-height:2.875rem">Atelier jardin</h2>
+    <p><button type="button" class="s-prenom" data-personne="maxime">Maxime</button> vient vous chercher à 13 h 30.</p>
+  </section>
+  <button type="button" class="s-ecouter" style="align-self:stretch;justify-content:center;min-height:96px" data-ecouter="#contenu" aria-pressed="false"><span class="s-ecouter__rond"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></span>Écouter</button>
+  <a class="s-btn s-btn--secondaire s-btn--plein" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#gauche"/></svg>Hier</a>
+  <a class="s-btn s-btn--secondaire s-btn--plein" href="#">Demain<svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="robert-journee.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#soleil-plein"/></svg></span>Journée</a><a class="s-nav__item" href="robert-activite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg></span>Activités</a><a class="s-nav__item" href="robert-messages.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Messages</a><a class="s-nav__item" href="robert-appeler.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg></span>Appeler</a></nav>
+</body>
+</html>
