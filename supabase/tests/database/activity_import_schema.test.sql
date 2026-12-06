@@ -100,12 +100,13 @@ select throws_ok(
   'le personnel ne change pas le lien d''inscription importé'
 );
 
--- Le personnel garde la main sur sa propre structure : nom, adresse et type d'origine.
+-- Le personnel garde la main sur le nom et l'adresse de sa structure.
+-- Le type n'est plus modifiable depuis #83 (couvert dans schema_hardening_after_38.test.sql).
 select lives_ok(
-  $$update public.organizations set name = 'Club des Tilleuls 2', address = '4 rue Test, Lille', type = 'mairie'
+  $$update public.organizations set name = 'Club des Tilleuls 2', address = '4 rue Test, Lille'
     where id = (select organization_id from public.organization_staff
                 where profile_id = '19000000-0000-0000-0000-0000000000a1')$$,
-  'le personnel modifie le nom, l''adresse et le type d''origine de sa structure'
+  'le personnel modifie le nom et l''adresse de sa structure'
 );
 
 -- Il ne pose pas non plus un identifiant externe sur sa propre structure.

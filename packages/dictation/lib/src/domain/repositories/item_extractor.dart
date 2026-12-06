@@ -7,5 +7,8 @@ import '../entities/proposals.dart';
 abstract interface class ItemExtractor {
   /// Tire de [text] les tâches et les dépenses proposées pour la personne aidée.
   /// Le backend refuse un appelant hors du cercle de [careRecipientId].
-  Future<Result<Proposals>> extract({required String careRecipientId, required String text});
+  Future<Result<Proposals>> extract({
+    required String careRecipientId,
+    required String text,
+  });
 }

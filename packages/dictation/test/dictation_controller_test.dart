@@ -67,7 +67,10 @@ class _RecordingExtractor implements ItemExtractor {
   final calls = <(String, String)>[];
 
   @override
-  Future<Result<Proposals>> extract({required String careRecipientId, required String text}) async {
+  Future<Result<Proposals>> extract({
+    required String careRecipientId,
+    required String text,
+  }) async {
     calls.add((careRecipientId, text));
     return const Result.ok(_proposals);
   }
@@ -79,30 +82,35 @@ const _busyError = AppError(AppErrorCode.unexpected, 'Serveur occupé.');
 const _deniedError = AppError(AppErrorCode.forbidden, 'Micro refusé.');
 
 void main() {
-  test('partiels reçus mettent à jour liveTranscript avec notification', () async {
-    final recorder = _FakeRecorder();
-    final session = _FakeDictateSession();
-    final controller = DictationController(
-      careRecipientId: 'proche-1',
-      recorder: recorder,
-      dictateAndExtract: session.call,
-    );
+  test(
+    'partiels reçus mettent à jour liveTranscript avec notification',
+    () async {
+      final recorder = _FakeRecorder();
+      final session = _FakeDictateSession();
+      final controller = DictationController(
+        careRecipientId: 'proche-1',
+        recorder: recorder,
+        dictateAndExtract: session.call,
+      );
 
-    expect(controller.liveTranscript, '');
-    final notifications = <String>[];
-    controller.addListener(() => notifications.add(controller.liveTranscript));
+      expect(controller.liveTranscript, '');
+      final notifications = <String>[];
+      controller.addListener(
+        () => notifications.add(controller.liveTranscript),
+      );
 
-    await controller.start();
-    expect(controller.step, DictationStep.recording);
+      await controller.start();
+      expect(controller.step, DictationStep.recording);
 
-    session.onPartial?.call('Dentiste');
-    expect(controller.liveTranscript, 'Dentiste');
+      session.onPartial?.call('Dentiste');
+      expect(controller.liveTranscript, 'Dentiste');
 
-    session.onPartial?.call('Dentiste demain');
-    expect(controller.liveTranscript, 'Dentiste demain');
-    expect(notifications, contains('Dentiste'));
-    expect(notifications, contains('Dentiste demain'));
-  });
+      session.onPartial?.call('Dentiste demain');
+      expect(controller.liveTranscript, 'Dentiste demain');
+      expect(notifications, contains('Dentiste'));
+      expect(notifications, contains('Dentiste demain'));
+    },
+  );
 
   test('stop ferme le micro, attend le résultat et passe à done', () async {
     final recorder = _FakeRecorder();
@@ -125,40 +133,47 @@ void main() {
     expect(controller.dictation?.text, 'Dentiste demain');
   });
 
-  test('erreur busy pendant enregistrement passe le contrôleur à failed', () async {
-    final recorder = _FakeRecorder();
-    final session = _FakeDictateSession();
-    final controller = DictationController(
-      careRecipientId: 'proche-1',
-      recorder: recorder,
-      dictateAndExtract: session.call,
-    );
+  test(
+    'erreur busy pendant enregistrement passe le contrôleur à failed',
+    () async {
+      final recorder = _FakeRecorder();
+      final session = _FakeDictateSession();
+      final controller = DictationController(
+        careRecipientId: 'proche-1',
+        recorder: recorder,
+        dictateAndExtract: session.call,
+      );
 
-    await controller.start();
-    expect(controller.step, DictationStep.recording);
+      await controller.start();
+      expect(controller.step, DictationStep.recording);
 
-    session.completer.complete(const Result.err(_busyError));
-    await pumpEventQueue();
+      session.completer.complete(const Result.err(_busyError));
+      await pumpEventQueue();
 
-    expect(controller.step, DictationStep.failed);
-    expect(controller.error?.message, 'Serveur occupé.');
-  });
+      expect(controller.step, DictationStep.failed);
+      expect(controller.error?.message, 'Serveur occupé.');
+    },
+  );
 
-  test('permission micro refusée passe à failed sans lancer la dictée', () async {
-    final recorder = _FakeRecorder()..startResult = const Result.err(_deniedError);
-    final session = _FakeDictateSession();
-    final controller = DictationController(
-      careRecipientId: 'proche-1',
-      recorder: recorder,
-      dictateAndExtract: session.call,
-    );
+  test(
+    'permission micro refusée passe à failed sans lancer la dictée',
+    () async {
+      final recorder = _FakeRecorder()
+        ..startResult = const Result.err(_deniedError);
+      final session = _FakeDictateSession();
+      final controller = DictationController(
+        careRecipientId: 'proche-1',
+        recorder: recorder,
+        dictateAndExtract: session.call,
+      );
 
-    await controller.start();
+      await controller.start();
 
-    expect(controller.step, DictationStep.failed);
-    expect(controller.error?.code, AppErrorCode.forbidden);
-    expect(session.receivedAudio, isNull);
-  });
+      expect(controller.step, DictationStep.failed);
+      expect(controller.error?.code, AppErrorCode.forbidden);
+      expect(session.receivedAudio, isNull);
+    },
+  );
 
   test('quitter en pleine dictée (dispose) ferme le micro', () async {
     final recorder = _FakeRecorder();
@@ -176,26 +191,29 @@ void main() {
     expect(recorder.stops, 1);
   });
 
-  test('quitter en pleine dictée (dispose) ferme le micro et n appelle jamais l extraction', () async {
-    final recorder = _FakeRecorder();
-    final extractor = _RecordingExtractor();
-    final dictate = makeDictateAndExtract(
-      transcriber: _PendingTranscriber(),
-      extractor: extractor,
-    );
-    final controller = DictationController(
-      careRecipientId: 'proche-1',
-      recorder: recorder,
-      dictateAndExtract: dictate,
-    );
+  test(
+    'quitter en pleine dictée (dispose) ferme le micro et n appelle jamais l extraction',
+    () async {
+      final recorder = _FakeRecorder();
+      final extractor = _RecordingExtractor();
+      final dictate = makeDictateAndExtract(
+        transcriber: _PendingTranscriber(),
+        extractor: extractor,
+      );
+      final controller = DictationController(
+        careRecipientId: 'proche-1',
+        recorder: recorder,
+        dictateAndExtract: dictate,
+      );
 
-    await controller.start();
-    expect(controller.step, DictationStep.recording);
+      await controller.start();
+      expect(controller.step, DictationStep.recording);
 
-    controller.dispose();
-    expect(recorder.stops, 1);
+      controller.dispose();
+      expect(recorder.stops, 1);
 
-    await pumpEventQueue();
-    expect(extractor.calls, isEmpty);
-  });
+      await pumpEventQueue();
+      expect(extractor.calls, isEmpty);
+    },
+  );
 }
