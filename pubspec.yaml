@@ -21,3 +21,4 @@ workspace:
   - packages/notifications
   - packages/ocr
   - packages/recap
+  - packages/subscription

@@ -64,7 +64,8 @@ class RegistrationRecord {
   final List<String> activityPhotos;
   final String careRecipientId;
   final String careRecipientName;
-  final String registeredBy;
+  /// La colonne est nulle quand le compte qui a proposé l'inscription a été supprimé (#83).
+  final String? registeredBy;
   final String? taskId;
   final RegistrationStatus status;
   final AttendanceStatus? attendance;
