@@ -1,6 +1,9 @@
 import 'package:vca_shared/vca_shared.dart';
 
-/// Bornes des centres d'intérêt (#140). La base ne les impose pas : elles vivent ici.
+/// Bornes des centres d'intérêt (#140). La base les impose aussi, par
+/// `care_recipient_interests_check` (#145, complétée en #168 pour les espaces
+/// Unicode) : ces constantes restent ici pour que l'app refuse avant d'écrire,
+/// avec un message qui parle à l'aidant.
 const careRecipientInterestMaxLength = 60;
 const careRecipientInterestsMaxCount = 20;
 
