@@ -49,6 +49,10 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Prendre en photo un courrier ou une ordonnance pour en lire le texte.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisir une photo de document pour en lire le texte.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
