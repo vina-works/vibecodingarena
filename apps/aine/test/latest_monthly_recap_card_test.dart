@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/latest_monthly_recap_card.dart';
-import 'package:vca_aine/theme.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -74,8 +74,7 @@ Widget _card(
   String careRecipientId = _careRecipientId,
 }) {
   return MaterialApp(
-    theme: readableTheme(),
-    builder: (context, child) => ReadableTextScale(child: child!),
+    theme: buildSimoneTheme(taille: SimoneTaille.senior),
     home: Scaffold(
       body: SingleChildScrollView(
         child: LatestMonthlyRecapCard(
@@ -268,7 +267,7 @@ void main() {
     final backend = _FakeBackend();
     await tester.pumpWidget(
       MaterialApp(
-        theme: readableTheme(),
+        theme: buildSimoneTheme(taille: SimoneTaille.senior),
         home: Scaffold(
           body: LatestMonthlyRecapCard(
             careRecipientId: _careRecipientId,
