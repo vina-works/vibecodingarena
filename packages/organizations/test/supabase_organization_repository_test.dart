@@ -195,4 +195,111 @@ void main() {
       OrganizationType.association,
     );
   });
+
+  test('listOrganizationStaff exige une session et lit les membres', () async {
+    final unauthClient = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: _FakeHttp([]),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(unauthClient.dispose);
+    final unauthRes =
+        await composeOrganizations(unauthClient).listOrganizationStaff();
+    expect(
+      unauthRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unauthenticated,
+    );
+
+    final client = await signedInClient([
+      (
+        200,
+        [
+          {
+            'profile_id': 'u-1',
+            'display_name': 'Alice',
+            'email': 'alice@mairie.fr',
+            'created_at': '2026-12-05T10:00:00+00:00',
+          },
+        ],
+      ),
+      (200, {'unexpected': true}),
+    ]);
+    final useCases = composeOrganizations(client);
+
+    final listRes = await useCases.listOrganizationStaff();
+    final members =
+        listRes.when(ok: (m) => m, err: (_) => const <OrganizationMember>[]);
+    expect(members.length, 1);
+    expect(members.single.label, 'Alice');
+
+    final fallbackRes = await useCases.listOrganizationStaff();
+    expect(fallbackRes.when(ok: (m) => m, err: (_) => null), isEmpty);
+  });
+
+  test('addOrganizationStaff exige une session, mappe réponse et erreurs RPC',
+      () async {
+    final unauthClient = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: _FakeHttp([]),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(unauthClient.dispose);
+    final unauthRes = await composeOrganizations(unauthClient)
+        .addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(
+      unauthRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unauthenticated,
+    );
+
+    final memberRow = {
+      'profile_id': 'u-2',
+      'display_name': null,
+      'email': 'carol@mairie.fr',
+      'created_at': '2026-12-05T11:00:00+00:00',
+    };
+    final client = await signedInClient([
+      (200, [memberRow]),
+      (200, memberRow),
+      (200, const <Object>[]),
+      (400, {'code': 'P0002', 'message': 'account not found', 'details': null, 'hint': null}),
+      (400, {'code': '23505', 'message': 'already member', 'details': null, 'hint': null}),
+      (400, {'code': '42501', 'message': 'already attached to an organization', 'details': null, 'hint': null}),
+    ]);
+    final useCases = composeOrganizations(client);
+
+    final listRes = await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(listRes.when(ok: (m) => m.label, err: (_) => null), 'carol@mairie.fr');
+
+    final mapRes = await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(mapRes.when(ok: (m) => m.profileId, err: (_) => null), 'u-2');
+
+    final emptyRes =
+        await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(
+      emptyRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unexpected,
+    );
+
+    final p0002Res =
+        await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(
+      p0002Res.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.validation,
+    );
+
+    final dupRes = await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(
+      dupRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.validation,
+    );
+
+    final attachedRes =
+        await useCases.addOrganizationStaff(email: 'carol@mairie.fr');
+    expect(
+      attachedRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.forbidden,
+    );
+  });
 }

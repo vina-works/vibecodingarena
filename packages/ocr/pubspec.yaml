@@ -1,0 +1,18 @@
+name: vca_ocr
+description: "Lecture de document (OCR) depuis une image via la passerelle API (WEB-08)."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: any
+  vca_shared: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

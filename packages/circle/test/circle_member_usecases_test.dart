@@ -6,7 +6,7 @@ import 'package:vca_shared/vca_shared.dart';
 import 'fake_care_recipient_repository.dart';
 
 CircleMember _member(String id, CircleMemberRole role, [String? fullName]) =>
-    CircleMember(id: id, profileId: 'profil-$id', role: role, displayName: fullName);
+    CircleMember(id: id, profileId: 'profil-$id', role: role, joinedAt: null, displayName: fullName);
 
 /// Les identifiants des membres dans l'ordre rendu par le use case.
 Future<List<String>> _sortedIds(List<CircleMember> members) async {
@@ -47,11 +47,22 @@ void main() {
     );
   });
 
+  // Le tri prend la table d'accents du noyau partagé (#147), qui connaît aussi ò.
+  test('trie « Òscar » avant « Paul »', () async {
+    expect(
+      await _sortedIds([
+        _member('paul', CircleMemberRole.membre, 'Paul'),
+        _member('oscar', CircleMemberRole.membre, 'Òscar'),
+      ]),
+      ['oscar', 'paul'],
+    );
+  });
+
   test('trie sur le pseudo quand le nom complet manque', () async {
     expect(
       await _sortedIds([
         _member('zoe', CircleMemberRole.membre, 'Zoé'),
-        const CircleMember(id: 'pseudo', profileId: 'p', role: CircleMemberRole.membre, displayName: 'Bob'),
+        const CircleMember(id: 'pseudo', profileId: 'p', role: CircleMemberRole.membre, joinedAt: null, displayName: 'Bob'),
       ]),
       ['pseudo', 'zoe'],
     );
@@ -74,12 +85,12 @@ void main() {
     const member = CircleMember(
       id: 'm1',
       profileId: 'p1',
-      role: CircleMemberRole.membre,
+      role: CircleMemberRole.membre, joinedAt: null,
       fullName: 'Simone Martin',
       displayName: 'Simo',
     );
     expect(member.name, 'Simo');
-    const sansPseudo = CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, fullName: 'Paul');
+    const sansPseudo = CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: null, fullName: 'Paul');
     expect(sansPseudo.name, isNull);
   });
 }

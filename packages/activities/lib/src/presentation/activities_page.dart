@@ -180,43 +180,68 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         child: CircularProgressIndicator(semanticsLabel: 'Chargement des activités'),
       );
     }
-    return result.when(
-      ok: (all) {
-        if (all.isEmpty) {
-          return _Message(
-            text: past
-                ? "Aucune activité n'est encore passée. Les photos arrivent après chaque activité."
-                : "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
+    return RefreshIndicator(
+      onRefresh: () => _fetch(_period),
+      child: result.when(
+        ok: (all) {
+          if (all.isEmpty) {
+            return _scrollable(
+              _Message(
+                text: past
+                    ? "Aucune activité n'est encore passée. Les photos arrivent après chaque activité."
+                    : "Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement.",
+              ),
+            );
+          }
+          final shown = filterByWord(all, _word);
+          final now = widget.now();
+          if (shown.isEmpty) {
+            return _scrollable(
+              const _Message(
+                text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
+                liveRegion: true,
+              ),
+            );
+          }
+          // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
+          final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
+          // Construit à la demande (#137) : les dizaines d'activités d'un
+          // écran ne doivent pas être bâties à l'ouverture. Les suggestions
+          // gardent leur place en tête de liste.
+          return ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: suggestions.length + shown.length * 2 - 1,
+            itemBuilder: (context, index) {
+              if (index < suggestions.length) return suggestions[index];
+              final i = index - suggestions.length;
+              if (i.isOdd) return const Divider(height: 1);
+              final a = shown[i ~/ 2];
+              return past ? _pastTile(a) : _upcomingTile(a, now);
+            },
           );
-        }
-        final shown = filterByWord(all, _word);
-        final now = widget.now();
-        if (shown.isEmpty) {
-          return const _Message(
-            text: 'Aucune activité ne correspond à ta recherche. Essaie un autre mot.',
+        },
+        err: (error) => _scrollable(
+          _Message(
+            text: error.message,
             liveRegion: true,
-          );
-        }
-        // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
-        final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
-        return ListView.builder(
-          itemCount: suggestions.length + shown.length * 2 - 1,
-          itemBuilder: (context, index) {
-            if (index < suggestions.length) return suggestions[index];
-            final i = index - suggestions.length;
-            if (i.isOdd) return const Divider(height: 1);
-            final a = shown[i ~/ 2];
-            return past ? _pastTile(a) : _upcomingTile(a, now);
-          },
-        );
-      },
-      err: (error) => _Message(
-        text: error.message,
-        liveRegion: true,
-        action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
+            action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
+          ),
+        ),
       ),
     );
   }
+
+  /// Défilable qui remplit la hauteur pour que le geste de rafraîchissement
+  /// parte même quand l'écran n'a pas de lignes à tirer.
+  Widget _scrollable(Widget child) => CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: child,
+          ),
+        ],
+      );
 
   Widget _pastTile(Activity a) => ListTile(
         title: Text(a.title),
@@ -245,8 +270,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   }
 
   /// La section « Suggestions pour ton proche » au-dessus de la liste, l'invitation
-  /// à renseigner sa ville, ou rien : sans proche, pendant le chargement, ou
-  /// quand aucune activité ne correspond.
+  /// à renseigner sa ville ou ses centres d'intérêt, ou rien : sans proche,
+  /// pendant le chargement, ou quand aucune activité ne correspond.
   List<Widget> _suggestions(List<Activity> upcoming, DateTime now) {
     final criteria = _criteria;
     if (widget.careRecipientId == null || criteria == null) return const [];
@@ -255,8 +280,8 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         if (criteria.isEmpty) {
           return [
             _SuggestionNote(
-              text: 'Renseigne la ville de ton proche dans l\'onglet Cercle pour voir ici '
-                  'des activités qui lui correspondent.',
+              text: 'Renseigne la ville ou les centres d\'intérêt de ton proche dans l\'onglet '
+                  'Cercle pour voir ici des activités qui lui correspondent.',
               action: TextButton(onPressed: _refreshCriteria, child: const Text('Actualiser')),
             ),
             const Divider(height: 1),

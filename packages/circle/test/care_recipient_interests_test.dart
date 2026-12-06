@@ -23,6 +23,24 @@ void main() {
       });
     }
 
+    for (final raw in [' - ', "'", '’', '- - -']) {
+      test('refuse une saisie faite seulement de séparateurs (« $raw »)', () {
+        final error = _error(addCareRecipientInterest([], raw));
+        expect(error.code, AppErrorCode.validation);
+        expect(error.message, emptyInterestError.message);
+      });
+    }
+
+    test('normalizeCareRecipientInterests refuse une saisie faite seulement de séparateurs', () {
+      final error = _error(normalizeCareRecipientInterests(['Musique', ' - - ']));
+      expect(error.code, AppErrorCode.validation);
+      expect(error.message, emptyInterestError.message);
+    });
+
+    test('garde le comportement d\'un texte valide (« Jardinage »)', () {
+      expect(_value(addCareRecipientInterest(['Jeux'], '  Jardinage  ')), ['Jeux', 'Jardinage']);
+    });
+
     test('accepte 60 caractères, refuse 61', () {
       expect(addCareRecipientInterest([], 'a' * 60).isOk, isTrue);
       // Comme Postgres, on compte les caractères, pas les unités UTF-16.
@@ -35,6 +53,14 @@ void main() {
         final error = _error(addCareRecipientInterest(['theatre'], raw));
         expect(error.code, AppErrorCode.validation);
         expect(error.message, '« ${raw.trim()} » est déjà dans la liste.');
+      });
+    }
+
+    // Même clé que les suggestions d'activités (#147) : avant, tirets et apostrophes
+    // départageaient deux centres d'intérêt que les suggestions confondaient.
+    for (final (current, raw) in [('Jeux-vidéo', 'jeux video'), ("L'atelier", 'L’atelier'), ("L'atelier", 'latelier')]) {
+      test('refuse « $raw », doublon de « $current » sans tirets ni apostrophes', () {
+        expect(_error(addCareRecipientInterest([current], raw)).message, '« $raw » est déjà dans la liste.');
       });
     }
 

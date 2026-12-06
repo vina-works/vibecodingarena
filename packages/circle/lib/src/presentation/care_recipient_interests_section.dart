@@ -52,7 +52,15 @@ class _CareRecipientInterestsSectionState extends State<CareRecipientInterestsSe
     }
   }
 
-  void _remove(String interest) => setState(() => _interests = [..._interests]..remove(interest));
+  // L'erreur affichée parlait de la liste d'avant : retirer une étiquette
+  // peut libérer le brouillon ou laisser un doublon persistant.
+  void _remove(String interest) => setState(() {
+        _interests = [..._interests]..remove(interest);
+        _error = switch (interestsWithDraft(_interests, _draft.text)) {
+          Ok() => null,
+          Err(:final error) => error.message,
+        };
+      });
 
   Future<void> _save() async {
     final List<String> interests;

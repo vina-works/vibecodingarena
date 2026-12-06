@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../../domain/entities/organization.dart';
+import '../../domain/entities/organization_member.dart';
 import '../../domain/repositories/organization_repository.dart';
 
 class SupabaseOrganizationRepository implements OrganizationRepository {
@@ -78,6 +79,56 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     });
   }
 
+  @override
+  Future<Result<List<OrganizationMember>>> listOrganizationStaff() {
+    return _guard(() async {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        throw const _UnauthenticatedError();
+      }
+
+      final raw = await _client.rpc('list_organization_staff');
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(_mapMember)
+          .toList();
+    });
+  }
+
+  @override
+  Future<Result<OrganizationMember>> addOrganizationStaff({
+    required String email,
+  }) {
+    return _guard(() async {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        throw const _UnauthenticatedError();
+      }
+
+      final raw = await _client.rpc(
+        'add_organization_staff_by_email',
+        params: {'p_email': email},
+      );
+      if (raw is List && raw.isNotEmpty) {
+        return _mapMember(raw.first as Map<String, dynamic>);
+      }
+      if (raw is Map<String, dynamic>) {
+        return _mapMember(raw);
+      }
+      throw StateError('Empty response from add_organization_staff_by_email');
+    });
+  }
+
+  OrganizationMember _mapMember(Map<String, dynamic> row) {
+    return OrganizationMember(
+      profileId: row['profile_id'] as String,
+      displayName: row['display_name'] as String?,
+      email: row['email'] as String,
+      createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
+    );
+  }
+
   Future<String?> _myOrganizationId(String userId) async {
     final row = await _client
         .from('organization_staff')
@@ -108,7 +159,31 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
         ),
       );
     } on PostgrestException catch (e) {
+      if (e.code == 'P0002') {
+        return const Result.err(
+          AppError(
+            AppErrorCode.validation,
+            'Aucun compte inscrit trouvé avec cet e-mail.',
+          ),
+        );
+      }
+      if (e.code == '23505') {
+        return const Result.err(
+          AppError(
+            AppErrorCode.validation,
+            "Ce compte fait déjà partie de l'équipe.",
+          ),
+        );
+      }
       if (e.code == '42501') {
+        if (e.message.contains('already attached')) {
+          return const Result.err(
+            AppError(
+              AppErrorCode.forbidden,
+              'Ce compte est déjà rattaché à une autre structure.',
+            ),
+          );
+        }
         return const Result.err(
           AppError(
             AppErrorCode.forbidden,
