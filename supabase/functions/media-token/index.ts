@@ -24,11 +24,19 @@ export type Deps = {
   verifyUser: (token: string) => Promise<string>;
 };
 
+const CORS_HEADERS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
+
 function json(status: number, body: unknown, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
+      ...CORS_HEADERS,
       ...extraHeaders,
     },
   });
@@ -136,6 +144,9 @@ export function verifyUserViaAuth(
 
 export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
   return async (req) => {
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
     try {
       if (req.method !== "POST") {
         throw new HttpError(405, "Cette adresse n'accepte que POST.");

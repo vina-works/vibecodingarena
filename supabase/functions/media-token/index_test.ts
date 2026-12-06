@@ -87,6 +87,26 @@ Deno.test("refuse une autre méthode que POST (405)", async () => {
   await errorOf(res);
 });
 
+Deno.test("répond 204 avec en-têtes CORS sur OPTIONS et les pose sur POST", async () => {
+  const { d, authCalls } = deps();
+  const preflight = await createHandler(d)(
+    new Request("http://local/media-token", { method: "OPTIONS" }),
+  );
+  assertEquals(preflight.status, 204);
+  assertEquals(preflight.headers.get("access-control-allow-origin"), "*");
+  assert(
+    (preflight.headers.get("access-control-allow-headers") ?? "").includes("authorization"),
+  );
+  assert(
+    (preflight.headers.get("access-control-allow-methods") ?? "").includes("POST"),
+  );
+  assertEquals(authCalls.length, 0);
+
+  const res = await createHandler(d)(post({ scope: "ocr" }));
+  assertEquals(res.status, 200);
+  assertEquals(res.headers.get("access-control-allow-origin"), "*");
+});
+
 Deno.test("refuse sans jeton Bearer (401) sans interroger Auth", async () => {
   const { d, authCalls } = deps();
   const res = await createHandler(d)(post({ scope: "ocr" }, null));
