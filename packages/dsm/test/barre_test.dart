@@ -20,12 +20,16 @@ Widget _app({
   ValueChanged<int>? onSelected,
   bool sansAnimation = false,
   SimoneTaille taille = SimoneTaille.famille,
+  double texte = 1,
 }) {
   return MaterialApp(
     theme: buildSimoneTheme(taille: taille),
     home: Builder(
       builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: sansAnimation),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: sansAnimation,
+          textScaler: TextScaler.linear(texte),
+        ),
         child: Scaffold(
           body: const SizedBox.expand(),
           bottomNavigationBar: SimoneBarre(
@@ -153,4 +157,15 @@ void main() {
       handle.dispose();
     });
   }
+
+  testWidgets('le texte agrandi par le téléphone ne déborde pas', (
+    tester,
+  ) async {
+    for (final centre in [2, null]) {
+      await tester.pumpWidget(
+        _app(taille: SimoneTaille.senior, texte: 2, centre: centre),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
