@@ -1,4 +1,4 @@
--- Tests pgTAP de la migration 20261206210000_partner_reads_profile_photos.sql (#283).
+-- Tests pgTAP de la migration 20261206210100_partner_reads_profile_photos.sql (#283).
 -- Un membre d'une structure lit les portraits de ses collegues, des residents
 -- rattaches a son EHPAD et des personnes aidees inscrites (hors refusee) a ses
 -- activites. Il ne lit aucun portrait d'une autre structure ni d'une inscription
