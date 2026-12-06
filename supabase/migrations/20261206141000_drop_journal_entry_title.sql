@@ -9,4 +9,9 @@
 -- Le droit de mise à jour d'abord, puis la colonne (et sa contrainte check avec elle).
 revoke update (title) on public.journal_entries from authenticated;
 
+-- squawk refuse par défaut un drop column, qui casse le code encore déployé qui
+-- lirait la colonne. Ici, c'est le but du ticket (#35) : cette PR retire `title`
+-- de tous les `select` et de l'insert, et la migration passe hors trafic sur la
+-- pile tenkko, avec la nouvelle version de l'app.
+-- squawk-ignore ban-drop-column
 alter table public.journal_entries drop column if exists title;
