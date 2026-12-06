@@ -14,18 +14,8 @@ void main() {
     expect(trialBannerText(1), "Il te reste 1 jour d'essai");
   });
 
-  test("le compte Aîné se lit au vouvoiement", () {
-    expect(trialBannerText(3, elder: true), "Il vous reste 3 jours d'essai");
-    expect(trialBannerText(1, elder: true), "Il vous reste 1 jour d'essai");
-  });
-
   testWidgets('le bandeau affiche la phrase', (tester) async {
     await _show(tester, const TrialBanner(daysLeft: 4));
     expect(find.text("Il te reste 4 jours d'essai"), findsOneWidget);
-  });
-
-  testWidgets('la version Aîné affiche le vouvoiement', (tester) async {
-    await _show(tester, const TrialBanner(daysLeft: 2, elder: true));
-    expect(find.text("Il vous reste 2 jours d'essai"), findsOneWidget);
   });
 }

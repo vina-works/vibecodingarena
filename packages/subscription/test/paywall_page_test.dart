@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_subscription/src/domain/entities/subscription.dart';
 import 'package:vca_subscription/src/presentation/paywall_page.dart';
+import 'package:vca_subscription/src/presentation/trial_banner.dart';
 
 final _now = DateTime.utc(2026, 12, 6, 12);
 
@@ -168,9 +169,11 @@ void main() {
       expect(find.byType(FilledButton), findsNothing);
     });
 
-    testWidgets('le compte Aîné voit le bandeau au vouvoiement, sans bouton', (tester) async {
+    // Décision d'Antoine (6 décembre) : le bandeau d'essai ne s'affiche qu'à la famille.
+    testWidgets("le compte Aîné ne voit ni bandeau ni jours restants, ni bouton", (tester) async {
       await _open(tester, PaywallAudience.elder, _trialLeft5);
-      expect(find.text("Il vous reste 5 jours d'essai"), findsOneWidget);
+      expect(find.byType(TrialBanner), findsNothing);
+      expect(find.textContaining(RegExp(r"essai|\bjours?\b", caseSensitive: false)), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
     });
 
