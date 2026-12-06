@@ -117,6 +117,8 @@ Vérifier ensuite :
 
 La fonction crée le compte Aîné d'une personne aidée (AIN-01). Seul l'aidant principal du cercle, qui a accepté son invitation, peut l'appeler. Elle crée l'utilisateur avec l'API d'administration de l'Auth, e-mail confirmé d'office (aucun SMTP nécessaire), puis remplit `care_recipients.account_id`. Si la liaison échoue, elle supprime l'utilisateur créé.
 
+Si la réponse de l'Auth se perd, l'utilisateur existe mais n'est lié à personne. La fonction marque chaque utilisateur qu'elle crée (`app_metadata.elder_for`, l'identifiant de la personne aidée). Au nouvel essai, quand l'Auth répond « adresse déjà utilisée », elle reprend ce compte, remplace son mot de passe par celui de la demande et le lie. Elle ne le reprend que s'il porte cette marque pour cette même personne aidée, ne s'est jamais connecté et n'a aucune trace (lien, cercle, structure, rôle autre que `user`). Sinon elle répond 409 comme avant. Un compte repris n'est jamais supprimé. Un utilisateur orphelin créé avant cette marque ne se reprend pas : le supprimer à la main dans `auth.users`.
+
 Contrat : `POST { care_recipient_id, email, password }` avec le jeton de l'appelant. Elle répond `201 { account_id }`, ou `400`, `401`, `403`, `409` avec `{ message }`, une phrase en français.
 
 Prérequis : la migration qui ajoute `care_recipients.account_id` (#95) est appliquée (section 2). Sans elle, la fonction ne peut pas lire la colonne : elle répond 500 et ne crée aucun utilisateur.
@@ -153,6 +155,8 @@ ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | gre
 ## 7. Edge Function `send-circle-invitation`
 
 La fonction envoie l'e-mail d'une invitation au cercle (FAM-03, #13). L'app reçoit le jeton en clair de `create_circle_invitation`, puis le passe à la fonction : seul le serveur parle au SMTP. L'e-mail contient le lien `https://vca.tenkko.fr/invitation?token=...`, le nom de la personne aidée, celui de qui invite et la date d'expiration.
+
+Son sujet est fixe : « Invitation à rejoindre un cercle familial ». Aucun nom n'y figure. Les deux noms sont du texte libre, envoyé depuis l'adresse du domaine : un nom qui contient une URL, `www.`, un domaine (`ameli-remb.fr`) ou une adresse e-mail est remplacé en entier par le texte neutre, « Quelqu'un de ta famille » pour qui invite, « ton proche » pour la personne aidée (#197). Aucun morceau de l'adresse ne paraît. Les autres noms restent tels quels. Le corps se termine par une ligne pour qui ne connaît pas l'expéditeur : ignorer le message, rien ne se passera sans lui.
 
 Contrat : `POST { token }` avec le jeton de session de l'appelant. Elle répond `202`, ou `400`, `401`, `403`, `405`, `409`, `500`, `502`, `503` avec `{ message }`, une phrase en français. `500` veut dire que la clé service manque ou qu'une erreur inattendue est survenue. Seul l'auteur de l'invitation peut l'envoyer, une seule fois, tant qu'elle est en attente. Si l'envoi SMTP échoue, `email_sent_at` revient à null et l'aidant peut réessayer.
 

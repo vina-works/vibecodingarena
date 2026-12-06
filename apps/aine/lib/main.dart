@@ -1,14 +1,19 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
+import 'document_picker.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
+import 'speech.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,15 +32,28 @@ Future<void> main() async {
     composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
   );
   await auth.init();
+  final proposal = composeProposal(Supabase.instance.client);
+  // Sans service OCR configuré, l'accueil n'affiche pas « Lire un document ».
+  final ocr = Env.isOcrConfigured
+      ? composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey)
+      : null;
   runApp(
     App(
       auth: auth,
       getLinkedCareRecipient:
           composeGetLinkedCareRecipient(Supabase.instance.client),
+      getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
+      speech: FlutterTtsSpeechSynthesizer(),
+      loadProposal: proposal.loadProposal,
+      answerProposal: proposal.answerProposal,
+      loadElderJournal:
+          composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),
       ),
+      extractDocumentText: ocr?.extractText,
+      pickDocument: ocr == null ? null : pickDocumentImage,
     ),
   );
 }

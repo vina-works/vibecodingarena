@@ -46,6 +46,7 @@ class _ElderAccountPageState extends State<ElderAccountPage> {
     _password.clear();
     setState(() {
       _submitting = false;
+      _showPassword = false;
       res.when(ok: (_) => _created = true, err: (error) => _error = error.message);
     });
   }
@@ -72,6 +73,9 @@ class _ElderAccountPageState extends State<ElderAccountPage> {
                   enabled: !_submitting,
                   keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
+                  // `null`, pas la liste vide par défaut : seul `null` sort le champ de l'autofill. Ces
+                  // identifiants sont ceux de l'Aîné, le trousseau de l'aidant ne doit pas les enregistrer.
+                  autofillHints: null,
                   decoration: const InputDecoration(labelText: 'Adresse e-mail de ton proche'),
                 ),
                 const SizedBox(height: 8),
@@ -81,8 +85,7 @@ class _ElderAccountPageState extends State<ElderAccountPage> {
                   obscureText: !_showPassword,
                   autocorrect: false,
                   enableSuggestions: false,
-                  // Sans cet indice, un gestionnaire de mots de passe proposerait celui de l'aidant.
-                  autofillHints: const [AutofillHints.newPassword],
+                  autofillHints: null,
                   onSubmitted: (_) => _submitting ? null : _submit(),
                   decoration: InputDecoration(
                     labelText: 'Mot de passe à lui transmettre',

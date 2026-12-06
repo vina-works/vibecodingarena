@@ -5,13 +5,21 @@ import '../../domain/entities/proposals.dart';
 import '../../domain/repositories/item_extractor.dart';
 
 const invalidResponseError = AppError(
-    AppErrorCode.unexpected, "Je n'ai pas compris la réponse. Réessaie dans un instant.");
-const _forbidden =
-    AppError(AppErrorCode.forbidden, "Tu n'as pas accès au planning de cette personne.");
-const _unauthenticated =
-    AppError(AppErrorCode.unauthenticated, 'Reconnecte-toi pour utiliser la dictée.');
+  AppErrorCode.unexpected,
+  "Je n'ai pas compris la réponse. Réessaie dans un instant.",
+);
+const _forbidden = AppError(
+  AppErrorCode.forbidden,
+  "Tu n'as pas accès au planning de cette personne.",
+);
+const _unauthenticated = AppError(
+  AppErrorCode.unauthenticated,
+  'Reconnecte-toi pour utiliser l\'ajout assisté.',
+);
 const _unexpected = AppError(
-    AppErrorCode.unexpected, "La dictée n'a pas pu être analysée. Réessaie dans un instant.");
+  AppErrorCode.unexpected,
+  "Le texte n'a pas pu être analysé. Réessaie dans un instant.",
+);
 
 /// Extraction par l'Edge Function `extract-items`. Seul le texte part, jamais
 /// l'audio ; la fonction vérifie l'appartenance au cercle et n'écrit rien.
@@ -21,10 +29,15 @@ class SupabaseItemExtractor implements ItemExtractor {
   final SupabaseClient _client;
 
   @override
-  Future<Result<Proposals>> extract({required String careRecipientId, required String text}) async {
+  Future<Result<Proposals>> extract({
+    required String careRecipientId,
+    required String text,
+  }) async {
     try {
-      final response = await _client.functions.invoke('extract-items',
-          body: {'care_recipient_id': careRecipientId, 'text': text});
+      final response = await _client.functions.invoke(
+        'extract-items',
+        body: {'care_recipient_id': careRecipientId, 'text': text},
+      );
       return proposalsFromResponse(response.data);
     } on FunctionException catch (e) {
       return Result.err(switch (e.status) {
@@ -45,11 +58,15 @@ Result<Proposals> proposalsFromResponse(Object? data) {
     if (data is! Map) throw const FormatException('réponse');
     final tasks = data['tasks'];
     final expenses = data['expenses'];
-    if (tasks is! List || expenses is! List) throw const FormatException('listes');
-    return Result.ok(Proposals(
-      tasks: [for (final item in tasks) _task(item)],
-      expenses: [for (final item in expenses) _expense(item)],
-    ));
+    if (tasks is! List || expenses is! List) {
+      throw const FormatException('listes');
+    }
+    return Result.ok(
+      Proposals(
+        tasks: [for (final item in tasks) _task(item)],
+        expenses: [for (final item in expenses) _expense(item)],
+      ),
+    );
   } on FormatException {
     return const Result.err(invalidResponseError);
   }
@@ -63,19 +80,31 @@ ProposedTask _task(Object? item) {
   final note = item['note'] ?? '';
   if (note is! String) throw const FormatException('note');
   return ProposedTask(
-      title: _title(item), type: type, dueAt: _date(item['due_at']), note: note.trim());
+    title: _title(item),
+    type: type,
+    dueAt: _date(item['due_at']),
+    note: note.trim(),
+  );
 }
 
 ProposedExpense _expense(Object? item) {
   if (item is! Map) throw const FormatException('dépense');
   final amount = item['amount'];
-  if (amount is! num || !amount.isFinite || amount < 0) throw const FormatException('montant');
-  return ProposedExpense(title: _title(item), amount: amount.toDouble(), date: _date(item['date']));
+  if (amount is! num || !amount.isFinite || amount < 0) {
+    throw const FormatException('montant');
+  }
+  return ProposedExpense(
+    title: _title(item),
+    amount: amount.toDouble(),
+    date: _date(item['date']),
+  );
 }
 
 String _title(Map<dynamic, dynamic> item) {
   final title = item['title'];
-  if (title is! String || title.trim().isEmpty) throw const FormatException('titre');
+  if (title is! String || title.trim().isEmpty) {
+    throw const FormatException('titre');
+  }
   return title.trim();
 }
 

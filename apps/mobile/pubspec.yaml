@@ -35,17 +35,24 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  image_picker: ^1.1.2
   supabase_flutter: ^2.18.3
   vca_activities: any
   vca_auth: any
   vca_circle: any
   vca_dictation: any
   vca_journal: any
+  vca_ocr: any
   vca_shared: any
   vca_tasks: any
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  # Suite e2e (integration_test/) lancée par flutter drive : voir integration_test/README.md.
+  integration_test:
+    sdk: flutter
+  flutter_driver:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

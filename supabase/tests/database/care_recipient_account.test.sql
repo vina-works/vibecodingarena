@@ -266,8 +266,8 @@ select is(
 
 select is(
   (select count(*)::int from public.registrations where care_recipient_id = '45000000-0000-0000-0000-000000000001'),
-  0,
-  'Éliane ne lit pas ses inscriptions'
+  1,
+  'Éliane lit l''inscription de sa propre fiche (AIN-04)'
 );
 
 select throws_ok(

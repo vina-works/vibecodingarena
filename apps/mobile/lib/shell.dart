@@ -33,6 +33,7 @@ class FamilyShell extends StatefulWidget {
     required this.activitiesPage,
     required this.journalPage,
     required this.dictationPage,
+    this.documentPage,
     required this.onSignOut,
   });
 
@@ -44,6 +45,9 @@ class FamilyShell extends StatefulWidget {
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
           journalPage: (id) => features.journal.page(careRecipientId: id),
           dictationPage: (id) => features.dictation.page(careRecipientId: id),
+          documentPage: features.dictation.canScanDocument
+              ? (id) => features.dictation.documentPage(careRecipientId: id)!
+              : null,
           onSignOut: onSignOut,
         );
 
@@ -54,6 +58,9 @@ class FamilyShell extends StatefulWidget {
 
   /// Écran plein, ouvert depuis Planning par le bouton « Dicter ».
   final Widget Function(String careRecipientId) dictationPage;
+
+  /// Écran plein, ouvert depuis Planning par le bouton « Lire un document ». Null quand la lecture OCR n'est pas configurée.
+  final Widget Function(String careRecipientId)? documentPage;
 
   /// Null pendant une opération en cours : le bouton est alors désactivé.
   final VoidCallback? onSignOut;
@@ -74,9 +81,15 @@ class _FamilyShellState extends State<FamilyShell> {
   /// tâches que l'aidant vient d'enregistrer.
   int _planningVersion = 0;
 
-  Future<void> _openDictation(String id) async {
+  Future<void> _openDictation(String id) =>
+      _openFullScreen((id) => widget.dictationPage(id), id);
+
+  Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
+
+  Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
+    if (page == null) return;
     await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => widget.dictationPage(id)));
+        .push(MaterialPageRoute<void>(builder: (_) => page(id)));
     if (mounted) setState(() => _planningVersion++);
   }
 
@@ -95,6 +108,12 @@ class _FamilyShellState extends State<FamilyShell> {
       appBar: AppBar(
         title: const Text('Vibe Coding Arena'),
         actions: [
+          if (_tab == _planningTab && id != null && widget.documentPage != null)
+            IconButton(
+              tooltip: 'Lire un document',
+              onPressed: () => _openDocument(id),
+              icon: const Icon(Icons.document_scanner_outlined),
+            ),
           if (_tab == _planningTab && id != null)
             IconButton(
               tooltip: 'Dicter',

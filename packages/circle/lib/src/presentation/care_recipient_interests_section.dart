@@ -52,10 +52,14 @@ class _CareRecipientInterestsSectionState extends State<CareRecipientInterestsSe
     }
   }
 
-  // L'erreur affichée parlait de la liste d'avant : un doublon peut ne plus en être un.
+  // L'erreur affichée parlait de la liste d'avant : retirer une étiquette
+  // peut libérer le brouillon ou laisser un doublon persistant.
   void _remove(String interest) => setState(() {
         _interests = [..._interests]..remove(interest);
-        _error = null;
+        _error = switch (interestsWithDraft(_interests, _draft.text)) {
+          Ok() => null,
+          Err(:final error) => error.message,
+        };
       });
 
   Future<void> _save() async {

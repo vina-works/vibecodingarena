@@ -27,12 +27,15 @@ export type Deps = {
   /** Invitation dont `token_hash` vaut cette empreinte (hex), lue avec la clé secrète. */
   findInvitation: (tokenHashHex: string) => Promise<Invitation | null>;
   /**
-   * Remplit `email_sent_at` seulement si l'invitation est encore en attente et
-   * pas encore envoyée. Rend la valeur posée, ou null si rien n'a été touché.
+   * Remplit `email_claimed_at` seulement si l'invitation est encore en attente,
+   * pas encore envoyée, et sans réservation active (périmée au-delà de
+   * 2 minutes). Rend la valeur posée, ou null si rien n'a été touché.
    */
   claimEmail: (id: string, now: Date) => Promise<string | null>;
-  /** Remet `email_sent_at` à null, seulement s'il vaut encore notre réservation. */
-  releaseEmail: (id: string, sentAt: string) => Promise<void>;
+  /** Confirme l'envoi en remplissant `email_sent_at`, si la réservation correspond. */
+  confirmEmail: (id: string, claimedAt: string) => Promise<void>;
+  /** Remet `email_claimed_at` à null, seulement s'il vaut encore notre réservation. */
+  releaseEmail: (id: string, claimedAt: string) => Promise<void>;
   /** null quand le SMTP n'est pas configuré. */
   sendMail: ((mail: Mail) => Promise<void>) | null;
   siteUrl: string;
@@ -97,11 +100,36 @@ function frenchDate(iso: string): string {
   return `${day} ${parts.month} ${parts.year} à ${Number(parts.hour)} h ${parts.minute}`;
 }
 
-/** Un nom saisi par un utilisateur, sans caractère de contrôle (sujet sur une ligne). */
+/**
+ * Un nom saisi par un utilisateur, ou null s'il manque ou ressemble à un lien
+ * (#197) : il part depuis l'adresse du domaine, vers n'importe qui. Le nom est
+ * alors remplacé en entier par le texte neutre, plutôt que réécrit : aucun
+ * morceau de l'adresse ne paraît dans l'e-mail.
+ */
 function clean(name: string | null): string | null {
-  // deno-lint-ignore no-control-regex
-  const value = (name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
-  return value || null;
+  const value = (name ?? "")
+    // Pleine chasse ramenée à l'ASCII : le point et l'arobase pleine chasse
+    // ne passent pas à côté du test de lien.
+    .normalize("NFKC")
+    // Caractères invisibles (espace sans largeur, inversion de sens) : retirés
+    // avant le test, sinon un point précédé d'une espace sans largeur lui échappe.
+    .replace(/\p{Cf}+/gu, "")
+    // deno-lint-ignore no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .trim();
+  return value && !looksLikeLink(value) ? value : null;
+}
+
+/**
+ * Vrai si une messagerie pourrait faire un lien d'une partie du texte : une
+ * arobase (adresse e-mail), `://` (URL), ou un point suivi d'une lettre ou d'un
+ * chiffre et précédé de tout sauf une espace ou une ponctuation (domaine,
+ * `www.`, adresse IP ; un symbole ou un accent seul suffit à un détecteur de
+ * liens). « M. Martin » et « J. Dupont » passent : leur point est suivi d'une espace.
+ */
+function looksLikeLink(text: string): boolean {
+  return text.includes("@") || text.includes("://") ||
+    /(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/u.test(text);
 }
 
 export function buildMail(invitation: Invitation, token: string, siteUrl: string): Mail {
@@ -110,7 +138,9 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
   const link = `${siteUrl.replace(/\/+$/, "")}/invitation?token=${encodeURIComponent(token)}`;
   return {
     to: invitation.email,
-    subject: `${inviter} t'invite dans le cercle familial de ${recipient}`,
+    // Aucun nom : le sujet est la première chose lue, et le seul texte visible
+    // dans la liste des messages.
+    subject: "Invitation à rejoindre un cercle familial",
     text: [
       "Bonjour,",
       "",
@@ -122,7 +152,7 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
       `Ce lien est valable jusqu'au ${frenchDate(invitation.expiresAt)}, heure de Paris.`,
       "Il ne sert qu'une fois : ne le transmets à personne.",
       "",
-      "Si tu ne t'attendais pas à cette invitation, ignore ce message.",
+      "Tu ne connais pas cette personne ? Ignore ce message, rien ne se passera sans toi.",
     ].join("\n"),
   };
 }
@@ -155,7 +185,7 @@ export function createHandler(deps: Deps) {
         throw new HttpError(400, MESSAGES.malformed);
       }
 
-      // Vérifié avant toute lecture : un 503 ne laisse jamais email_sent_at rempli.
+      // Vérifié avant toute lecture : un 503 ne laisse jamais de réservation orpheline.
       const sendMail = deps.sendMail;
       if (!sendMail) {
         console.error("send-circle-invitation : SMTP non configuré");
@@ -182,16 +212,16 @@ export function createHandler(deps: Deps) {
       }
       if (invitation.emailSentAt) throw new HttpError(409, MESSAGES.alreadySent);
 
-      let sentAt: string | null;
+      let claimedAt: string | null;
       try {
-        sentAt = await deps.claimEmail(invitation.id, at);
+        claimedAt = await deps.claimEmail(invitation.id, at);
       } catch {
         console.error("send-circle-invitation : réservation de l'envoi impossible");
         throw new HttpError(502, MESSAGES.unavailable);
       }
       // Un autre envoi est passé entre la lecture et la réservation, ou
       // l'invitation a changé d'état entre-temps.
-      if (!sentAt) throw new HttpError(409, MESSAGES.alreadySent);
+      if (!claimedAt) throw new HttpError(409, MESSAGES.alreadySent);
 
       try {
         await sendMail(buildMail(invitation, token, deps.siteUrl));
@@ -199,12 +229,20 @@ export function createHandler(deps: Deps) {
         // Jamais le message d'erreur : un serveur SMTP y cite souvent l'adresse.
         console.error("send-circle-invitation : envoi SMTP en échec");
         try {
-          await deps.releaseEmail(invitation.id, sentAt);
+          await deps.releaseEmail(invitation.id, claimedAt);
         } catch {
           // L'identifiant n'est pas une donnée personnelle : il permet le nettoyage à la main.
           console.error(`send-circle-invitation : remise à null impossible pour ${invitation.id}`);
         }
         throw new HttpError(502, MESSAGES.sendFailed);
+      }
+
+      try {
+        await deps.confirmEmail(invitation.id, claimedAt);
+      } catch {
+        // L'e-mail est parti : l'échec de marquage est journalisé, mais le client
+        // reçoit 202 pour ne pas croire que l'envoi a échoué.
+        console.error(`send-circle-invitation : confirmation de l'envoi impossible pour ${invitation.id}`);
       }
 
       return json(202, { message: MESSAGES.sent });
@@ -364,8 +402,9 @@ export function supabaseDeps(config: Config): Omit<Deps, "sendMail" | "siteUrl">
 
     async claimEmail(id, now) {
       const iso = now.toISOString();
+      const twoMinutesAgo = new Date(now.getTime() - 2 * 60 * 1000).toISOString();
       const query = new URLSearchParams({
-        select: "email_sent_at",
+        select: "email_claimed_at",
         id: `eq.${id}`,
         email_sent_at: "is.null",
         // L'état est revérifié ici : une révocation entre la lecture et
@@ -373,17 +412,24 @@ export function supabaseDeps(config: Config): Omit<Deps, "sendMail" | "siteUrl">
         accepted_at: "is.null",
         revoked_at: "is.null",
         expires_at: `gt.${iso}`,
+        or: `(email_claimed_at.is.null,email_claimed_at.lt.${twoMinutesAgo})`,
       });
-      const res = await patch(query, { email_sent_at: iso }, "return=representation");
+      const res = await patch(query, { email_claimed_at: iso }, "return=representation");
       if (!res.ok) throw new Error(`circle_invitations : ${res.status}`);
-      const rows = await res.json() as { email_sent_at?: unknown }[];
-      const value = rows?.[0]?.email_sent_at;
+      const rows = await res.json() as { email_claimed_at?: unknown }[];
+      const value = rows?.[0]?.email_claimed_at;
       return typeof value === "string" ? value : null;
     },
 
-    async releaseEmail(id, sentAt) {
-      const query = new URLSearchParams({ id: `eq.${id}`, email_sent_at: `eq.${sentAt}` });
-      const res = await patch(query, { email_sent_at: null }, "return=minimal");
+    async confirmEmail(id, claimedAt) {
+      const query = new URLSearchParams({ id: `eq.${id}`, email_claimed_at: `eq.${claimedAt}` });
+      const res = await patch(query, { email_sent_at: claimedAt }, "return=minimal");
+      if (!res.ok) throw new Error(`circle_invitations : ${res.status}`);
+    },
+
+    async releaseEmail(id, claimedAt) {
+      const query = new URLSearchParams({ id: `eq.${id}`, email_claimed_at: `eq.${claimedAt}` });
+      const res = await patch(query, { email_claimed_at: null }, "return=minimal");
       if (!res.ok) throw new Error(`circle_invitations : ${res.status}`);
     },
   };

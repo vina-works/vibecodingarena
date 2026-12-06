@@ -73,7 +73,7 @@ Dépendances : `presentation -> domain <- data`. Le domain ne connaît personne.
 5. `packages/shared` reste en Dart pur et ne connaît aucune feature.
 6. Les erreurs attendues se retournent en `Result<T>` avec un `AppError`, on ne lève pas d'exception pour la validation, l'auth ou la base.
 7. Toute autorisation est aussi vérifiée côté base (RLS). Le front n'est jamais la seule barrière.
-8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import. Première exception : toute feature peut lire le nom d'une personne (`display_name`, `full_name`) dans `profiles`, la table de `auth`, par une jointure. Elle n'y lit rien d'autre et n'y écrit jamais. Seconde exception, actée par Terence (#111) : `my_sos_contact()` lit aussi `phone`, pour le seul aidant principal qui a choisi de partager son numéro avec le compte Aîné. Une donnée métier d'une autre feature va dans une table de cette feature (exemple : le rattachement à une structure, hors de `profiles`).
+8. Une table appartient à une seule feature. Une clé étrangère vers une autre feature passe par le nom de la table, jamais par un import. Première exception : toute feature peut lire le nom d'une personne (`display_name`, `full_name`) dans `profiles`, la table de `auth`, par une jointure. Elle n'y lit rien d'autre et n'y écrit jamais. Seconde exception, actée par Terence (#111) : `my_sos_contact()` lit aussi `phone`, pour le seul aidant principal qui a choisi de partager son numéro avec le compte Aîné. Troisième exception, actée par Terence (#264) : toute feature peut aussi lire `profiles.photo_path`, le chemin de la photo de profil, par une jointure ; l'accès au fichier reste réglé par les politiques du bucket `profile-photos`. Une donnée métier d'une autre feature va dans une table de cette feature (exemple : le rattachement à une structure, hors de `profiles`).
 
 Si votre code fait échouer ces tests, c'est votre code qui a tort : corrigez la structure, ne contournez pas la règle.
 
@@ -92,6 +92,7 @@ Si votre code fait échouer ces tests, c'est votre code qui a tort : corrigez la
 ## Langue et style
 
 - Texte visible, docstrings, commentaires, messages à l'utilisateur : en français, tutoiement, sans jargon.
+- Exception, actée par Terence : un texte que lit un aîné (l'app Aîné, et tout écran d'un package qu'elle affiche) se dit à « vous ». Les aidants, les structures et le reste du produit restent au tutoiement. Docstrings et commentaires restent au tutoiement.
 - Identifiants en anglais.
 - Une erreur montrée à l'utilisateur est une phrase (`AppError.message`), jamais une trace.
 - Un commentaire explique un *pourquoi*, il ne répète pas le code.

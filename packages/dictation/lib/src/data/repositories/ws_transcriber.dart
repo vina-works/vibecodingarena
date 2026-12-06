@@ -27,32 +27,32 @@ const _cancelledError = AppError(
 
 /// Traduit un code d'erreur du protocole STT en phrase française sans dépendre du serveur.
 AppError _errorFromCode(String? code) => switch (code) {
-      'busy' => const AppError(
-          AppErrorCode.unexpected,
-          'Le serveur de dictée est occupé. Réessaie dans un instant.',
-        ),
-      'idle_timeout' => const AppError(
-          AppErrorCode.unexpected,
-          "Je n'ai rien entendu. Réessaie en parlant près du téléphone.",
-        ),
-      'audio_too_long' => const AppError(
-          AppErrorCode.unexpected,
-          'Ta dictée est trop longue. Coupe-la en plusieurs messages plus courts.',
-        ),
-      'invalid_config' => const AppError(
-          AppErrorCode.validation,
-          "La dictée n'est pas bien configurée. Signale-le à l'équipe.",
-        ),
-      'invalid_pcm' => const AppError(
-          AppErrorCode.unexpected,
-          "Le son n'a pas pu être lu. Réessaie.",
-        ),
-      'upstream_unavailable' => const AppError(
-          AppErrorCode.unexpected,
-          'Le serveur de dictée ne répond pas. Réessaie.',
-        ),
-      _ => _interruptedError,
-    };
+  'busy' => const AppError(
+    AppErrorCode.unexpected,
+    'Le serveur de dictée est occupé. Réessaie dans un instant.',
+  ),
+  'idle_timeout' => const AppError(
+    AppErrorCode.unexpected,
+    "Je n'ai rien entendu. Réessaie en parlant près du téléphone.",
+  ),
+  'audio_too_long' => const AppError(
+    AppErrorCode.unexpected,
+    'Ta dictée est trop longue. Coupe-la en plusieurs messages plus courts.',
+  ),
+  'invalid_config' => const AppError(
+    AppErrorCode.validation,
+    "La dictée n'est pas bien configurée. Signale-le à l'équipe.",
+  ),
+  'invalid_pcm' => const AppError(
+    AppErrorCode.unexpected,
+    "Le son n'a pas pu être lu. Réessaie.",
+  ),
+  'upstream_unavailable' => const AppError(
+    AppErrorCode.unexpected,
+    'Le serveur de dictée ne répond pas. Réessaie.',
+  ),
+  _ => _interruptedError,
+};
 
 /// Convertit l'URL brute du serveur STT en URI WebSocket pointant sur `/stt/stream`.
 ///
@@ -143,8 +143,9 @@ class WsTranscriber implements Transcriber {
       if (cancellation != null) {
         connected = await Future.any([
           connectFuture,
-          cancellation.whenCancelled
-              .then((_) => const Result<TranscriptionChannel>.err(_cancelledError)),
+          cancellation.whenCancelled.then(
+            (_) => const Result<TranscriptionChannel>.err(_cancelledError),
+          ),
         ]);
       } else {
         connected = await connectFuture;
@@ -228,23 +229,32 @@ class WsTranscriber implements Transcriber {
     try {
       // 1. Authentification : borne le délai pour éviter un blocage sur socket muette.
       channel.send(jsonEncode({'type': 'auth', 'api_key': apiKey}));
-      await Future.any([authOkCompleter.future, resultCompleter.future])
-          .timeout(handshakeTimeout, onTimeout: () {
-        fail(_timeoutError);
-      });
+      await Future.any([
+        authOkCompleter.future,
+        resultCompleter.future,
+      ]).timeout(
+        handshakeTimeout,
+        onTimeout: () {
+          fail(_timeoutError);
+        },
+      );
       if (resultCompleter.isCompleted) return await resultCompleter.future;
 
       // 2. Démarrage de la session : borne aussi l'attente du signal ready.
-      channel.send(jsonEncode({
-        'type': 'start',
-        'language': language,
-        'sample_rate': 16000,
-        'encoding': 'pcm_s16le',
-      }));
-      await Future.any([readyCompleter.future, resultCompleter.future])
-          .timeout(handshakeTimeout, onTimeout: () {
-        fail(_timeoutError);
-      });
+      channel.send(
+        jsonEncode({
+          'type': 'start',
+          'language': language,
+          'sample_rate': 16000,
+          'encoding': 'pcm_s16le',
+        }),
+      );
+      await Future.any([readyCompleter.future, resultCompleter.future]).timeout(
+        handshakeTimeout,
+        onTimeout: () {
+          fail(_timeoutError);
+        },
+      );
       if (resultCompleter.isCompleted) return await resultCompleter.future;
 
       // 3. Découpage du flux audio en trames de 10 240 octets
@@ -252,10 +262,16 @@ class WsTranscriber implements Transcriber {
       final audioDone = Completer<void>();
       final audioSub = audio.listen(
         (chunk) {
-          if (resultCompleter.isCompleted || (cancellation?.isCancelled ?? false)) return;
+          if (resultCompleter.isCompleted ||
+              (cancellation?.isCancelled ?? false)) {
+            return;
+          }
           builder.add(chunk);
           while (builder.length >= _frameSize) {
-            if (resultCompleter.isCompleted || (cancellation?.isCancelled ?? false)) break;
+            if (resultCompleter.isCompleted ||
+                (cancellation?.isCancelled ?? false)) {
+              break;
+            }
             final bytes = builder.takeBytes();
             channel.send(Uint8List.sublistView(bytes, 0, _frameSize));
             if (bytes.length > _frameSize) {
@@ -277,7 +293,8 @@ class WsTranscriber implements Transcriber {
       if (resultCompleter.isCompleted) return await resultCompleter.future;
 
       // 4. Envoi des octets restants (toujours un nombre pair d'octets) puis end si non annulé.
-      if (!resultCompleter.isCompleted && !(cancellation?.isCancelled ?? false)) {
+      if (!resultCompleter.isCompleted &&
+          !(cancellation?.isCancelled ?? false)) {
         final remaining = builder.takeBytes();
         final evenLength = remaining.length - (remaining.length % 2);
         if (evenLength > 0) {

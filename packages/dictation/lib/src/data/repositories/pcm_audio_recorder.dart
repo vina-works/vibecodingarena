@@ -26,7 +26,7 @@ abstract interface class MicrophoneCapture {
 /// Implémentation réelle de la capture micro avec le plugin record.
 class RecordMicrophoneCapture implements MicrophoneCapture {
   RecordMicrophoneCapture([record.AudioRecorder? recorder])
-      : _recorder = recorder ?? record.AudioRecorder();
+    : _recorder = recorder ?? record.AudioRecorder();
 
   final record.AudioRecorder _recorder;
 
@@ -35,12 +35,12 @@ class RecordMicrophoneCapture implements MicrophoneCapture {
 
   @override
   Future<Stream<Uint8List>> startStream() => _recorder.startStream(
-        const record.RecordConfig(
-          encoder: record.AudioEncoder.pcm16bits,
-          sampleRate: 16000,
-          numChannels: 1,
-        ),
-      );
+    const record.RecordConfig(
+      encoder: record.AudioEncoder.pcm16bits,
+      sampleRate: 16000,
+      numChannels: 1,
+    ),
+  );
 
   @override
   Future<void> stop() => _recorder.stop();
@@ -49,7 +49,7 @@ class RecordMicrophoneCapture implements MicrophoneCapture {
 /// Enregistreur audio PCM 16 bits, 16 kHz, mono.
 class PcmAudioRecorder implements AudioRecorder {
   PcmAudioRecorder({MicrophoneCapture? capture})
-      : _capture = capture ?? RecordMicrophoneCapture();
+    : _capture = capture ?? RecordMicrophoneCapture();
 
   final MicrophoneCapture _capture;
   StreamController<Uint8List>? _controller;
