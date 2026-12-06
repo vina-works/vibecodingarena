@@ -124,4 +124,45 @@ void main() {
     expect(find.text('planning'), findsOneWidget);
     expect(mounts, hasLength(2));
   });
+
+  testWidgets(
+      'Lire un document n\'apparaît pas quand documentPage vaut null, même avec un proche',
+      (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Lire un document'), findsNothing);
+  });
+
+  testWidgets(
+      'avec documentPage, Lire un document apparaît, ouvre l\'écran et recharge le planning au retour',
+      (tester) async {
+    final mounts = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: FamilyShell(
+        circlePage: (onSelected) => TextButton(
+          onPressed: () => onSelected('proche-1'),
+          child: const Text('Choisir Mamie'),
+        ),
+        tasksPage: (id) => _CountingPlanning(mounts),
+        activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
+        dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
+        onSignOut: () {},
+      ),
+    ));
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(mounts, hasLength(1));
+    await tester.tap(find.byTooltip('Lire un document'));
+    await tester.pumpAndSettle();
+    expect(find.text('document pour proche-1'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('planning'), findsOneWidget);
+    expect(mounts, hasLength(2));
+  });
 }
