@@ -4,7 +4,7 @@
 -- mois de la personne aidée. Les structures gardent leur comportement actuel.
 -- Lancer : npx supabase test db
 begin;
-select plan(30);
+select plan(36);
 
 -- Paula, aidante principale d'Éliane ; Marc, membre du cercle ; Éliane, le
 -- compte Aîné lié ; Samir, personnel de l'EHPAD où réside Éliane ; Stella,
@@ -227,7 +227,36 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(public.zz_snapshot(), '0,0,0,0,0,2,0,1', 'Sans ligne d''abonnement : Paula est bloquée et lit sa fiche');
 
--- 7. Un visiteur anonyme ne lit rien (inchangé).
+-- 7. Un membre bloqué ne se rouvre pas l'accès en se faisant passer pour du
+--    personnel : il crée sa structure, y rattache la fiche d'Éliane ou y propose
+--    une activité, et reste bloqué.
+select lives_ok(
+  $$select public.create_organization('EHPAD de Paula', 'ehpad', '3 rue des Tests, Arras')$$,
+  'Paula crée sa propre structure'
+);
+select is(
+  public.zz_rows($q$update public.care_recipients set ehpad_id = public.my_organization_id() where id = '48000000-0000-0000-0000-000000000001'$q$),
+  1, 'Paula rattache la fiche d''Éliane à sa structure'
+);
+select is(public.zz_snapshot(), '0,0,0,0,0,2,0,1',
+  'Paula, devenue personnel de la fiche, ne retrouve ni inscriptions, ni Carnets, ni PDF');
+select lives_ok(
+  $$insert into public.activities (id, organization_id, title, starts_at, ends_at, location, capacity, theme)
+    values ('38000000-0000-0000-0000-0000000000e1', public.my_organization_id(), 'Mon atelier', now() + interval '5 days', now() + interval '5 days 2 hours', 'Salle 5', 10, 'Jeux')$$,
+  'Paula crée un atelier dans sa structure'
+);
+select throws_ok(
+  $$insert into public.registrations (activity_id, care_recipient_id, registered_by, status)
+    values ('38000000-0000-0000-0000-0000000000e1', '48000000-0000-0000-0000-000000000001', '18000000-0000-0000-0000-0000000000a1', 'proposee')$$,
+  '42501', null, 'Paula n''inscrit pas Éliane à son propre atelier'
+);
+select throws_ok(
+  $$insert into public.journal_entries (ehpad_id, care_recipient_id, author_id, content)
+    values (public.my_organization_id(), '48000000-0000-0000-0000-000000000001', '18000000-0000-0000-0000-0000000000a1', 'Faux')$$,
+  '42501', null, 'Paula n''écrit pas dans le journal d''Éliane depuis sa structure'
+);
+
+-- 8. Un visiteur anonyme ne lit rien (inchangé).
 set local role anon;
 select throws_ok($$select count(*) from public.tasks$$, '42501', null, 'anon ne lit pas les tâches');
 

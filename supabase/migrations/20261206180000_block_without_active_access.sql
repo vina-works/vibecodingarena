@@ -12,6 +12,13 @@
 -- l'abonnement d'une famille : le cas d'un résident d'EHPAD sur devis attend la
 -- réponse de Terence sur #256. En attendant, leur comportement ne change pas.
 --
+-- Cette porte ne vaut que pour un compte hors du cercle et autre que le compte
+-- Aîné lié. Sans cela, un membre bloqué se rouvrirait l'accès sans payer : il
+-- crée une structure (create_organization), rattache la fiche à son EHPAD
+-- (care_recipients.ehpad_id, modifiable par le cercle) ou y propose une activité,
+-- puis passe pour du personnel. Un compte du cercle ne compte donc jamais comme
+-- structure ici, quitte à perdre sa vue de personnel tant que l'accès est fermé.
+--
 -- Restent lisibles sans accès actif : care_recipients, circle_members et
 -- subscriptions, pour que l'aidant principal voie l'état et puisse payer.
 
@@ -30,13 +37,19 @@ create policy "registrations_require_active_access"
   on public.registrations as restrictive for all to authenticated
   using (
     public.has_active_access(care_recipient_id)
-    or public.is_staff_of_activity(activity_id)
-    or public.is_my_resident(care_recipient_id)
+    or (
+      (public.is_staff_of_activity(activity_id) or public.is_my_resident(care_recipient_id))
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from public.my_care_recipient_id()
+    )
   )
   with check (
     public.has_active_access(care_recipient_id)
-    or public.is_staff_of_activity(activity_id)
-    or public.is_my_resident(care_recipient_id)
+    or (
+      (public.is_staff_of_activity(activity_id) or public.is_my_resident(care_recipient_id))
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from public.my_care_recipient_id()
+    )
   );
 
 -- 3. Nouvelles du journal : l'EHPAD qui les écrit garde ses droits.
@@ -45,11 +58,19 @@ create policy "journal_entries_require_active_access"
   on public.journal_entries as restrictive for all to authenticated
   using (
     public.has_active_access(care_recipient_id)
-    or ehpad_id = public.my_organization_id()
+    or (
+      ehpad_id = public.my_organization_id()
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from public.my_care_recipient_id()
+    )
   )
   with check (
     public.has_active_access(care_recipient_id)
-    or ehpad_id = public.my_organization_id()
+    or (
+      ehpad_id = public.my_organization_id()
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from public.my_care_recipient_id()
+    )
   );
 
 -- 4. Carnets du mois : lecture seule par l'API (la fonction de
@@ -59,13 +80,18 @@ create policy "monthly_recaps_require_active_access"
   on public.monthly_recaps as restrictive for select to authenticated
   using (
     public.has_active_access(care_recipient_id)
-    or public.is_my_resident(care_recipient_id)
+    or (
+      public.is_my_resident(care_recipient_id)
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from public.my_care_recipient_id()
+    )
   );
 
 -- 5. PDF des Carnets du mois. Une politique restrictive sur storage.objects
 --    toucherait tous les buckets : on réécrit la politique du seul bucket
 --    monthly-recaps, en ne gardant que ce qu'elle accordait déjà (20261206130000),
---    avec l'accès actif exigé pour le cercle et le compte Aîné.
+--    avec l'accès actif exigé pour le cercle et le compte Aîné, et la même
+--    réserve que ci-dessus pour la porte des structures.
 drop policy if exists "monthly_recaps_objects_select" on storage.objects;
 create policy "monthly_recaps_objects_select"
   on storage.objects for select to authenticated
@@ -76,11 +102,13 @@ create policy "monthly_recaps_objects_select"
       from public.care_recipients cr
       where cr.id::text = (storage.foldername(name))[1]
         and (
-          (
-            (public.is_in_circle(cr.id) or cr.id = public.my_care_recipient_id())
-            and public.has_active_access(cr.id)
+          (public.is_in_circle(cr.id) or cr.id = public.my_care_recipient_id())
+          and public.has_active_access(cr.id)
+          or (
+            public.is_my_resident(cr.id)
+            and not public.is_in_circle(cr.id)
+            and cr.id is distinct from public.my_care_recipient_id()
           )
-          or public.is_my_resident(cr.id)
         )
     )
   );
