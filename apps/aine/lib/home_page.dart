@@ -30,9 +30,10 @@ const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le dernier
-/// Carnet du mois et la lecture d'un document (si le service OCR est configuré), le bouton d'appel
-/// de l'aidant toujours en bas, puis de quoi se déconnecter.
+/// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le
+/// dernier Carnet du mois et la lecture d'un document (si le service OCR est
+/// configuré), le bouton d'appel de l'aidant toujours en bas, puis de quoi se
+/// déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
