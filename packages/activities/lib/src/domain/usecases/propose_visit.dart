@@ -40,13 +40,13 @@ ProposeVisit makeProposeVisit({
       if (!endsAt.isAfter(startsAt)) {
         return Result.err(invalid('La visite doit finir après son début.'));
       }
-      if (cleanMessage.length > 500) {
+      if (cleanMessage.runes.length > 500) {
         return Result.err(
           invalid('Le message de la visite fait 500 caractères au plus.'),
         );
       }
       if (cleanLocation.isNotEmpty &&
-          (cleanLocation.length < 2 || cleanLocation.length > 200)) {
+          (cleanLocation.runes.length < 2 || cleanLocation.runes.length > 200)) {
         return Result.err(invalid('Le lieu fait de 2 à 200 caractères.'));
       }
       return repository.proposeVisit(

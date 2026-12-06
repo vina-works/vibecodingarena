@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,7 +200,7 @@ void main() {
     expect(repo.proposed.single.endsAt, DateTime(2026, 12, 6, 18));
   });
 
-  testWidgets('demain est le jour civil suivant, même en fin de mois', (tester) async {
+  testWidgets('demain est le jour suivant, même le 31 décembre', (tester) async {
     final repo = FakeVisitRepository();
     final lateNow = DateTime(2026, 12, 31, 23, 30);
     await tester.pumpWidget(_app(makeProposeVisit(repository: repo, now: () => lateNow), pageNow: lateNow));
@@ -286,6 +287,16 @@ void main() {
     expect(find.bySemanticsLabel('Jour de la visite, le 06/12/2026. Appuie pour changer'), findsOneWidget);
     expect(find.bySemanticsLabel('Début de la visite, à 15h00. Appuie pour changer'), findsOneWidget);
     expect(find.bySemanticsLabel('Fin de la visite, à 16h00. Appuie pour changer'), findsOneWidget);
+    // Le libellé ne doit pas coûter l'action : sans « appuyer », un lecteur d'écran
+    // lit le bouton mais ne peut pas l'ouvrir.
+    for (final label in [
+      'Jour de la visite, le 06/12/2026. Appuie pour changer',
+      'Début de la visite, à 15h00. Appuie pour changer',
+      'Fin de la visite, à 16h00. Appuie pour changer',
+    ]) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      expect(node.getSemanticsData().hasAction(ui.SemanticsAction.tap), isTrue, reason: label);
+    }
     handle.dispose();
   });
 

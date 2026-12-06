@@ -108,6 +108,15 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
     );
   }
 
+  /// Le libellé lu à voix haute vit dans le texte du bouton, pas dans un
+  /// `Semantics` autour : un parent qui exclut les sémantiques de l'enfant lui
+  /// retire aussi l'action « appuyer » et l'état désactivé.
+  Widget _spoken(String spoken, String shown) => Semantics(
+    label: spoken,
+    excludeSemantics: true,
+    child: Text(shown),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -128,15 +137,12 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
                   "La visite est proposée à ton proche : elle n'est jamais imposée sans son accord.",
                 ),
                 const SizedBox(height: 16),
-                Semantics(
-                  label:
-                      'Jour de la visite, le ${formatDate(_day)}. Appuie pour changer',
-                  excludeSemantics: true,
-                  button: true,
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : _pickDay,
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: Text('Le ${formatDate(_day)}'),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickDay,
+                  icon: const Icon(Icons.calendar_today_outlined),
+                  label: _spoken(
+                    'Jour de la visite, le ${formatDate(_day)}. Appuie pour changer',
+                    'Le ${formatDate(_day)}',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -144,24 +150,18 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    Semantics(
-                      label:
-                          'Début de la visite, à ${formatTime(_at(_start))}. Appuie pour changer',
-                      excludeSemantics: true,
-                      button: true,
-                      child: OutlinedButton(
-                        onPressed: _busy ? null : () => _pickTime(start: true),
-                        child: Text('De ${formatTime(_at(_start))}'),
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _pickTime(start: true),
+                      child: _spoken(
+                        'Début de la visite, à ${formatTime(_at(_start))}. Appuie pour changer',
+                        'De ${formatTime(_at(_start))}',
                       ),
                     ),
-                    Semantics(
-                      label:
-                          'Fin de la visite, à ${formatTime(_at(_end))}. Appuie pour changer',
-                      excludeSemantics: true,
-                      button: true,
-                      child: OutlinedButton(
-                        onPressed: _busy ? null : () => _pickTime(start: false),
-                        child: Text('à ${formatTime(_at(_end))}'),
+                    OutlinedButton(
+                      onPressed: _busy ? null : () => _pickTime(start: false),
+                      child: _spoken(
+                        'Fin de la visite, à ${formatTime(_at(_end))}. Appuie pour changer',
+                        'à ${formatTime(_at(_end))}',
                       ),
                     ),
                   ],

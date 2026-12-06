@@ -133,6 +133,20 @@ void main() {
     expect(repo.proposed, hasLength(1));
   });
 
+  test('compte les caractères comme la base : un emoji vaut un', () async {
+    final repo = FakeVisitRepository();
+
+    final res = await _use(repo)(
+      careRecipientId: 'proche-1',
+      startsAt: _starts,
+      endsAt: _ends,
+      message: '😀' * 300,
+    );
+
+    expect(res.isOk, isTrue);
+    expect(repo.proposed, hasLength(1));
+  });
+
   test('refuse un lieu de 1 ou de plus de 200 caractères', () async {
     final repo = FakeVisitRepository();
     final propose = _use(repo);
