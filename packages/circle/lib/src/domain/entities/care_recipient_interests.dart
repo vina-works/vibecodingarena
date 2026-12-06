@@ -1,6 +1,9 @@
 import 'package:vca_shared/vca_shared.dart';
 
-/// Bornes des centres d'intérêt (#140). La base ne les impose pas : elles vivent ici.
+/// Bornes des centres d'intérêt (#140). La base les impose aussi, par
+/// `care_recipient_interests_check` (#145, complétée en #168 pour les espaces
+/// Unicode) : ces constantes restent ici pour que l'app refuse avant d'écrire,
+/// avec un message qui parle à l'aidant.
 const careRecipientInterestMaxLength = 60;
 const careRecipientInterestsMaxCount = 20;
 
@@ -29,6 +32,9 @@ Result<List<String>> addCareRecipientInterest(List<String> current, String raw) 
   // Même clé que le thème des suggestions d'activités (`suggestActivities` dans
   // vca_activities) : deux centres d'intérêt distincts ici n'y retombent jamais sur le même thème.
   final key = comparisonKey(interest);
+  // Une saisie faite seulement de séparateurs n'a pas de clé, donc pas de sens à retenir ;
+  // les suggestions d'activités ne sauraient pas la lire.
+  if (key.isEmpty) return const Result.err(emptyInterestError);
   if (current.any((i) => comparisonKey(i) == key)) return Result.err(duplicateInterestError(interest));
   if (current.length >= careRecipientInterestsMaxCount) return const Result.err(tooManyInterestsError);
   return Result.ok([...current, interest]);

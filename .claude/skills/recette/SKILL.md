@@ -13,7 +13,7 @@ Lancer la base locale et l'app (commandes dans `README.md`), puis pour chaque é
 - **États** : chargement, vide, erreur. Un écran sans donnée explique quoi faire.
 - **Accessibilité** : chaque champ a un `labelText`, les messages d'erreur sont dans un `Semantics(liveRegion: true)`, le focus est visible, tout se fait au clavier (Tab, Entrée).
 - **Mobile** : largeur 375 px, pas de bande jaune et noire d'overflow, pas de défilement horizontal.
-- **Texte** : français, tutoiement, sans emoji ni tiret cadratin.
+- **Texte** : français, tutoiement (vouvoiement pour un texte que lit un aîné), sans emoji ni tiret cadratin.
 - **E-mails** : ouvrir Mailpit (http://127.0.0.1:54424), vérifier l'objet, le texte et que le lien ramène sur l'app.
 - **Base** : `npx supabase db reset` puis le parcours complet, pour s'assurer que le schéma est cohérent.
 

@@ -96,6 +96,12 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
     });
     if (res.isOk) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Invitation annulée.')));
+    } else if (res case Err(:final error)
+        when error.code == AppErrorCode.conflict || error.code == AppErrorCode.notFound) {
+      // L'invitation a déjà été acceptée ou n'existe plus : on recharge les invitations
+      // et les membres pour que l'écran reflète la base sans garder d'invitation fantôme.
+      _loadInvitations();
+      _load();
     }
   }
 

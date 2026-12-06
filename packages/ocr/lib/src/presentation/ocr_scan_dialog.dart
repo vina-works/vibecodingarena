@@ -9,10 +9,18 @@ class OcrScanDialog extends StatefulWidget {
     super.key,
     required this.controller,
     required this.pickImage,
+    this.title = 'Lire une affiche (OCR)',
+    this.description = "Choisis une photo ou affiche d'activité pour pré-remplir la fiche.",
+    this.pickLabel = 'Choisir une image',
+    this.progressLabel = "Lecture de l'affiche en cours...",
   });
 
   final OcrController controller;
   final Future<OcrImageInput?> Function() pickImage;
+  final String title;
+  final String description;
+  final String pickLabel;
+  final String progressLabel;
 
   @override
   State<OcrScanDialog> createState() => _OcrScanDialogState();
@@ -63,7 +71,7 @@ class _OcrScanDialogState extends State<OcrScanDialog> {
         final hasText = _textCtrl.text.trim().isNotEmpty;
 
         return AlertDialog(
-          title: const Text('Lire une affiche (OCR)'),
+          title: Text(widget.title),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -72,7 +80,7 @@ class _OcrScanDialogState extends State<OcrScanDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Choisis une photo ou affiche d\'activité pour pré-remplir la fiche.',
+                    widget.description,
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 12),
@@ -84,7 +92,7 @@ class _OcrScanDialogState extends State<OcrScanDialog> {
                       OutlinedButton.icon(
                         onPressed: ctrl.busy ? null : _chooseAndExtract,
                         icon: const Icon(Icons.document_scanner_outlined),
-                        label: const Text('Choisir une image'),
+                        label: Text(widget.pickLabel),
                       ),
                       if (_fileName != null)
                         Text(_fileName!, style: theme.textTheme.bodySmall),
@@ -92,16 +100,16 @@ class _OcrScanDialogState extends State<OcrScanDialog> {
                   ),
                   if (ctrl.busy) ...[
                     const SizedBox(height: 16),
-                    const Row(
+                    Row(
                       children: [
-                        SizedBox(
+                        const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
-                        SizedBox(width: 12),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: Text("Lecture de l'affiche en cours..."),
+                          child: Text(widget.progressLabel),
                         ),
                       ],
                     ),
