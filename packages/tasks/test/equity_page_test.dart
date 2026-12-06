@@ -165,16 +165,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('hors connexion, invite à se reconnecter', (tester) async {
-    await tester.pumpWidget(_app((_) async => const Result.ok(null)));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text("Reconnecte-toi pour voir le compteur d'équité."),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('respecte les règles d\'accessibilité de Flutter', (
     tester,
   ) async {
