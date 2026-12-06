@@ -80,7 +80,7 @@ select throws_ok($$select token_hash from public.circle_invitations$$, '42501', 
   'token_hash n''est pas lisible par un compte connecté');
 
 select lives_ok(
-  $$insert into created_invitations
+  $$insert into created_invitations (label, id, token, expires_at)
     select 'alice-1', * from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', '  Alice@Example.TEST ')$$,
   'le principal crée une invitation');
@@ -111,7 +111,7 @@ select throws_ok(
   '22023', 'invalid email address', 'une adresse avec une espace est refusée');
 
 select lives_ok(
-  $$insert into created_invitations
+  $$insert into created_invitations (label, id, token, expires_at)
     select 'alice-2', * from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', 'alice@example.test')$$,
   'le principal invite de nouveau la même adresse');
@@ -157,14 +157,14 @@ select is(
 -- Léa, principal qui n'a pas créé Rose.
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 select lives_ok(
-  $$insert into created_invitations
+  $$insert into created_invitations (label, id, token, expires_at)
     select 'bob', * from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', 'bob@example.test')$$,
   'un principal qui a accepté crée une invitation');
 
 -- Léa a créé Marc sans s'inscrire dans son cercle : le créateur suffit.
 select lives_ok(
-  $$insert into created_invitations
+  $$insert into created_invitations (label, id, token, expires_at)
     select 'marc', * from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000003', 'nina@example.test')$$,
   'le créateur sans ligne dans le cercle crée une invitation');
@@ -177,12 +177,12 @@ select lives_ok(
          (select id from created_invitations where label = 'marc')),
   'le créateur sans ligne dans le cercle révoque une invitation');
 
--- Mia lit les invitations et ne révoque pas.
+-- Mia, simple membre, ne lit pas les invitations du cercle et ne révoque pas.
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is(
   (select count(*)::int from public.circle_invitations
     where care_recipient_id = '49000000-0000-0000-0000-000000000001'),
-  3, 'un membre qui a accepté lit les invitations du cercle');
+  0, 'un simple membre qui a accepté ne lit pas les invitations du cercle');
 select throws_ok(
   format('select public.revoke_circle_invitation(%L)',
          (select id from created_invitations where label = 'bob')),
