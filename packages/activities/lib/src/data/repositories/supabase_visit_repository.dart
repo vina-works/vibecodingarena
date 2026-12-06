@@ -37,18 +37,28 @@ class SupabaseVisitRepository implements VisitRepository {
 }
 
 /// Traduit l'échec de `propose_visit` en phrase pour l'utilisateur.
-/// `42501` : le profil n'est ni dans le cercle ni dans la structure du proche.
+/// `42501` : la fonction refuse. Sans session, la phrase de la base le dit ;
+/// sinon le profil n'est ni dans le cercle ni dans la structure du proche.
 /// `22023` : une règle de la fonction, dont le message est déjà une phrase.
+/// `P0001` : l'accès du cercle est suspendu (#260), message déjà une phrase.
 AppError proposeVisitErrorFrom(Object error) {
   if (error is PostgrestException) {
     switch (error.code) {
       case '42501':
+        if (error.message == _notSignedInMessage) {
+          return const AppError(
+            AppErrorCode.unauthenticated,
+            "Tu n'es plus connecté. Reconnecte-toi puis réessaie.",
+          );
+        }
         return const AppError(
           AppErrorCode.forbidden,
           "Tu ne peux pas proposer de visite à ce proche : tu n'es pas dans son cercle.",
         );
       case '22023':
         return AppError(AppErrorCode.validation, error.message);
+      case 'P0001':
+        return AppError(AppErrorCode.forbidden, error.message);
     }
   }
   return const AppError(
@@ -56,3 +66,6 @@ AppError proposeVisitErrorFrom(Object error) {
     "La proposition n'a pas pu partir. Réessaie.",
   );
 }
+
+/// La phrase que `propose_visit` lève quand aucun compte n'est connecté.
+const _notSignedInMessage = 'Connecte-toi pour proposer une visite.';

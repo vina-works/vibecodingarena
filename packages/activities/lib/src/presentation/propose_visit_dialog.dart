@@ -36,8 +36,10 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
   @override
   void initState() {
     super.initState();
-    final tomorrow = widget.now().add(const Duration(days: 1));
-    _day = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+    // Un jour civil, pas 24 heures : le jour du changement d'heure, « demain »
+    // ne doit pas retomber sur aujourd'hui.
+    final today = widget.now();
+    _day = DateTime(today.year, today.month, today.day + 1);
   }
 
   @override
@@ -66,7 +68,22 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
       context: context,
       initialTime: start ? _start : _end,
     );
-    if (picked != null) setState(() => start ? _start = picked : _end = picked);
+    if (picked == null) return;
+    setState(() {
+      if (!start) {
+        _end = picked;
+        return;
+      }
+      // Changer le début garde la durée : sinon la fin, restée en arrière,
+      // ferait échouer le premier envoi.
+      final minutes =
+          _end.hour * 60 + _end.minute - (_start.hour * 60 + _start.minute);
+      final endMinutes =
+          (picked.hour * 60 + picked.minute + (minutes > 0 ? minutes : 60))
+              .clamp(0, 23 * 60 + 59);
+      _start = picked;
+      _end = TimeOfDay(hour: endMinutes ~/ 60, minute: endMinutes % 60);
+    });
   }
 
   Future<void> _submit() async {
@@ -94,86 +111,108 @@ class _ProposeVisitDialogState extends State<ProposeVisitDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
-      title: const Text('Proposer une visite à ton proche'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                "La visite est proposée à ton proche : elle n'est jamais imposée sans son accord.",
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _pickDay,
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text('Le ${formatDate(_day)}'),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () => _pickTime(start: true),
-                      child: Text('De ${formatTime(_at(_start))}'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () => _pickTime(start: false),
-                      child: Text('à ${formatTime(_at(_end))}'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _messageCtrl,
-                enabled: !_busy,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Message (facultatif)',
-                  border: OutlineInputBorder(),
+    // Pendant l'envoi, le retour ne ferme pas la boîte : la visite part quand
+    // même, et sans la boîte l'aidant ne verrait ni confirmation ni erreur.
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: const Text('Proposer une visite à ton proche'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  "La visite est proposée à ton proche : elle n'est jamais imposée sans son accord.",
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _locationCtrl,
-                enabled: !_busy,
-                decoration: const InputDecoration(
-                  labelText: 'Lieu (facultatif)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
+                const SizedBox(height: 16),
+                Semantics(
+                  label:
+                      'Jour de la visite, le ${formatDate(_day)}. Appuie pour changer',
+                  excludeSemantics: true,
+                  button: true,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickDay,
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text('Le ${formatDate(_day)}'),
                   ),
                 ),
-            ],
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Semantics(
+                      label:
+                          'Début de la visite, à ${formatTime(_at(_start))}. Appuie pour changer',
+                      excludeSemantics: true,
+                      button: true,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => _pickTime(start: true),
+                        child: Text('De ${formatTime(_at(_start))}'),
+                      ),
+                    ),
+                    Semantics(
+                      label:
+                          'Fin de la visite, à ${formatTime(_at(_end))}. Appuie pour changer',
+                      excludeSemantics: true,
+                      button: true,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : () => _pickTime(start: false),
+                        child: Text('à ${formatTime(_at(_end))}'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _messageCtrl,
+                  enabled: !_busy,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Message (facultatif)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _locationCtrl,
+                  enabled: !_busy,
+                  maxLength: 200,
+                  decoration: const InputDecoration(
+                    labelText: 'Lieu (facultatif)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: _busy ? null : _submit,
+            child: Text(_busy ? 'Envoi...' : 'Envoyer la proposition'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Annuler'),
-        ),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: Text(_busy ? 'Envoi...' : 'Envoyer la proposition'),
-        ),
-      ],
     );
   }
 }

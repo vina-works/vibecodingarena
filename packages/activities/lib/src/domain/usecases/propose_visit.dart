@@ -12,8 +12,9 @@ typedef ProposeVisit =
     });
 
 /// Propose une visite à la personne aidée : elle naît `proposee`, jamais
-/// imposée. Les mêmes règles tiennent côté base (`propose_visit`) ; on les
-/// vérifie ici pour répondre sans réseau.
+/// imposée. Ces règles sont celles de la base (`propose_visit`), en un peu plus
+/// strict : une fin égale au début est refusée ici. On les vérifie pour
+/// répondre sans réseau ; la base reste la barrière.
 ProposeVisit makeProposeVisit({
   required VisitRepository repository,
   DateTime Function() now = DateTime.now,

@@ -125,8 +125,11 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     final careRecipientId = widget.careRecipientId;
     final proposeVisit = widget.proposeVisit;
     if (careRecipientId == null || proposeVisit == null) return;
+    // Un tap à côté ne ferme pas la boîte : l'aidant perdrait sa saisie, et
+    // pendant l'envoi il ne verrait ni la confirmation ni l'erreur.
     final sent = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => ProposeVisitDialog(
         careRecipientId: careRecipientId,
         proposeVisit: proposeVisit,
