@@ -208,16 +208,44 @@ class _RecapPlayerState extends State<RecapPlayer> {
         ? Icons.stop
         : _hasPlayed
         ? Icons.replay
-        : Icons.volume_up;
+        : Icons.play_arrow;
+    final scheme = theme.colorScheme;
+    // Le bouton « Écouter ma journée » de la maquette : une pilule claire bordée d'encre, la
+    // flèche dans un disque vert foncé. Pendant la lecture, le fond passe au vert sauge, comme un
+    // bouton resté enfoncé.
     final button = SizedBox(
       width: double.infinity,
       height: SimoneTaille.senior.cible,
-      child: FilledButton.icon(
+      child: FilledButton(
         onPressed: _playing ? _stop : _play,
-        icon: Icon(icon, size: 64),
-        label: Text(
-          label,
-          style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
+        style: FilledButton.styleFrom(
+          backgroundColor: _playing ? scheme.primaryContainer : scheme.surfaceContainerLowest,
+          foregroundColor: scheme.onSurface,
+          shape: StadiumBorder(side: BorderSide(color: scheme.onSurface, width: 3)),
+          padding: const EdgeInsets.fromLTRB(10, 0, 24, 0),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+              child: SizedBox.square(
+                dimension: 60,
+                child: Icon(icon, size: 40, color: scheme.onPrimary),
+              ),
+            ),
+            const SizedBox(width: 16),
+            // Un texte très agrandi rapetisse un peu plutôt que de couper le mot.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

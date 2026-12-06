@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/recap_player.dart';
@@ -157,12 +158,65 @@ void main() {
     expect(find.byType(ListView), findsNothing);
     expect(find.byType(ListTile), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(tester.widget<Icon>(find.byIcon(Icons.volume_up)).size, 64);
+    // Comme le bouton « Écouter ma journée » de la maquette : la flèche de lecture dans un
+    // disque vert foncé.
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
     final label = tester.widget<Text>(find.text('Écouter'));
     expect(label.style?.fontSize, 34);
     expect(label.style?.fontWeight, FontWeight.bold);
     expect(getDailyRecap.calls, 1);
     expect(getDailyRecap.lastCareRecipientId, 'proche-1');
+  });
+
+  testWidgets("le bouton reprend le style « Écouter » de la maquette : pilule claire, disque vert", (
+    tester,
+  ) async {
+    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    final scheme = Theme.of(tester.element(find.text('Écouter'))).colorScheme;
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    final style = button.style!;
+    expect(style.backgroundColor?.resolve({}), scheme.surfaceContainerLowest);
+    expect(style.foregroundColor?.resolve({}), scheme.onSurface);
+    final shape = style.shape?.resolve({});
+    expect(shape, isA<StadiumBorder>());
+    expect((shape! as StadiumBorder).side, BorderSide(color: scheme.onSurface, width: 3));
+    final disc = tester.widget<DecoratedBox>(
+      find.ancestor(of: find.byIcon(Icons.play_arrow), matching: find.byType(DecoratedBox)).first,
+    );
+    expect((disc.decoration as BoxDecoration).color, scheme.primary);
+    expect((disc.decoration as BoxDecoration).shape, BoxShape.circle);
+    expect(tester.widget<Icon>(find.byIcon(Icons.play_arrow)).color, scheme.onPrimary);
+
+    // Pendant la lecture, le fond passe au vert sauge, comme le bouton enfoncé de la maquette.
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    final playing = tester.widget<FilledButton>(find.byType(FilledButton)).style!;
+    expect(playing.backgroundColor?.resolve({}), scheme.primaryContainer);
+    speech.completers.single.complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('texte agrandi à 200 % sur 320 px : « Réécouter » se lit en entier', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final speech = _FakeSpeech();
+    await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    speech.completers.single.complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Réécouter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final paragraph = tester.renderObject<RenderParagraph>(find.text('Réécouter'));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(paragraph.size.height, lessThan(34 * 2 * 1.6));
   });
 
   testWidgets('Écouter prononce le récap puis propose Réécouter', (
