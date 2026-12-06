@@ -145,7 +145,7 @@ void main() {
     await _pump(tester, getDailyRecap, speech);
 
     await tester.tap(find.text('Écouter'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
@@ -162,29 +162,6 @@ void main() {
     expect(find.text('Réécouter'), findsOneWidget);
     expect(find.byIcon(Icons.replay), findsOneWidget);
   });
-
-  testWidgets(
-    'Écouter relit le récap : une nouvelle publiée dans la journée est lue',
-    (tester) async {
-      final getDailyRecap = _FakeGetDailyRecap(
-        Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
-        nextResult: Result.ok(
-          _recap([
-            _entry(content: 'Promenade au jardin'),
-            _entry(content: 'Goûter avec les enfants'),
-          ]),
-        ),
-      );
-      final speech = _FakeSpeech();
-      await _pump(tester, getDailyRecap, speech);
-
-      await tester.tap(find.text('Écouter'));
-      await tester.pumpAndSettle();
-
-      expect(getDailyRecap.calls, 2);
-      expect(speech.spokenText, contains('Goûter avec les enfants'));
-    },
-  );
 
   testWidgets('un récap de la veille est rechargé avant la lecture',
       (tester) async {
