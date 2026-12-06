@@ -6,6 +6,7 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_messages/vca_messages.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
       ),
       recap: composeRecap(client),
       openRecapUrl: openRecapInBrowser,
+      messages: composeMessages(client),
     ),
   ));
 }

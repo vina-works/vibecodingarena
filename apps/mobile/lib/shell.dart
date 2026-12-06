@@ -4,6 +4,7 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_messages/vca_messages.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_subscription/vca_subscription.dart';
@@ -51,6 +52,7 @@ class FamilyFeatures {
     required this.subscription,
     this.recap,
     this.openRecapUrl,
+    this.messages,
   });
 
   final CircleFeature circle;
@@ -61,6 +63,7 @@ class FamilyFeatures {
   final SubscriptionFeature subscription;
   final RecapUseCases? recap;
   final RecapUrlOpener? openRecapUrl;
+  final MessagesFeature? messages;
 }
 
 /// Écran principal une fois connecté : Accueil (la semaine), Planning, Cercle au centre sur le dôme,
@@ -72,6 +75,7 @@ class FamilyShell extends StatefulWidget {
   const FamilyShell({
     super.key,
     required this.circlePage,
+    this.messagesPage,
     required this.tasksPage,
     required this.activitiesPage,
     required this.journalPage,
@@ -88,6 +92,9 @@ class FamilyShell extends StatefulWidget {
       : this(
           key: key,
           circlePage: (onSelected) => features.circle.page(onCareRecipientSelected: onSelected),
+          messagesPage: features.messages == null
+              ? null
+              : (id) => features.messages!.page(careRecipientId: id),
           tasksPage: (id) => features.tasks.page(careRecipientId: id),
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
           journalPage: (id) => features.journal.page(careRecipientId: id),
@@ -117,6 +124,9 @@ class FamilyShell extends StatefulWidget {
         );
 
   final Widget Function(ValueChanged<String?> onCareRecipientSelected) circlePage;
+
+  /// Le fil du cercle du proche choisi, en second onglet de Cercle. Null : Cercle reste seul.
+  final Widget Function(String careRecipientId)? messagesPage;
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
@@ -296,6 +306,17 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
           ),
       };
 
+  /// Cercle : le cercle seul, ou le cercle puis le fil du proche choisi, gardé par l'accès actif.
+  Widget _circleTab(String? id) {
+    final circle = widget.circlePage(_selectCareRecipient);
+    final messages = widget.messagesPage;
+    if (messages == null) return circle;
+    return _CircleTabs(
+      circle: circle,
+      messages: id == null ? const _NoCareRecipient() : _gated(id, _cercleTab, messages),
+    );
+  }
+
   /// L'écran d'abonnement vient de lire l'abonnement (« Actualiser », « Réessayer ») : si l'accès est
   /// actif, les onglets s'ouvrent sans autre geste. Il ne referme jamais rien : l'écran d'abonnement
   /// ne s'affiche que cadre fermé, et la lecture du cadre reste seule à fermer.
@@ -352,7 +373,7 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
           ? const _NoCareRecipient()
           : _gated(id, _planningTab,
               (id) => KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id))),
-      widget.circlePage(_selectCareRecipient),
+      _circleTab(id),
       // Les deux onglets d'Activités sont gardés chacun : la barre À venir / Journal garde son état.
       _ActivitiesTabs(
         upcoming: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.activitiesPage),
@@ -441,6 +462,27 @@ class _ActivitiesTabs extends StatelessWidget {
             ],
           ),
           Expanded(child: TabBarView(children: [upcoming, journal])),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cercle en deux onglets : le cercle (choix du proche, membres), puis le fil de ses messages.
+class _CircleTabs extends StatelessWidget {
+  const _CircleTabs({required this.circle, required this.messages});
+
+  final Widget circle;
+  final Widget messages;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const TabBar(tabs: [Tab(text: 'Le cercle'), Tab(text: 'Messages')]),
+          Expanded(child: TabBarView(children: [circle, messages])),
         ],
       ),
     );
