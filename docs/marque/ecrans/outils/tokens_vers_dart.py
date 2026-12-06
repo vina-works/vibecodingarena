@@ -29,6 +29,8 @@ camel = lambda s: re.sub(r"-(\w)", lambda m: m.group(1).upper(), s)
 out = ["// Généré par outils/tokens_vers_dart.py depuis styles/tokens.css. Ne pas modifier à la main.",
        "// Simone : ColorScheme Material 3 (3 thèmes) et ThemeExtension pour les couleurs sans rôle M3.",
        "// À vérifier par l'équipe Flutter : non compilé dans le conteneur qui l'a produit.",
+       "// Ce fichier vit dans docs/, hors de tout package : flutter analyze le lit quand même.",
+       "// ignore_for_file: depend_on_referenced_packages",
        "import 'package:flutter/material.dart';", ""]
 for nom, t in themes.items():
     br = "Brightness.dark" if nom == "sombre" else "Brightness.light"
