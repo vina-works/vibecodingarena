@@ -4,12 +4,13 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(29);
+select plan(38);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
 -- personnel de l'EHPAD d'où Marthe est résidente ; Eve, personnel d'un autre EHPAD ;
--- Fred, un compte sans lien ; Lucien, le compte Aîné de Lucien.
+-- Gina, seconde personne du personnel de l'EHPAD d'Alice ; Fred, un compte sans
+-- lien ; Lucien, le compte Aîné de Lucien.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('16000000-0000-0000-0000-0000000000a1', 'alice-visite@example.test', '{"display_name":"Alice"}'),
   ('16000000-0000-0000-0000-0000000000b2', 'bob-visite@example.test', '{"display_name":"Bob"}'),
@@ -17,7 +18,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('16000000-0000-0000-0000-0000000000d4', 'dora-visite@example.test', '{"display_name":"Dora"}'),
   ('16000000-0000-0000-0000-0000000000e5', 'eve-visite@example.test', '{"display_name":"Eve"}'),
   ('16000000-0000-0000-0000-0000000000f6', 'fred-visite@example.test', '{"display_name":"Fred"}'),
-  ('16000000-0000-0000-0000-0000000000a7', 'lucien-visite@example.test', '{"display_name":"Lucien"}');
+  ('16000000-0000-0000-0000-0000000000a7', 'lucien-visite@example.test', '{"display_name":"Lucien"}'),
+  ('16000000-0000-0000-0000-0000000000a8', 'gina-visite@example.test', '{"display_name":"Gina"}');
 
 insert into public.organizations (id, name, type, address) values
   ('26000000-0000-0000-0000-000000000001', 'EHPAD des Tilleuls', 'ehpad', '4 rue des Tilleuls, Lille'),
@@ -25,6 +27,7 @@ insert into public.organizations (id, name, type, address) values
 
 insert into public.organization_staff (profile_id, organization_id) values
   ('16000000-0000-0000-0000-0000000000a1', '26000000-0000-0000-0000-000000000001'),
+  ('16000000-0000-0000-0000-0000000000a8', '26000000-0000-0000-0000-000000000001'),
   ('16000000-0000-0000-0000-0000000000e5', '26000000-0000-0000-0000-000000000002');
 
 insert into public.care_recipients (id, full_name, created_by, ehpad_id, account_id) values
@@ -85,6 +88,14 @@ select throws_ok(
   'le thème d''une visite est toujours « Visite »'
 );
 
+select throws_ok(
+  $$insert into public.activities (title, starts_at, ends_at, theme, type, care_recipient_id)
+    values ('Visite sans auteur', now() + interval '1 day', now() + interval '1 day 1 hour',
+            'Visite', 'visite', '46000000-0000-0000-0000-000000000001')$$,
+  '23514', null,
+  'une visite sans auteur est refusée par la base'
+);
+
 -- 2. Bob propose une visite à Lucien.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
@@ -117,6 +128,20 @@ select is(
       and r.task_id is null),
   1,
   'propose_visit crée une inscription proposee pour Lucien, sans tâche'
+);
+
+-- Un champ « lieu » laissé vide ou rempli d'espaces n'est pas un lieu.
+insert into visit_ids
+  select 'bob-blanc', public.propose_visit(
+    '46000000-0000-0000-0000-000000000001',
+    now() + interval '3 days', now() + interval '3 days 1 hour', '', ''
+  );
+
+select is(
+  (select a.location from public.activities a join visit_ids v on v.activity_id = a.id
+    where v.label = 'bob-blanc'),
+  null,
+  'un lieu vide, pour une visite de la famille, reste sans lieu'
 );
 
 -- 3. Qui propose.
@@ -231,6 +256,15 @@ select throws_ok(
   'un membre des deux cercles n''inscrit pas Marthe à la visite de Lucien'
 );
 
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000f6","role":"authenticated"}';
+select throws_ok(
+  format($$insert into public.registrations (activity_id, care_recipient_id, registered_by)
+    values (%L, '46000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000f6')$$,
+    (select activity_id from visit_ids where label = 'bob')),
+  '42501', null,
+  'un compte sans lien n''inscrit personne à une visite'
+);
+
 -- 7. La structure propose une visite à l'une de ses résidentes.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select throws_ok(
@@ -238,6 +272,13 @@ select throws_ok(
       now() + interval '4 days', now() + interval '4 days 1 hour', '')$$,
   '22023', null,
   'une visite de la structure garde son lieu : sans lieu, elle est refusée'
+);
+
+select throws_ok(
+  $$select public.propose_visit('46000000-0000-0000-0000-000000000002',
+      now() + interval '4 days', now() + interval '4 days 1 hour', '', '   ')$$,
+  '22023', null,
+  'un lieu fait d''espaces ne vaut pas un lieu pour la structure'
 );
 
 insert into visit_ids
@@ -266,6 +307,51 @@ select is(
   (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
   1,
   'Dora, du cercle de Marthe, lit la visite proposée par la structure'
+);
+
+-- Gina est du personnel de la structure sans être du cercle de Marthe : seule la
+-- branche « structure » de la politique de lecture lui ouvre la visite d'Alice.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
+  1,
+  'un second membre du personnel lit la visite de sa structure'
+);
+
+-- Elle ne la modifie ni ne la supprime : seule propose_visit écrit une visite.
+-- Une politique qui refuse filtre les lignes sans lever d'erreur : on relit la visite.
+update public.activities a set title = 'Faux titre', location = null
+  from visit_ids v where v.label = 'alice' and a.id = v.activity_id;
+delete from public.activities a
+  using visit_ids v where v.label = 'alice' and a.id = v.activity_id;
+
+select is(
+  (select a.title || ' / ' || a.location from public.activities a
+    join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
+  'Visite de Alice / Chambre 12',
+  'le personnel ne modifie pas, et ne supprime pas, la visite proposée par sa structure'
+);
+
+select is(
+  (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'alice'),
+  1,
+  'la visite supprimée à tort emporterait son inscription : elle est toujours là'
+);
+
+select throws_ok(
+  format($$insert into storage.objects (bucket_id, name, owner_id)
+    values ('activity-photos', %L, '16000000-0000-0000-0000-0000000000a8')$$,
+    (select activity_id::text from visit_ids where label = 'alice') || '/photo.png'),
+  '42501', null,
+  'le personnel ne dépose pas de photo dans le dossier d''une visite'
+);
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
+  0,
+  'le personnel d''une autre structure ne lit pas la visite'
 );
 
 -- 8. Hors connexion.

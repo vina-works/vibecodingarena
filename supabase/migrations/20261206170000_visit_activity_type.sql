@@ -9,7 +9,8 @@
 -- Trois garde-fous, parce qu'une visite n'est pas une activité publique :
 --   1. une visite ne se lit que par le cercle, le compte Aîné lié, son auteur et
 --      la structure qui l'a proposée (activities_select_authenticated lisait tout) ;
---   2. l'API n'écrit jamais une visite en direct : seule propose_visit le fait ;
+--   2. l'API n'écrit jamais une visite en direct (ni insertion, ni modification,
+--      ni suppression, ni photo) : seule propose_visit le fait ;
 --   3. une visite acceptée ne crée aucune tâche d'accompagnement (décision de
 --      Terence, 6 décembre) : on ne l'accompagne pas, on la reçoit.
 -- L'annulation par la personne aidée est une PR à part (#36).
@@ -75,6 +76,76 @@ create policy "activities_select_authenticated"
     or (
       organization_id is not null
       and organization_id = (select public.my_organization_id())
+    )
+  );
+
+-- 4 bis. L'écriture. Le personnel d'une structure modifie et supprime les
+--    activités de sa structure, pas ses visites : une visite ne se déplace pas,
+--    ne perd pas son lieu ni le prénom de son visiteur, et ne disparaît pas en
+--    emportant son inscription. Les anciennes politiques sont remplacées, pas
+--    doublées. L'insertion garde sa forme : le type ne se pose pas par l'API.
+drop policy if exists "activities_update_staff" on public.activities;
+create policy "activities_update_staff"
+  on public.activities for update to authenticated
+  using (type = 'activite' and organization_id = public.my_organization_id())
+  with check (type = 'activite' and organization_id = public.my_organization_id());
+
+drop policy if exists "activities_delete_staff" on public.activities;
+create policy "activities_delete_staff"
+  on public.activities for delete to authenticated
+  using (type = 'activite' and organization_id = public.my_organization_id());
+
+-- Les photos d'une activité vivent dans un dossier public à son identifiant : le
+-- personnel n'en dépose pas dans celui d'une visite.
+drop policy if exists "activity_photos_staff_insert" on storage.objects;
+create policy "activity_photos_staff_insert"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'activity-photos'
+    and exists (
+      select 1
+      from public.activities a
+      where a.id::text = (storage.foldername(name))[1]
+        and a.type = 'activite'
+        and a.organization_id = public.my_organization_id()
+    )
+  );
+
+drop policy if exists "activity_photos_staff_update" on storage.objects;
+create policy "activity_photos_staff_update"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'activity-photos'
+    and exists (
+      select 1
+      from public.activities a
+      where a.id::text = (storage.foldername(name))[1]
+        and a.type = 'activite'
+        and a.organization_id = public.my_organization_id()
+    )
+  )
+  with check (
+    bucket_id = 'activity-photos'
+    and exists (
+      select 1
+      from public.activities a
+      where a.id::text = (storage.foldername(name))[1]
+        and a.type = 'activite'
+        and a.organization_id = public.my_organization_id()
+    )
+  );
+
+drop policy if exists "activity_photos_staff_delete" on storage.objects;
+create policy "activity_photos_staff_delete"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'activity-photos'
+    and exists (
+      select 1
+      from public.activities a
+      where a.id::text = (storage.foldername(name))[1]
+        and a.type = 'activite'
+        and a.organization_id = public.my_organization_id()
     )
   );
 
@@ -202,6 +273,9 @@ begin
   if caller_id is null then
     raise exception 'Connecte-toi pour proposer une visite.' using errcode = '42501';
   end if;
+
+  -- Un champ « lieu » laissé vide ou rempli d'espaces n'est pas un lieu.
+  p_location := nullif(btrim(p_location), '');
 
   if public.is_in_circle(p_care_recipient_id) then
     org_id := null;
