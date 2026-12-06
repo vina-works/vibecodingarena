@@ -283,9 +283,9 @@ Deno.test("checkout : la fin de l'essai est arrondie à la seconde inférieure",
   assertEquals(spy.checkouts[0].trialEnd, (now.getTime() + 72 * HOUR) / 1000);
 });
 
-Deno.test("checkout : 48 h d'essai ou moins, l'abonnement démarre tout de suite (Stripe refuserait trial_end)", async () => {
-  // 48 h pile est refusé aussi : le temps de la requête suffit à passer sous la limite.
-  for (const ms of [48 * HOUR + 60_000, 48 * HOUR, 47 * HOUR, HOUR, 1000]) {
+Deno.test("checkout : 48 h 05 d'essai ou moins, l'abonnement démarre tout de suite (Stripe refuserait trial_end)", async () => {
+  // 48 h pile serait refusé aussi : le temps de la requête suffit à passer sous la limite.
+  for (const ms of [48 * HOUR + 5 * 60_000, 48 * HOUR + 60_000, 48 * HOUR, 47 * HOUR, HOUR, 1000]) {
     const trialEndsAt = new Date(now.getTime() + ms);
     const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null, trialEndsAt });
     const res = await createBillingHandler("checkout", deps)(post(ask));
@@ -293,6 +293,13 @@ Deno.test("checkout : 48 h d'essai ou moins, l'abonnement démarre tout de suite
     assertEquals(spy.checkouts.length, 1, `${ms} ms`);
     assert(!("trialEnd" in spy.checkouts[0]), `${ms} ms`);
   }
+});
+
+Deno.test("checkout : juste au-dessus de la marge de 48 h 05, la fin de l'essai est gardée", async () => {
+  const trialEndsAt = new Date(now.getTime() + 48 * HOUR + 5 * 60_000 + 1000);
+  const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null, trialEndsAt });
+  await createBillingHandler("checkout", deps)(post(ask));
+  assertEquals(spy.checkouts[0].trialEnd, trialEndsAt.getTime() / 1000);
 });
 
 Deno.test("checkout : essai passé, absent ou date illisible, comportement inchangé", async () => {
