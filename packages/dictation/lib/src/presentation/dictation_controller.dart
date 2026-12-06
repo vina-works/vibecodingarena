@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/proposals.dart';
 import '../domain/repositories/audio_recorder.dart';
+import '../domain/repositories/transcriber.dart';
 import '../domain/usecases/dictate_and_extract.dart';
 
 enum DictationStep { ready, recording, processing, done, failed }
@@ -21,6 +24,9 @@ class DictationController extends ChangeNotifier {
 
   DictationStep step = DictationStep.ready;
 
+  /// Texte cumulé reçu en direct pendant l'enregistrement.
+  String liveTranscript = '';
+
   /// Rempli à l'étape [DictationStep.done].
   Dictation? dictation;
 
@@ -28,6 +34,8 @@ class DictationController extends ChangeNotifier {
   AppError? error;
 
   bool _disposed = false;
+  Future<Result<Dictation>>? _sessionFuture;
+  DictationCancellation? _cancellation;
 
   Future<void> start() async {
     if (step != DictationStep.ready) return;
@@ -35,21 +43,49 @@ class DictationController extends ChangeNotifier {
     _go(DictationStep.processing);
     final started = await recorder.start();
     if (started case Err(error: final e)) return _fail(e);
+
+    final cancellation = DictationCancellation();
+    _cancellation = cancellation;
+    liveTranscript = '';
+    final future = dictateAndExtract(
+      careRecipientId: careRecipientId,
+      audio: recorder.audio,
+      cancellation: cancellation,
+      onPartial: (partial) {
+        if (_disposed || step != DictationStep.recording) return;
+        liveTranscript = partial;
+        notifyListeners();
+      },
+    );
+    _sessionFuture = future;
+    future.then((result) {
+      if (_disposed) return;
+      if (result case Err(error: final e)) {
+        if (step == DictationStep.recording) {
+          recorder.stop();
+          _fail(e);
+        }
+      }
+    });
+
     _go(DictationStep.recording);
   }
 
   Future<void> stop() async {
     if (step != DictationStep.recording) return;
     _go(DictationStep.processing);
-    final stopped = await recorder.stop();
-    final String audioPath;
-    switch (stopped) {
-      case Err(error: final e):
-        return _fail(e);
-      case Ok(:final value):
-        audioPath = value;
-    }
-    final result = await dictateAndExtract(careRecipientId: careRecipientId, audioPath: audioPath);
+    await recorder.stop();
+    final result =
+        await (_sessionFuture ??
+            Future.value(
+              const Result.err(
+                AppError(
+                  AppErrorCode.unexpected,
+                  "La dictée s'est arrêtée avant la fin. Réessaie.",
+                ),
+              ),
+            ));
+    if (_disposed) return;
     switch (result) {
       case Err(error: final e):
         _fail(e);
@@ -60,8 +96,10 @@ class DictationController extends ChangeNotifier {
   }
 
   void retry() {
+    liveTranscript = '';
     dictation = null;
     error = null;
+    _sessionFuture = null;
     _go(DictationStep.ready);
   }
 
@@ -80,8 +118,11 @@ class DictationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancellation?.cancel();
     // Quitter l'écran en pleine dictée ne doit pas laisser le micro ouvert.
-    if (step == DictationStep.recording) recorder.stop();
+    if (step == DictationStep.recording || step == DictationStep.processing) {
+      recorder.stop();
+    }
     super.dispose();
   }
 }
