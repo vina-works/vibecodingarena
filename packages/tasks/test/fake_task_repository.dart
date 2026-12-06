@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/entities/task_week.dart';
 import 'package:vca_tasks/src/domain/repositories/task_repository.dart';
 
 /// Une tâche « Cardiologue » sans échéance, pour les tests de prise en charge.
@@ -36,7 +37,7 @@ class FakeTaskRepository implements TaskRepository {
   String? lastNote;
 
   @override
-  Future<Result<List<Task>>> listTasks({required String careRecipientId}) async {
+  Future<Result<List<Task>>> listTasks({required String careRecipientId, TaskWeekRange? week}) async {
     calls++;
     lastCareRecipientId = careRecipientId;
     return result;
