@@ -3,11 +3,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
+import 'data/repositories/supabase_agenda_repository.dart';
 import 'data/repositories/supabase_proposal_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
 import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
+import 'domain/repositories/agenda_repository.dart';
 import 'domain/repositories/proposal_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
 import 'domain/usecases/answer_proposal.dart';
@@ -17,6 +19,7 @@ import 'domain/usecases/create_quick_care_recipient.dart';
 import 'domain/usecases/csv_activity_parser.dart';
 import 'domain/usecases/delete_activity.dart';
 import 'domain/usecases/list_activities.dart';
+import 'domain/usecases/list_agenda.dart';
 import 'domain/usecases/list_activity_registrations.dart';
 import 'domain/usecases/list_catalog_activities.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
@@ -150,3 +153,22 @@ class ProposalUseCases {
 ProposalUseCases composeProposal(SupabaseClient client) =>
     ProposalUseCases.fromRepository(SupabaseProposalRepository(client));
 
+/// Câblage de l'agenda de la personne aidée (#36) : ses activités et ses
+/// visites acceptées, en lecture.
+class AgendaUseCases {
+  const AgendaUseCases({required this.listUpcoming, required this.listToday});
+
+  final ListUpcomingAgenda listUpcoming;
+  final ListTodayAgenda listToday;
+
+  factory AgendaUseCases.fromRepository(
+    AgendaRepository repository, {
+    DateTime Function() now = DateTime.now,
+  }) => AgendaUseCases(
+    listUpcoming: makeListUpcomingAgenda(repository: repository, now: now),
+    listToday: makeListTodayAgenda(repository: repository, now: now),
+  );
+}
+
+AgendaUseCases composeAgenda(SupabaseClient client) =>
+    AgendaUseCases.fromRepository(SupabaseAgendaRepository(client));
