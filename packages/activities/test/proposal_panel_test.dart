@@ -184,10 +184,10 @@ void main() {
 
       expect(answerCalls, 1);
       expect(
-        find.text("C'est noté. Tu participeras à Atelier poterie."),
+        find.text("C'est noté. Vous participerez à Atelier poterie."),
         findsOneWidget,
       );
-      expect(find.text('Ta famille verra ta réponse.'), findsOneWidget);
+      expect(find.text('Votre famille verra votre réponse.'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
       expect(find.byType(OutlinedButton), findsNothing);
     },
@@ -230,7 +230,7 @@ void main() {
       );
       expect(ouiButton.onPressed, isNull);
       expect(nonButton.onPressed, isNull);
-      expect(find.text('On enregistre ta réponse.'), findsOneWidget);
+      expect(find.text('On enregistre votre réponse.'), findsOneWidget);
 
       answerCompleter.complete(
         Result.ok(
@@ -247,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("C'est noté. Tu participeras à Atelier poterie."),
+        find.text("C'est noté. Vous participerez à Atelier poterie."),
         findsOneWidget,
       );
     },
@@ -265,7 +265,7 @@ void main() {
               return const Result.err(
                 AppError(
                   AppErrorCode.unexpected,
-                  "Ta proposition n'a pas pu se charger. Réessaie.",
+                  "Votre proposition n'a pas pu se charger. Réessayez.",
                 ),
               );
             }
@@ -279,7 +279,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("Ta proposition n'a pas pu se charger. Réessaie."),
+        find.text("Votre proposition n'a pas pu se charger. Réessayez."),
         findsOneWidget,
       );
       expect(find.widgetWithText(FilledButton, 'Réessayer'), findsOneWidget);
@@ -305,7 +305,7 @@ void main() {
                   const Result.err(
                     AppError(
                       AppErrorCode.unexpected,
-                      "Ta réponse n'a pas pu être enregistrée. Réessaie.",
+                      "Votre réponse n'a pas pu être enregistrée. Réessayez.",
                     ),
                   ),
         ),
@@ -316,7 +316,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("Ta réponse n'a pas pu être enregistrée. Réessaie."),
+        find.text("Votre réponse n'a pas pu être enregistrée. Réessayez."),
         findsOneWidget,
       );
       expect(find.text('Atelier poterie'), findsOneWidget);
@@ -378,7 +378,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("C'est noté. Tu ne participeras pas à Atelier poterie."),
+        find.text("C'est noté. Vous ne participerez pas à Atelier poterie."),
         findsOneWidget,
       );
     },

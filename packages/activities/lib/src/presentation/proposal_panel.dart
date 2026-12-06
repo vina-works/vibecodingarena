@@ -133,10 +133,10 @@ class _ProposalPanelState extends State<ProposalPanel> {
     if (_answered != null) {
       final title = _answered!.activityTitle;
       final message = switch (_answered!.status) {
-        RegistrationStatus.acceptee => "C'est noté. Tu participeras à $title.",
+        RegistrationStatus.acceptee => "C'est noté. Vous participerez à $title.",
         RegistrationStatus.refusee =>
-          "C'est noté. Tu ne participeras pas à $title.",
-        _ => "Ta réponse n'a pas été enregistrée. Réessaie.",
+          "C'est noté. Vous ne participerez pas à $title.",
+        _ => "Votre réponse n'a pas été enregistrée. Réessayez.",
       };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -157,7 +157,7 @@ class _ProposalPanelState extends State<ProposalPanel> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Ta famille verra ta réponse.',
+                      'Votre famille verra votre réponse.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium,
                     ),
@@ -256,7 +256,7 @@ class _ProposalPanelState extends State<ProposalPanel> {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                'On enregistre ta réponse.',
+                'On enregistre votre réponse.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),

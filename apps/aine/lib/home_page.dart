@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
@@ -13,8 +14,9 @@ const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
 
-/// Accueil de la personne aidée : une salutation, la proposition d'activité en
-/// cours, le bouton d'appel de l'aidant et de quoi se déconnecter.
+/// Accueil de la personne aidée, en une colonne : la salutation, la proposition
+/// d'activité en cours, l'accès aux nouvelles, le bouton d'appel de l'aidant
+/// toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -22,6 +24,7 @@ class HomePage extends StatefulWidget {
     required this.getLinkedCareRecipient,
     required this.loadProposal,
     required this.answerProposal,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
@@ -30,6 +33,7 @@ class HomePage extends StatefulWidget {
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -257,7 +261,22 @@ class _HomePageState extends State<HomePage> {
         Expanded(child: panel)
       else
         SizedBox(height: 340, child: panel),
-      const SizedBox(height: 16),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ElderJournalPage(
+                careRecipientId: _careRecipient!.id,
+                loadElderJournal: widget.loadElderJournal,
+              ),
+            ),
+          );
+        },
+        icon: const Icon(Icons.newspaper, size: 32),
+        label: const Text('Les nouvelles'),
+      ),
+      const SizedBox(height: 8),
       ..._sos(theme),
       // L'appel reste joignable même si la proposition ne se charge pas ;
       // seul le numéro est relu ici.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 import 'home_page.dart';
 import 'sos/place_sos_call.dart';
@@ -15,6 +16,7 @@ class App extends StatelessWidget {
     required this.getLinkedCareRecipient,
     required this.loadProposal,
     required this.answerProposal,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
@@ -23,6 +25,7 @@ class App extends StatelessWidget {
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -41,6 +44,7 @@ class App extends StatelessWidget {
           getLinkedCareRecipient: getLinkedCareRecipient,
           loadProposal: loadProposal,
           answerProposal: answerProposal,
+          loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,
         ),

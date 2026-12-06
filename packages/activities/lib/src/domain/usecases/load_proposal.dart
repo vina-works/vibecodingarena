@@ -15,7 +15,7 @@ LoadProposal makeLoadProposal({required ProposalRepository repository}) =>
         return const Result.err(
           AppError(
             AppErrorCode.validation,
-            "Ton compte n'est pas encore relié à ta fiche.",
+            "Votre compte n'est pas encore relié à votre fiche.",
           ),
         );
       }

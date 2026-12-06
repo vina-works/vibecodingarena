@@ -58,7 +58,7 @@ void main() {
       );
       expect(
         resEmpty.when(ok: (_) => null, err: (e) => e.message),
-        "Ton compte n'est pas encore relié à ta fiche.",
+        "Votre compte n'est pas encore relié à votre fiche.",
       );
       expect(repo.pendingCalls, 0);
 

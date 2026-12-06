@@ -15,12 +15,12 @@ const _pendingSelect =
 
 const _loadFallback = AppError(
   AppErrorCode.unexpected,
-  "Ta proposition n'a pas pu se charger. Réessaie.",
+  "Votre proposition n'a pas pu se charger. Réessayez.",
 );
 
 const _answerFallback = AppError(
   AppErrorCode.unexpected,
-  "Ta réponse n'a pas pu être enregistrée. Réessaie.",
+  "Votre réponse n'a pas pu être enregistrée. Réessayez.",
 );
 
 class SupabaseProposalRepository implements ProposalRepository {
@@ -115,7 +115,7 @@ class SupabaseProposalRepository implements ProposalRepository {
       return const Result.err(
         AppError(
           AppErrorCode.unauthenticated,
-          'Connecte-toi pour voir ta proposition.',
+          'Connectez-vous pour voir votre proposition.',
         ),
       );
     }
@@ -130,7 +130,7 @@ class SupabaseProposalRepository implements ProposalRepository {
         return const Result.err(
           AppError(
             AppErrorCode.forbidden,
-            'Tu ne peux plus répondre à cette proposition.',
+            'Vous ne pouvez plus répondre à cette proposition.',
           ),
         );
       }
