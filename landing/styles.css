@@ -78,7 +78,10 @@ p { margin: 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--cible); padding: 0 20px; border-radius: var(--rayon); border: var(--trait); font: 700 1rem/1.2 var(--texte); text-decoration: none; cursor: pointer; background: var(--carte); color: var(--encre); white-space: nowrap; }
 .btn-action { background: var(--action); color: #fff; }
 .btn-action:hover { background: #8F3E1E; }
-.btn-clair { background: var(--papier); color: var(--encre); margin-top: 28px; }
+.btn-clair { background: var(--papier); color: var(--encre); }
+.btn-app { margin-top: 28px; }
+.btns-pros { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+.btn-contour { background: transparent; color: #F6F1E7; border-color: #F6F1E7; }
 
 /* Hero : grande photo, texte posé sur un dégradé encre */
 .hero { position: relative; isolation: isolate; min-height: min(86vh, 820px); display: flex; align-items: center; padding: 96px 0; color: #fff; background: #1F2A2E; border-bottom: var(--trait); overflow: hidden; }
@@ -89,7 +92,7 @@ p { margin: 0; }
 .hero h1 { color: #fff; font-size: clamp(2.6rem, 5.6vw, 5rem); line-height: 1.02; margin: 0 0 22px; max-width: 11ch; }
 .chapo { font-size: 1.5rem; max-width: 34ch; color: #fff; }
 .badges { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; }
-.badge { display: block; border-radius: 10px; cursor: not-allowed; }
+.badge { display: block; border-radius: 10px; }
 .badge img { height: 56px; width: auto; }
 .liste li::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--foret) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 20px no-repeat; }
 
