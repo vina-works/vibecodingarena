@@ -1,0 +1,17 @@
+{
+  "name": "vca-web-e2e",
+  "version": "1.0.0",
+  "description": "Recette automatique de l app web (Playwright)",
+  "scripts": {
+    "build:web": "cd .. && flutter build web --no-web-resources-cdn --dart-define=SUPABASE_URL=http://127.0.0.1:54421 --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH",
+    "test": "playwright test",
+    "report": "playwright show-report"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
