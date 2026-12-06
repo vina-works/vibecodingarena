@@ -26,7 +26,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
             .from('registrations')
             .select(
               'id, status, task_id, created_at, care_recipients(full_name), '
-              'activities(title, starts_at, photos), '
+              'activities(title, starts_at, photos, type), '
               'tasks(assigned_to, status)',
             )
             .inFilter('care_recipient_id', circleIds);
@@ -41,6 +41,10 @@ class SupabaseNotificationRepository implements NotificationRepository {
               act is Map<String, dynamic> ? act : const <String, dynamic>{};
           final taskMap =
               task is Map<String, dynamic> ? task : const <String, dynamic>{};
+
+          // Une visite (#36) se reçoit, elle ne s'accompagne pas : pas d'alerte
+          // « sans accompagnateur », ni de photos à publier.
+          if (actMap['type'] == 'visite') continue;
 
           final photos = actMap['photos'] is List
               ? (actMap['photos'] as List).length
@@ -81,7 +85,9 @@ class SupabaseNotificationRepository implements NotificationRepository {
         final actRows = await _client
             .from('activities')
             .select('id, title, starts_at, capacity, registrations(status)')
-            .eq('organization_id', orgId);
+            .eq('organization_id', orgId)
+            // Une visite proposée par la structure (#36) n'a ni places ni alerte de remplissage.
+            .eq('type', 'activite');
 
         for (final row in actRows) {
           final regs = row['registrations'];

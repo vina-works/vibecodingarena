@@ -18,6 +18,7 @@ class SupabaseActivityRepository implements ActivityRepository {
       final rows = await _client
           .from('activities')
           .select(upcomingColumns)
+          .eq('type', ordinaryActivityType)
           .or(upcomingFilter(from))
           .order('starts_at', ascending: true);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
@@ -35,6 +36,7 @@ class SupabaseActivityRepository implements ActivityRepository {
       final rows = await _client
           .from('activities')
           .select('id, title, theme, starts_at, ends_at, location, capacity, photos')
+          .eq('type', ordinaryActivityType)
           .or(pastFilter(before))
           .order('starts_at', ascending: false);
       return Result.ok([for (final row in rows) activityFromRow(row)]);
@@ -45,6 +47,10 @@ class SupabaseActivityRepository implements ActivityRepository {
     }
   }
 }
+
+/// Le type des activités des listes. Une visite (#36) n'y figure pas : elle n'a ni
+/// lieu ni structure obligatoires, et se lit dans l'agenda de la personne aidée.
+const ordinaryActivityType = 'activite';
 
 /// Colonnes des activités à venir, avec l'adresse de la structure jointe : sans
 /// elle, le critère « adresse de la structure » des suggestions ne trouve rien.
