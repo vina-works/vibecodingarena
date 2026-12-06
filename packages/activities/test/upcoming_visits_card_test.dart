@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 UpcomingVisit _visit(
@@ -284,7 +286,7 @@ void main() {
       (AppErrorCode.notFound, "Cette visite n'existe plus."),
     ]) {
       testWidgets(
-        'un refus « $message » : la phrase s\'affiche et la liste se relit',
+        'un refus « $message » : la liste se relit et la visite disparaît',
         (tester) async {
           var listed = 0;
           await tester.pumpWidget(
@@ -358,8 +360,11 @@ void main() {
           DateTime(2026, 12, 10, 15),
         );
         var cancelCalls = 0;
+        // Le thème de l'app Aîné : gabarit senior, boutons à 26 px. Avec le thème
+        // par défaut (boutons à 14 px), le défaut ne se voyait pas.
         await tester.pumpWidget(
           MaterialApp(
+            theme: buildSimoneTheme(taille: SimoneTaille.senior),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(
                 context,
@@ -386,9 +391,11 @@ void main() {
         await tester.tap(find.text('Annuler la visite'));
         await tester.pumpAndSettle();
 
-        // « Oui, annuler » est dans la fenêtre, sans débordement.
-        final yes = tester.getRect(find.text('Oui, annuler'));
-        expect(yes.bottom, lessThanOrEqualTo(568));
+        // Aucun débordement, et « Oui, annuler » se rejoint en faisant défiler
+        // la confirmation.
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Oui, annuler'));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Oui, annuler'));
         await tester.pumpAndSettle();
@@ -418,6 +425,11 @@ void main() {
         expect(second.label, contains('samedi 12 décembre à 10 h'));
         expect(second.label, contains('Annuler la visite'));
         expect(second.label, isNot(contains('Visite de Bob')));
+        // L'étiquette ne retire pas l'action : un lecteur d'écran active le bouton.
+        expect(
+          second.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+        );
         handle.dispose();
       },
     );

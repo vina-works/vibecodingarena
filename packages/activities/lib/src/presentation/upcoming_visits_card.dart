@@ -126,29 +126,36 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     if (cancelVisit == null || _cancelling) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      // Une question courte : un texte agrandi défile au lieu de déborder, et
-      // « Oui, annuler » reste atteignable.
+      // Les boutons sont dans le contenu et non dans `actions` : seul le contenu
+      // défile. À 200 % de texte, des `actions` fixes sortiraient de l'écran et
+      // « Oui, annuler » ne s'atteindrait plus.
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text(
           'Annuler cette visite ?',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
-        content: Text(
-          '${visit.title}, ${formatVisitSlot(visit.startsAt)}.',
-          style: Theme.of(context).textTheme.titleLarge,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${visit.title}, ${formatVisitSlot(visit.startsAt)}.',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 24),
+            // Garder la visite est le geste sûr : c'est le bouton le plus visible.
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Garder la visite'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Oui, annuler'),
+            ),
+          ],
         ),
-        // Garder la visite est le geste sûr : c'est le bouton le plus visible.
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Garder la visite'),
-          ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Oui, annuler'),
-          ),
-        ],
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -262,18 +269,18 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
                         if (widget.cancelVisit != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Semantics(
+                            child: FilledButton(
+                              onPressed: _cancelling
+                                  ? null
+                                  : () => _cancel(visit),
                               // Deux visites, deux boutons : le lecteur d'écran
-                              // dit laquelle chacun annule.
-                              label:
-                                  'Annuler la visite, ${visit.title}, '
-                                  '${formatVisitSlot(visit.startsAt)}',
-                              button: true,
-                              excludeSemantics: true,
-                              child: FilledButton(
-                                onPressed: _cancelling
-                                    ? null
-                                    : () => _cancel(visit),
+                              // dit laquelle chacun annule. L'étiquette est sur
+                              // le texte, pour que le bouton garde son action.
+                              child: Semantics(
+                                label:
+                                    'Annuler la visite, ${visit.title}, '
+                                    '${formatVisitSlot(visit.startsAt)}',
+                                excludeSemantics: true,
                                 child: const Text('Annuler la visite'),
                               ),
                             ),
