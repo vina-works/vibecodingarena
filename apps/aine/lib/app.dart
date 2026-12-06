@@ -4,6 +4,8 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 
 import 'home_page.dart';
+import 'sos/place_sos_call.dart';
+import 'sos/sos_contact.dart';
 import 'theme.dart';
 
 class App extends StatelessWidget {
@@ -13,12 +15,16 @@ class App extends StatelessWidget {
     required this.getLinkedCareRecipient,
     required this.loadProposal,
     required this.answerProposal,
+    required this.getSosContact,
+    required this.placeSosCall,
   });
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final GetSosContact getSosContact;
+  final PlaceSosCall placeSosCall;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +41,8 @@ class App extends StatelessWidget {
           getLinkedCareRecipient: getLinkedCareRecipient,
           loadProposal: loadProposal,
           answerProposal: answerProposal,
+          getSosContact: getSosContact,
+          placeSosCall: placeSosCall,
         ),
       ),
     );
