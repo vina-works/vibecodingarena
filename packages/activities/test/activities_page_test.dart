@@ -14,8 +14,14 @@ import 'fake_photo.dart';
 import 'fake_registration_repository.dart';
 
 final _now = DateTime(2026, 12, 5, 10);
+DateTime _nowFixe() => _now;
 
-Widget _app(ListActivities listActivities, {ListPastActivities? listPastActivities}) => MaterialApp(
+Widget _app(
+  ListActivities listActivities, {
+  ListPastActivities? listPastActivities,
+  DateTime Function() now = _nowFixe,
+}) =>
+    MaterialApp(
       home: Scaffold(
         body: ActivitiesPage(
           careRecipientId: 'proche-1',
@@ -23,7 +29,7 @@ Widget _app(ListActivities listActivities, {ListPastActivities? listPastActiviti
           listPastActivities: listPastActivities ?? _pastListing(const Result.ok([])),
           proposeActivity: makeProposeActivity(repository: FakeRegistrationRepository()),
           photoBuilder: fakePhoto,
-          now: () => _now,
+          now: now,
         ),
       ),
     );
@@ -182,4 +188,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(_titles(tester), ['Atelier mémoire']);
   });
+
+  testWidgets('tirer la liste vers le bas recharge les activités à venir', (tester) async {
+    var now = DateTime(2026, 12, 5, 10);
+    final repository = FakeActivityRepository(Result.ok([
+      activity('Gym douce', DateTime(2026, 12, 5, 9), endsAt: DateTime(2026, 12, 5, 11)),
+    ]));
+    final listActivities = makeListActivities(repository: repository, now: () => now);
+
+    await tester.pumpWidget(_app(listActivities, now: () => now));
+    await tester.pumpAndSettle();
+
+    expect(_titles(tester), ['Gym douce']);
+    expect(find.text('En cours'), findsOneWidget);
+    expect(repository.calls, 1);
+
+    now = DateTime(2026, 12, 5, 12);
+    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 2);
+    expect(_titles(tester), isEmpty);
+    expect(
+      find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("l'écran vide se rafraîchit aussi", (tester) async {
+    final repository = _TwoCallsActivityRepository(
+      first: const Result.ok([]),
+      second: Result.ok([activity('Gym douce', DateTime(2026, 12, 9))]),
+    );
+    final listActivities = makeListActivities(repository: repository, now: () => _now);
+
+    await tester.pumpWidget(_app(listActivities));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."), findsOneWidget);
+
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 2);
+    expect(_titles(tester), ['Gym douce']);
+  });
+}
+
+class _TwoCallsActivityRepository extends FakeActivityRepository {
+  _TwoCallsActivityRepository({required this.first, required this.second}) : super(first);
+  final Result<List<Activity>> first;
+  final Result<List<Activity>> second;
+
+  @override
+  Future<Result<List<Activity>>> listUpcomingActivities({required DateTime from}) async {
+    calls++;
+    lastFrom = from;
+    return calls == 1 ? first : second;
+  }
 }

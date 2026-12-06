@@ -6,6 +6,7 @@ import 'package:vca_tasks/vca_tasks.dart';
 import 'data/repositories/supabase_item_extractor.dart';
 import 'domain/entities/proposals.dart';
 import 'domain/repositories/audio_recorder.dart';
+import 'domain/repositories/item_extractor.dart';
 import 'domain/repositories/task_adder.dart';
 import 'domain/repositories/transcriber.dart';
 import 'domain/usecases/add_proposals.dart';
@@ -16,16 +17,28 @@ import 'presentation/dictation_page.dart';
 ///
 /// [createTask] vient de la feature tasks : les propositions retenues passent
 /// par le même ajout qu'une tâche saisie à la main.
+///
+/// [recorder], [transcriber] et [extractor] remplacent le micro, la
+/// transcription et l'extraction, pour que les tests de bout en bout simulent
+/// une dictée. Sans eux, l'app garde son câblage habituel.
 class DictationFeature {
-  DictationFeature(this.client, {required this.createTask});
+  DictationFeature(this.client,
+      {required this.createTask,
+      AudioRecorder? recorder,
+      Transcriber? transcriber,
+      ItemExtractor? extractor})
+      : _recorder = recorder ?? const _UnavailableRecorder(),
+        _transcriber = transcriber ?? const _UnavailableTranscriber(),
+        _extractor = extractor ?? SupabaseItemExtractor(client);
 
   final SupabaseClient client;
   final CreateTask createTask;
+  final AudioRecorder _recorder;
+  final Transcriber _transcriber;
+  final ItemExtractor _extractor;
 
-  late final DictateAndExtract dictateAndExtract = makeDictateAndExtract(
-    transcriber: const _UnavailableTranscriber(),
-    extractor: SupabaseItemExtractor(client),
-  );
+  late final DictateAndExtract dictateAndExtract =
+      makeDictateAndExtract(transcriber: _transcriber, extractor: _extractor);
 
   late final AddProposals addProposals =
       makeAddProposals(adder: _CreateTaskAdder(createTask));
@@ -33,7 +46,7 @@ class DictationFeature {
   /// Écran « Ajout par dictée » pour la personne aidée [careRecipientId].
   Widget page({required String careRecipientId}) => DictationPage(
         careRecipientId: careRecipientId,
-        recorder: const _UnavailableRecorder(),
+        recorder: _recorder,
         dictateAndExtract: dictateAndExtract,
         addProposals: addProposals,
       );
