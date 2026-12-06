@@ -632,6 +632,12 @@ void main() {
       initialOrg: ehpad,
       dictation: dictation,
     );
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter la description'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Journal EHPAD'));
     await tester.pumpAndSettle();
     expect(find.text('Dicter'), findsOneWidget);
@@ -642,6 +648,12 @@ void main() {
       initialOrg: ehpad,
       dictation: null,
     );
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter la description'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Journal EHPAD'));
     await tester.pumpAndSettle();
     expect(find.text('Dicter'), findsNothing);

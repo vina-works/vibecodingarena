@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
@@ -19,12 +20,14 @@ class OrganizerSpacePage extends StatefulWidget {
     required this.activitiesController,
     this.ocrController,
     this.pickOcrImage,
+    this.dictationController,
   });
 
   final OrganizationController organizationController;
   final ActivitiesController activitiesController;
   final OcrController? ocrController;
   final Future<OcrImageInput?> Function()? pickOcrImage;
+  final TextDictationController? dictationController;
 
   @override
   State<OrganizerSpacePage> createState() => _OrganizerSpacePageState();
@@ -82,6 +85,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
         organizationId: org.id,
         initialActivity: initialActivity,
         initialDraft: initialDraft,
+        dictationController: widget.dictationController,
       ),
     );
   }
@@ -119,6 +123,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
       builder: (_) => OrganizerActivityDetailDialog(
         controller: widget.activitiesController,
         activity: activity,
+        dictationController: widget.dictationController,
       ),
     );
   }

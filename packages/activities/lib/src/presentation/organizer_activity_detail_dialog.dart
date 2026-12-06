@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 
 import '../domain/entities/managed_activity.dart';
 import '../domain/entities/registration_record.dart';
@@ -13,10 +14,12 @@ class OrganizerActivityDetailDialog extends StatefulWidget {
     super.key,
     required this.controller,
     required this.activity,
+    this.dictationController,
   });
 
   final ActivitiesController controller;
   final ManagedActivity activity;
+  final TextDictationController? dictationController;
 
   @override
   State<OrganizerActivityDetailDialog> createState() =>
@@ -197,15 +200,19 @@ class _OrganizerActivityDetailDialogState
       );
     }
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([
+        widget.controller,
+        if (widget.dictationController != null) widget.dictationController!,
+      ]),
       builder: (context, _) {
         final ctrl = widget.controller;
+        final dictating = widget.dictationController?.isActive ?? false;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
               controller: _attendanceNoteCtrl,
-              enabled: !ctrl.busy,
+              enabled: !ctrl.busy && !dictating,
               maxLength: 500,
               decoration: const InputDecoration(
                 labelText: 'Mot aux familles (optionnel)',
@@ -213,6 +220,15 @@ class _OrganizerActivityDetailDialogState
                 counterText: '',
               ),
             ),
+            if (widget.dictationController != null) ...[
+              const SizedBox(height: 8),
+              TextDictationBar(
+                controller: widget.dictationController!,
+                targetController: _attendanceNoteCtrl,
+                enabled: !ctrl.busy,
+                startLabel: 'Dicter un mot',
+              ),
+            ],
             if (ctrl.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

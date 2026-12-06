@@ -192,6 +192,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
             organizationController: widget.organizations,
             activitiesController: widget.activities,
             ocrController: widget.ocr,
+            dictationController: widget.dictation,
           ),
           if (showJournal)
             EhpadJournalPage(

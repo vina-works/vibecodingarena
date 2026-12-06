@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -758,6 +762,235 @@ void main() {
     await tester.pumpAndSettle();
     expect(actRepo.activities.single.capacity, isNull);
   });
+
+  testWidgets(
+      'dicte la description d activité et la note de pointage en streaming',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Atelier peinture',
+      description: 'Matériel fourni',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Salle B',
+      capacity: 10,
+      theme: 'Atelier créatif',
+    );
+    actRepo.careRecipients.add(
+      const CareRecipientSummary(id: 'cr-1', fullName: 'Robert'),
+    );
+    await actRepo.proposeActivity(activityId: 'act-1', careRecipientId: 'cr-1');
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    final recorder = _FakeDictationRecorder();
+    final transcriber = _FakeDictationTranscriber()
+      ..pending = Completer<Result<String>>();
+    final dictationCtrl = TextDictationController(
+      recorder: recorder,
+      transcribe: makeTranscribeText(transcriber: transcriber),
+    );
+    addTearDown(dictationCtrl.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+            dictationController: dictationCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Dictée dans le formulaire de publication d'activité.
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dicter la description'), findsOneWidget);
+    await tester.ensureVisible(find.text('Dicter la description'));
+    await tester.tap(find.text('Dicter la description'));
+    await tester.pump();
+
+    transcriber.onPartialCallback?.call('Peinture à l eau');
+    await tester.pump();
+    expect(find.text('Peinture à l eau'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Arrêter la dictée'));
+    await tester.tap(find.text('Arrêter la dictée'));
+    await tester.pump();
+    transcriber.pending!.complete(const Result.ok('Peinture à l eau, goûter inclus.'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Publier une activité'),
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, "Titre de l'activité"),
+      'Atelier aquarelle',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Lieu'),
+      'Salle des Lilas',
+    );
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.pumpAndSettle();
+    expect(
+      actRepo.activities.last.description,
+      'Peinture à l eau, goûter inclus.',
+    );
+
+    // 2. Dictée d'un mot aux familles dans le détail d'activité.
+    transcriber.pending = Completer<Result<String>>();
+    await tester.ensureVisible(find.text('Inscrits et photos').last);
+    await tester.tap(find.text('Inscrits et photos').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dicter un mot'), findsOneWidget);
+    await tester.ensureVisible(find.text('Dicter un mot'));
+    await tester.tap(find.text('Dicter un mot'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Arrêter la dictée'));
+    await tester.tap(find.text('Arrêter la dictée'));
+    await tester.pump();
+    transcriber.pending!.complete(const Result.ok('Robert a passé un très bon moment.'));
+    await tester.pumpAndSettle();
+
+    final noteField = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Mot aux familles (optionnel)'),
+    );
+    expect(noteField.controller?.text, 'Robert a passé un très bon moment.');
+    expect(actRepo.registrations.single.attendance, isNull);
+
+    // Erreur micro : message affiché sans effacer la note existante.
+    recorder.startResult = const Result.err(
+      AppError(AppErrorCode.forbidden, 'Micro refusé.'),
+    );
+    await tester.tap(find.text('Dicter un mot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Micro refusé.'), findsOneWidget);
+    expect(noteField.controller?.text, 'Robert a passé un très bon moment.');
+  });
+
+  testWidgets(
+      'masque les boutons de dictée quand dictationController est null',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Atelier peinture',
+      description: 'Matériel fourni',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Salle B',
+      capacity: 10,
+      theme: 'Atelier créatif',
+    );
+    actRepo.careRecipients.add(
+      const CareRecipientSummary(id: 'cr-1', fullName: 'Robert'),
+    );
+    await actRepo.proposeActivity(activityId: 'act-1', careRecipientId: 'cr-1');
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter la description'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Inscrits et photos'));
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter un mot'), findsNothing);
+  });
+}
+
+class _FakeDictationRecorder implements AudioRecorder {
+  Result<void> startResult = const Result.ok(null);
+  StreamController<Uint8List>? _controller;
+
+  @override
+  Stream<Uint8List> get audio => _controller?.stream ?? const Stream.empty();
+
+  @override
+  Future<Result<void>> start() async {
+    if (startResult is Ok<void>) {
+      _controller = StreamController<Uint8List>.broadcast();
+    }
+    return startResult;
+  }
+
+  @override
+  Future<void> stop() async {
+    await _controller?.close();
+    _controller = null;
+  }
+}
+
+class _FakeDictationTranscriber implements Transcriber {
+  Completer<Result<String>>? pending;
+  void Function(String text)? onPartialCallback;
+
+  @override
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    onPartialCallback = onPartial;
+    if (pending != null) return pending!.future;
+    await audio.drain<void>();
+    return const Result.ok('');
+  }
 }
 
 class _FakeOcrRepository implements OcrRepository {
