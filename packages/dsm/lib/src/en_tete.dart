@@ -80,7 +80,11 @@ class SimoneEnTete extends StatelessWidget {
                 (action) => IconButtonTheme(
                   data: IconButtonThemeData(
                     style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
-                      foregroundColor: WidgetStatePropertyAll(encre),
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (etats) => etats.contains(WidgetState.disabled)
+                            ? encre.withValues(alpha: 0.38)
+                            : encre,
+                      ),
                     ),
                   ),
                   child: action,

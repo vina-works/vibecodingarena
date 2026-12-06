@@ -29,9 +29,21 @@ void main() {
     test('chaque style a un interligne fixe, quelle que soit la police', () {
       final t = buildSimoneTheme(taille: SimoneTaille.senior).textTheme;
       final styles = [
-        t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium,
-        t.headlineSmall, t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium,
-        t.bodySmall, t.labelLarge, t.labelMedium, t.labelSmall,
+        t.displayLarge,
+        t.displayMedium,
+        t.displaySmall,
+        t.headlineLarge,
+        t.headlineMedium,
+        t.headlineSmall,
+        t.titleLarge,
+        t.titleMedium,
+        t.titleSmall,
+        t.bodyLarge,
+        t.bodyMedium,
+        t.bodySmall,
+        t.labelLarge,
+        t.labelMedium,
+        t.labelSmall,
       ];
       for (final style in styles) {
         expect(style!.height, isNotNull);
@@ -119,6 +131,26 @@ void main() {
         find.ancestor(of: find.byIcon(Icons.logout), matching: find.byType(IconTheme)).first,
       );
       expect(icone.data.color, cs.onPrimary);
+    });
+
+    testWidgets('une action désactivée reste visiblement éteinte', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          const SimoneEnTete(
+            titre: 'Accueil',
+            foret: true,
+            actions: [
+              IconButton(tooltip: 'Se déconnecter', onPressed: null, icon: Icon(Icons.logout)),
+            ],
+          ),
+        ),
+      );
+      final cs = buildSimoneTheme().colorScheme;
+
+      final icone = tester.widget<IconTheme>(
+        find.ancestor(of: find.byIcon(Icons.logout), matching: find.byType(IconTheme)).first,
+      );
+      expect(icone.data.color, cs.onPrimary.withValues(alpha: 0.38));
     });
 
     testWidgets('laisse la place de la barre d\'état du téléphone', (tester) async {
