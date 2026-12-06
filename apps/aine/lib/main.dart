@@ -11,6 +11,7 @@ import 'app.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
+import 'speech.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,8 @@ Future<void> main() async {
       auth: auth,
       getLinkedCareRecipient:
           composeGetLinkedCareRecipient(Supabase.instance.client),
+      getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
+      speech: FlutterTtsSpeechSynthesizer(),
       loadProposal: proposal.loadProposal,
       answerProposal: proposal.answerProposal,
       loadElderJournal:

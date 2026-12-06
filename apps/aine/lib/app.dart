@@ -7,6 +7,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'home_page.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
+import 'speech.dart';
 import 'theme.dart';
 
 class App extends StatelessWidget {
@@ -14,6 +15,8 @@ class App extends StatelessWidget {
     super.key,
     required this.auth,
     required this.getLinkedCareRecipient,
+    required this.getDailyRecap,
+    required this.speech,
     required this.loadProposal,
     required this.answerProposal,
     required this.loadElderJournal,
@@ -23,6 +26,8 @@ class App extends StatelessWidget {
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetDailyRecap getDailyRecap;
+  final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
   final LoadElderJournal loadElderJournal;
@@ -42,6 +47,8 @@ class App extends StatelessWidget {
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,
+          getDailyRecap: getDailyRecap,
+          speech: speech,
           loadProposal: loadProposal,
           answerProposal: answerProposal,
           loadElderJournal: loadElderJournal,

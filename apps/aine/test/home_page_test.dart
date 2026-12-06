@@ -9,6 +9,7 @@ import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
+import 'package:vca_aine/speech.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
@@ -82,6 +83,33 @@ class _FakeLinkedCareRecipient {
     calls++;
     return result;
   }
+}
+
+class _FakeGetDailyRecap {
+  _FakeGetDailyRecap(this.result);
+
+  Result<DailyRecap> result;
+  int calls = 0;
+  String? lastCareRecipientId;
+  DateTime? lastDay;
+
+  Future<Result<DailyRecap>> call({
+    required String careRecipientId,
+    required DateTime day,
+  }) async {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDay = day;
+    return result;
+  }
+}
+
+class _FakeSpeech implements SpeechSynthesizer {
+  @override
+  Future<Result<void>> speak(String text) async => const Result.ok(null);
+
+  @override
+  Future<Result<void>> stop() async => const Result.ok(null);
 }
 
 /// Faux ProposalRepository en mémoire.
@@ -197,6 +225,26 @@ const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 const _defaultSosContact =
     SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
 
+DailyRecap _recap() {
+  final now = DateTime.now();
+  final day = DateTime(now.year, now.month, now.day);
+  return DailyRecap(
+    careRecipientId: _jeanne.id,
+    day: day,
+    entries: [
+      JournalEntry(
+        id: 'entree-1',
+        careRecipientId: _jeanne.id,
+        content: 'Promenade au jardin',
+        mood: 'Contente',
+        meal: 'Soupe',
+        entryDate: day,
+        createdAt: now,
+      ),
+    ],
+  );
+}
+
 final _sampleProposal = ActivityProposal(
   registrationId: 'reg-42',
   activityTitle: 'Gym douce',
@@ -238,6 +286,7 @@ Future<_FakeBackend> _launch(
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  _FakeGetDailyRecap? recap,
   _FakeProposalRepository? proposalRepo,
   LoadElderJournal? loadElderJournal,
   SosContact? contact = _defaultSosContact,
@@ -248,6 +297,7 @@ Future<_FakeBackend> _launch(
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final repo = proposalRepo ?? _FakeProposalRepository();
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
@@ -255,6 +305,8 @@ Future<_FakeBackend> _launch(
     App(
       auth: controller,
       getLinkedCareRecipient: loader.call,
+      getDailyRecap: getDailyRecap.call,
+      speech: _FakeSpeech(),
       loadProposal: proposalUseCases.loadProposal,
       answerProposal: proposalUseCases.answerProposal,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
@@ -279,10 +331,14 @@ void main() {
   testWidgets('connectée, la personne aidée est saluée par son nom', (
     tester,
   ) async {
-    await _launch(tester, displayName: 'Mamie');
+    final recap = _FakeGetDailyRecap(Result.ok(_recap()));
+    await _launch(tester, displayName: 'Mamie', recap: recap);
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text('Bonjour Mamie'), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(recap.lastCareRecipientId, _jeanne.id);
+    expect(recap.lastDay, isNotNull);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -298,6 +354,7 @@ void main() {
     expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
     expect(find.textContaining('example.test'), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -311,6 +368,7 @@ void main() {
     await _launch(tester, linked: linked);
     expect(find.text(message), findsOneWidget);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
 
     linked.result = const Result.ok(_jeanne);
@@ -335,6 +393,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: proposalUseCases.loadProposal,
         answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
@@ -368,6 +428,7 @@ void main() {
 
   testWidgets('se déconnecter ramène à l\'écran de connexion', (tester) async {
     final backend = await _launch(tester);
+    await tester.ensureVisible(find.text('Se déconnecter'));
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(backend.signedIn, isFalse);
@@ -381,6 +442,7 @@ void main() {
     const message = 'Pas de connexion internet. Réessaie dans un moment.';
     final backend = await _launch(tester);
     backend.signOutFailure = const AppError(AppErrorCode.unexpected, message);
+    await tester.ensureVisible(find.text('Se déconnecter'));
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
@@ -430,6 +492,7 @@ void main() {
         _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
     await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
     await tester.pumpAndSettle();
 
@@ -456,6 +519,7 @@ void main() {
     final button = find.text('Les nouvelles');
     expect(button, findsOneWidget);
 
+    await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();
 
@@ -476,6 +540,7 @@ void main() {
         _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
     await tester.pumpAndSettle();
 
@@ -571,6 +636,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: ProposalUseCases.fromRepository(
           _FakeProposalRepository(),
         ).loadProposal,
@@ -698,6 +765,7 @@ void main() {
     expect(button.onPressed, isNull);
 
     sosLoader.result = const Result.ok(_defaultSosContact);
+    await tester.ensureVisible(find.text('Réessayer'));
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
 
@@ -726,6 +794,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: proposalUseCases.loadProposal,
         answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
