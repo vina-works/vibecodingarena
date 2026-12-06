@@ -252,4 +252,47 @@ void main() {
     expect(error.message, 'Le serveur de dictée ne répond pas. Réessaie.');
     expect(channel.closed, isTrue);
   });
+
+  group('sttStreamUri', () {
+    test('convertit http:// en ws:// avec le port et le chemin /stt/stream', () {
+      expect(
+        sttStreamUri('http://hote:8010'),
+        Uri.parse('ws://hote:8010/stt/stream'),
+      );
+    });
+
+    test('convertit https:// en wss:// et ajoute /stt/stream', () {
+      expect(
+        sttStreamUri('https://hote'),
+        Uri.parse('wss://hote/stt/stream'),
+      );
+    });
+
+    test("ne double pas le suffixe si l'URL finit déjà par /stt/stream", () {
+      expect(
+        sttStreamUri('https://hote/stt/stream'),
+        Uri.parse('wss://hote/stt/stream'),
+      );
+      expect(
+        sttStreamUri('http://hote:8010/stt/stream/'),
+        Uri.parse('ws://hote:8010/stt/stream'),
+      );
+    });
+
+    test('retire les barres obliques finales sans produire de double barre', () {
+      expect(
+        sttStreamUri('http://hote:8010/'),
+        Uri.parse('ws://hote:8010/stt/stream'),
+      );
+      expect(
+        sttStreamUri('https://hote///'),
+        Uri.parse('wss://hote/stt/stream'),
+      );
+    });
+
+    test("une chaîne vide retourne une URI vide sans lever d'exception", () {
+      expect(sttStreamUri(''), Uri());
+      expect(sttStreamUri('   '), Uri());
+    });
+  });
 }

@@ -20,6 +20,29 @@ const _timeoutError = AppError(
   'Le serveur de dictée ne répond pas. Réessaie.',
 );
 
+/// Convertit l'URL brute du serveur STT en URI WebSocket pointant sur `/stt/stream`.
+///
+/// Accepte les adresses HTTP (`http://` converti en `ws://`) et HTTPS (`https://` converti en `wss://`),
+/// ainsi que les adresses WebSocket existantes (`ws://`, `wss://`).
+/// Retire les barres obliques finales et ajoute `/stt/stream` s'il n'est pas déjà présent.
+/// Si la chaîne est vide ou ne contient que des espaces, retourne une URI vide [Uri()] sans
+/// lever d'exception pour éviter de bloquer l'application sur une configuration absente.
+Uri sttStreamUri(String rawUrl) {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return Uri();
+  var url = trimmed;
+  if (url.startsWith('http://')) {
+    url = 'ws://${url.substring(7)}';
+  } else if (url.startsWith('https://')) {
+    url = 'wss://${url.substring(8)}';
+  }
+  url = url.replaceAll(RegExp(r'/+$'), '');
+  if (!url.endsWith('/stt/stream')) {
+    url = '$url/stt/stream';
+  }
+  return Uri.parse(url);
+}
+
 /// Canal de transport abstrait pour tester le protocole STT sans réseau.
 abstract interface class TranscriptionChannel {
   Stream<Object?> get messages;

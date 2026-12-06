@@ -62,24 +62,11 @@ AudioRecorder _defaultRecorder() =>
 
 Transcriber _defaultTranscriber() {
   if (!Env.isSttConfigured) return const _UnavailableTranscriber();
-  final uri = _sttStreamUri(Env.sttApiUrl);
+  final uri = sttStreamUri(Env.sttApiUrl);
   return WsTranscriber(
     connect: () => _connectWebSocket(uri),
     apiKey: Env.sttApiKey,
   );
-}
-
-Uri _sttStreamUri(String rawUrl) {
-  var url = rawUrl.trim();
-  if (url.startsWith('http://')) {
-    url = 'ws://${url.substring(7)}';
-  } else if (url.startsWith('https://')) {
-    url = 'wss://${url.substring(8)}';
-  }
-  if (!url.endsWith('/stt/stream')) {
-    url = '${url.replaceAll(RegExp(r'/+$'), '')}/stt/stream';
-  }
-  return Uri.parse(url);
 }
 
 Future<Result<TranscriptionChannel>> _connectWebSocket(Uri uri) async {
