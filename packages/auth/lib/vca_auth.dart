@@ -10,5 +10,6 @@ export 'src/domain/repositories/auth_repository.dart';
 export 'src/domain/repositories/phone_repository.dart';
 export 'src/domain/usecases/get_my_phone.dart' show GetMyPhone;
 export 'src/domain/usecases/update_my_phone.dart' show UpdateMyPhone;
+export 'src/presentation/auth_brand.dart';
 export 'src/presentation/auth_controller.dart';
 export 'src/presentation/auth_gate.dart';

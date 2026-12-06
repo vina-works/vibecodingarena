@@ -340,7 +340,7 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vibe Coding Arena'),
+        title: const Text('Simone Famille'),
         actions: [
           if (id != null && hasAccess && widget.recapsPage != null)
             IconButton(
