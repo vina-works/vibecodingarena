@@ -197,9 +197,10 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     final role = needsRole ? await gate.isPrincipal(id) : const Result<bool>.ok(false);
     // Deux lectures peuvent se croiser (changement de personne, retour dans l'app) : seule la dernière compte.
     if (!mounted || loadId != _accessLoadId) return;
-    // Une relecture en erreur ne ferme pas des écrans déjà ouverts (leurs saisies seraient perdues) :
-    // la première lecture, elle, ne les ouvre jamais sur une erreur. La base reste la barrière (RLS).
-    if (state == null && _access is _Open) return;
+    // Une relecture en erreur garde l'état affiché : elle ne ferme pas des écrans ouverts (leurs saisies
+    // seraient perdues) et ne remplace pas l'écran d'abonnement par une erreur. La première lecture,
+    // elle, ne les ouvre jamais sur une erreur. La base reste la barrière (RLS).
+    if (state == null && _access != null) return;
     setState(() {
       _access = switch (state) {
         SubscriptionActive() => const _Open(),

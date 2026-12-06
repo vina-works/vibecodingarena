@@ -88,6 +88,7 @@ void main() {
     expect(find.textContaining('paywall'), findsNothing);
     expect(find.textContaining("d'essai"), findsNothing);
     expect(backend.roleReads, isEmpty, reason: "le rôle ne sert qu'à l'écran d'abonnement");
+    expect(backend.reads, ['mamie'], reason: 'un abonnement actif ne se relit pas à chaque onglet');
   });
 
   testWidgets('pendant l\'essai, le bandeau annonce les jours restants au-dessus des onglets', (tester) async {
@@ -99,6 +100,7 @@ void main() {
       await _openTab(tester, tab);
       expect(find.text("Il te reste 10 jours d'essai"), findsOneWidget, reason: tab);
     }
+    expect(backend.roleReads, isEmpty);
     expect(find.text('activités de mamie'), findsOneWidget);
   });
 
@@ -119,6 +121,8 @@ void main() {
     expect(find.text('planning de mamie'), findsNothing);
     expect(find.text('activités de mamie'), findsNothing);
     expect(find.text('journal de mamie'), findsNothing);
+    // Même les onglets hors écran : un seul écran d'abonnement est monté.
+    expect(find.textContaining('paywall', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('sans accès actif, un membre voit le paywall de membre', (tester) async {
@@ -283,7 +287,7 @@ void main() {
     await _choose(tester, 'Mamie');
     await _openTab(tester, 'Planning');
     expect(find.text('paywall de mamie pour principal'), findsOneWidget);
-    expect(backend.roleReads, everyElement('mamie'));
+    expect(backend.roleReads, ['mamie', 'mamie']);
 
     backend.put('mamie', status: 'active');
     await _openTab(tester, 'Planning');
@@ -303,5 +307,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('planning de mamie'), findsOneWidget);
+  });
+
+  testWidgets("une relecture en erreur ne remplace pas l'écran d'abonnement par une erreur de rôle", (tester) async {
+    backend
+      ..put('mamie', status: 'canceled')
+      ..principalOf.add('mamie');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    backend
+      ..subscriptions.remove('mamie')
+      ..roleResult = const Result.err(AppError(AppErrorCode.unexpected, 'Coupure.'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+    expect(find.text('Coupure.'), findsNothing);
   });
 }
