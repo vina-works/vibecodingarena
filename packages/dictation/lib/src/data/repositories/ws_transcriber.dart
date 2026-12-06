@@ -77,6 +77,13 @@ Uri sttStreamUri(String rawUrl) {
   return Uri.parse(url);
 }
 
+/// Détermine si la dictée STT est active selon l'environnement.
+///
+/// La clé STT passe par `--dart-define` et n'a pas sa place dans un binaire
+/// distribué ; un build de production garde donc la dictée sur le repli.
+bool sttEnabled({required bool releaseMode, required bool configured}) =>
+    configured && !releaseMode;
+
 /// Canal de transport abstrait pour tester le protocole STT sans réseau.
 abstract interface class TranscriptionChannel {
   Stream<Object?> get messages;

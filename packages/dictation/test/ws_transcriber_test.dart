@@ -383,4 +383,19 @@ void main() {
       expect(sttStreamUri('   '), Uri());
     });
   });
+
+  group('sttEnabled', () {
+    test('configuré et hors production active la dictée', () {
+      expect(sttEnabled(releaseMode: false, configured: true), isTrue);
+    });
+
+    test('configuré en production garde la dictée désactivée', () {
+      expect(sttEnabled(releaseMode: true, configured: true), isFalse);
+    });
+
+    test('non configuré garde la dictée désactivée en production comme hors production', () {
+      expect(sttEnabled(releaseMode: false, configured: false), isFalse);
+      expect(sttEnabled(releaseMode: true, configured: false), isFalse);
+    });
+  });
 }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -57,11 +58,20 @@ class DictationFeature {
       );
 }
 
-AudioRecorder _defaultRecorder() =>
-    Env.isSttConfigured ? PcmAudioRecorder() : const _UnavailableRecorder();
+AudioRecorder _defaultRecorder() => sttEnabled(
+      releaseMode: kReleaseMode,
+      configured: Env.isSttConfigured,
+    )
+        ? PcmAudioRecorder()
+        : const _UnavailableRecorder();
 
 Transcriber _defaultTranscriber() {
-  if (!Env.isSttConfigured) return const _UnavailableTranscriber();
+  if (!sttEnabled(
+    releaseMode: kReleaseMode,
+    configured: Env.isSttConfigured,
+  )) {
+    return const _UnavailableTranscriber();
+  }
   final uri = sttStreamUri(Env.sttApiUrl);
   return WsTranscriber(
     connect: () => _connectWebSocket(uri),
