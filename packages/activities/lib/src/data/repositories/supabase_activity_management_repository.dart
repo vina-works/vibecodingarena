@@ -17,6 +17,7 @@ class SupabaseActivityManagementRepository
   static const _activitySelect =
       'id, organization_id, title, description, starts_at, ends_at, location, '
       'capacity, theme, photos, step_free, companion_welcome, cancelled_at, '
+      'price_type, price_eur, registration_url, source_url, '
       'created_at, organizations(name, type), registrations(status)';
 
   static const _registrationSelect =
@@ -80,7 +81,7 @@ class SupabaseActivityManagementRepository
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     bool stepFree = false,
     bool companionWelcome = true,
@@ -115,7 +116,7 @@ class SupabaseActivityManagementRepository
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     required bool stepFree,
     required bool companionWelcome,
@@ -505,6 +506,10 @@ class SupabaseActivityManagementRepository
       cancelledAt: cancelledRaw != null
           ? DateTime.parse(cancelledRaw).toLocal()
           : null,
+      priceType: row['price_type'] as String?,
+      priceEur: (row['price_eur'] as num?)?.toDouble(),
+      registrationUrl: row['registration_url'] as String?,
+      sourceUrl: row['source_url'] as String?,
       createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     );
   }

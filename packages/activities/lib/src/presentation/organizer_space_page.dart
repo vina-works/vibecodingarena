@@ -525,6 +525,14 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
+                      if (activity.capacity == null)
+                        const Chip(
+                          label: Text('Places non communiquées'),
+                        ),
+                      if (activity.priceLabel != null)
+                        Chip(
+                          label: Text(activity.priceLabel!),
+                        ),
                       if (activity.stepFree)
                         const Chip(
                           label: Text('Plain-pied, sans marche'),

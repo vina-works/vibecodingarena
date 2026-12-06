@@ -48,7 +48,7 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _descriptionCtrl.text = initial.description;
       _locationCtrl.text = initial.location;
       _capacityCtrl.text = initial.capacity?.toString() ?? '';
-      _theme = activityThemes.contains(initial.theme)
+      _theme = initial.theme.trim().isNotEmpty
           ? initial.theme
           : activityThemes.first;
       _date = DateTime(
@@ -125,7 +125,9 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
   }
 
   Future<void> _submit() async {
-    final capacity = int.tryParse(_capacityCtrl.text.trim()) ?? 0;
+    final rawCapacity = _capacityCtrl.text.trim();
+    final int? capacity =
+        rawCapacity.isEmpty ? null : (int.tryParse(rawCapacity) ?? 0);
     final startsAt = DateTime(
       _date.year,
       _date.month,
@@ -209,7 +211,9 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
                       labelText: 'Thème',
                       border: OutlineInputBorder(),
                     ),
-                    items: activityThemes
+                    items: (activityThemes.contains(_theme)
+                            ? activityThemes
+                            : [_theme, ...activityThemes])
                         .map(
                           (t) => DropdownMenuItem(value: t, child: Text(t)),
                         )
@@ -265,7 +269,8 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Nombre de places',
+                      labelText: 'Nombre de places (optionnel)',
+                      hintText: 'Laisser vide si non communiqué',
                       border: OutlineInputBorder(),
                     ),
                   ),

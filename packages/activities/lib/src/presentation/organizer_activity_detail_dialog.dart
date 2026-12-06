@@ -121,6 +121,40 @@ class _OrganizerActivityDetailDialogState
                 '${formatActivitySlot(_activity.startsAt, _activity.endsAt)} | ${_activity.location}',
                 style: theme.textTheme.bodySmall,
               ),
+              if (_activity.capacity == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Places non communiquées',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              if (_activity.hasImportedDetails)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_activity.priceLabel != null)
+                        Text(
+                          'Tarif : ${_activity.priceLabel}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (_activity.registrationUrl != null &&
+                          _activity.registrationUrl!.isNotEmpty)
+                        SelectableText(
+                          'Inscription : ${_activity.registrationUrl}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (_activity.sourceUrl != null &&
+                          _activity.sourceUrl!.isNotEmpty)
+                        SelectableText(
+                          'Source : ${_activity.sourceUrl}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
               const SizedBox(height: 8),
               const TabBar(
                 tabs: [

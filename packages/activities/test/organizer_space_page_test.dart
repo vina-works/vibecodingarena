@@ -656,6 +656,108 @@ void main() {
     expect(actRepo.activities.single.theme, 'Atelier créatif');
     expect(actRepo.activities.single.capacity, 18);
   });
+
+  testWidgets(
+      'permet un nombre de places vide, refuse 0 et affiche les infos importées en lecture seule',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Mairie de Lens',
+        type: OrganizationType.mairie,
+        address: 'Place Jean Jaurès, Lens',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    actRepo.activities.add(
+      ManagedActivity(
+        id: 'act-imp',
+        organizationId: 'org-1',
+        organizationName: 'Mairie de Lens',
+        organizationType: 'mairie',
+        title: 'Repas des aînés',
+        description: 'Inscription en mairie',
+        startsAt: DateTime.utc(2026, 12, 20, 12),
+        endsAt: DateTime.utc(2026, 12, 20, 15),
+        location: 'Salle des fêtes',
+        capacity: null,
+        registeredCount: 3,
+        theme: 'Repas et convivialité',
+        photos: const [],
+        priceType: 'payant',
+        priceEur: 15,
+        registrationUrl: 'https://mairie.test/inscrire',
+        sourceUrl: 'https://mairie.test/agenda',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+    );
+
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('3 inscrits'), findsOneWidget);
+    expect(find.text('Places non communiquées'), findsOneWidget);
+    expect(find.text('15 €'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Inscrits et photos'));
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tarif : 15 €'), findsOneWidget);
+    expect(find.text('Inscription : https://mairie.test/inscrire'), findsOneWidget);
+    expect(find.text('Source : https://mairie.test/agenda'), findsOneWidget);
+
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    // Édition d'une activité importée : conserve son thème et refuse 0 place.
+    await tester.ensureVisible(find.byTooltip("Modifier l'activité"));
+    await tester.tap(find.byTooltip("Modifier l'activité"));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Repas et convivialité'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nombre de places (optionnel)'),
+      '0',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(
+          'Le nombre de places doit être compris entre 1 et 500.',
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // Laisser le champ vide enregistre capacity == null.
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nombre de places (optionnel)'),
+      '',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(actRepo.activities.single.capacity, isNull);
+  });
 }
 
 class _FakeOcrRepository implements OcrRepository {

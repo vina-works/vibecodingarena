@@ -49,6 +49,13 @@ class FakeActivityRepository implements ActivityManagementRepository {
       registeredCount: act.registeredCount,
       theme: act.theme,
       photos: [...act.photos, photoUrl],
+      stepFree: act.stepFree,
+      companionWelcome: act.companionWelcome,
+      cancelledAt: act.cancelledAt,
+      priceType: act.priceType,
+      priceEur: act.priceEur,
+      registrationUrl: act.registrationUrl,
+      sourceUrl: act.sourceUrl,
       createdAt: act.createdAt,
     );
     activities[idx] = updated;
@@ -76,7 +83,7 @@ class FakeActivityRepository implements ActivityManagementRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     bool stepFree = false,
     bool companionWelcome = true,
@@ -112,7 +119,7 @@ class FakeActivityRepository implements ActivityManagementRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     required bool stepFree,
     required bool companionWelcome,
@@ -136,6 +143,10 @@ class FakeActivityRepository implements ActivityManagementRepository {
       stepFree: stepFree,
       companionWelcome: companionWelcome,
       cancelledAt: old.cancelledAt,
+      priceType: old.priceType,
+      priceEur: old.priceEur,
+      registrationUrl: old.registrationUrl,
+      sourceUrl: old.sourceUrl,
       createdAt: old.createdAt,
     );
     activities[idx] = updated;
@@ -163,6 +174,10 @@ class FakeActivityRepository implements ActivityManagementRepository {
       stepFree: old.stepFree,
       companionWelcome: old.companionWelcome,
       cancelledAt: DateTime.utc(2026, 12, 6),
+      priceType: old.priceType,
+      priceEur: old.priceEur,
+      registrationUrl: old.registrationUrl,
+      sourceUrl: old.sourceUrl,
       createdAt: old.createdAt,
     );
     activities[idx] = updated;
@@ -369,6 +384,34 @@ void main() {
       expect(repo.createCalls, 1);
       expect(repo.activities.single.title, 'Atelier chant');
       expect(repo.activities.single.remainingSeats, 15);
+    });
+
+    test('accepte une capacité nulle et refuse 0 ou > 500', () async {
+      final repo = FakeActivityRepository();
+      final okNull = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier ouvert',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Mairie',
+        capacity: null,
+        theme: 'Chant',
+      );
+      expect(okNull.isOk, isTrue);
+      expect(repo.activities.single.capacity, isNull);
+
+      final tooMany = await makeCreateActivity(repository: repo)(
+        organizationId: 'org-1',
+        title: 'Atelier géant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Mairie',
+        capacity: 501,
+        theme: 'Chant',
+      );
+      expect(_code(tooMany), AppErrorCode.validation);
     });
   });
 
@@ -617,6 +660,50 @@ void main() {
       final cancelled =
           cancelledRes.when(ok: (a) => a, err: (_) => throw StateError(''));
       expect(cancelled.isCancelled, isTrue);
+    });
+
+    test('updateActivity accepte une capacité nulle et refuse 0', () async {
+      final repo = FakeActivityRepository();
+      await repo.createActivity(
+        organizationId: 'org-1',
+        title: 'Thé dansant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: 40,
+        theme: 'Sortie',
+      );
+
+      final zeroRes = await makeUpdateActivity(repository: repo)(
+        activityId: 'act-1',
+        title: 'Thé dansant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: 0,
+        theme: 'Sortie',
+        stepFree: false,
+        companionWelcome: true,
+      );
+      expect(_code(zeroRes), AppErrorCode.validation);
+
+      final nullRes = await makeUpdateActivity(repository: repo)(
+        activityId: 'act-1',
+        title: 'Thé dansant',
+        description: '',
+        startsAt: start,
+        endsAt: end,
+        location: 'Salle des fêtes',
+        capacity: null,
+        theme: 'Sortie',
+        stepFree: false,
+        companionWelcome: true,
+      );
+      final updated =
+          nullRes.when(ok: (a) => a, err: (_) => throw StateError(''));
+      expect(updated.capacity, isNull);
     });
   });
 }
