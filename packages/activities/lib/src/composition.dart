@@ -7,6 +7,7 @@ import 'data/repositories/supabase_agenda_repository.dart';
 import 'data/repositories/supabase_proposal_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
 import 'data/repositories/supabase_upcoming_visits_repository.dart';
+import 'data/repositories/supabase_visit_cancellation_repository.dart';
 import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'data/repositories/supabase_visit_repository.dart';
@@ -14,6 +15,7 @@ import 'domain/repositories/activity_management_repository.dart';
 import 'domain/repositories/proposal_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
 import 'domain/usecases/answer_proposal.dart';
+import 'domain/usecases/cancel_visit.dart';
 import 'domain/usecases/cancel_activity.dart';
 import 'domain/usecases/create_activity.dart';
 import 'domain/usecases/create_quick_care_recipient.dart';
@@ -166,3 +168,7 @@ ListUpcomingVisits composeListUpcomingVisits(SupabaseClient client) =>
 /// visites acceptées : le récap vocal de la journée le lit (#36).
 ListTodayAgenda composeListTodayAgenda(SupabaseClient client) =>
     makeListTodayAgenda(repository: SupabaseAgendaRepository(client));
+
+/// Câblage du bouton « Annuler la visite » de l'app Aîné (AIN-06, #36).
+CancelVisit composeCancelVisit(SupabaseClient client) =>
+    makeCancelVisit(repository: SupabaseVisitCancellationRepository(client));

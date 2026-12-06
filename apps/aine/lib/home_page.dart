@@ -45,6 +45,7 @@ class HomePage extends StatefulWidget {
     required this.answerProposal,
     required this.listUpcomingVisits,
     this.listTodayAgenda,
+    this.cancelVisit,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -64,6 +65,7 @@ class HomePage extends StatefulWidget {
   final AnswerProposal answerProposal;
   final ListUpcomingVisits listUpcomingVisits;
   final ListTodayAgenda? listTodayAgenda;
+  final CancelVisit? cancelVisit;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -522,6 +524,7 @@ class _HomePageState extends State<HomePage> {
         key: ValueKey(_visitsReads),
         careRecipientId: _careRecipient!.id,
         listUpcomingVisits: widget.listUpcomingVisits,
+        cancelVisit: widget.cancelVisit,
       ),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,
