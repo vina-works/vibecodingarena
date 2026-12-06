@@ -5,6 +5,7 @@
 // attendait. On boucle sur `pump` avec un délai maximum et un message clair.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 
 /// Délai par défaut d'une attente : large, le backend est distant.
 const defaultTimeout = Duration(seconds: 15);
@@ -47,7 +48,7 @@ String _seconds(Duration d) =>
 /// Touche l'onglet [label] de la barre de navigation du bas. « Planning » est
 /// aussi un segment du planning : un `find.text` seul toucherait le mauvais.
 Future<void> tapNav(WidgetTester tester, String label) async {
-  final target = find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+  final target = find.descendant(of: find.byType(SimoneBarre), matching: find.text(label));
   expect(target, findsOneWidget, reason: "L'onglet « $label » doit être dans la barre de navigation.");
   await tester.tap(target);
   await tester.pump();
