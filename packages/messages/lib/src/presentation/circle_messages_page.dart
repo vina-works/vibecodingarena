@@ -32,6 +32,8 @@ class _CircleMessagesPageState extends State<CircleMessagesPage> {
   Result<List<CircleMessage>>? _messages;
   AppError? _sendError;
   bool _sending = false;
+  int _circleVersion = 0;
+  int _loadVersion = 0;
 
   @override
   void initState() {
@@ -45,8 +47,10 @@ class _CircleMessagesPageState extends State<CircleMessagesPage> {
     super.didUpdateWidget(oldWidget);
     // Le cadre garde cet écran quand on change de proche : le fil affiché doit suivre.
     if (oldWidget.careRecipientId != widget.careRecipientId) {
+      _circleVersion++;
       _messages = null;
       _sendError = null;
+      _sending = false;
       // Un brouillon écrit pour un proche ne part pas au cercle d'un autre.
       _text.clear();
       _load();
@@ -60,28 +64,31 @@ class _CircleMessagesPageState extends State<CircleMessagesPage> {
   }
 
   Future<void> _load() async {
-    final id = widget.careRecipientId;
-    final result = await widget.listMessages(careRecipientId: id);
-    // Une lecture lancée pour un autre proche ne remplace pas le fil affiché.
-    if (mounted && id == widget.careRecipientId) setState(() => _messages = result);
+    final version = ++_loadVersion;
+    final result = await widget.listMessages(careRecipientId: widget.careRecipientId);
+    if (mounted && version == _loadVersion) setState(() => _messages = result);
   }
 
   Future<void> _send() async {
+    if (_sending) return;
+    final circleVersion = _circleVersion;
+    final draft = _text.text;
     setState(() {
       _sending = true;
       _sendError = null;
     });
     final result = await widget.sendMessage(
       careRecipientId: widget.careRecipientId,
-      body: _text.text,
+      body: draft,
     );
-    if (!mounted) return;
+    // Un résultat d'envoi ne modifie que le cercle depuis lequel il est parti.
+    if (!mounted || circleVersion != _circleVersion) return;
     setState(() {
       _sending = false;
       _sendError = result.when(ok: (_) => null, err: (e) => e);
     });
     if (result.isOk) {
-      _text.clear();
+      if (_text.text == draft) _text.clear();
       await _load();
     }
   }
