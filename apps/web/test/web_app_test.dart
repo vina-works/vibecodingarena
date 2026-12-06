@@ -407,6 +407,59 @@ Future<void> _pumpWebApp(
 }
 
 void main() {
+  testWidgets("les sélecteurs de date et d'heure parlent français, en 24 h", (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    showDatePicker(
+      context: context,
+      initialDate: DateTime(2026, 12, 10),
+      firstDate: DateTime(2026),
+      lastDate: DateTime(2027),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une date'), findsOneWidget);
+    expect(find.text('Annuler'), findsOneWidget);
+    expect(find.text('Select date'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 15, minute: 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une heure'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('PM'), findsNothing);
+  });
+
+  testWidgets("la saisie au clavier de l'heure accepte 15 h", (tester) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    final picked = showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 14, minute: 0),
+      initialEntryMode: TimePickerEntryMode.input,
+    );
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, '15');
+    await tester.enterText(fields.last, '00');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Veuillez indiquer une heure valide'), findsNothing);
+    expect(await picked, const TimeOfDay(hour: 15, minute: 0));
+  });
+
   testWidgets('la connexion montre le nom et le logo au-dessus des champs', (
     tester,
   ) async {

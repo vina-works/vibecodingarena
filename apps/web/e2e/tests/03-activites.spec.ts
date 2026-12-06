@@ -68,8 +68,8 @@ test.describe('Activités de la structure', () => {
     await page.getByRole('button', { name: /^Début : / }).click();
     await shot(page, '14-publier-heure');
     await page.keyboard.press('Escape');
-    await pickTime(page, 'Début', 10, 30, 'AM');
-    await pickTime(page, 'Fin', 12, 0, 'PM');
+    await pickTime(page, 'Début', 10, 30);
+    await pickTime(page, 'Fin', 12, 0);
     await expect(page.getByRole('button', { name: 'Début : 10h30' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Fin : 12h00' })).toBeVisible();
 
