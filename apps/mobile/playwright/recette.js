@@ -340,7 +340,7 @@ async function chooseCareRecipient(name) {
   // ---------- Journal ----------
   await step('journal-proche', async () => {
     if (!cfg.E2E_JOURNAL_CONTENT) throw new Skip('E2E_JOURNAL_CONTENT manque dans config/e2e.json');
-    await chooseCareRecipient(P); await nav('Journal');
+    await chooseCareRecipient(P); await nav('Activités'); await nav('Journal');
     await see(cfg.E2E_JOURNAL_CONTENT, 20000); await cleanText();
   });
 
