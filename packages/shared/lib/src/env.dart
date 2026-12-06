@@ -14,9 +14,16 @@ abstract final class Env {
   static const ocrApiUrl = String.fromEnvironment('OCR_API_URL');
   static const ocrApiKey = String.fromEnvironment('OCR_API_KEY');
 
+  /// Adresse et clé du serveur STT en streaming (facultatives, la clé ne se commite pas).
+  static const sttApiUrl = String.fromEnvironment('STT_API_URL');
+  static const sttApiKey = String.fromEnvironment('STT_API_KEY');
+
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
   static bool get isOcrConfigured =>
       ocrApiUrl.isNotEmpty && ocrApiKey.isNotEmpty;
+
+  static bool get isSttConfigured =>
+      sttApiUrl.isNotEmpty && sttApiKey.isNotEmpty;
 }
