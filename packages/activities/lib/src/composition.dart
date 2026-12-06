@@ -5,6 +5,7 @@ import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
 import 'data/repositories/supabase_proposal_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
+import 'data/repositories/supabase_upcoming_visits_repository.dart';
 import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
@@ -23,6 +24,7 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
+import 'domain/usecases/list_upcoming_visits.dart';
 import 'domain/usecases/load_proposal.dart';
 import 'domain/usecases/load_suggestion_criteria.dart';
 import 'domain/usecases/mark_attendance.dart';
@@ -150,3 +152,6 @@ class ProposalUseCases {
 ProposalUseCases composeProposal(SupabaseClient client) =>
     ProposalUseCases.fromRepository(SupabaseProposalRepository(client));
 
+/// Câblage de la carte « Prochaines visites » de l'app Aîné (AIN-06, #36).
+ListUpcomingVisits composeListUpcomingVisits(SupabaseClient client) =>
+    makeListUpcomingVisits(repository: SupabaseUpcomingVisitsRepository(client));

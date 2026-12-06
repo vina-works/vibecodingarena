@@ -36,13 +36,13 @@ class AuthFormShell extends StatelessWidget {
               children: [
                 if (brand != null) ...[
                   ExcludeSemantics(child: Center(child: brand!.logo)),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
                     brand!.name,
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium,
+                    style: theme.textTheme.titleLarge,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                 ],
                 Text(title, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 16),
