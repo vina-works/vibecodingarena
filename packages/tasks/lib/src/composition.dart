@@ -11,6 +11,7 @@ import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
 import 'domain/usecases/take_task.dart';
 import 'presentation/tasks_page.dart';
+import 'presentation/week_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 /// L'app ne voit que cette classe : sa signature ne change pas sans accord de l'orchestrateur.
@@ -52,5 +53,13 @@ class TasksFeature {
         createTask: _createTask,
         getEquityCounter: _getEquityCounter,
         canSeeEquityCounter: _canSeeEquityCounter,
+      );
+
+  /// L'onglet Accueil de l'app Famille : la semaine de la personne aidée.
+  Widget weekPage({required String careRecipientId}) => WeekPage(
+        careRecipientId: careRecipientId,
+        listTasks: _listTasks,
+        takeTask: _takeTask,
+        currentUserId: () => client.auth.currentUser?.id,
       );
 }
