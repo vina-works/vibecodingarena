@@ -134,24 +134,13 @@ class _EquityPageState extends State<EquityPage> {
           ),
         ),
         if (missing != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(missing)),
-        const SizedBox(height: 12),
-        _MonthBars(
-          'Heures par mois',
-          'Mois le plus chargé',
-          counter.monthlyMinutes,
-          _hours,
-          year: _period.year,
-          current: widget.now().month,
-        ),
-        const SizedBox(height: 12),
-        _MonthBars(
-          'Euros par mois',
-          'Mois le plus cher',
-          counter.monthlyCents,
-          _euros,
-          year: _period.year,
-          current: widget.now().month,
-        ),
+        for (final (title, peak, values, format) in [
+          ('Heures par mois', 'Mois le plus chargé', counter.monthlyMinutes, _hours),
+          ('Euros par mois', 'Mois le plus cher', counter.monthlyCents, _euros),
+        ]) ...[
+          const SizedBox(height: 12),
+          _MonthBars(title, peak, values, format, year: _period.year, current: widget.now().month),
+        ],
       ];
     }
     final couleurs = Theme.of(context).extension<SimoneCouleurs>();
@@ -161,10 +150,10 @@ class _EquityPageState extends State<EquityPage> {
     // change pas d'une jauge à l'autre, ni quand les chiffres bougent.
     final members = [
       for (final (i, share) in counter.shares.indexed)
-        _Member(
-          share,
-          equityShareLabel(share, currentUserId: me),
-          couleurs?.aidant(i + 1) ?? scheme.primary,
+        (
+          share: share,
+          label: equityShareLabel(share, currentUserId: me),
+          color: couleurs?.aidant(i + 1) ?? scheme.primary,
         ),
     ];
     final selected = members.where((m) => m.share.profileId == _selected).firstOrNull;
@@ -238,13 +227,7 @@ class _EquityPageState extends State<EquityPage> {
 TextStyle _chipLabel(ColorScheme scheme, bool selected) =>
     TextStyle(color: selected ? scheme.onPrimaryContainer : scheme.onSurface);
 
-class _Member {
-  const _Member(this.share, this.label, this.color);
-
-  final EquityShare share;
-  final String label;
-  final Color color;
-}
+typedef _Member = ({EquityShare share, String label, Color color});
 
 /// Une jauge : le total (ou la part du membre choisi), une barre faite d'un
 /// segment par membre dans l'ordre du cercle, puis une phrase qui la résume.

@@ -11,12 +11,8 @@ import 'package:vca_tasks/src/presentation/equity_page.dart';
 final _nbsp = String.fromCharCode(0xa0);
 
 /// Les espaces d'une durée ou d'un montant sont insécables : « 4 h 30 » ne se coupe pas.
-String _n(String s) => s
-    .replaceAllMapped(
-      RegExp(r' h( \d\d)?'),
-      (m) => '${_nbsp}h${m[1]?.replaceAll(' ', _nbsp) ?? ''}',
-    )
-    .replaceAll(' €', '$_nbsp€');
+String _n(String s) =>
+    s.replaceAll(' h', '${_nbsp}h').replaceAll('h 30', 'h${_nbsp}30').replaceAll(' €', '$_nbsp€');
 
 final _counter = EquityCounter(
   const [
@@ -40,10 +36,10 @@ Widget _app(GetEquityCounter get, {ThemeData? theme}) => MaterialApp(
   ),
 );
 
-List<Color> _segments(WidgetTester tester) => tester
-    .widgetList<ColoredBox>(find.byKey(const ValueKey('jauge-segment')))
-    .map((b) => b.color)
-    .toList();
+List<Color> _segments(WidgetTester tester) => [
+  for (final b in tester.widgetList<ColoredBox>(find.byKey(const ValueKey('jauge-segment'))))
+    b.color,
+];
 
 void main() {
   testWidgets("montre le temps donné et l'argent avancé du mois, tout le cercle", (tester) async {
