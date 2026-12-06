@@ -46,6 +46,23 @@ Le script crée des tâches dont le titre commence par `e2e-<date>-`. Il les sup
 
 Deux parcours lancés en même temps sur le même serveur se gênent : l'un efface les tâches de l'autre.
 
+## Parcours avec écriture (`ecriture.js`)
+
+Ce second script écrit pour de vrai, sans rien remettre en état : inscription, confirmation de l'adresse, création d'un cercle, invitation de B, compte Aîné, numéro SOS, puis B rejoint le cercle par le lien d'invitation. Il crée à chaque passage un compte aidant, un proche et un compte Aîné, que seule la clé secrète peut supprimer. Ne le lance que sur une pile de recette, et pas à chaque livraison.
+
+- Les adresses créées sont des alias de la boîte du compte A : `<nom>+vca-nouveau-<date>@<domaine>` et `<nom>+vca-aine-<date>@<domaine>`. La boîte doit accepter l'adressage « + ».
+- Les identifiants créés sont dans `ecriture-etat.json` (ignoré par git).
+- Il tourne en deux phases, parce que la confirmation de l'adresse passe par un e-mail :
+
+```bash
+cd apps/mobile/playwright
+APP_URL=https://famille.tenkko.fr/ node ecriture.js ../../../config/e2e.json inscription
+# Ouvre l'e-mail de confirmation reçu par le nouveau compte et copie son lien.
+APP_URL=https://famille.tenkko.fr/ node ecriture.js ../../../config/e2e.json suite "<lien de confirmation>"
+```
+
+Captures dans `shots-ecriture/`, bilan dans `results-ecriture.json`.
+
 ## Pièges de Flutter web
 
 Ils expliquent les détours du script.
