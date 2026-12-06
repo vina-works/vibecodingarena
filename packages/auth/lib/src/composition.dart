@@ -4,12 +4,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'data/repositories/supabase_auth_repository.dart';
+import 'data/repositories/supabase_phone_repository.dart';
 import 'domain/repositories/auth_repository.dart';
+import 'domain/repositories/phone_repository.dart';
+import 'domain/usecases/get_my_phone.dart';
 import 'domain/usecases/get_current_profile.dart';
 import 'domain/usecases/request_password_reset.dart';
 import 'domain/usecases/sign_in.dart';
 import 'domain/usecases/sign_out.dart';
 import 'domain/usecases/sign_up.dart';
+import 'domain/usecases/update_my_phone.dart';
 import 'domain/usecases/update_password.dart';
 
 /// Seul fichier de la feature qui connaît les use cases ET la data.
@@ -59,3 +63,20 @@ AuthUseCases composeAuth(SupabaseClient client, {String? redirectTo}) {
     linkFailed: repository.linkFailed,
   );
 }
+
+/// Le téléphone du compte connecté : le lire et l'enregistrer. À part
+/// d'[AuthUseCases], dont la forme ne change pas pour les apps existantes.
+class MyPhoneUseCases {
+  const MyPhoneUseCases({required this.getMyPhone, required this.updateMyPhone});
+
+  factory MyPhoneUseCases.fromRepository(PhoneRepository repository) => MyPhoneUseCases(
+        getMyPhone: makeGetMyPhone(repository: repository),
+        updateMyPhone: makeUpdateMyPhone(repository: repository),
+      );
+
+  final GetMyPhone getMyPhone;
+  final UpdateMyPhone updateMyPhone;
+}
+
+MyPhoneUseCases composeMyPhone(SupabaseClient client) =>
+    MyPhoneUseCases.fromRepository(SupabasePhoneRepository(client));

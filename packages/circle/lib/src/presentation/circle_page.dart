@@ -16,6 +16,7 @@ import 'care_recipient_city_section.dart';
 import 'care_recipient_interests_field.dart';
 import 'care_recipient_interests_section.dart';
 import 'circle_members_section.dart';
+import 'sos_phone_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
 /// choisi et le formulaire pour en créer un.
@@ -32,6 +33,7 @@ class CirclePage extends StatefulWidget {
     this.updateCareRecipientInterests,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
+    this.sosPhone,
     this.createCircleInvitation,
     this.invitationLinkBase,
   });
@@ -58,6 +60,9 @@ class CirclePage extends StatefulWidget {
   final RevokeCircleInvitation? revokeCircleInvitation;
   final CreateCircleInvitation? createCircleInvitation;
   final Uri? invitationLinkBase;
+
+  /// Sans lui, le réglage du bouton SOS ne s'affiche pas.
+  final SosPhoneAccess? sosPhone;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -213,6 +218,15 @@ class _CirclePageState extends State<CirclePage> {
             createCircleInvitation: widget.createCircleInvitation,
             invitationLinkBase: widget.invitationLinkBase,
           ),
+          if (widget.sosPhone case final sosPhone?) ...[
+            const SizedBox(height: 24),
+            SosPhoneSection(
+              key: ValueKey(('sos', selected.id)),
+              careRecipientId: selected.id,
+              careRecipientName: selected.fullName,
+              access: sosPhone,
+            ),
+          ],
         ],
         const SizedBox(height: 24),
         Text('Créer le cercle d\'un proche', style: Theme.of(context).textTheme.titleMedium),

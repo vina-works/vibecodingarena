@@ -245,6 +245,7 @@ class _FakeJournalRepo implements JournalRepository {
     required String ehpadId,
     required String careRecipientId,
     required String content,
+    String? title,
     String? mood,
     String? meal,
     required DateTime entryDate,
@@ -253,6 +254,7 @@ class _FakeJournalRepo implements JournalRepository {
         JournalEntry(
           id: 'e1',
           careRecipientId: careRecipientId,
+          title: title,
           content: content,
           mood: mood,
           meal: meal,

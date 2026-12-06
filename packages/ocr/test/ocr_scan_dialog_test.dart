@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -7,9 +9,14 @@ class _FakeOcrRepo implements OcrRepository {
   Result<OcrResult> nextResult = const Result.ok(
     OcrResult(text: 'Atelier chant\n15/12/2026 14h30\nLieu : Salle des fêtes'),
   );
+  Completer<Result<OcrResult>>? pending;
 
   @override
-  Future<Result<OcrResult>> extractText(OcrImageInput input) async => nextResult;
+  Future<Result<OcrResult>> extractText(OcrImageInput input) async {
+    final p = pending;
+    if (p != null) return p.future;
+    return nextResult;
+  }
 }
 
 void main() {
@@ -94,5 +101,45 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Image non reconnue.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'utilise les textes personnalisés pour le titre, la description et les boutons',
+      (tester) async {
+    final repo = _FakeOcrRepo()..pending = Completer<Result<OcrResult>>();
+    final ctrl = OcrController(OcrUseCases.fromRepository(repo));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OcrScanDialog(
+            controller: ctrl,
+            pickImage: () async => const OcrImageInput(
+              bytes: [1, 2, 3],
+              fileName: 'doc.png',
+              contentType: 'image/png',
+            ),
+            title: 'Lire un document (OCR)',
+            description: 'Relis le texte du document.',
+            pickLabel: 'Prendre la photo',
+            progressLabel: 'Lecture du document en cours...',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Lire un document (OCR)'), findsOneWidget);
+    expect(find.text('Relis le texte du document.'), findsOneWidget);
+    expect(find.text('Prendre la photo'), findsOneWidget);
+
+    await tester.tap(find.text('Prendre la photo'));
+    await tester.pump();
+
+    expect(find.text('Lecture du document en cours...'), findsOneWidget);
+
+    repo.pending!.complete(
+      const Result.ok(OcrResult(text: 'Texte extrait du document')),
+    );
+    await tester.pumpAndSettle();
   });
 }

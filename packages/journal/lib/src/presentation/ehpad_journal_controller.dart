@@ -73,6 +73,7 @@ class EhpadJournalController extends ChangeNotifier {
   Future<bool> publishEntry({
     required String ehpadId,
     required String content,
+    String? title,
     String? mood,
     String? meal,
   }) async {
@@ -91,6 +92,7 @@ class EhpadJournalController extends ChangeNotifier {
     final res = await _useCases.createEntry(
       ehpadId: ehpadId,
       careRecipientId: residentId,
+      title: title,
       content: content,
       mood: mood,
       meal: meal,
