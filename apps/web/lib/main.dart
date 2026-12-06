@@ -65,7 +65,6 @@ Future<void> main() async {
       dictation: dictation,
       myPhone: myPhone,
     ),
-    ),
   );
 }
 

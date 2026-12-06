@@ -11,13 +11,4 @@ void main() {
     expect(Env.sttApiUrl, isA<String>());
     expect(Env.isSttConfigured, Env.sttApiUrl.isNotEmpty);
   });
-
-  test('Env expose sttApiUrl, sttApiKey et isSttConfigured', () {
-    expect(Env.sttApiUrl, isA<String>());
-    expect(Env.sttApiKey, isA<String>());
-    expect(
-      Env.isSttConfigured,
-      Env.sttApiUrl.isNotEmpty && Env.sttApiKey.isNotEmpty,
-    );
-  });
 }
