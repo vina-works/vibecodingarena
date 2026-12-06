@@ -637,6 +637,13 @@ Deno.test("http : l'utilisateur est cherché par l'API admin, adresse exacte seu
   assertEquals(headers.get("authorization"), `Bearer ${serviceKey}`);
 });
 
+Deno.test("http : le filtre de l'Auth distingue les majuscules, l'adresse est cherchée en minuscules", async () => {
+  const { d, calls } = http(() => jsonRes(200, { users: [authUser()] }));
+  const found = await d.findUserByEmail(email.toUpperCase());
+  assertEquals(found?.id, created);
+  assertEquals(calls[0].url.searchParams.get("filter"), email);
+});
+
 Deno.test("http : un utilisateur déjà connecté ou sans marque est signalé comme tel", async () => {
   const { d } = http(() =>
     jsonRes(200, {

@@ -381,13 +381,14 @@ export function supabaseDeps(config: Config): Deps {
     },
 
     async findUserByEmail(email) {
-      // `filter` cherche une sous-chaîne : on garde l'adresse exacte seulement.
+      // L'Auth range les adresses en minuscules et son `filter` distingue les
+      // majuscules. Il cherche une sous-chaîne : on garde l'adresse exacte seulement.
       // Les messages d'erreur ne citent jamais l'adresse.
-      const query = new URLSearchParams({ filter: email, per_page: "50" });
+      const wanted = email.toLowerCase();
+      const query = new URLSearchParams({ filter: wanted, per_page: "50" });
       const res = await doFetch(`${base}/auth/v1/admin/users?${query}`, { headers: service });
       if (!res.ok) throw new Error(`admin/users : ${res.status}`);
       const body = await res.json() as { users?: Record<string, unknown>[] };
-      const wanted = email.toLowerCase();
       const user = (body.users ?? []).find((u) =>
         typeof u.email === "string" && u.email.toLowerCase() === wanted &&
         typeof u.id === "string"
