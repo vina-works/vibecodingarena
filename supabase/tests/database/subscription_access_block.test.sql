@@ -4,7 +4,7 @@
 -- mois de la personne aidée. Les structures gardent leur comportement actuel.
 -- Lancer : npx supabase test db
 begin;
-select plan(39);
+select plan(41);
 
 -- Paula, aidante principale d'Éliane ; Marc, membre du cercle ; Éliane, le
 -- compte Aîné lié ; Samir, personnel de l'EHPAD où réside Éliane ; Stella,
@@ -85,6 +85,15 @@ select lives_ok(
   $$insert into public.tasks (care_recipient_id, title, type, created_by)
     values ('48000000-0000-0000-0000-000000000001', 'Courses', 'course', '18000000-0000-0000-0000-0000000000a1')$$,
   'Essai en cours : Paula crée une tâche'
+);
+select lives_ok(
+  $$update public.care_recipients set ehpad_id = null where id = '48000000-0000-0000-0000-000000000001'$$,
+  'Essai en cours : Paula détache la fiche de son EHPAD'
+);
+select lives_ok(
+  $$update public.care_recipients set ehpad_id = '28000000-0000-0000-0000-000000000001'
+    where id = '48000000-0000-0000-0000-000000000001'$$,
+  'Essai en cours : Paula la rattache de nouveau'
 );
 
 set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
