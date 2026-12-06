@@ -44,6 +44,8 @@ class _MyPendingVisitsSectionState extends State<MyPendingVisitsSection> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.careRecipientId != widget.careRecipientId ||
         oldWidget.reloadKey != widget.reloadKey) {
+      // La liste de l'ancien proche ne reste pas affichée pendant la relecture.
+      if (oldWidget.careRecipientId != widget.careRecipientId) _result = null;
       _load();
     }
   }
@@ -128,7 +130,13 @@ class _MyPendingVisitsSectionState extends State<MyPendingVisitsSection> {
                   ),
                   trailing: OutlinedButton(
                     onPressed: _busy ? null : () => _withdraw(visit),
-                    child: const Text('Retirer'),
+                    // Plusieurs visites, plusieurs boutons : le lecteur d'écran dit
+                    // laquelle chacun retire.
+                    child: Semantics(
+                      label: 'Retirer la visite du ${formatVisitSlot(visit.startsAt)}',
+                      excludeSemantics: true,
+                      child: const Text('Retirer'),
+                    ),
                   ),
                 ),
             ],

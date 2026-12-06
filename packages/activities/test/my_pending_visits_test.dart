@@ -218,6 +218,17 @@ void main() {
       expect(find.text('Mes visites proposées'), findsOneWidget);
     });
 
+    testWidgets('le bouton Retirer dit de quelle visite il s'agit', (tester) async {
+      final repo = FakeVisitRepository()
+        ..pending.add(_visit('a', DateTime(2026, 12, 10, 15)));
+      await tester.pumpWidget(harness(repo));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Retirer la visite du jeudi 10 décembre à 15 h'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('liste illisible : la phrase et Réessayer', (tester) async {
       final repo = FakeVisitRepository(
         failure: const AppError(
