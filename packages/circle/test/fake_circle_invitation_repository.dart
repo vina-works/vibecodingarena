@@ -7,6 +7,7 @@ class FakeCircleInvitationRepository implements CircleInvitationRepository {
   final List<CircleInvitation> invitations = [];
   AppError? error;
   int createCalls = 0;
+  int listCalls = 0;
   String? lastEmail;
   String? lastListedCareRecipientId;
   String? lastRevokedId;
@@ -23,6 +24,7 @@ class FakeCircleInvitationRepository implements CircleInvitationRepository {
 
   @override
   Future<Result<List<CircleInvitation>>> listOpenInvitations({required String careRecipientId}) async {
+    listCalls++;
     lastListedCareRecipientId = careRecipientId;
     final e = error;
     return e == null ? Result.ok([...invitations]) : Result.err(e);

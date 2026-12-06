@@ -176,6 +176,38 @@ void main() {
       expect(find.text('« jeux » est déjà dans la liste.'), findsNothing);
     });
 
+    testWidgets('le message reste quand le brouillon affiché est toujours refusé', (tester) async {
+      const recipient = CareRecipient(id: 'proche-1', fullName: 'Simone', interests: ['Musique', 'Sport']);
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [recipient])));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Simone'));
+      await tester.pumpAndSettle();
+
+      await _add(tester, _draft.first, 'musique');
+      expect(find.text('« musique » est déjà dans la liste.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Retirer Sport'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('« musique » est déjà dans la liste.'), findsOneWidget);
+    });
+
+    testWidgets('le message disparaît quand le brouillon redevient valide', (tester) async {
+      const recipient = CareRecipient(id: 'proche-1', fullName: 'Simone', interests: ['Musique', 'Sport']);
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [recipient])));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Simone'));
+      await tester.pumpAndSettle();
+
+      await _add(tester, _draft.first, 'musique');
+      expect(find.text('« musique » est déjà dans la liste.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Retirer Musique'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('« musique » est déjà dans la liste.'), findsNothing);
+    });
+
     testWidgets('montre l\'erreur du repository et garde la saisie', (tester) async {
       final repo = FakeCareRecipientRepository(
         careRecipients: [_simone],
