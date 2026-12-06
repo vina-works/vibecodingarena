@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
@@ -19,12 +20,14 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -238,6 +241,23 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   const SizedBox(height: 48),
+                  if (!_loading && _loadError == null && _careRecipient != null) ...[
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ElderJournalPage(
+                              careRecipientId: _careRecipient!.id,
+                              loadElderJournal: widget.loadElderJournal,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.newspaper, size: 32),
+                      label: const Text('Les nouvelles'),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                   OutlinedButton.icon(
                     onPressed: controller.busy ? null : controller.signOut,
                     icon: const Icon(Icons.logout, size: 32),
