@@ -28,7 +28,7 @@ class _FamilyRecapsPageState extends State<FamilyRecapsPage> {
   @override
   void initState() {
     super.initState();
-    _controller = RecapController(widget.useCases, now: widget.now);
+    _controller = _SafeRecapController(widget.useCases, now: widget.now);
     _controller.loadRecaps(widget.careRecipientId);
   }
 
@@ -94,5 +94,29 @@ class _FamilyRecapsPageState extends State<FamilyRecapsPage> {
       ),
       child: scaffold,
     );
+  }
+}
+
+/// Contrôleur sécurisé ignorant les notifications émises après sa libération.
+///
+/// Si l'écran est fermé pendant un chargement asynchrone, la réponse du use case
+/// arrive après `dispose()`. Comme le package `vca_recap` est hors périmètre de ce
+/// ticket et notifie systématiquement ses écouteurs en fin de requête, neutraliser
+/// `notifyListeners()` une fois libéré évite une exception ChangeNotifier.
+class _SafeRecapController extends RecapController {
+  _SafeRecapController(super.useCases, {super.now});
+
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

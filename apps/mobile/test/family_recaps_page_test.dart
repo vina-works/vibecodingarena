@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_mobile/family_recaps_page.dart';
@@ -53,7 +55,7 @@ class _FakeRecapRepo implements RecapRepository {
   Future<Result<List<RecapResident>>> listEhpadResidents({
     required String ehpadId,
   }) async =>
-      Result.ok(residents);
+      throw StateError('la page ne doit pas lister de résidents');
 
   @override
   Future<Result<List<MonthlyRecap>>> listMonthlyRecaps({
@@ -247,4 +249,62 @@ void main() {
       expect(find.text('Carnets du mois'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'fermer la page pendant un chargement ne lève pas d\'exception quand la réponse arrive',
+    (tester) async {
+      final completer = Completer<Result<List<MonthlyRecap>>>();
+      final repo = _PendingRecapsRepo(completer);
+      final useCases = _makeUseCases(repo);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyRecapsPage(
+            careRecipientId: 'proche-1',
+            useCases: useCases,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+
+      completer.complete(Result.ok(const []));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
+
+class _PendingRecapsRepo implements RecapRepository {
+  _PendingRecapsRepo(this._completer);
+
+  final Completer<Result<List<MonthlyRecap>>> _completer;
+
+  @override
+  Future<Result<List<MonthlyRecap>>> listMonthlyRecaps({
+    required String careRecipientId,
+  }) =>
+      _completer.future;
+
+  @override
+  Future<Result<List<RecapResident>>> listEhpadResidents({
+    required String ehpadId,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<String>> getRecapDownloadUrl({
+    required String storagePath,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Result<MonthlyRecap>> generateMonthlyRecap({
+    required String careRecipientId,
+    required String periodMonth,
+  }) =>
+      throw UnimplementedError();
+}
+
