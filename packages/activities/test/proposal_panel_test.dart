@@ -383,4 +383,47 @@ void main() {
       );
     },
   );
+
+  group('hauteur dans une colonne qui défile (#310)', () {
+    Widget scrolling(LoadProposal load) => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ProposalPanel(
+            careRecipientId: 'cr-1',
+            loadProposal: load,
+            answerProposal:
+                ({required registrationId, required accepted}) async =>
+                    Result.ok(_testProposal),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('sans proposition, le panneau prend la hauteur de sa phrase', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        scrolling(({required careRecipientId}) async => const Result.ok(null)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Aucune activité proposée pour le moment.'),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(ProposalPanel)).height, lessThan(200));
+    });
+
+    testWidgets('avec une proposition, le panneau garde 340 px', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        scrolling(({required careRecipientId}) async => Result.ok(_testProposal)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(ProposalPanel)).height, 340);
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+    });
+  });
 }

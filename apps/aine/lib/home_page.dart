@@ -78,6 +78,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final AppLifecycleListener _lifecycleListener;
 
+  /// Partagé par la zone qui défile et sa barre : sans lui, la barre ne trouve pas son défilement.
+  final _scrollController = ScrollController();
+
   bool _loading = true;
   CareRecipient? _careRecipient;
   String? _loadError;
@@ -114,6 +117,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _lifecycleListener.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -292,10 +296,17 @@ class _HomePageState extends State<HomePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: stack,
+                            // La barre reste visible : un haut qui défile sans
+                            // rien le montrer coupe un bouton sans prévenir.
+                            child: Scrollbar(
+                              controller: _scrollController,
+                              thumbVisibility: true,
+                              child: SingleChildScrollView(
+                                controller: _scrollController,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: stack,
+                                ),
                               ),
                             ),
                           ),
@@ -304,15 +315,20 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ...stack,
-                          const SizedBox(height: 16),
-                          ...bottom,
-                        ],
+                  : Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ...stack,
+                            const SizedBox(height: 16),
+                            ...bottom,
+                          ],
+                        ),
                       ),
                     ),
             ),
@@ -457,15 +473,12 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 16),
-      // La proposition occupe une hauteur fixe dans la zone qui défile : ses
-      // deux boutons Oui et Non gardent leur taille sur tous les écrans.
-      SizedBox(
-        height: 340,
-        child: ProposalPanel(
-          careRecipientId: _careRecipient!.id,
-          loadProposal: widget.loadProposal,
-          answerProposal: widget.answerProposal,
-        ),
+      // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
+      // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
+      ProposalPanel(
+        careRecipientId: _careRecipient!.id,
+        loadProposal: widget.loadProposal,
+        answerProposal: widget.answerProposal,
       ),
       const SizedBox(height: 16),
       RecapPlayer(
@@ -488,7 +501,6 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
-      const SizedBox(height: 24),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,
         listMonthlyRecaps: widget.listMonthlyRecaps,

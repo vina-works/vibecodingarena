@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/recap_player.dart';
 import 'package:vca_aine/speech.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -127,7 +128,7 @@ void main() {
     expect(find.text('Écouter'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     final button = find.widgetWithText(FilledButton, 'Écouter');
-    expect(tester.getSize(button).height, greaterThanOrEqualTo(160));
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(SimoneTaille.senior.cible));
     expect(tester.getSize(button).width, greaterThanOrEqualTo(400));
     expect(find.byType(ListView), findsNothing);
     expect(find.byType(ListTile), findsNothing);
