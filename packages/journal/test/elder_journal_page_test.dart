@@ -125,6 +125,34 @@ void main() {
     },
   );
 
+  testWidgets('journal vide sans établissement affiche une phrase dédiée', (
+    tester,
+  ) async {
+    Future<Result<ElderJournal>> loader({
+      required String careRecipientId,
+    }) async =>
+        const Result.ok(ElderJournal(organizationName: null, entries: []));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ElderJournalPage(
+          careRecipientId: 'cr-1',
+          loadElderJournal: loader,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Aucun établissement n'est relié à ta fiche."),
+      findsOneWidget,
+    );
+    expect(
+      find.text("Ton établissement n'a pas encore publié de nouvelle."),
+      findsNothing,
+    );
+  });
+
   testWidgets('erreur affiche le message et un bouton Réessayer qui relance', (
     tester,
   ) async {

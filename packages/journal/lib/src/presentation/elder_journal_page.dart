@@ -103,43 +103,49 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
     );
   }
 
-  Widget _emptyState(ThemeData theme, ElderJournal journal) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (journal.organizationName case final orgName?) ...[
-            Semantics(
-              header: true,
-              child: Text(
-                orgName,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+  Widget _emptyState(ThemeData theme, ElderJournal journal) {
+    final message = journal.organizationName == null
+        ? "Aucun établissement n'est relié à ta fiche."
+        : "Ton établissement n'a pas encore publié de nouvelle.";
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (journal.organizationName case final orgName?) ...[
+              Semantics(
+                header: true,
+                child: Text(
+                  orgName,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
+              const SizedBox(height: 16),
+            ],
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _fetch,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Actualiser'),
+            ),
           ],
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              "Ton établissement n'a pas encore publié de nouvelle.",
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: _fetch,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Actualiser'),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _errorState(ThemeData theme, String message) => Center(
     child: Padding(
