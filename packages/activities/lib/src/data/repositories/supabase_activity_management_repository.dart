@@ -543,7 +543,7 @@ class SupabaseActivityManagementRepository
       careRecipientName: careRecipientNameOverride ??
           (crMap['full_name'] as String?) ??
           'Proche',
-      registeredBy: row['registered_by'] as String,
+      registeredBy: row['registered_by'] as String?,
       taskId: row['task_id'] as String?,
       status: RegistrationStatus.fromName(row['status'] as String?),
       attendance: AttendanceStatus.fromName(row['attendance'] as String?),

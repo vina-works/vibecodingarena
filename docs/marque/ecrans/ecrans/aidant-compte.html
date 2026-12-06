@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Mon compte</title>
+<meta name="description" content="Aidant : le compte, ouvert par la roue de « Pour qui ? »">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--colonne">
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-pour-qui.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#gauche"/></svg>Retour</a><button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button></div>
+  <h1 class="s-tete__titre">Mon compte</h1>
+</header>
+<main class="ecran-corps">
+  <section class="s-carte s-profil" aria-label="Mon profil">
+    <span class="s-profil__photo"><img src="../img/portraits/antoine.jpg" alt="Ta photo de profil"></span>
+    <span class="pile-2"><span class="s-profil__nom">Antoine Martin</span><span class="t-doux">antoine@example.test</span>
+      <a class="s-btn s-btn--secondaire" href="#" style="min-height:48px;padding:0 var(--espace-3)"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#photo"/></svg>Changer ma photo</a></span>
+  </section>
+
+  <h2 class="s-reglages__titre">Mes proches</h2>
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#groupe"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Robert, mon père</span><span class="s-reglage__sous">Aidant principal du cercle</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#groupe"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Jeanne, la mère de Camille</span><span class="s-reglage__sous">Membre du cercle</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#inviter"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Inviter quelqu'un</span><span class="s-reglage__sous">Un lien par message ou par e-mail</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+  </div>
+
+  <h2 class="s-reglages__titre">Me prévenir quand</h2>
+  <div class="s-carte s-reglages">
+    <button type="button" class="s-reglage" role="switch" aria-checked="true"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#cloche"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Une tâche reste sans personne</span><span class="s-reglage__sous">La veille, à 18 h</span></span><span class="s-interrupteur"><span data-etat>Oui</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+    <button type="button" class="s-reglage" role="switch" aria-checked="true"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Un message arrive dans le cercle</span><span class="s-reglage__sous">Une fois par heure au plus</span></span><span class="s-interrupteur"><span data-etat>Oui</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+    <button type="button" class="s-reglage" role="switch" aria-checked="false"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#journal"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Le carnet du mois est prêt</span><span class="s-reglage__sous">Le 1er de chaque mois</span></span><span class="s-interrupteur"><span data-etat>Non</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+  </div>
+
+  <h2 class="s-reglages__titre">Affichage</h2>
+  <div class="s-carte s-reglages" style="padding:var(--espace-4);display:flex;flex-direction:column;gap:var(--espace-3)">
+    <p class="s-champ__libelle" id="t-taille">Taille du texte</p>
+    <div class="s-segments" role="group" aria-labelledby="t-taille" data-choix>
+      <button type="button" class="s-segment" aria-pressed="true">Normale</button>
+      <button type="button" class="s-segment" aria-pressed="false">Grande</button>
+    </div>
+    <p class="s-champ__libelle" id="t-theme">Couleurs</p>
+    <div class="s-segments" role="group" aria-labelledby="t-theme" data-choix>
+      <button type="button" class="s-segment" aria-pressed="true">Auto</button>
+      <button type="button" class="s-segment" aria-pressed="false">Sombre</button>
+      <button type="button" class="s-segment" aria-pressed="false">Contraste</button>
+    </div>
+  </div>
+
+  <h2 class="s-reglages__titre">Abonnement et sécurité</h2>
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="aidant-formules.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#carte-paiement"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Ma formule</span><span class="s-reglage__sous">Simone, 6,99 € par mois</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#cadenas"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Mot de passe</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#confidentialite"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Mes données</span><span class="s-reglage__sous">Les voir, les télécharger</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#aide"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Aide et contact</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+  </div>
+
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#deconnexion"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Me déconnecter</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+    <a class="s-reglage s-reglage--danger" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#supprimer"/></svg><span class="s-reglage__texte"><span class="s-reglage__titre">Supprimer mon compte</span><span class="s-reglage__sous">Le cercle garde ses souvenirs</span></span><svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+  </div>
+</main>
+</body>
+</html>

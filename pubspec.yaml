@@ -10,6 +10,7 @@ workspace:
   - apps/aine
   - apps/web
   - packages/shared
+  - packages/dsm
   - packages/auth
   - packages/circle
   - packages/tasks
@@ -19,3 +20,5 @@ workspace:
   - packages/organizations
   - packages/notifications
   - packages/ocr
+  - packages/recap
+  - packages/subscription
