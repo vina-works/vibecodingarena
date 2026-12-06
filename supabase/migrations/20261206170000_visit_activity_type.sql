@@ -154,37 +154,25 @@ create policy "activity_photos_staff_delete"
     )
   );
 
--- 5. Une inscription à une visite ne vise que la personne aidée de la visite.
---    Une fonction à part lit activities sans passer par la politique de lecture,
---    qui masque la visite d'un autre cercle. Elle rend vrai quand l'activité
---    n'existe pas : la clé étrangère refuse déjà ce cas.
-create or replace function public.activity_fits_care_recipient(
-  target_activity uuid,
-  target_care_recipient uuid
-)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select not exists (
-    select 1 from public.activities
-    where id = target_activity
-      and type = 'visite'
-      and care_recipient_id is distinct from target_care_recipient
-  );
-$$;
-
-revoke all on function public.activity_fits_care_recipient(uuid, uuid) from public, anon;
-grant execute on function public.activity_fits_care_recipient(uuid, uuid) to authenticated;
-
-drop policy if exists "registrations_insert_visit_care_recipient" on public.registrations;
-create policy "registrations_insert_visit_care_recipient"
+-- 5. Une inscription à une visite n'est jamais écrite en direct : seule
+--    propose_visit (security definer, qui contourne la RLS) la crée. La politique
+--    ne laisse passer que les activités ordinaires. Elle lit activities avec les
+--    droits de l'appelant, sans fonction security definer : la visite d'un autre
+--    cercle lui est masquée, donc refusée aussi, et rien ne révèle qu'un
+--    identifiant est celui d'une visite. Sans elle, un membre du cercle qui
+--    supprime l'inscription d'une visite (permis sans compte Aîné, voir 5 bis)
+--    la réinsérait à sa guise.
+drop policy if exists "registrations_insert_ordinary_activity" on public.registrations;
+create policy "registrations_insert_ordinary_activity"
   on public.registrations
   as restrictive
   for insert to authenticated
-  with check (public.activity_fits_care_recipient(activity_id, care_recipient_id));
+  with check (
+    exists (
+      select 1 from public.activities a
+      where a.id = activity_id and a.type = 'activite'
+    )
+  );
 
 -- 5 bis. Qui répond à une visite. Seule la personne aidée accepte ou refuse une
 --    visite (décision de Terence, 6 décembre) : ni le visiteur ni le
