@@ -44,7 +44,7 @@ Les aidants (thème famille : texte 20 px, cibles de 56 px) :
 Vie sociale :
 
 15. `aidant-journal.html` : Journal de Robert. Les activités envoient la photo et disent s'il est venu.
-16. `aidant-cercle.html` : Le cercle de Robert, le fil « Tout le cercle » où Robert est invité.
+16. `aidant-cercle.html` : Le cercle de Robert, le fil « Tout le cercle » où Robert est invité. Bulles compactes (texte 18 px, auteur et heure sur une ligne), photos dans les messages, qui rejoignent le carnet du mois, et carte « Le carnet de novembre est prêt » posée dans le fil à chaque fin de mois. `?defiler=carnet` ouvre le fil sur cette carte.
 17. `aidant-carnet.html` : le carnet du mois, PDF ou impression.
 18. `aidant-formules.html` : Simone ou Famille+.
 

@@ -419,39 +419,65 @@ page("aidant-journal.html", "Journal de Robert", "famille", barre="foret", descr
 {nav(NAV_FAMILLE, "activites")}
 """)
 
-page("aidant-cercle.html", "Le cercle de Robert", "famille", description="Aidant : un fil avec Robert, des fils privés au choix", corps=f"""
-<header class="s-tete s-tete--colonne">
+def msg(qui, corps, heure, moi=False, suite=False):
+    """Un message du fil. `suite` : même auteur que le précédent, sans avatar ni nom répétés."""
+    avatar = "" if moi else (f'<span class="s-msg__avatar" aria-hidden="true"></span>' if suite else
+                             f'<img class="s-avatar s-msg__avatar" src="../img/portraits/{qui}.jpg" alt="">')
+    tete = "" if suite else (f'<span class="s-bulle__tete"><span class="s-bulle__auteur">{"Moi" if moi else P(qui)}</span>'
+                             f'<span class="s-bulle__heure">{heure}</span></span>')
+    cls = "s-msg" + (" s-msg--moi" if moi else "") + (" s-msg--suite" if suite else "")
+    return f'<li class="{cls}">{avatar}<div class="s-bulle">{tete}{corps}</div></li>'
+
+
+def jour(texte):
+    return f'<li class="s-fil__jour"><span>{texte}</span></li>'
+
+
+page("aidant-cercle.html", "Le cercle de Robert", "famille", description="Aidant : le fil de tout le cercle, avec Robert, ses photos et le carnet du mois", corps=f"""
+<header class="s-tete s-tete--colonne s-tete--compacte">
   <div class="s-tete__ligne">
     <div class="s-tete__textes"><h1 class="s-tete__titre">Le cercle de {P("robert")}</h1></div>
     {lecture_famille()}
   </div>
-  <div class="s-segments" role="group" aria-label="Choisir la conversation">
-    <button type="button" class="s-segment" aria-pressed="true">Tout le cercle<span class="s-segment__sous">avec Robert</span></button>
-    <button type="button" class="s-segment" aria-pressed="false">Les enfants<span class="s-segment__sous">3 personnes</span></button>
+  <div class="s-segments s-segments--fin" role="group" aria-label="Choisir la conversation">
+    <button type="button" class="s-segment" aria-pressed="true">Tout le cercle</button>
+    <button type="button" class="s-segment" aria-pressed="false">Les enfants</button>
   </div>
 </header>
-<main class="ecran-corps">
+<main class="ecran-corps s-fil-corps" data-fil>
   <p class="s-fil__info">{I("groupe", "icone--petite")}Robert lit cette conversation</p>
   <ol class="s-fil" role="list">
-    <li class="s-msg"><img class="s-avatar s-avatar--s" src="../img/portraits/kate.jpg" alt="">
-      <div class="s-bulle"><span class="s-bulle__auteur">{P("kate")}</span>Papa, tu as aimé le jardin ?<span class="s-bulle__heure">10 h 02</span></div></li>
-    <li class="s-msg"><img class="s-avatar s-avatar--s" src="../img/portraits/robert.jpg" alt="">
-      <div class="s-bulle"><span class="s-bulle__auteur">{P("robert")}</span>
-        <span class="s-vocal"><button type="button" class="s-vocal__lire" aria-label="Écouter le message vocal de Robert, 24 secondes">{I("lire-plein")}</button><span class="s-vocal__onde" aria-hidden="true"></span><b>0:24</b></span>
-        <span class="t-note">Message vocal</span></div></li>
-    <li class="s-msg"><img class="s-avatar s-avatar--s" src="../img/portraits/maxime.jpg" alt="">
-      <div class="s-bulle"><span class="s-bulle__auteur">{P("maxime")}</span>Je l'emmène jeudi prochain aussi !<span class="s-bulle__heure">10 h 40</span></div></li>
-    <li class="s-msg s-msg--moi">
-      <div class="s-bulle"><span class="s-bulle__auteur">Moi</span>Super. Je prends les courses mardi.<span class="s-bulle__heure">10 h 41</span></div></li>
+    {jour("Mardi 1er décembre")}
+    <li class="s-fil__evenement" id="carnet">
+      <a class="s-carnet" href="aidant-carnet.html">
+        <span class="s-carnet__images" aria-hidden="true">
+          <img src="../img/activites/atelier-jardin.jpg" alt=""><img src="../img/activites/the-dansant.jpg" alt=""><img src="../img/activites/belote.jpg" alt="">
+        </span>
+        <span class="s-carnet__texte"><span class="t-surtitre">Fin du mois</span>
+          <b class="s-carnet__titre">Le carnet de novembre est prêt</b>
+          <span class="t-note">6 activités, 14 visites, 23 messages et 9 photos de ce fil.</span></span>
+        <span class="s-carnet__ouvrir">{I("journal")}Ouvrir le carnet</span>
+      </a>
+    </li>
+    {jour("Jeudi 3 décembre")}
+    {msg("maxime", '<span class="s-bulle__photos s-bulle__photos--1"><img src="../img/activites/atelier-jardin.jpg" alt="L’atelier jardin de jeudi"></span><span class="s-bulle__texte">Il a planté les tulipes, il était ravi.</span><span class="s-bulle__carnet">' + I("journal", "icone--petite") + 'Dans le carnet de décembre</span>', "16 h 20")}
+    {jour("Aujourd'hui")}
+    {msg("kate", '<span class="s-bulle__texte">Papa, tu as aimé le jardin ?</span>', "10 h 02")}
+    {msg("robert", '<span class="s-vocal"><button type="button" class="s-vocal__lire" aria-label="Écouter le message vocal de Robert, 24 secondes">' + I("lire-plein") + '</button><span class="s-vocal__onde" aria-hidden="true"></span><b>0:24</b></span>', "10 h 15")}
+    {msg("maxime", '<span class="s-bulle__texte">Je l\'emmène jeudi prochain aussi !</span>', "10 h 40")}
+    {msg("antoine", '<span class="s-bulle__texte">Super. Je prends les courses mardi.</span>', "10 h 41", moi=True)}
+    {msg("antoine", '<span class="s-bulle__photos s-bulle__photos--2"><img src="../img/activites/belote.jpg" alt="La belote du mardi au club"><img src="../img/activites/peche.jpg" alt="Robert à la pêche, l\'été dernier"></span><span class="s-bulle__texte">Deux photos pour le carnet.</span><span class="s-bulle__carnet">' + I("journal", "icone--petite") + 'Dans le carnet de décembre</span>', "10 h 42", moi=True, suite=True)}
   </ol>
 </main>
 <form class="ecran-pied s-saisie" onsubmit="return false">
+  <button type="button" class="s-btn s-btn--secondaire s-saisie__photo">{I("photo")}Photo</button>
   <label class="sr-only" for="msg">Écrire au cercle</label>
-  <input id="msg" type="text" placeholder="Écrire au cercle…">
+  <input id="msg" type="text" placeholder="Écrire…">
   <button type="button" class="s-btn s-btn--principal">{I("micro")}Dicter</button>
 </form>
 {nav(NAV_FAMILLE, "cercle")}
 """)
+
 
 EQ = [("antoine", "Antoine", 14, 180, 1), ("kate", "Kate", 4, 140, 2), ("maxime", "Maxime", 6, 25, 3),
       ("alyah", "Alyah", 5, 20, 4), ("camille", "Camille", 7, 60, 5), ("pierre", "Pierre", 6, 0, 6),

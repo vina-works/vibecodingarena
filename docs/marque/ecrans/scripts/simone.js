@@ -159,4 +159,13 @@
     if (q.get("fiche")) ouvrirFiche(q.get("fiche"));
     if (q.get("aidant")) choisirAidant(q.get("aidant"));
   });
+
+  // Un fil de discussion s'ouvre en bas, sur le dernier message. ?defiler=<id> montre un passage.
+  window.addEventListener("load", function () {
+    var fil = document.querySelector("[data-fil]");
+    if (!fil) return;
+    var cible = q.get("defiler") && document.getElementById(q.get("defiler"));
+    if (cible) fil.scrollTop = cible.offsetTop - fil.offsetTop - 60;
+    else fil.scrollTop = fil.scrollHeight;
+  });
 })();

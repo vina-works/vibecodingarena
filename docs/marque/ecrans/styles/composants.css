@@ -253,6 +253,8 @@ html, body { height: 100%; }
    trait de la barre par deux congés, d'un seul contour. Flutter : une barre maison
    (CustomPainter pour le même tracé), NavigationBar ne sait pas le faire. */
 .s-nav { position: relative; z-index: 2; --dome-symbole: 60px; }
+/* Le dôme dépasse de 40 px : ce qui est juste au-dessus de la barre garde cette place libre. */
+:is(.ecran-corps, .ecran-pied):has(+ .s-nav .s-nav__item--centre) { padding-bottom: calc(var(--espace-4) + 40px); }
 .s-nav__item--centre { position: relative; }
 /* Même gabarit que les autres entrées (pilule vide puis libellé) : les libellés s'alignent. */
 .s-nav__item--centre .s-nav__pilule { visibility: hidden; }
@@ -416,26 +418,63 @@ html, body { height: 100%; }
 .s-appel__btn .icone { width: 30px; height: 30px; }
 
 /* ---------- Fil de discussion : bulles sur mesure ---------- */
-.s-fil { display: flex; flex-direction: column; gap: var(--espace-3); }
-.s-fil__info { align-self: center; display: inline-flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 700; color: var(--c-encre-douce); }
-.s-msg { display: flex; gap: var(--espace-2); align-items: flex-end; max-width: 88%; }
+/* Fil de discussion : bulles compactes (en-tête auteur et heure sur une ligne, texte 18 px),
+   messages groupés par auteur, photos et carnet du mois dans le fil. Flutter : ListView inversée,
+   une bulle = Container + Column ; photos en ClipRRect + Image. */
+.s-tete--compacte { padding-bottom: var(--espace-3); gap: var(--espace-2); }
+.s-segments--fin .s-segment { min-height: 44px; padding: 0 var(--espace-2); font-size: 1rem; }
+.s-fil-corps { gap: var(--espace-2); padding-top: var(--espace-3); }
+.s-fil { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.s-fil__info { align-self: center; display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-note); font-weight: 700; color: var(--c-encre-douce); margin: 0; }
+.s-fil__jour { align-self: center; margin: var(--espace-2) 0 2px; }
+.s-fil__jour span { display: inline-block; padding: 2px 12px; border-radius: var(--rayon-pilule); background: var(--c-sauge-fond); font-size: var(--t-note); font-weight: 700; color: var(--c-encre); }
+.s-msg { display: flex; gap: var(--espace-2); align-items: flex-end; max-width: 84%; }
+.s-msg + .s-msg:not(.s-msg--suite) { margin-top: 4px; }
 .s-msg--moi { align-self: flex-end; flex-direction: row-reverse; }
+.s-msg__avatar { width: 32px; height: 32px; flex: none; border-width: 2px; }
+span.s-msg__avatar { display: block; }
 .s-bulle {
-  padding: var(--espace-2) var(--espace-3) var(--espace-3);
-  background: var(--c-carte); border: var(--bordure) solid var(--bordure-carte);
-  border-radius: var(--rayon-m) var(--rayon-m) var(--rayon-m) 4px;
-  display: flex; flex-direction: column; gap: 2px;
+  min-width: 0; padding: 6px 12px 8px;
+  background: var(--c-carte); border: 2px solid var(--c-trait-fort);
+  border-radius: var(--rayon-l) var(--rayon-l) var(--rayon-l) 4px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 1.125rem; line-height: 1.5rem;
 }
-.s-msg--moi .s-bulle { background: var(--c-foret-profond); color: var(--c-sur-foret); border-color: var(--c-foret-profond); border-radius: var(--rayon-m) var(--rayon-m) 4px var(--rayon-m); }
-.s-bulle__auteur { font-size: 1rem; line-height: 1.25rem; }
+.s-msg--suite .s-bulle { border-radius: var(--rayon-l); }
+.s-msg--moi .s-bulle { background: var(--c-foret-profond); color: var(--c-sur-foret); border-color: var(--c-foret-profond); border-radius: var(--rayon-l) var(--rayon-l) 4px var(--rayon-l); }
+.s-bulle__tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espace-3); }
+.s-bulle__auteur { font-size: .9375rem; line-height: 1.25rem; font-weight: 700; }
 .s-bulle__auteur .s-prenom { text-decoration-thickness: 2px; text-underline-offset: 3px; }
-.s-msg--moi .s-bulle__auteur { font-weight: 700; }
-.s-bulle__heure { font-size: var(--t-note); align-self: flex-end; color: var(--c-encre-douce); }
-.s-msg--moi .s-bulle__heure { color: var(--c-sur-foret); }
+.s-bulle__heure { font-size: var(--t-note); line-height: 1.25rem; color: var(--c-encre-douce); white-space: nowrap; }
+.s-msg--moi .s-bulle__heure { color: var(--c-sur-foret); opacity: .85; }
+.s-bulle__photos { display: grid; gap: 4px; margin: 2px -6px 0; border-radius: var(--rayon-m); overflow: hidden; }
+.s-bulle__photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.s-bulle__photos--1 { width: 230px; aspect-ratio: 4 / 3; }
+.s-bulle__photos--2 { grid-template-columns: 1fr 1fr; width: 230px; height: 120px; }
+.s-bulle__carnet { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-note); line-height: 1.25rem; font-weight: 700; color: var(--c-foret); }
+.s-msg--moi .s-bulle__carnet { color: var(--c-sur-foret); }
+.s-bulle__carnet .icone { width: 16px; height: 16px; }
+/* Le carnet du mois arrive dans le fil, au centre : ce n'est le message de personne. */
+.s-fil__evenement { align-self: stretch; }
+.s-carnet {
+  display: grid; grid-template-columns: 96px 1fr; gap: var(--espace-2) var(--espace-3); align-items: center;
+  padding: var(--espace-3); text-decoration: none; color: var(--c-encre);
+  background: var(--c-sauge-fond); border: var(--bordure) solid var(--c-encre); border-radius: var(--rayon-l);
+}
+.s-carnet__images { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 3px; width: 96px; height: 96px; border-radius: var(--rayon-s, 8px); overflow: hidden; }
+.s-carnet__images img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.s-carnet__images img:first-child { grid-row: span 2; }
+.s-carnet__texte { display: flex; flex-direction: column; gap: 2px; }
+.s-carnet__titre { font-size: 1.125rem; line-height: 1.5rem; }
+.s-carnet__ouvrir {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: var(--espace-2);
+  min-height: var(--cible); border-radius: var(--rayon-m); background: var(--c-foret-profond); color: var(--c-sur-foret); font-weight: 700;
+}
+.s-saisie__photo { flex: none; padding: 0 var(--espace-3) !important; }
 .s-vocal { display: flex; align-items: center; gap: var(--espace-2); }
-.s-vocal__lire { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--c-foret-profond); color: var(--c-sur-foret); }
+.s-vocal__lire { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--c-foret-profond); color: var(--c-sur-foret); }
 .s-vocal__lire .icone { width: 20px; height: 20px; margin-left: 2px; }
-.s-vocal__onde { width: 110px; height: 24px; background: repeating-linear-gradient(90deg, var(--c-foret) 0 3px, transparent 3px 7px); mask: linear-gradient(0deg, transparent 0 20%, #000 20% 80%, transparent 80%); border-radius: 2px; }
+.s-vocal__onde { width: 96px; height: 24px; background: repeating-linear-gradient(90deg, var(--c-foret) 0 3px, transparent 3px 7px); mask: linear-gradient(0deg, transparent 0 20%, #000 20% 80%, transparent 80%); border-radius: 2px; }
 .s-saisie { display: flex; flex-direction: row; gap: var(--espace-2); align-items: center; }
 .s-saisie input {
   flex: 1; min-width: 0; min-height: var(--cible); padding: 0 var(--espace-4);
