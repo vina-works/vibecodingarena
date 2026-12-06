@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 from typing import Any
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 import websockets
@@ -20,11 +21,17 @@ from gateway.tokens import MediaTokenVerifier, parse_bearer_value
 logger = logging.getLogger("stt_ocr.gateway")
 
 
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
 def _http_to_ws_url(url: str) -> str:
-    if url.startswith("https://"):
-        return "wss://" + url[len("https://") :]
-    if url.startswith("http://"):
-        return "ws://" + url[len("http://") :]
+    parsed = urlparse(url)
+    scheme = parsed.scheme.lower()
+    if scheme in {"https", "wss"}:
+        return urlunparse(parsed._replace(scheme="wss"))
+    if scheme in {"http", "ws"}:
+        target_scheme = "ws" if (parsed.hostname or "").lower() in _LOOPBACK_HOSTS else "wss"
+        return urlunparse(parsed._replace(scheme=target_scheme))
     return url
 
 

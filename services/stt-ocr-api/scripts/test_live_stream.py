@@ -13,6 +13,7 @@ import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 import numpy as np
@@ -36,7 +37,10 @@ async def run_stt_stream(
     pcm_i16 = np.clip(audio_f32 * 32767.0, -32768, 32767).astype("<i2")
     pcm_bytes = pcm_i16.tobytes()
 
-    ws_url = base_url.replace("http://", "ws://").replace("https://", "wss://").rstrip("/") + "/stt/stream"
+    parsed = urlparse(base_url)
+    ws_scheme = "ws" if (parsed.scheme == "http" and (parsed.hostname or "").lower() in {"127.0.0.1", "localhost", "::1"}) else "wss"
+    ws_path = parsed.path.rstrip("/") + "/stt/stream"
+    ws_url = urlunparse(parsed._replace(scheme=ws_scheme, path=ws_path))
     bytes_per_chunk = int(TARGET_SAMPLE_RATE * (chunk_ms / 1000.0)) * 2
 
     print(f"[WS] Connexion à {ws_url} ({len(pcm_bytes)} octets PCM, blocs de {chunk_ms} ms)...")
