@@ -1,11 +1,11 @@
 {
-    "name": "vca_web",
-    "short_name": "vca_web",
+    "name": "Simone - Espace partenaire",
+    "short_name": "Espace partenaire",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#1F2A2E",
     "theme_color": "#1F2A2E",
-    "description": "App web Flutter de Vibe Coding Arena.",
+    "description": "Simone - Espace partenaire, l'espace des structures partenaires.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

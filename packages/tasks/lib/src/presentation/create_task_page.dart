@@ -9,10 +9,14 @@ import 'task_labels.dart';
 /// pour une dépense. Il se ferme sur la tâche enregistrée ; en cas d'erreur,
 /// il reste ouvert avec les champs saisis.
 class CreateTaskPage extends StatefulWidget {
-  const CreateTaskPage({super.key, required this.careRecipientId, required this.createTask});
+  const CreateTaskPage(
+      {super.key, required this.careRecipientId, required this.createTask, this.initialType});
 
   final String careRecipientId;
   final CreateTask createTask;
+
+  /// Le type déjà choisi à l'ouverture, par exemple Dépense pour « J'ai payé ».
+  final TaskType? initialType;
 
   @override
   State<CreateTaskPage> createState() => _CreateTaskPageState();
@@ -22,7 +26,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _amount = TextEditingController();
-  TaskType? _type;
+  late TaskType? _type = widget.initialType;
   DateTime? _dueAt;
   bool _sending = false;
   String? _error;

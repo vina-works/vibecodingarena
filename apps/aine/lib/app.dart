@@ -10,6 +10,7 @@ import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_subscription/vca_subscription.dart';
 
+import 'app_logo.dart';
 import 'document_picker.dart';
 import 'home_page.dart';
 import 'latest_monthly_recap_card.dart';
@@ -120,6 +121,7 @@ class App extends StatelessWidget {
         controller: auth,
         // Pas d'inscription ici : c'est la famille qui crée le compte Aîné.
         showSignUp: false,
+        brand: const AuthBrand(name: 'Mon espace', logo: AppLogo()),
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,

@@ -24,7 +24,7 @@ Les captures d'écran de la recette vont dans `screenshots/`. Un scénario en é
 
 `support/seed.ts` crée à chaque lancement des comptes, deux structures (une association et un EHPAD), deux proches et trois activités (à venir, passée, à supprimer), avec un suffixe unique. Tout passe par l'API publique, avec la clé publishable et le jeton de chaque compte : la RLS s'applique, comme dans l'app. La suite ne vide jamais la base, qu'un autre agent peut utiliser en même temps.
 
-La pile locale seulement : la suite ne vise jamais `vca.tenkko.fr`.
+La pile locale seulement : la suite ne vise jamais `partenaire.tenkko.fr`.
 
 ## Piloter Flutter web
 
