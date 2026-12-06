@@ -80,6 +80,9 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final AppLifecycleListener _lifecycleListener;
 
+  /// Partagé par la zone qui défile et sa barre : sans lui, la barre ne trouve pas son défilement.
+  final _scrollController = ScrollController();
+
   bool _loading = true;
   CareRecipient? _careRecipient;
   String? _loadError;
@@ -92,6 +95,10 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte quand une proposition vient d'être acceptée : les prochaines visites se relisent.
   int _visitsReads = 0;
+
+  /// Monte quand l'écran d'abonnement rouvre l'accueil : une lecture de l'accueil lancée avant
+  /// (retour dans l'app) répondrait « arrêté » trop tard, et ne doit pas refermer l'accueil.
+  int _reopened = 0;
   String? _accessError;
 
   bool _loadingSos = true;
@@ -115,6 +122,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _lifecycleListener.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -125,6 +133,7 @@ class _HomePageState extends State<HomePage> {
     });
     final res = await widget.getLinkedCareRecipient();
     final careRecipient = res.when(ok: (c) => c, err: (_) => null);
+    final reopened = _reopened;
     final stopped = careRecipient == null
         ? null
         : await _accessStopped(careRecipient.id);
@@ -132,7 +141,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _loading = false;
       _accessError = null;
-      if (stopped != null) _noAccess = stopped;
+      if (stopped != null && reopened == _reopened) _noAccess = stopped;
       res.when(
         ok: (careRecipient) => _careRecipient = careRecipient,
         err: (error) => _loadError = elderErrorMessage(
@@ -162,8 +171,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshAccess({bool asked = false}) async {
     final id = _careRecipient?.id;
     if (id == null) return;
+    final reopened = _reopened;
     final stopped = await _accessStopped(id);
-    if (!mounted) return;
+    if (!mounted || reopened != _reopened) return;
     setState(() {
       // Le paywall n'est recréé (donc relu) que si l'abonnement vient de se lire : sans réseau,
       // il échouerait à son tour et remplacerait le message principal par son erreur. Au retour
@@ -171,6 +181,17 @@ class _HomePageState extends State<HomePage> {
       if (asked && stopped != null) _accessChecks++;
       if (stopped != null) _noAccess = stopped;
       _accessError = stopped == null && asked ? _accessCheckFailed : null;
+    });
+  }
+
+  /// L'écran d'abonnement vient de lire l'abonnement (au chargement, à « Réessayer ») : si l'accès
+  /// est actif, l'accueil revient sans que la personne ait à appuyer sur « Vérifier à nouveau ».
+  void _openIfActive(SubscriptionState state) {
+    if (!_noAccess || state is SubscriptionExpired) return;
+    _reopened++;
+    setState(() {
+      _noAccess = false;
+      _accessError = null;
     });
   }
 
@@ -280,10 +301,17 @@ class _HomePageState extends State<HomePage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: stack,
+                            // La barre reste visible : un haut qui défile sans
+                            // rien le montrer coupe un bouton sans prévenir.
+                            child: Scrollbar(
+                              controller: _scrollController,
+                              thumbVisibility: true,
+                              child: SingleChildScrollView(
+                                controller: _scrollController,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: stack,
+                                ),
                               ),
                             ),
                           ),
@@ -292,15 +320,20 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                     )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ...stack,
-                          const SizedBox(height: 16),
-                          ...bottom,
-                        ],
+                  : Scrollbar(
+                      controller: _scrollController,
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ...stack,
+                            const SizedBox(height: 16),
+                            ...bottom,
+                          ],
+                        ),
                       ),
                     ),
             ),
@@ -357,6 +390,7 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         audience: PaywallAudience.elder,
         careRecipientName: _careRecipient!.fullName.trim(),
+        onSubscriptionRead: _openIfActive,
       ),
     );
     final scrolling = [
@@ -445,20 +479,17 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 16),
-      // La proposition occupe une hauteur fixe dans la zone qui défile : ses
-      // deux boutons Oui et Non gardent leur taille sur tous les écrans.
-      SizedBox(
-        height: 340,
-        child: ProposalPanel(
-          careRecipientId: _careRecipient!.id,
-          loadProposal: widget.loadProposal,
-          answerProposal: widget.answerProposal,
-          onAnswered: (answered) {
-            if (answered.status == RegistrationStatus.acceptee) {
-              setState(() => _visitsReads++);
-            }
-          },
-        ),
+      // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
+      // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
+      ProposalPanel(
+        careRecipientId: _careRecipient!.id,
+        loadProposal: widget.loadProposal,
+        answerProposal: widget.answerProposal,
+        onAnswered: (answered) {
+          if (answered.status == RegistrationStatus.acceptee) {
+            setState(() => _visitsReads++);
+          }
+        },
       ),
       const SizedBox(height: 16),
       RecapPlayer(
@@ -481,14 +512,13 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
-      const SizedBox(height: 24),
+      // L'espace au-dessus vient de la carte : sans visite, elle ne prend aucune place.
       UpcomingVisitsCard(
         // Une nouvelle clé relit la carte : la visite acceptée y apparaît tout de suite.
         key: ValueKey(_visitsReads),
         careRecipientId: _careRecipient!.id,
         listUpcomingVisits: widget.listUpcomingVisits,
       ),
-      const SizedBox(height: 24),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,
         listMonthlyRecaps: widget.listMonthlyRecaps,

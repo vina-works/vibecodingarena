@@ -55,6 +55,9 @@ class _Harness {
     return portal;
   }
 
+  /// Les états rendus au cadre de l'app, dans l'ordre.
+  final reported = <SubscriptionState>[];
+
   Widget page(PaywallAudience audience) => MaterialApp(
     home: PaywallPage(
       careRecipientId: 'proche-1',
@@ -64,6 +67,7 @@ class _Harness {
       startCheckout: startCheckout,
       openBillingPortal: openPortal,
       now: () => _now,
+      onSubscriptionRead: reported.add,
     ),
   );
 }
@@ -306,6 +310,65 @@ void main() {
       expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
       expect(find.text("Un abonnement existe déjà pour ce cercle. Actualise dans un instant."), findsOneWidget);
       expect(find.text("S'abonner"), findsOneWidget);
+    });
+  });
+
+  group("rappel vers le cadre de l'app (#317)", () {
+    testWidgets("annonce l'état de chaque lecture réussie : chargement, « Actualiser », retour au premier plan", (
+      tester,
+    ) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      expect(h.reported.map((s) => s.runtimeType), [SubscriptionExpired]);
+
+      h.subscription = Result.ok(_active);
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+      expect(h.reported.map((s) => s.runtimeType), [SubscriptionExpired, SubscriptionActive]);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(h.reported, hasLength(3));
+    });
+
+    testWidgets("« Réessayer » après une erreur de lecture annonce l'état, la lecture en erreur ne dit rien", (
+      tester,
+    ) async {
+      final h = _Harness(const Result.err(AppError(AppErrorCode.unexpected, 'Illisible.')));
+      await tester.pumpWidget(h.page(PaywallAudience.elder));
+      await tester.pumpAndSettle();
+      expect(h.reported, isEmpty);
+
+      await tester.tap(find.text('Réessayer'));
+      await tester.pumpAndSettle();
+      expect(h.reported, isEmpty, reason: 'une seconde lecture en erreur ne dit rien non plus');
+
+      h.subscription = Result.ok(_active);
+      await tester.tap(find.text('Réessayer'));
+      await tester.pumpAndSettle();
+      expect(h.reported.single, isA<SubscriptionActive>());
+    });
+
+    testWidgets("l'état annoncé suit l'heure de l'écran : l'essai en cours reste un essai", (tester) async {
+      final h = await _open(tester, PaywallAudience.member, _trialLeft5);
+      expect(h.reported.single, isA<TrialInProgress>());
+    });
+
+    testWidgets("une réponse dépassée par une plus récente n'est pas annoncée", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      final older = Completer<Result<Subscription>>();
+      final newer = Completer<Result<Subscription>>();
+      h.pendingReads.addAll([older, newer]);
+      for (var i = 0; i < 2; i++) {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+      newer.complete(Result.ok(_active));
+      await tester.pumpAndSettle();
+      older.complete(Result.ok(_expired));
+      await tester.pumpAndSettle();
+
+      expect(h.reported.map((s) => s.runtimeType), [SubscriptionExpired, SubscriptionActive]);
     });
   });
 
