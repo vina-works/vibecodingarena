@@ -62,7 +62,7 @@ h1{{font-family:Garet;font-size:56px;margin:0 0 10px}}.lead{{font-size:24px;marg
 <section class="slide"><div class="k">Icônes d'applis · une par appli</div><h1>Le même cercle, trois fonds</h1>
 <p class="lead">Le cercle validé ne bouge pas. Seul le fond change, et chaque fond est déjà autorisé par les règles du logo (section 6) : on reconnaît Simone partout, et on distingue l'appli au premier coup d'œil.</p>
 <div class="g3">{cards}</div>
-<div class="foot"><span>Simone · L'appli de gestion des aînés</span><span>Icônes d'applis v1 · décembre 2026</span></div></section>
+<div class="foot"><span>Simone · L'assistance de gestion des aînés</span><span>Icônes d'applis v1 · décembre 2026</span></div></section>
 <section class="slide"><div class="k">Icônes d'applis · à l'écran</div><h1>Sur l'écran d'accueil</h1>
 <p class="lead">Rendus réels des PNG livrés. Sur un fond clair comme sur un fond sombre, les trois restent lisibles et distinctes.</p>
 <div class="two"><div class="phones">{phone("#E4DED2","#1F2A2E","Fond d'écran clair")}{phone("#15191B","#F6F1E7","Fond d'écran sombre")}</div><div>{sizes}</div></div>

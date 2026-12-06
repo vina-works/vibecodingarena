@@ -1,10 +1,10 @@
 # Simone · Design system
 
-*L'appli de gestion des aînés.* Export du design system (version 4, 5 décembre 2026, calée sur Material 3 pour Flutter). Source vivante : https://claude.ai/artifact/L5mFYYYCYyNjNcxTmJaCD5
+*L'assistance de gestion des aînés.* Export du design system (version 4, 5 décembre 2026, calée sur Material 3 pour Flutter). Source vivante : https://claude.ai/artifact/L5mFYYYCYyNjNcxTmJaCD5
 
 ## Simone
 
-**Simone est le nom retenu** (décision d'Antoine, 5 décembre 2026). **L'appli de gestion des aînés.** Une app qui organise la famille autour d'un proche âgé (planning, tâches, argent, temps) et qui le fait sortir de chez lui grâce aux activités des associations et des mairies.
+**Simone est le nom retenu** (décision d'Antoine, 5 décembre 2026). **L'assistance de gestion des aînés.** Une app qui organise la famille autour d'un proche âgé (planning, tâches, argent, temps) et qui le fait sortir de chez lui grâce aux activités des associations et des mairies.
 
 Ce document est une **proposition de départ** (version 1, 5 décembre 2026) pour l'équipe Vibe Coding Arena II. Il s'appuie sur le doc de l'équipe et sur l'analyse couleurs du marché. Tout ce qui est marqué **(hypothèse)** est à tester avant d'être figé. Le nom n'est pas tranché : voir la section *Le nom*.
 
@@ -107,7 +107,7 @@ Le doute d'Antoine : un prénom ajoute une troisième personne entre le parent e
 
 ### Signature
 
-*L'appli de gestion des aînés.* Point à surveiller **(hypothèse)** : « gestion » contredit un peu « n'est pas un dossier ». Variante possible si le jury tique : *« L'appli de la famille autour de nos aînés. »*
+*L'assistance de gestion des aînés.* Point à surveiller **(hypothèse)** : « gestion » contredit un peu « n'est pas un dossier ». Variante possible si le jury tique : *« L'appli de la famille autour de nos aînés. »*
 
 ### Pistes écartées
 

@@ -65,7 +65,7 @@ Changer les couleurs ou les répartir autrement ; épaissir ou affiner le cercle
 
 ## 8. Avec la signature
 
-« L'appli de gestion des aînés » en Atkinson Hyperlegible Next, sous le logotype, alignée à gauche sur le S, hauteur de capitale égale au tiers de celle du logo, même couleur que le nom.
+« L'assistance de gestion des aînés » en Atkinson Hyperlegible Next, sous le logotype, alignée à gauche sur le S, hauteur de capitale égale au tiers de celle du logo, même couleur que le nom.
 
 ## 9. Placement par support
 

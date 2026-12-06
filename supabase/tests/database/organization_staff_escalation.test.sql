@@ -4,7 +4,7 @@
 -- - add_organization_staff_by_email ajoute en 'agent' et est réservé à 'owner'
 -- - remove_organization_staff est réservé à 'owner' et refuse de retirer le dernier 'owner'
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('18000000-0000-0000-0000-0000000000a1', 'alice-role@example.test', '{"display_name":"Alice"}'),
@@ -14,6 +14,16 @@ insert into auth.users (id, email, raw_user_meta_data) values
 
 -- 1. Alice crée une structure via create_organization : elle devient 'owner'.
 set local role authenticated;
+
+-- Les types réservés à l'import restent refusés (20261206120000) : une
+-- redéfinition de create_organization ne doit pas rouvrir cette porte.
+set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+select throws_ok(
+  $$select public.create_organization('Office bidon', 'office_tourisme', '2 rue Test, Lille')$$,
+  '22023', null,
+  'create_organization refuse un type de structure réservé à l''import'
+);
+
 set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 select lives_ok(
