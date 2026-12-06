@@ -60,27 +60,31 @@ AppError _errorFromCode(String? code) => switch (code) {
       _ => _interruptedError,
     };
 
-/// Convertit l'URL brute du serveur STT en URI WebSocket pointant sur `/stt/stream`.
+const _loopbackHosts = {'localhost', '127.0.0.1', '::1', '10.0.2.2'};
+
+/// Convertit l'URL brute du serveur STT en URI WebSocket chiffrée (`wss`) pointant sur `/stt/stream`.
 ///
-/// Accepte les adresses HTTP (`http://` converti en `ws://`) et HTTPS (`https://` converti en `wss://`),
-/// ainsi que les adresses WebSocket existantes (`ws://`, `wss://`).
+/// Force le schéma chiffré `wss` pour tout hôte distant ; le schéma non chiffré
+/// reste toléré uniquement pour les adresses locales de développement (`localhost`,
+/// `127.0.0.1`, `::1`, `10.0.2.2`).
 /// Retire les barres obliques finales et ajoute `/stt/stream` s'il n'est pas déjà présent.
 /// Si la chaîne est vide ou ne contient que des espaces, retourne une URI vide [Uri()] sans
 /// lever d'exception pour éviter de bloquer l'application sur une configuration absente.
 Uri sttStreamUri(String rawUrl) {
   final trimmed = rawUrl.trim();
   if (trimmed.isEmpty) return Uri();
-  var url = trimmed;
-  if (url.startsWith('http://')) {
-    url = 'ws://${url.substring(7)}';
-  } else if (url.startsWith('https://')) {
-    url = 'wss://${url.substring(8)}';
+  final parsed = Uri.parse(trimmed);
+  final isLocal = _loopbackHosts.contains(parsed.host.toLowerCase());
+  final scheme = switch (parsed.scheme.toLowerCase()) {
+    'https' || 'wss' => 'wss',
+    'http' || 'ws' => isLocal ? 'ws' : 'wss',
+    final other => other,
+  };
+  var path = parsed.path.replaceAll(RegExp(r'/+$'), '');
+  if (!path.endsWith('/stt/stream')) {
+    path = '$path/stt/stream';
   }
-  url = url.replaceAll(RegExp(r'/+$'), '');
-  if (!url.endsWith('/stt/stream')) {
-    url = '$url/stt/stream';
-  }
-  return Uri.parse(url);
+  return parsed.replace(scheme: scheme, path: path);
 }
 
 /// Détermine si la dictée STT est active selon la configuration.
@@ -219,9 +223,11 @@ class WsTranscriber implements Transcriber {
     }
 
     // Réaction immédiate à l'annulation pour fermer le canal sans attendre le serveur.
-    cancellation?.whenCancelled.then((_) {
-      fail(_cancelledError);
-    });
+    unawaited(
+      cancellation?.whenCancelled.then((_) {
+        fail(_cancelledError);
+      }),
+    );
 
     final sub = channel.messages.listen(
       (msg) {

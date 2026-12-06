@@ -8,7 +8,6 @@ import re
 import tempfile
 import unittest
 import zipfile
-from xml.sax.saxutils import escape
 
 import import_activities as imp
 
@@ -30,6 +29,10 @@ def _col(i):
     return name
 
 
+def _xml_escape(text):
+    return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
 def _sheet(columns, rows):
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>']
@@ -38,7 +41,7 @@ def _sheet(columns, rows):
         for i, value in enumerate(row):
             if value is None:
                 continue
-            out.append(f'<c r="{_col(i)}{n}" t="inlineStr"><is><t>{escape(str(value))}</t></is></c>')
+            out.append(f'<c r="{_col(i)}{n}" t="inlineStr"><is><t>{_xml_escape(str(value))}</t></is></c>')
         out.append('</row>')
     out.append('</sheetData></worksheet>')
     return ''.join(out)
@@ -330,7 +333,6 @@ class ReadWorkbookTest(unittest.TestCase):
         finally:
             imp.MAX_XML_BYTES = old_limit
             os.remove(path)
-
 
 class SqlTest(unittest.TestCase):
     def setUp(self):

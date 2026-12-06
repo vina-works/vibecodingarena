@@ -18,7 +18,10 @@ import io
 import re
 import sys
 import zipfile
-import xml.etree.ElementTree as ET
+try:
+    import defusedxml.ElementTree as ET
+except ImportError:
+    import xml.etree.ElementTree as ET
 
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL_ID = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
@@ -56,6 +59,7 @@ FORBIDDEN_XML_DECL = re.compile(rb'<!\s*(?:DOCTYPE|ENTITY)\b', re.IGNORECASE)
 URL = re.compile(r'^https?://')
 HOUR = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
+DTD_OR_ENTITY = re.compile(r'<!\s*(?:DOCTYPE|ENTITY)\b', re.IGNORECASE)
 
 
 @dataclasses.dataclass
@@ -116,8 +120,6 @@ def _read_xml_bytes(z, member):
 
 def _parse_xml(z, member):
     return ET.fromstring(_read_xml_bytes(z, member))
-
-
 def read_workbook(path):
     """Renvoie {nom de feuille: [ligne en dict]} ; une cellule vide vaut None."""
     with zipfile.ZipFile(path) as z:

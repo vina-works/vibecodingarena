@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 
 import '../domain/entities/managed_activity.dart';
 import '../domain/usecases/ocr_activity_parser.dart';
@@ -13,12 +14,14 @@ class PublishActivityDialog extends StatefulWidget {
     required this.organizationId,
     this.initialActivity,
     this.initialDraft,
+    this.dictationController,
   });
 
   final ActivitiesController controller;
   final String organizationId;
   final ManagedActivity? initialActivity;
   final OcrActivityDraft? initialDraft;
+  final TextDictationController? dictationController;
 
   @override
   State<PublishActivityDialog> createState() => _PublishActivityDialogState();
@@ -48,7 +51,7 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _descriptionCtrl.text = initial.description;
       _locationCtrl.text = initial.location;
       _capacityCtrl.text = initial.capacity?.toString() ?? '';
-      _theme = activityThemes.contains(initial.theme)
+      _theme = initial.theme.trim().isNotEmpty
           ? initial.theme
           : activityThemes.first;
       _date = DateTime(
@@ -125,7 +128,9 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
   }
 
   Future<void> _submit() async {
-    final capacity = int.tryParse(_capacityCtrl.text.trim()) ?? 0;
+    final rawCapacity = _capacityCtrl.text.trim();
+    final int? capacity =
+        rawCapacity.isEmpty ? null : (int.tryParse(rawCapacity) ?? 0);
     final startsAt = DateTime(
       _date.year,
       _date.month,
@@ -179,9 +184,13 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([
+        widget.controller,
+        if (widget.dictationController != null) widget.dictationController!,
+      ]),
       builder: (context, _) {
         final ctrl = widget.controller;
+        final dictating = widget.dictationController?.isActive ?? false;
         return AlertDialog(
           title: Text(
             _isEditing ? "Modifier l'activité" : 'Publier une activité',
@@ -209,7 +218,9 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
                       labelText: 'Thème',
                       border: OutlineInputBorder(),
                     ),
-                    items: activityThemes
+                    items: (activityThemes.contains(_theme)
+                            ? activityThemes
+                            : [_theme, ...activityThemes])
                         .map(
                           (t) => DropdownMenuItem(value: t, child: Text(t)),
                         )
@@ -265,20 +276,30 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'Nombre de places',
+                      labelText: 'Nombre de places (optionnel)',
+                      hintText: 'Laisser vide si non communiqué',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _descriptionCtrl,
-                    enabled: !ctrl.busy,
+                    enabled: !ctrl.busy && !dictating,
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Description',
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  if (widget.dictationController != null) ...[
+                    const SizedBox(height: 8),
+                    TextDictationBar(
+                      controller: widget.dictationController!,
+                      targetController: _descriptionCtrl,
+                      enabled: !ctrl.busy,
+                      startLabel: 'Dicter la description',
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -318,7 +339,7 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: ctrl.busy ? null : _submit,
+              onPressed: (ctrl.busy || dictating) ? null : _submit,
               child: Text(
                 ctrl.busy
                     ? 'Enregistrement...'

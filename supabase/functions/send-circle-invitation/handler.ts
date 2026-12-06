@@ -200,10 +200,16 @@ function looksLikeLink(text: string): boolean {
     /(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/u.test(text);
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 export function buildMail(invitation: Invitation, token: string, siteUrl: string): Mail {
   const inviter = clean(invitation.inviterName) ?? "Quelqu'un de ta famille";
   const recipient = clean(invitation.careRecipientName) ?? "ton proche";
-  const safeSiteUrl = resolveSiteUrl(siteUrl).replace(/\/+$/, "");
+  const safeSiteUrl = stripTrailingSlashes(resolveSiteUrl(siteUrl));
   const link = `${safeSiteUrl}/invitation?token=${encodeURIComponent(token)}`;
   return {
     to: invitation.email,
@@ -418,7 +424,7 @@ type Row = {
 /** Implémentation par l'API de l'Auth et de PostgREST, appelées en HTTP. */
 export function supabaseDeps(config: Config): Omit<Deps, "sendMail" | "siteUrl"> {
   const doFetch = config.fetch ?? fetch;
-  const base = config.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(config.supabaseUrl);
   const service = { apikey: config.serviceKey, authorization: `Bearer ${config.serviceKey}` };
   const patch = (query: URLSearchParams, body: unknown, prefer: string) =>
     doFetch(`${base}/rest/v1/circle_invitations?${query}`, {

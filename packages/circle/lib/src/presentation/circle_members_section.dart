@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -111,8 +113,8 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
         when error.code == AppErrorCode.conflict || error.code == AppErrorCode.notFound) {
       // L'invitation a déjà été acceptée ou n'existe plus : on recharge les invitations
       // et les membres pour que l'écran reflète la base sans garder d'invitation fantôme.
-      _loadInvitations();
-      _load();
+      unawaited(_loadInvitations());
+      unawaited(_load());
     }
   }
 
@@ -153,7 +155,7 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
                   ),
                 ));
                 // L'invitation créée sur la page doit apparaître dans la liste.
-                if (mounted) _loadInvitations();
+                if (mounted) unawaited(_loadInvitations());
               },
             ),
           ),

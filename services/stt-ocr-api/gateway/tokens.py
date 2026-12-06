@@ -66,6 +66,42 @@ def create_media_token(
     return f"{header}.{payload}.{_b64url_encode(signature)}"
 
 
+def _is_non_empty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_strict_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _parse_jwt_segments(
+    token: str,
+) -> tuple[str, str, dict[str, Any], bytes] | None:
+    try:
+        token.encode("ascii")
+    except UnicodeEncodeError:
+        return None
+
+    parts = token.split(".")
+    if len(parts) != 3 or any(not p for p in parts):
+        return None
+    raw_header, raw_payload, raw_sig = parts
+
+    try:
+        header = json.loads(_b64url_decode(raw_header).decode("utf-8"))
+        payload = json.loads(_b64url_decode(raw_payload).decode("utf-8"))
+        sig_bytes = _b64url_decode(raw_sig)
+    except Exception:
+        return None
+
+    if not isinstance(header, dict) or header.get("alg") != "HS256" or header.get("typ") != "JWT":
+        return None
+    if not isinstance(payload, dict):
+        return None
+
+    return raw_header, raw_payload, payload, sig_bytes
+
+
 class MediaTokenVerifier:
     """Vérifie la signature HS256, les bornes temporelles, le scope et l'usage unique (jti)."""
 
@@ -86,36 +122,17 @@ class MediaTokenVerifier:
         self._seen_jti: dict[str, int] = {}
         self._lock = threading.Lock()
 
-    def verify(self, token: str | None, *, expected_scope: str) -> tuple[bool, str]:
-        if not token or not isinstance(token, str) or expected_scope not in ALLOWED_SCOPES:
-            return False, ""
-        try:
-            token.encode("ascii")
-        except UnicodeEncodeError:
-            return False, ""
-
-        parts = token.split(".")
-        if len(parts) != 3 or any(not p for p in parts):
-            return False, ""
-        raw_header, raw_payload, raw_sig = parts
-
-        try:
-            header = json.loads(_b64url_decode(raw_header).decode("utf-8"))
-            payload = json.loads(_b64url_decode(raw_payload).decode("utf-8"))
-            sig_bytes = _b64url_decode(raw_sig)
-        except Exception:
-            return False, ""
-
-        if not isinstance(header, dict) or header.get("alg") != "HS256" or header.get("typ") != "JWT":
-            return False, ""
-        if not isinstance(payload, dict):
-            return False, ""
-
+    def _has_valid_signature(self, raw_header: str, raw_payload: str, sig_bytes: bytes) -> bool:
         signing_input = f"{raw_header}.{raw_payload}".encode("ascii")
         expected_sig = hmac.new(self._secret_bytes, signing_input, hashlib.sha256).digest()
-        if not hmac.compare_digest(sig_bytes, expected_sig):
-            return False, ""
+        return hmac.compare_digest(sig_bytes, expected_sig)
 
+    def _extract_valid_claims(
+        self,
+        payload: dict[str, Any],
+        expected_scope: str,
+        now: float,
+    ) -> tuple[str, str, int] | None:
         sub = payload.get("sub")
         scope = payload.get("scope")
         aud = payload.get("aud")
@@ -123,38 +140,50 @@ class MediaTokenVerifier:
         iat = payload.get("iat")
         exp = payload.get("exp")
 
-        if (
-            not isinstance(sub, str)
-            or not sub.strip()
-            or scope != expected_scope
-            or aud != MEDIA_TOKEN_AUDIENCE
-            or not isinstance(jti, str)
-            or not jti.strip()
-            or isinstance(iat, bool)
-            or isinstance(exp, bool)
-            or not isinstance(iat, int)
-            or not isinstance(exp, int)
-        ):
-            return False, ""
-
-        now = self._now_fn()
-        if now >= exp:
-            return False, ""
-        if iat > now + self._clock_skew_seconds:
-            return False, ""
+        if not _is_non_empty_str(sub) or not _is_non_empty_str(jti):
+            return None
+        if scope != expected_scope or aud != MEDIA_TOKEN_AUDIENCE:
+            return None
+        if not _is_strict_int(iat) or not _is_strict_int(exp):
+            return None
+        if now >= exp or iat > now + self._clock_skew_seconds:
+            return None
         ttl = exp - iat
         if ttl <= 0 or ttl > self._max_ttl_seconds:
-            return False, ""
+            return None
 
+        return sub, jti, exp
+
+    def _consume_jti(self, jti: str, exp: int, now: float) -> bool:
         with self._lock:
             expired_keys = [key for key, exp_ts in self._seen_jti.items() if exp_ts <= now]
             for key in expired_keys:
                 del self._seen_jti[key]
-            if jti in self._seen_jti:
-                return False, ""
-            if len(self._seen_jti) >= self._max_jti_cache:
-                return False, ""
+            if jti in self._seen_jti or len(self._seen_jti) >= self._max_jti_cache:
+                return False
             self._seen_jti[jti] = exp
+            return True
+
+    def verify(self, token: str | None, *, expected_scope: str) -> tuple[bool, str]:
+        if not token or not isinstance(token, str) or expected_scope not in ALLOWED_SCOPES:
+            return False, ""
+
+        parsed = _parse_jwt_segments(token)
+        if parsed is None:
+            return False, ""
+        raw_header, raw_payload, payload, sig_bytes = parsed
+
+        if not self._has_valid_signature(raw_header, raw_payload, sig_bytes):
+            return False, ""
+
+        now = self._now_fn()
+        claims = self._extract_valid_claims(payload, expected_scope, now)
+        if claims is None:
+            return False, ""
+        sub, jti, exp = claims
+
+        if not self._consume_jti(jti, exp, now):
+            return False, ""
 
         return True, sub
 

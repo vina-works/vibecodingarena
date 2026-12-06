@@ -18,6 +18,7 @@ class SupabaseActivityManagementRepository
   static const _activitySelect =
       'id, organization_id, title, description, starts_at, ends_at, location, '
       'capacity, theme, photos, step_free, companion_welcome, cancelled_at, '
+      'price_type, price_eur, registration_url, source_url, '
       'created_at, organizations(name, type), registrations(status)';
 
   static const _registrationSelect =
@@ -85,7 +86,7 @@ class SupabaseActivityManagementRepository
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     bool stepFree = false,
     bool companionWelcome = true,
@@ -120,7 +121,7 @@ class SupabaseActivityManagementRepository
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     required bool stepFree,
     required bool companionWelcome,
@@ -246,38 +247,55 @@ class SupabaseActivityManagementRepository
           .eq('activity_id', activityId)
           .order('created_at', ascending: true);
 
-      final namesById = await _namesByCareRecipientId(activityId);
+      final infoById = await _careRecipientInfoById(activityId);
 
-      return rows
-          .map(
-            (row) => _mapRegistration(
-              row,
-              careRecipientNameOverride:
-                  namesById[row['care_recipient_id'] as String?],
-            ),
-          )
-          .toList();
+      return rows.map((row) {
+        final info = infoById[row['care_recipient_id'] as String?];
+        return _mapRegistration(
+          row,
+          careRecipientNameOverride: info?.fullName,
+          careRecipientPhotoUrlOverride: info?.photoUrl,
+        );
+      }).toList();
     });
   }
 
-  Future<Map<String, String>> _namesByCareRecipientId(String activityId) async {
+  Future<Map<String, ({String fullName, String? photoUrl})>>
+      _careRecipientInfoById(String activityId) async {
     final namesRaw = await _client.rpc(
       'registered_care_recipient_names',
       params: {'p_activity_id': activityId},
     );
-    final namesById = <String, String>{};
+    final infoById = <String, ({String fullName, String? photoUrl})>{};
     if (namesRaw is List) {
       for (final entry in namesRaw) {
         if (entry is Map<String, dynamic>) {
           final id = entry['care_recipient_id'] as String?;
           final fullName = entry['full_name'] as String?;
           if (id != null && fullName != null) {
-            namesById[id] = fullName;
+            final photoUrl =
+                await _signProfilePhoto(entry['photo_path'] as String?);
+            infoById[id] = (fullName: fullName, photoUrl: photoUrl);
           }
         }
       }
     }
-    return namesById;
+    return infoById;
+  }
+
+  Future<String?> _signProfilePhoto(String? path) async {
+    final clean = path?.trim() ?? '';
+    if (clean.isEmpty) return null;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    try {
+      return await _client.storage
+          .from('profile-photos')
+          .createSignedUrl(clean, 3600);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -426,12 +444,13 @@ class SupabaseActivityManagementRepository
           .select(_organizerRegistrationSelect)
           .eq('id', registrationId)
           .single();
-      final namesById =
-          await _namesByCareRecipientId(row['activity_id'] as String);
+      final infoById =
+          await _careRecipientInfoById(row['activity_id'] as String);
+      final info = infoById[row['care_recipient_id'] as String?];
       return _mapRegistration(
         row,
-        careRecipientNameOverride:
-            namesById[row['care_recipient_id'] as String?],
+        careRecipientNameOverride: info?.fullName,
+        careRecipientPhotoUrlOverride: info?.photoUrl,
       );
     });
   }
@@ -510,6 +529,10 @@ class SupabaseActivityManagementRepository
       cancelledAt: cancelledRaw != null
           ? DateTime.parse(cancelledRaw).toLocal()
           : null,
+      priceType: row['price_type'] as String?,
+      priceEur: (row['price_eur'] as num?)?.toDouble(),
+      registrationUrl: row['registration_url'] as String?,
+      sourceUrl: row['source_url'] as String?,
       createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     );
   }
@@ -517,6 +540,7 @@ class SupabaseActivityManagementRepository
   RegistrationRecord _mapRegistration(
     Map<String, dynamic> row, {
     String? careRecipientNameOverride,
+    String? careRecipientPhotoUrlOverride,
   }) {
     final cr = row['care_recipients'];
     final crMap = cr is Map<String, dynamic> ? cr : const <String, dynamic>{};
@@ -543,6 +567,7 @@ class SupabaseActivityManagementRepository
       careRecipientName: careRecipientNameOverride ??
           (crMap['full_name'] as String?) ??
           'Proche',
+      careRecipientPhotoUrl: careRecipientPhotoUrlOverride,
       registeredBy: row['registered_by'] as String?,
       taskId: row['task_id'] as String?,
       status: RegistrationStatus.fromName(row['status'] as String?),

@@ -1,3 +1,4 @@
+---
 name: vca_web
 description: "App web Flutter de Vibe Coding Arena."
 resolution: workspace
@@ -15,6 +16,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   vca_activities: any
   vca_auth: any
+  vca_dictation: any
   vca_dsm: any
   vca_journal: any
   vca_notifications: any

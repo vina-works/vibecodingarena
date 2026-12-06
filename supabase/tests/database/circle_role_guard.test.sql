@@ -159,5 +159,5 @@ select lives_ok(
   'le créateur s''inscrit principal de son cercle'
 );
 
-select * from finish();
+select finish();
 rollback;

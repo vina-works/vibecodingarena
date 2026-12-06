@@ -21,7 +21,7 @@ Result<ValidatedActivityFields> validateActivityFields({
   required DateTime startsAt,
   required DateTime endsAt,
   required String location,
-  required int capacity,
+  int? capacity,
   required String theme,
 }) {
   final cleanTitle = title.trim();
@@ -61,7 +61,7 @@ Result<ValidatedActivityFields> validateActivityFields({
       ),
     );
   }
-  if (capacity < 1 || capacity > 500) {
+  if (capacity != null && (capacity < 1 || capacity > 500)) {
     return const Result.err(
       AppError(
         AppErrorCode.validation,
