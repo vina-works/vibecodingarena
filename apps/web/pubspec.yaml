@@ -15,6 +15,7 @@ dependencies:
   vca_auth: any
   vca_journal: any
   vca_notifications: any
+  vca_ocr: any
   vca_organizations: any
   vca_shared: any
 

@@ -98,7 +98,7 @@ class SupabaseNotificationRepository implements NotificationRepository {
               activityId: row['id'] as String,
               title: row['title'] as String,
               startsAt: DateTime.parse(row['starts_at'] as String).toLocal(),
-              capacity: (row['capacity'] as num).toInt(),
+              capacity: (row['capacity'] as num?)?.toInt(),
               activeRegistrationsCount: activeCount,
             ),
           );

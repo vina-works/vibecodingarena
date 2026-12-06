@@ -492,7 +492,7 @@ class SupabaseActivityManagementRepository
       startsAt: DateTime.parse(row['starts_at'] as String).toLocal(),
       endsAt: DateTime.parse(row['ends_at'] as String).toLocal(),
       location: row['location'] as String,
-      capacity: (row['capacity'] as num).toInt(),
+      capacity: (row['capacity'] as num?)?.toInt(),
       registeredCount: activeCount,
       theme: row['theme'] as String,
       photos: _stringList(row['photos']),

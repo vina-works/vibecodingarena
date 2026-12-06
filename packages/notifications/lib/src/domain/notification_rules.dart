@@ -36,7 +36,8 @@ class OrganizerActivityAlertInput {
   final String activityId;
   final String title;
   final DateTime startsAt;
-  final int capacity;
+  /// Null quand la source ne donne pas les places (activité importée).
+  final int? capacity;
   final int activeRegistrationsCount;
 }
 
@@ -137,7 +138,9 @@ List<AppNotification> buildNotificationsFromSnapshot({
           id: 'org-reg-${act.activityId}',
           title: "Inscriptions sur ${act.title}",
           message:
-              "${act.activeRegistrationsCount} participant(s) enregistré(s) sur ${act.capacity} places.",
+              act.capacity == null
+                  ? "${act.activeRegistrationsCount} participant(s) enregistré(s)."
+                  : "${act.activeRegistrationsCount} participant(s) enregistré(s) sur ${act.capacity} places.",
           severity: NotificationSeverity.info,
           audience: NotificationAudience.organizer,
           createdAt: act.startsAt,
@@ -145,7 +148,10 @@ List<AppNotification> buildNotificationsFromSnapshot({
       );
     }
 
-    final remaining = act.capacity - act.activeRegistrationsCount;
+    final capacity = act.capacity;
+    // Sans nombre de places, on ne sait pas si l'activité se remplit.
+    if (capacity == null) continue;
+    final remaining = capacity - act.activeRegistrationsCount;
     if (remaining <= 2 && act.startsAt.isAfter(now)) {
       alerts.add(
         AppNotification(
