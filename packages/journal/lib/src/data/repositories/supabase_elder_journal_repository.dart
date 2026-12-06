@@ -53,7 +53,7 @@ class SupabaseElderJournalRepository implements ElderJournalRepository {
       final rows = await _client
           .from('journal_entries')
           .select(
-            'id, care_recipient_id, title, content, mood, meal, entry_date, created_at',
+            'id, care_recipient_id, content, mood, meal, entry_date, created_at',
           )
           .eq('care_recipient_id', careRecipientId)
           .eq('ehpad_id', ehpadId)

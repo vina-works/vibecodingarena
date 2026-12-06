@@ -105,7 +105,7 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
 
   Widget _emptyState(ThemeData theme, ElderJournal journal) {
     final message = journal.organizationName == null
-        ? "Aucun établissement n'est relié à ta fiche."
+        ? "Aucun établissement n'est relié à votre fiche."
         : "Ton établissement n'a pas encore publié de nouvelle.";
 
     return Center(
@@ -217,8 +217,7 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
     JournalEntry entry, {
     required bool isActive,
   }) {
-    final title =
-        entry.title ?? 'Nouvelle du ${dayMonthYearLabel(entry.entryDate)}';
+    final title = 'Nouvelle du ${dayMonthYearLabel(entry.entryDate)}';
     final publishedDate = publicationDateLabel(entry.createdAt);
 
     return Semantics(
