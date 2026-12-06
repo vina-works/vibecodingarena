@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
+import 'package:flutter/semantics.dart';
 import 'symbole.dart';
 
 /// Une entrée de [SimoneBarre].
@@ -12,7 +12,6 @@ class SimoneDestination {
     this.selectedIcon,
     required this.label,
   });
-
   final IconData icon;
 
   /// Icône pleine de l'entrée choisie. Sans elle, [icon] sert aussi.
@@ -22,10 +21,9 @@ class SimoneDestination {
   final String label;
 }
 
-/// Barre de navigation de Simone. Elle remplace `NavigationBar` quand une
-/// entrée doit porter le symbole Simone sur un dôme qui dépasse de la barre
-/// (l'entrée Cercle de l'app Famille). Sans [centre], c'est une barre simple
-/// aux couleurs et tailles du thème (`navigationBarTheme`).
+/// Barre de navigation de Simone, à la place de `NavigationBar` : l'entrée [centre]
+/// porte le symbole sur un dôme qui dépasse de la barre (Cercle, app Famille).
+/// Sans [centre], barre simple aux couleurs du thème (`navigationBarTheme`).
 class SimoneBarre extends StatefulWidget {
   const SimoneBarre({
     super.key,
@@ -100,12 +98,17 @@ class _SimoneBarreState extends State<SimoneBarre>
         ),
         child: Padding(
           padding: EdgeInsets.only(bottom: basSur),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < n; i++)
-                Expanded(child: _entree(context, i, hauteur, sortie)),
-            ],
+          child: Semantics(
+            role: SemanticsRole.tabBar,
+            container: true,
+            explicitChildNodes: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < n; i++)
+                  Expanded(child: _entree(context, i, hauteur, sortie)),
+              ],
+            ),
           ),
         ),
       ),
@@ -158,6 +161,7 @@ class _SimoneBarreState extends State<SimoneBarre>
 
     return Semantics(
       container: true,
+      role: SemanticsRole.tab,
       button: true,
       selected: choisi,
       label: d.label,
@@ -266,8 +270,6 @@ class _FondPeintre extends CustomPainter {
 
   @override
   bool shouldRepaint(_FondPeintre old) =>
-      old.fond != fond ||
-      old.trait != trait ||
-      old.sortie != sortie ||
-      old.centre != centre;
+      (old.fond, old.trait, old.sortie, old.centre) !=
+      (fond, trait, sortie, centre);
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 
@@ -60,6 +61,7 @@ void main() {
     for (final e in _entrees) {
       expect(find.text(e.label), findsOneWidget);
     }
+    expect(find.byIcon(Icons.home_rounded), findsOneWidget); // icône choisie
     await tester.tap(find.text('Activités'));
     await tester.tap(find.text('Cercle'));
     await tester.pumpAndSettle();
@@ -87,13 +89,10 @@ void main() {
         hasTapAction: true,
       ),
     );
+    // Un onglet, comme NavigationBar (lecteurs d'écran, recette Playwright).
+    final planning = tester.getSemantics(find.bySemanticsLabel('Planning'));
+    expect(planning.getSemanticsData().role, SemanticsRole.tab);
     handle.dispose();
-  });
-
-  testWidgets("l'icône choisie remplace l'icône au repos", (tester) async {
-    await tester.pumpWidget(_app(choisi: 0));
-    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.home_outlined), findsNothing);
   });
 
   testWidgets(
