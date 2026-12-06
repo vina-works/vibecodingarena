@@ -34,7 +34,7 @@ create table if not exists public.subscriptions (
   )),
   trial_ends_at          timestamptz,
   current_period_end     timestamptz,
-  updated_at             timestamptz not null default now()
+  updated_at             timestamptz not null default now() -- aucun trigger : le webhook l'écrit à chaque changement
 );
 
 alter table public.subscriptions enable row level security;
