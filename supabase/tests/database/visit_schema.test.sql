@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(38);
+select plan(43);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -223,7 +223,37 @@ select is(
   'un compte sans lien lit toujours une activité ordinaire'
 );
 
--- 5. Une visite acceptée ne crée aucune tâche d'accompagnement.
+-- 5. Seule la personne aidée répond à une visite. Lucien a un compte Aîné : ni
+--    Bob, qui l'a proposée, ni le cercle ne répondent à sa place.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+update public.registrations r set status = 'acceptee'
+  from visit_ids v
+  where v.label = 'bob' and r.activity_id = v.activity_id;
+
+select is(
+  (select r.status::text from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'bob'),
+  'proposee',
+  'Bob n''accepte pas la visite qu''il a proposée à une personne qui a un compte'
+);
+
+-- Il retire sa proposition tant qu'elle attend.
+select is(
+  (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'bob-blanc'),
+  1,
+  'la proposition de Bob attend une réponse'
+);
+delete from public.registrations r using visit_ids v
+  where v.label = 'bob-blanc' and r.activity_id = v.activity_id;
+select is(
+  (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'bob-blanc'),
+  0,
+  'Bob retire sa proposition de visite tant qu''elle attend une réponse'
+);
+
+-- Une visite acceptée ne crée aucune tâche d'accompagnement.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a7","role":"authenticated"}';
 update public.registrations r set status = 'acceptee'
   from visit_ids v
@@ -242,6 +272,21 @@ select is(
     where care_recipient_id = '46000000-0000-0000-0000-000000000001' and type = 'accompagnement'),
   0,
   'aucune tâche d''accompagnement pour une visite acceptée'
+);
+
+-- La réponse donnée ne se défait pas par le cercle : ni refus, ni suppression.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+update public.registrations r set status = 'refusee'
+  from visit_ids v
+  where v.label = 'bob' and r.activity_id = v.activity_id;
+delete from public.registrations r using visit_ids v
+  where v.label = 'bob' and r.activity_id = v.activity_id;
+
+select is(
+  (select r.status::text from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'bob'),
+  'acceptee',
+  'le cercle ne change ni ne supprime la réponse de la personne aidée à une visite'
 );
 
 -- 6. Une inscription à une visite ne vise que la personne aidée de la visite.
@@ -309,6 +354,19 @@ select is(
   'Dora, du cercle de Marthe, lit la visite proposée par la structure'
 );
 
+-- Marthe n'a pas de compte Aîné : son cercle répond pour elle, comme pour une activité.
+update public.registrations r set status = 'acceptee'
+  from visit_ids v
+  where v.label = 'alice' and r.activity_id = v.activity_id;
+
+select is(
+  (select r.status::text from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'alice'),
+  'acceptee',
+  'sans compte Aîné, le cercle répond à la visite proposée à la personne aidée'
+);
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
 -- Gina est du personnel de la structure sans être du cercle de Marthe : seule la
 -- branche « structure » de la politique de lecture lui ouvre la visite d'Alice.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';

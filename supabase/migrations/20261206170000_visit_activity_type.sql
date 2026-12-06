@@ -6,14 +6,17 @@
 -- ni lieu obligatoires. Elle passe par le circuit existant : une inscription
 -- `proposee` à laquelle la personne aidée répond (AIN-04).
 --
--- Trois garde-fous, parce qu'une visite n'est pas une activité publique :
+-- Quatre garde-fous, parce qu'une visite n'est pas une activité publique :
 --   1. une visite ne se lit que par le cercle, le compte Aîné lié, son auteur et
 --      la structure qui l'a proposée (activities_select_authenticated lisait tout) ;
 --   2. l'API n'écrit jamais une visite en direct (ni insertion, ni modification,
 --      ni suppression, ni photo) : seule propose_visit le fait ;
---   3. une visite acceptée ne crée aucune tâche d'accompagnement (décision de
+--   3. seule la personne aidée répond à une visite (son cercle, quand elle n'a
+--      pas de compte Aîné) ;
+--   4. une visite acceptée ne crée aucune tâche d'accompagnement (décision de
 --      Terence, 6 décembre) : on ne l'accompagne pas, on la reçoit.
--- L'annulation par la personne aidée est une PR à part (#36).
+-- L'annulation d'une visite acceptée, avec ses colonnes et sa notification, est une
+-- PR à part (#36).
 
 -- 1. Le type, la personne aidée visitée et l'auteur de la proposition. Les
 --    colonnes ne sont pas dans les droits d'insertion et de mise à jour de
@@ -180,6 +183,61 @@ create policy "registrations_insert_visit_care_recipient"
   as restrictive
   for insert to authenticated
   with check (public.activity_fits_care_recipient(activity_id, care_recipient_id));
+
+-- 5 bis. Qui répond à une visite. Seule la personne aidée accepte, refuse ou
+--    annule une visite (décision de Terence, 6 décembre) : ni le visiteur ni le
+--    cercle ne répondent à sa place, et personne ne défait sa réponse. Sans
+--    compte Aîné lié, elle ne peut pas répondre : son cercle le fait pour elle,
+--    comme pour une activité. Une activité ordinaire garde ses règles. Les deux
+--    politiques sont restrictives : elles s'ajoutent à registrations_update,
+--    registrations_update_own_account et registrations_delete, sans les remplacer.
+create or replace function public.registration_answerable_by_me(
+  target_activity uuid,
+  target_care_recipient uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    not exists (
+      select 1 from public.activities
+      where id = target_activity and type = 'visite'
+    )
+    or target_care_recipient = (select public.my_care_recipient_id())
+    or (
+      public.is_in_circle(target_care_recipient)
+      and not exists (
+        select 1 from public.care_recipients
+        where id = target_care_recipient and account_id is not null
+      )
+    );
+$$;
+
+revoke all on function public.registration_answerable_by_me(uuid, uuid) from public, anon;
+grant execute on function public.registration_answerable_by_me(uuid, uuid) to authenticated;
+
+drop policy if exists "registrations_update_visit_answer" on public.registrations;
+create policy "registrations_update_visit_answer"
+  on public.registrations
+  as restrictive
+  for update to authenticated
+  using (public.registration_answerable_by_me(activity_id, care_recipient_id))
+  with check (public.registration_answerable_by_me(activity_id, care_recipient_id));
+
+-- Le visiteur retire sa proposition tant qu'elle attend une réponse. Après, seule
+-- la personne aidée (ou son cercle sans compte lié) supprime l'inscription.
+drop policy if exists "registrations_delete_visit_answer" on public.registrations;
+create policy "registrations_delete_visit_answer"
+  on public.registrations
+  as restrictive
+  for delete to authenticated
+  using (
+    public.registration_answerable_by_me(activity_id, care_recipient_id)
+    or (status = 'proposee' and registered_by = (select auth.uid()))
+  );
 
 -- 6. Pas de tâche d'accompagnement pour une visite. Même corps que la version de
 --    20261206132000, avec une seule sortie de plus : le type de l'activité.
