@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/usecases/complete_task.dart';
+import 'package:vca_tasks/src/domain/usecases/create_task.dart';
 import 'package:vca_tasks/src/domain/usecases/list_week_tasks.dart';
 import 'package:vca_tasks/src/domain/usecases/take_task.dart';
 import 'package:vca_tasks/src/presentation/week_page.dart';
@@ -54,6 +56,8 @@ Widget _app(FakeTaskRepository repo, {String careRecipientId = 'proche-1'}) => M
       takeTask: makeTakeTask(repository: repo, currentUserId: () => 'moi'),
       currentUserId: () => 'moi',
       now: () => DateTime(2026, 12, 5, 15),
+      createTask: makeCreateTask(repository: repo, currentUserId: () => 'moi'),
+      completeTask: makeCompleteTask(repository: repo, currentUserId: () => 'moi'),
     ),
   ),
 );
@@ -169,5 +173,44 @@ void main() {
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+  });
+
+  testWidgets("« J'ai payé » ouvre l'ajout réglé sur Dépense, puis enregistre la dépense faite", (
+    tester,
+  ) async {
+    final repo = _repo();
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("J'ai payé"));
+    await tester.pumpAndSettle();
+    // Le type est déjà Dépense : le champ du montant est là sans rien choisir.
+    await tester.enterText(find.widgetWithText(TextField, 'Titre'), 'Pharmacie de garde');
+    await tester.enterText(find.widgetWithText(TextField, 'Montant en euros'), '12,50');
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+
+    final created = (repo.result as Ok<List<Task>>).value.last;
+    expect((created.type, created.amount, created.status), (TaskType.depense, 12.5, TaskStatus.fait));
+    expect(repo.lastPaidBy, 'moi');
+    expect(find.text('Dépense enregistrée.'), findsOneWidget);
+  });
+
+  testWidgets("une dépense ajoutée mais pas marquée faite le dit, sans la perdre", (tester) async {
+    final repo = _repo()..updateError = alreadyTakenError;
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("J'ai payé"));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Titre'), 'Taxi');
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+
+    expect(repo.creations, 1);
+    expect(
+      find.text("Dépense ajoutée au planning, mais pas encore marquée faite : ouvre-la dans Planning."),
+      findsOneWidget,
+    );
   });
 }

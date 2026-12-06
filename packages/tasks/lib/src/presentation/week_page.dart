@@ -3,8 +3,11 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/task.dart';
 import '../domain/entities/task_week.dart';
+import '../domain/usecases/complete_task.dart';
+import '../domain/usecases/create_task.dart';
 import '../domain/usecases/list_week_tasks.dart';
 import '../domain/usecases/take_task.dart';
+import 'create_task_page.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
 
@@ -18,6 +21,8 @@ class WeekPage extends StatefulWidget {
     required this.takeTask,
     required this.currentUserId,
     this.now = DateTime.now,
+    this.createTask,
+    this.completeTask,
   });
 
   final String careRecipientId;
@@ -29,6 +34,11 @@ class WeekPage extends StatefulWidget {
 
   /// L'horloge, remplacée dans les tests.
   final DateTime Function() now;
+
+  /// « J'ai payé » : une dépense ajoutée puis marquée faite, à son nom. Sans
+  /// ces deux use cases, le bouton n'est pas proposé.
+  final CreateTask? createTask;
+  final CompleteTask? completeTask;
 
   @override
   State<WeekPage> createState() => _WeekPageState();
@@ -92,6 +102,25 @@ class _WeekPageState extends State<WeekPage> {
     }
   }
 
+  /// Option retenue par Terence : rien de nouveau en base, la dépense naît
+  /// par l'ajout habituel puis passe en `fait`, payée par celui qui la saisit.
+  Future<void> _openPaid(CreateTask createTask, CompleteTask completeTask) async {
+    final created = await Navigator.of(context).push<Task>(MaterialPageRoute(
+      builder: (_) => CreateTaskPage(
+          careRecipientId: widget.careRecipientId,
+          createTask: createTask,
+          initialType: TaskType.depense),
+    ));
+    if (created == null || !mounted) return;
+    final done = await completeTask(created);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(done is Ok
+          ? 'Dépense enregistrée.'
+          : 'Dépense ajoutée au planning, mais pas encore marquée faite : ouvre-la dans Planning.'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
@@ -130,6 +159,18 @@ class _WeekPageState extends State<WeekPage> {
         Semantics(header: true, child: Text('Cette semaine', style: text.headlineSmall)),
         const SizedBox(height: 4),
         const Text('Les 7 jours qui viennent, pour tout le cercle.'),
+        if ((widget.createTask, widget.completeTask) case (final create?, final complete?))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => _openPaid(create, complete),
+                icon: const Icon(Icons.euro),
+                label: const Text("J'ai payé"),
+              ),
+            ),
+          ),
         if (week.isEmpty)
           const Padding(
             padding: EdgeInsets.only(top: 16),
