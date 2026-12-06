@@ -1,7 +1,7 @@
 -- Tests pgTAP du durcissement du schéma métier (ticket #83) :
 -- 1. task_belongs_to_care_recipient vérifie que l'appelant est dans le cercle ;
 -- 2. le type d'une structure ne peut plus être modifié et is_my_resident exige un EHPAD ;
--- 3. la suppression d'un profil passe en SET NULL sur les données partagées du cercle.
+-- 3. la suppression d'un profil ne supprime ni le planning, ni le journal, ni les inscriptions, ni la fiche de la personne aidée.
 -- Lancer : npx supabase test db
 begin;
 select plan(13);

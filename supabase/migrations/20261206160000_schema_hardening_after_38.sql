@@ -92,8 +92,12 @@ alter table public.registrations add constraint registrations_registered_by_fkey
 
 -- La personne aidée et son cercle survivent à la suppression du compte de son
 -- créateur. La fiche peut ainsi subsister sans créateur et sans membre sans
--- être effacée par la suppression d'un compte. La politique d'insertion exige
--- toujours auth.uid() : la colonne devient nullable sans ouvrir les droits.
+-- être effacée par la suppression d'un compte. Dans ce cas, plus personne ne
+-- peut la lire, la modifier ni la supprimer par l'API, puisque ses politiques
+-- passent par is_in_circle(id) ou created_by = auth.uid(). Choix assumé du
+-- ticket : mieux vaut une fiche orpheline qu'une fiche effacée avec le compte.
+-- La politique d'insertion exige toujours auth.uid() : la colonne devient
+-- nullable sans ouvrir les droits.
 -- squawk-ignore ban-drop-not-null
 alter table public.care_recipients alter column created_by drop not null;
 -- squawk-ignore ban-drop-constraint
