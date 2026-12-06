@@ -32,11 +32,11 @@ class MethodChannelCallPlatform implements CallPlatform {
       return await channel.invokeMethod<T>(method, arguments);
     } on PlatformException catch (e) {
       throw SosCallException(
-        e.message ?? "L'appel n'a pas pu se lancer. Réessaie.",
+        e.message ?? "L'appel n'a pas pu se lancer. Réessayez.",
       );
     } on MissingPluginException {
       throw const SosCallException(
-        "L'appel n'a pas pu se lancer. Réessaie.",
+        "L'appel n'a pas pu se lancer. Réessayez.",
       );
     }
   }
