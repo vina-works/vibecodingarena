@@ -340,16 +340,18 @@ function resolveActivityPhotoUrl(base: string, urlOrPath: string): string | null
     if (parsed.username !== "" || parsed.password !== "") {
       return null;
     }
-    if (parsed.origin !== baseUrl.origin) {
-      return null;
-    }
-    if (parsed.pathname.startsWith(publicPrefix)) {
-      relativePath = parsed.pathname.slice(publicPrefix.length);
-    } else if (parsed.pathname.startsWith(objectPrefix)) {
-      relativePath = parsed.pathname.slice(objectPrefix.length);
-    } else {
-      return null;
-    }
+    // L'origine saisie n'est pas contrôlée : getPublicUrl() enregistre l'adresse
+    // publique de l'app, alors que la fonction voit Kong (SUPABASE_URL interne).
+    // L'URL finale est reconstruite sur `base` : l'hôte enregistré n'est jamais
+    // contacté, seul le chemin compte.
+    const prefix = [
+      publicPrefix,
+      objectPrefix,
+      "/storage/v1/object/public/activity-photos/",
+      "/storage/v1/object/activity-photos/",
+    ].find((candidate) => parsed.pathname.startsWith(candidate));
+    if (!prefix) return null;
+    relativePath = parsed.pathname.slice(prefix.length);
   } else {
     if (clean.startsWith("/")) {
       return null;

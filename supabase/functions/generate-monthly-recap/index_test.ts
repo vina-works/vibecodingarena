@@ -905,8 +905,6 @@ Deno.test("supabaseDeps : fetchPhoto n'accepte que activity-photos/<uuid>/<fichi
     "https://10.0.0.12:8443/interne.png",
     "https://cdn.example.org/img.png",
     "http://insecure.local/img.png",
-    `http://kong:8001/storage/v1/object/public/activity-photos/${activityUuid}/photo.png`,
-    `https://kong:8000/storage/v1/object/public/activity-photos/${activityUuid}/photo.png`,
     `http://kong:8000/storage/v1/object/profile-photos/${activityUuid}/photo.jpg`,
     `http://user@kong:8000/storage/v1/object/public/activity-photos/${activityUuid}/photo.png`,
     "data:image/png;base64,AAAA",
@@ -942,4 +940,47 @@ Deno.test("supabaseDeps : fetchPhoto n'accepte que activity-photos/<uuid>/<fichi
   const objectUrlBytes = await deps.fetchPhoto(expectedUrl);
   assertEquals(objectUrlBytes?.length, VALID_PNG_1X1.length);
   assertEquals(seenCalls[3].url, expectedUrl);
+});
+
+Deno.test("supabaseDeps : fetchPhoto relit une URL publique enregistrée par l'app, même si son hôte n'est pas celui de la fonction", async () => {
+  const activityUuid = "8a0c6f0e-3b7d-4c1a-9f2e-1d2c3b4a5f60";
+  const seenUrls: string[] = [];
+  // La fonction voit Kong (SUPABASE_URL interne) ; getPublicUrl() a enregistré l'adresse publique de l'app.
+  const deps = supabaseDeps({
+    supabaseUrl: "http://kong:8000",
+    anonKey,
+    serviceKey,
+    fetch: (input) => {
+      seenUrls.push(String(input));
+      return Promise.resolve(new Response(VALID_PNG_1X1, { status: 200 }));
+    },
+  });
+  const expectedUrl = `http://kong:8000/storage/v1/object/activity-photos/${activityUuid}/1733480000000_photo.png`;
+
+  for (
+    const stored of [
+      `https://partenaire.tenkko.fr/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+      `http://127.0.0.1:54421/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+      // Un hôte inattendu n'est jamais contacté : l'URL finale est reconstruite sur la base du projet.
+      `https://autre.example.org/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+    ]
+  ) {
+    seenUrls.length = 0;
+    const bytes = await deps.fetchPhoto(stored);
+    assertEquals(bytes?.length, VALID_PNG_1X1.length, stored);
+    assertEquals(seenUrls, [expectedUrl], stored);
+  }
+
+  // Le chemin reste contrôlé : un autre bucket ou un autre chemin d'un hôte public est refusé.
+  seenUrls.length = 0;
+  for (
+    const bad of [
+      `https://partenaire.tenkko.fr/storage/v1/object/public/profile-photos/${activityUuid}/photo.png`,
+      `https://partenaire.tenkko.fr/rest/v1/care_recipients?select=*`,
+      `https://partenaire.tenkko.fr/storage/v1/object/public/activity-photos/${activityUuid}/sous/photo.png`,
+    ]
+  ) {
+    assertEquals(await deps.fetchPhoto(bad), null, bad);
+  }
+  assertEquals(seenUrls.length, 0);
 });
