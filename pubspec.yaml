@@ -22,3 +22,4 @@ workspace:
   - packages/ocr
   - packages/recap
   - packages/subscription
+  - packages/messages
