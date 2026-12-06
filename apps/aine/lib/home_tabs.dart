@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 
-/// Phrase de l'onglet Messages tant qu'aucun message du cercle n'arrive dans l'app.
+/// Phrase de l'onglet Messages tant qu'aucun proche n'a écrit.
 const noCircleMessagesMessage = 'Pas encore de message de vos proches.';
 
 /// Les quatre onglets de l'accueil, dans l'ordre de la barre du bas des maquettes Aîné
@@ -100,37 +100,6 @@ class _HomeTabViewState extends State<HomeTabView> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// L'onglet Messages tant que les messages du cercle ne sont pas branchés : une phrase calme,
-/// sans bouton qui ne mènerait nulle part.
-class NoCircleMessages extends StatelessWidget {
-  const NoCircleMessages({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Mes messages',
-            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Icon(Icons.chat_outlined, size: 64, color: theme.colorScheme.onSurfaceVariant),
-        const SizedBox(height: 16),
-        Text(
-          noCircleMessagesMessage,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge,
-        ),
-      ],
     );
   }
 }

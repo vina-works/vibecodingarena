@@ -6,6 +6,7 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_messages/vca_messages.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_subscription/vca_subscription.dart';
@@ -74,6 +75,7 @@ class App extends StatelessWidget {
     required this.listMonthlyRecaps,
     required this.getRecapDownloadUrl,
     required this.subscription,
+    required this.messages,
     this.openPdf = openRecapUrl,
     this.extractDocumentText,
     this.pickDocument,
@@ -102,6 +104,9 @@ class App extends StatelessWidget {
   /// L'abonnement de la personne aidée : sans accès actif, l'accueil laisse la
   /// place à l'écran de l'abonnement, en variante Aîné.
   final SubscriptionFeature subscription;
+
+  /// Le fil du cercle, lu et écrit dans l'onglet Messages.
+  final MessagesFeature messages;
 
   /// Ouvre l'adresse signée du PDF du Carnet du mois. Un faux la remplace dans
   /// les tests.
@@ -143,6 +148,7 @@ class App extends StatelessWidget {
           getRecapDownloadUrl: getRecapDownloadUrl,
           subscription: subscription,
           openPdf: openPdf,
+          messages: messages,
           extractDocumentText: extractDocumentText,
           pickDocument: pickDocument,
         ),
