@@ -518,6 +518,7 @@ void main() {
 
   testWidgets('la connexion vouvoie : mot de passe oublié', (tester) async {
     await _launch(tester, signedIn: false);
+    await tester.ensureVisible(find.text('Mot de passe oublié ?'));
     await tester.tap(find.text('Mot de passe oublié ?'));
     await tester.pumpAndSettle();
     expect(
