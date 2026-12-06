@@ -5,6 +5,7 @@ import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_messages/vca_messages.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_subscription/vca_subscription.dart';
@@ -12,6 +13,7 @@ import 'package:vca_subscription/vca_subscription.dart';
 import 'document_picker.dart';
 import 'document_reader_page.dart';
 import 'elder_error_message.dart';
+import 'elder_messages.dart';
 import 'home_tabs.dart';
 import 'latest_monthly_recap_card.dart';
 import 'recap_player.dart';
@@ -35,8 +37,8 @@ const _accessCheckFailed =
 /// Accueil de la personne aidée, en quatre onglets comme les maquettes Aîné : Journée (la date,
 /// les moments du jour, le récap vocal, les nouvelles, le dernier Carnet du mois, la lecture d'un
 /// document si le service OCR est configuré, la déconnexion), Activités (la proposition en cours
-/// et les prochaines visites), Messages (vide tant que les messages du cercle ne sont pas
-/// branchés) et Appeler (le bouton SOS).
+/// et les prochaines visites), Messages (le fil du cercle, pour lire et répondre) et Appeler
+/// (le bouton SOS).
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -56,6 +58,7 @@ class HomePage extends StatefulWidget {
     required this.getRecapDownloadUrl,
     required this.subscription,
     required this.openPdf,
+    required this.messages,
     this.extractDocumentText,
     this.pickDocument,
   });
@@ -76,6 +79,8 @@ class HomePage extends StatefulWidget {
   final GetRecapDownloadUrl getRecapDownloadUrl;
   final SubscriptionFeature subscription;
   final OpenRecapUrl openPdf;
+
+  final MessagesFeature messages;
 
   /// Les deux ensemble, ou aucun : sans eux, pas de bouton « Lire un document ».
   final ExtractTextFromImage? extractDocumentText;
@@ -103,6 +108,9 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
   int _accessChecks = 0;
+
+  /// Monte à chaque ouverture de l'onglet Messages : le fil se relit.
+  int _messagesReads = 0;
 
   /// Monte quand une proposition vient d'être acceptée : les prochaines visites se relisent.
   int _visitsReads = 0;
@@ -310,14 +318,26 @@ class _HomePageState extends State<HomePage> {
             children: [
               HomeTabView(children: _dayTab(theme, controller)),
               HomeTabView(children: _activitiesTab()),
-              const HomeTabView(children: [NoCircleMessages()]),
+              HomeTabView(
+                children: [
+                  ElderMessagesTab(
+                    careRecipientId: _careRecipient!.id,
+                    messages: widget.messages,
+                    speech: widget.speech,
+                    reads: _messagesReads,
+                  ),
+                ],
+              ),
               HomeTabView(children: _sosBlock(theme)),
             ],
           ),
         ),
         bottomNavigationBar: HomeTabBar(
           selected: _tab,
-          onSelected: (tab) => setState(() => _tab = tab),
+          onSelected: (tab) => setState(() {
+            if (tab == HomeTab.messages) _messagesReads++;
+            _tab = tab;
+          }),
         ),
       );
     }

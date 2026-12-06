@@ -24,6 +24,7 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_messages/vca_messages.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -266,6 +267,34 @@ class _FakeRecaps {
   }
 }
 
+/// Faux fil du cercle : rend [messages] et compte les lectures.
+class _FakeThread {
+  _FakeThread([this.messages = const []]);
+
+  List<CircleMessage> messages;
+  int reads = 0;
+
+  MessagesFeature get feature => MessagesFeature(
+    listMessages: ({required careRecipientId}) async {
+      reads++;
+      return Result.ok(messages);
+    },
+    sendMessage:
+        ({required careRecipientId, required body, caregiversOnly = false}) async =>
+        const Result.ok(null),
+  );
+}
+
+final _kateMessage = CircleMessage(
+  id: 'm1',
+  careRecipientId: _jeanne.id,
+  authorId: 'kate',
+  authorName: 'Kate',
+  body: 'Papa, tu as aimé le jardin ?',
+  createdAt: DateTime.utc(2026, 12, 6, 9),
+  isMine: false,
+);
+
 Future<Result<List<MonthlyRecap>>> _noRecaps({
   required String careRecipientId,
 }) async => const Result.ok([]);
@@ -450,6 +479,7 @@ Future<_FakeBackend> _launch(
   ListTodayAgenda? todayAgenda,
   CancelVisit? cancelVisit,
   _FakeSpeech? speech,
+  _FakeThread? thread,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(
@@ -484,6 +514,7 @@ Future<_FakeBackend> _launch(
       extractDocumentText: extractDocumentText,
       pickDocument: pickDocument,
       subscription: _subscriptionFeature(server, opener),
+      messages: (thread ?? _FakeThread()).feature,
     ),
   );
   await tester.pumpAndSettle();
@@ -496,6 +527,7 @@ Future<_FakeBackend> _launch(
 Future<void> _pumpHomeWithRealFont(
   WidgetTester tester, {
   _FakeProposalRepository? proposalRepo,
+  _FakeThread? thread,
 }) async {
   // Police Roboto (licence Apache 2.0, voir test/fonts/LICENSE.txt) : elle n'est pas
   // présente dans tous les SDK Flutter, par exemple celui de la CI.
@@ -536,6 +568,7 @@ Future<void> _pumpHomeWithRealFont(
         subscription: _subscriptionFeature(
           _FakeSubscriptionServer(row: _activeSubscription),
         ),
+        messages: (thread ?? _FakeThread()).feature,
       ),
     ),
   );
@@ -685,6 +718,7 @@ void main() {
         subscription: _subscriptionFeature(
           _FakeSubscriptionServer(row: _activeSubscription),
         ),
+        messages: _FakeThread().feature,
       ),
     );
     await tester.pump();
@@ -976,6 +1010,7 @@ void main() {
         subscription: _subscriptionFeature(
           _FakeSubscriptionServer(row: _activeSubscription),
         ),
+        messages: _FakeThread().feature,
       ),
     );
     await tester.pump();
@@ -1538,6 +1573,24 @@ void main() {
       );
     }
 
+    testWidgets('Messages : le dernier message tient, relu à chaque ouverture', (
+      tester,
+    ) async {
+      smallPhone(tester);
+      final thread = _FakeThread([_kateMessage]);
+      await _pumpHomeWithRealFont(tester, thread: thread);
+      await _openTab(tester, 'Messages');
+
+      expect(find.text('Kate vous a écrit'), findsOneWidget);
+      final bar = tester.getRect(find.byType(SimoneBarre));
+      final reply = find.widgetWithText(FilledButton, 'Répondre');
+      expect(tester.getRect(reply).bottom, lessThanOrEqualTo(bar.top));
+      final reads = thread.reads;
+      await _openTab(tester, 'Journée');
+      await _openTab(tester, 'Messages');
+      expect(thread.reads, reads + 1);
+    });
+
     testWidgets("« Écouter » a la hauteur d'un bouton senior (84 px)", (
       tester,
     ) async {
@@ -1930,6 +1983,7 @@ void main() {
         subscription: _subscriptionFeature(
           _FakeSubscriptionServer(row: _activeSubscription),
         ),
+        messages: _FakeThread().feature,
       ),
     );
     await tester.pump();
