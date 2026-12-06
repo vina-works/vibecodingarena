@@ -168,23 +168,29 @@ page("robert-activite.html", "Une activité pour vous", "senior", description="R
 </div>
 """)
 
-APPELS = [("antoine", "votre fils"), ("kate", "votre fille"), ("maxime", "votre petit-fils"),
+APPELS = [("kate", "votre fille"), ("maxime", "votre petit-fils"),
           ("alyah", "votre petite-fille"), ("pierre", "votre frère")]
 lignes = "\n".join(
     f'''    <li class="s-appel"><img class="s-avatar s-avatar--l" src="../img/portraits/{k}.jpg" alt="">
       <span class="s-appel__qui">{P(k)}<span class="s-appel__lien">{r}</span></span>
       <a class="s-appel__btn" href="tel:" aria-label="Appeler {k.capitalize()}">{I("telephone")}Appeler</a></li>'''
     for k, r in APPELS)
-page("robert-appeler.html", "Appeler", "senior", description="Robert : appeler un proche, le prénom ouvre la fiche", corps=f"""
+page("robert-appeler.html", "Appeler", "senior", description="Robert : un gros bouton vers son aidant principal, les autres proches s'il ne répond pas", corps=f"""
 <header class="s-tete">
   <div class="s-tete__textes"><h1 class="s-tete__titre">Appeler</h1></div>
   {ecouter_senior()}
 </header>
 <main class="ecran-corps">
-  <p>Touchez un prénom pour savoir qui c'est.</p>
+  <section class="s-appel-principal" aria-labelledby="appel-principal">
+    <img class="s-appel-principal__photo" src="../img/portraits/antoine.jpg" alt="">
+    <p class="s-appel-principal__qui" id="appel-principal">{P("antoine")}<span class="s-appel__lien">votre fils</span></p>
+    <a class="s-btn s-btn--principal s-btn--plein s-appel-principal__btn" href="tel:">{I("telephone-plein")}Appeler Antoine</a>
+  </section>
+  <h2 class="t-titre-2">S'il ne répond pas</h2>
   <ul class="pile" role="list">
 {lignes}
   </ul>
+  <p class="t-note">Touchez un prénom pour savoir qui c'est.</p>
 </main>
 {nav(NAV_SENIOR, "appeler")}
 """)
@@ -455,26 +461,47 @@ page("aidant-activites.html", "Activités près de Robert", "famille", barre="fo
 {nav(NAV_FAMILLE, "activites")}
 """)
 
-page("aidant-journal.html", "Journal de Robert", "famille", barre="foret", description="Aidant : les activités envoient les photos et disent si Robert est venu", corps=f"""
+def evt(icone, quoi, detail, source):
+    """Une ligne du journal : ce qu'a vécu Robert, et qui l'a noté."""
+    return (f'<li class="s-evt"><span class="s-evt__icone">{I(icone)}</span><span class="s-evt__textes">'
+            f'<b>{quoi}</b><span>{detail}</span><span class="t-note">{source}</span></span></li>')
+
+
+page("aidant-journal.html", "Journal de Robert", "famille", barre="foret", description="Aidant : tout ce qu'a vécu Robert, visites, appels, rendez-vous, courses et activités", corps=f"""
 <header class="s-tete s-tete--foret">
-  <div class="s-tete__textes"><p class="t-surtitre">Envoyé par les activités</p><h1 class="s-tete__titre">Journal de {P("robert")}</h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Tout ce qu'il a vécu</p><h1 class="s-tete__titre">Journal de {P("robert")}</h1></div>
   {lecture_famille()}
 </header>
 <main class="ecran-corps">
   {SEG_SORTIES("nouvelles")}
   <a class="s-carte s-carte--sauge s-carte--lien" href="aidant-carnet.html">{I("journal")}<span style="flex:1"><b>Le carnet de novembre est prêt</b><br><span class="t-doux">Photos, nouvelles et messages du mois</span></span>{I("droite")}</a>
+  <h2 class="s-journal-jour">Aujourd'hui, sam. 5</h2>
+  <ul class="s-evts" role="list">
+    {evt("telephone", "Appel avec Kate", "20 minutes, 10 h 15", "Noté par " + P("kate"))}
+  </ul>
+  <h2 class="s-journal-jour">Vendredi 4</h2>
+  <ul class="s-evts" role="list">
+    {evt("courses", "Courses livrées", "Supermarché du quartier, 38 €", "Noté par " + P("antoine"))}
+    {evt("personne", "Visite de Pierre", "Le café de l'après-midi, 16 h", "Noté par " + P("pierre"))}
+  </ul>
+  <h2 class="s-journal-jour">Jeudi 3</h2>
   <article class="s-carte s-carte--media">
     <img class="s-carte__photo" src="../img/activites/atelier-jardin.jpg" alt="À l'atelier jardin, l'animatrice montre un geste à deux participantes">
     <div class="s-carte__corps s-presence">
       <span class="s-statut s-statut--ok">{I("coche-pleine")}Robert est venu</span>
-      <h2 class="t-titre-2">Atelier jardin, jeudi 3, 14 h</h2>
+      <h3 class="t-titre-2">Atelier jardin, 14 h</h3>
       <p class="t-note">Photo envoyée par le Jardin partagé du quartier</p>
       <p class="s-citation">« Il a planté les bulbes de tulipes avec Mme Roux. Très en forme ! »</p>
     </div>
   </article>
+  <h2 class="s-journal-jour">Mercredi 2</h2>
+  <ul class="s-evts" role="list">
+    {evt("calendrier", "Rendez-vous chez le médecin traitant", "Accompagné par Antoine, ordonnance renouvelée", "Noté par " + P("antoine"))}
+  </ul>
+  <h2 class="s-journal-jour">Dimanche 29 novembre</h2>
   <article class="s-carte s-presence">
     <span class="s-statut s-statut--neutre">{I("cercle-vide")}Pas venu cette fois</span>
-    <h2 class="t-titre-2">Thé dansant, dim. 29 nov., 15 h</h2>
+    <h3 class="t-titre-2">Thé dansant, 15 h</h3>
     <p class="t-note">Message de {P("terence")}, CCAS</p>
     <p>On lui garde une place dimanche prochain.</p>
   </article>

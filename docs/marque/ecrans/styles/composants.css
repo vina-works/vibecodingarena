@@ -601,3 +601,25 @@ span.s-msg__avatar { display: block; }
 .logo--sombre { display: none; }
 [data-theme="sombre"] .logo--clair { display: none; }
 [data-theme="sombre"] .logo--sombre { display: block; }
+
+/* Appeler (Robert) : l'aidant principal en premier, en grand */
+.s-appel-principal {
+  display: flex; flex-direction: column; align-items: center; gap: var(--espace-3); text-align: center;
+  padding: var(--espace-4); background: var(--c-carte);
+  border: var(--bordure-forte) solid var(--c-encre); border-radius: var(--rayon-l);
+}
+.s-appel-principal__photo { width: 128px; height: 128px; border-radius: 50%; object-fit: cover; }
+.s-appel-principal__qui { display: flex; flex-direction: column; align-items: center; margin: 0; font-family: var(--f-titre); font-weight: 800; font-size: var(--t-titre-2, 1.75rem); }
+.s-appel-principal__btn { min-height: 96px; font-size: 1.75rem; }
+.s-appel-principal__btn .icone { width: 36px; height: 36px; }
+
+/* Journal : toute l'activité de l'aîné, jour par jour */
+.s-journal-jour { margin: var(--espace-2) 0 0; font-size: var(--t-libelle, 1rem); font-weight: 700; color: var(--c-encre-douce); }
+.s-evts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espace-2); }
+.s-evt {
+  display: flex; gap: var(--espace-3); align-items: flex-start; padding: var(--espace-3);
+  background: var(--c-carte); border: var(--bordure) solid var(--bordure-carte); border-radius: var(--rayon-m);
+}
+.s-evt__icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--c-sauge-fond); color: var(--c-foret-profond); }
+[data-theme="contraste"] .s-evt__icone { color: var(--c-encre); }
+.s-evt__textes { display: flex; flex-direction: column; min-width: 0; }

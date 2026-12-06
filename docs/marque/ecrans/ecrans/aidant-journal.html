@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Simone : Journal de Robert</title>
-<meta name="description" content="Aidant : les activités envoient les photos et disent si Robert est venu">
+<meta name="description" content="Aidant : tout ce qu'a vécu Robert, visites, appels, rendez-vous, courses et activités">
 <link rel="stylesheet" href="../styles/tokens.css">
 <link rel="stylesheet" href="../styles/composants.css">
 <script src="../scripts/simone.js" defer></script>
@@ -12,7 +12,7 @@
 <body class="ecran" style="--fond-barre: var(--c-foret-profond); --texte-barre: var(--c-sur-foret)">
 <div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
 <header class="s-tete s-tete--foret">
-  <div class="s-tete__textes"><p class="t-surtitre">Envoyé par les activités</p><h1 class="s-tete__titre">Journal de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Tout ce qu'il a vécu</p><h1 class="s-tete__titre">Journal de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
   <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
 </header>
 <main class="ecran-corps">
@@ -21,18 +21,33 @@
     <a class="s-segment" href="aidant-journal.html" aria-current="page">Journal</a>
   </nav>
   <a class="s-carte s-carte--sauge s-carte--lien" href="aidant-carnet.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#journal"/></svg><span style="flex:1"><b>Le carnet de novembre est prêt</b><br><span class="t-doux">Photos, nouvelles et messages du mois</span></span><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+  <h2 class="s-journal-jour">Aujourd'hui, sam. 5</h2>
+  <ul class="s-evts" role="list">
+    <li class="s-evt"><span class="s-evt__icone"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg></span><span class="s-evt__textes"><b>Appel avec Kate</b><span>20 minutes, 10 h 15</span><span class="t-note">Noté par <button type="button" class="s-prenom" data-personne="kate">Kate</button></span></span></li>
+  </ul>
+  <h2 class="s-journal-jour">Vendredi 4</h2>
+  <ul class="s-evts" role="list">
+    <li class="s-evt"><span class="s-evt__icone"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#courses"/></svg></span><span class="s-evt__textes"><b>Courses livrées</b><span>Supermarché du quartier, 38 €</span><span class="t-note">Noté par <button type="button" class="s-prenom" data-personne="antoine">Antoine</button></span></span></li>
+    <li class="s-evt"><span class="s-evt__icone"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#personne"/></svg></span><span class="s-evt__textes"><b>Visite de Pierre</b><span>Le café de l'après-midi, 16 h</span><span class="t-note">Noté par <button type="button" class="s-prenom" data-personne="pierre">Pierre</button></span></span></li>
+  </ul>
+  <h2 class="s-journal-jour">Jeudi 3</h2>
   <article class="s-carte s-carte--media">
     <img class="s-carte__photo" src="../img/activites/atelier-jardin.jpg" alt="À l'atelier jardin, l'animatrice montre un geste à deux participantes">
     <div class="s-carte__corps s-presence">
       <span class="s-statut s-statut--ok"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche-pleine"/></svg>Robert est venu</span>
-      <h2 class="t-titre-2">Atelier jardin, jeudi 3, 14 h</h2>
+      <h3 class="t-titre-2">Atelier jardin, 14 h</h3>
       <p class="t-note">Photo envoyée par le Jardin partagé du quartier</p>
       <p class="s-citation">« Il a planté les bulbes de tulipes avec Mme Roux. Très en forme ! »</p>
     </div>
   </article>
+  <h2 class="s-journal-jour">Mercredi 2</h2>
+  <ul class="s-evts" role="list">
+    <li class="s-evt"><span class="s-evt__icone"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span><span class="s-evt__textes"><b>Rendez-vous chez le médecin traitant</b><span>Accompagné par Antoine, ordonnance renouvelée</span><span class="t-note">Noté par <button type="button" class="s-prenom" data-personne="antoine">Antoine</button></span></span></li>
+  </ul>
+  <h2 class="s-journal-jour">Dimanche 29 novembre</h2>
   <article class="s-carte s-presence">
     <span class="s-statut s-statut--neutre"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#cercle-vide"/></svg>Pas venu cette fois</span>
-    <h2 class="t-titre-2">Thé dansant, dim. 29 nov., 15 h</h2>
+    <h3 class="t-titre-2">Thé dansant, 15 h</h3>
     <p class="t-note">Message de <button type="button" class="s-prenom" data-personne="terence">Terence</button>, CCAS</p>
     <p>On lui garde une place dimanche prochain.</p>
   </article>
