@@ -23,8 +23,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('16000000-0000-0000-0000-0000000000a9', 'hugo.durand-visite@example.test', '{}'),
   ('16000000-0000-0000-0000-0000000000aa', 'ines-visite@example.test', '{}');
 
--- Hugo n'a ni pseudo ni nom complet ; Ines n'a qu'un nom complet.
-update public.profiles set full_name = 'Ines Martin'
+-- Hugo n'a ni pseudo ni nom complet ; Ines n'a qu'un nom complet, précédé
+-- d'espaces, et un pseudo fait d'espaces (la base l'accepte).
+update public.profiles set full_name = '  Ines Martin', display_name = '   '
   where id = '16000000-0000-0000-0000-0000000000aa';
 
 insert into public.organizations (id, name, type, address) values
