@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/sos/call_platform.dart';
@@ -83,6 +84,55 @@ class _FakeLinkedCareRecipient {
   }
 }
 
+/// Faux ProposalRepository en mémoire.
+class _FakeProposalRepository implements ProposalRepository {
+  _FakeProposalRepository({this.pendingResult = const Result.ok(null)});
+
+  Result<ActivityProposal?> pendingResult;
+  AppError? answerFailure;
+  int pendingCalls = 0;
+  int answerCalls = 0;
+  String? lastRegistrationId;
+  bool? lastAccepted;
+
+  @override
+  Future<Result<ActivityProposal?>> pendingProposal({
+    required String careRecipientId,
+  }) async {
+    pendingCalls++;
+    return pendingResult;
+  }
+
+  @override
+  Future<Result<ActivityProposal>> answerProposal({
+    required String registrationId,
+    required bool accepted,
+  }) async {
+    answerCalls++;
+    lastRegistrationId = registrationId;
+    lastAccepted = accepted;
+    final failure = answerFailure;
+    if (failure != null) return Result.err(failure);
+
+    final proposal = pendingResult.when(
+      ok: (p) => p,
+      err: (_) => null,
+    );
+    return Result.ok(
+      ActivityProposal(
+        registrationId: registrationId,
+        activityTitle: proposal?.activityTitle ?? 'Activité',
+        startsAt: proposal?.startsAt ?? DateTime(2026, 12, 10, 14),
+        endsAt: proposal?.endsAt ?? DateTime(2026, 12, 10, 16),
+        location: proposal?.location ?? '',
+        status: accepted
+            ? RegistrationStatus.acceptee
+            : RegistrationStatus.refusee,
+      ),
+    );
+  }
+}
+
 class _FakeCallPlatform implements CallPlatform {
   _FakeCallPlatform({
     this.hasPermission = false,
@@ -147,6 +197,15 @@ const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 const _defaultSosContact =
     SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
 
+final _sampleProposal = ActivityProposal(
+  registrationId: 'reg-42',
+  activityTitle: 'Gym douce',
+  startsAt: DateTime(2026, 12, 10, 10, 0),
+  endsAt: DateTime(2026, 12, 10, 11, 30),
+  location: 'Foyer rural',
+  status: RegistrationStatus.proposee,
+);
+
 Future<Result<ElderJournal>> _defaultElderJournalLoader({
   required String careRecipientId,
 }) async => Result.ok(
@@ -165,11 +224,21 @@ Future<Result<ElderJournal>> _defaultElderJournalLoader({
   ),
 );
 
+/// Écran de 800 x 800 : avec un message d'erreur en plus du SOS, des nouvelles
+/// et de la proposition, le 800 x 600 par défaut ne laisse plus de place au
+/// bouton Se déconnecter. Les tests à 320 x 568 couvrent le cas serré.
+void _tallScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  _FakeProposalRepository? proposalRepo,
   LoadElderJournal? loadElderJournal,
   SosContact? contact = _defaultSosContact,
   _FakeCallPlatform? platform,
@@ -179,11 +248,15 @@ Future<_FakeBackend> _launch(
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  final repo = proposalRepo ?? _FakeProposalRepository();
+  final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
   await tester.pumpWidget(
     App(
       auth: controller,
       getLinkedCareRecipient: loader.call,
+      loadProposal: proposalUseCases.loadProposal,
+      answerProposal: proposalUseCases.answerProposal,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -256,10 +329,14 @@ void main() {
     final backend = _FakeBackend();
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
+    final repo = _FakeProposalRepository();
+    final proposalUseCases = ProposalUseCases.fromRepository(repo);
     await tester.pumpWidget(
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        loadProposal: proposalUseCases.loadProposal,
+        answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
@@ -330,6 +407,40 @@ void main() {
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
   });
 
+  testWidgets(
+      'une proposition en attente affiche titre, créneau et deux boutons Oui / Non',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.text('Gym douce'), findsOneWidget);
+    expect(find.textContaining('10/12/2026'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Non'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ListView), findsNothing);
+  });
+
+  testWidgets(
+      'Oui enregistre accepted: true une seule fois et confirme la participation',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(repo.answerCalls, 1);
+    expect(repo.lastAccepted, isTrue);
+    expect(
+      find.text("C'est noté. Vous participerez à Gym douce."),
+      findsOneWidget,
+    );
+  });
+
 
   testWidgets('fiche liée : bouton des nouvelles visible et ouvre l\'écran', (
     tester,
@@ -358,6 +469,89 @@ void main() {
     );
   });
 
+  testWidgets(
+      'Non enregistre accepted: false et confirme le refus de participation',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+    await tester.pumpAndSettle();
+
+    expect(repo.answerCalls, 1);
+    expect(repo.lastAccepted, isFalse);
+    expect(
+      find.text("C'est noté. Vous ne participerez pas à Gym douce."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'un échec d\'enregistrement affiche le message et laisse les deux boutons actifs',
+      (tester) async {
+    _tallScreen(tester);
+    final repo = _FakeProposalRepository(
+      pendingResult: Result.ok(_sampleProposal),
+    )..answerFailure = const AppError(
+        AppErrorCode.unexpected,
+        "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+      );
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Votre réponse n'a pas pu être enregistrée. Réessayez."),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Oui'))
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Non'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets(
+      'sans proposition, phrase d\'attente affichée et salutation visible',
+      (tester) async {
+    final repo = _FakeProposalRepository(pendingResult: const Result.ok(null));
+    await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(
+      find.text('Aucune activité proposée pour le moment.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Oui'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Non'), findsNothing);
+  });
+
+  testWidgets(
+      'le bouton Se déconnecter reste présent et fonctionne quand une proposition est affichée',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    final backend = await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Gym douce'), findsOneWidget);
+    expect(find.text('Se déconnecter'), findsOneWidget);
+
+    await tester.tap(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+
+    expect(backend.signedIn, isFalse);
+    expect(find.text('Connexion'), findsOneWidget);
+  });
+
   testWidgets('sans fiche liée : bouton des nouvelles absent', (tester) async {
     await _launch(
       tester,
@@ -377,6 +571,12 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        loadProposal: ProposalUseCases.fromRepository(
+          _FakeProposalRepository(),
+        ).loadProposal,
+        answerProposal: ProposalUseCases.fromRepository(
+          _FakeProposalRepository(),
+        ).answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
@@ -453,6 +653,7 @@ void main() {
 
   testWidgets('sans numéro partagé, une phrase invite à demander à sa famille',
       (tester) async {
+    _tallScreen(tester);
     final fake = _FakeCallPlatform();
     await _launch(tester, contact: null, platform: fake);
     expect(find.text(sosNoSharedNumberMessage), findsOneWidget);
@@ -518,10 +719,15 @@ void main() {
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
     final fake = _FakeCallPlatform();
+    final proposalUseCases = ProposalUseCases.fromRepository(
+      _FakeProposalRepository(),
+    );
     await tester.pumpWidget(
       App(
         auth: controller,
         getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        loadProposal: proposalUseCases.loadProposal,
+        answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () => pending.future,
         placeSosCall: makePlaceSosCall(platform: fake),
@@ -567,6 +773,7 @@ void main() {
   testWidgets(
       'si la relecture au retour au premier plan échoue, l\'ancien contact reste affiché avec l\'erreur',
       (tester) async {
+    _tallScreen(tester);
     const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
     const errorMessage =
         "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
