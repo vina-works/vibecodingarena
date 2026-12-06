@@ -10,9 +10,9 @@ import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
 import 'package:vca_aine/speech.dart';
-import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -444,14 +444,27 @@ void main() {
     expect(find.text(message), findsOneWidget);
   });
 
-  testWidgets('le texte est agrandi et le bouton de déconnexion est large', (
+  testWidgets('thème Simone senior : texte de 26 px, bouton de déconnexion de 84 px', (
     tester,
   ) async {
     await _launch(tester);
     final context = tester.element(find.text('Bonjour Jeanne Martin'));
-    expect(MediaQuery.textScalerOf(context).scale(10), 10 * minTextScale);
+    final theme = Theme.of(context);
+    expect(theme.colorScheme, simoneClair);
+    expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
+    expect(theme.textTheme.bodyLarge?.fontSize, SimoneTaille.senior.corps);
     final button = tester.getSize(find.byType(OutlinedButton));
-    expect(button.height, greaterThanOrEqualTo(minTapTarget));
+    expect(button.height, greaterThanOrEqualTo(SimoneTaille.senior.cible));
+  });
+
+  testWidgets('le téléphone en mode sombre donne le thème Simone sombre', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await _launch(tester);
+    final context = tester.element(find.text('Bonjour Jeanne Martin'));
+    expect(Theme.of(context).colorScheme, simoneSombre);
   });
 
   testWidgets('un réglage système plus grand n\'est pas réduit', (

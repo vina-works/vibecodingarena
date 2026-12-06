@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 
 import 'home_page.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
-import 'theme.dart';
 
 class App extends StatelessWidget {
   const App({
@@ -38,8 +38,14 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Mon espace',
-      theme: readableTheme(),
-      builder: (context, child) => ReadableTextScale(child: child!),
+      // Gabarit senior du design system : texte de 26 px et boutons de 84 px
+      // dès le départ, sans agrandir tout l'écran. Un réglage système plus
+      // grand s'ajoute par-dessus.
+      theme: buildSimoneTheme(taille: SimoneTaille.senior),
+      darkTheme: buildSimoneTheme(
+        mode: SimoneThemeMode.sombre,
+        taille: SimoneTaille.senior,
+      ),
       home: AuthGate(
         controller: auth,
         // Pas d'inscription ici : c'est la famille qui crée le compte Aîné.
