@@ -38,7 +38,6 @@ class FamilyFeatures {
     required this.journal,
     required this.dictation,
     required this.subscription,
-    required this.isPrincipal,
   });
 
   final CircleFeature circle;
@@ -47,9 +46,6 @@ class FamilyFeatures {
   final JournalFeature journal;
   final DictationFeature dictation;
   final SubscriptionFeature subscription;
-
-  /// Vrai quand l'utilisateur est l'aidant principal de la personne aidée.
-  final Future<Result<bool>> Function(String careRecipientId) isPrincipal;
 }
 
 /// Écran principal une fois connecté : quatre onglets, Cercle, Planning, Activités et Journal.
@@ -81,7 +77,7 @@ class FamilyShell extends StatefulWidget {
               : null,
           subscriptionGate: SubscriptionGate(
             getSubscription: features.subscription.getSubscription,
-            isPrincipal: features.isPrincipal,
+            isPrincipal: features.circle.isPrincipal,
             paywallPage: (id, audience) =>
                 features.subscription.paywallPage(careRecipientId: id, audience: audience),
           ),
