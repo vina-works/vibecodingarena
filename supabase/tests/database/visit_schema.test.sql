@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(50);
+select plan(52);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -19,7 +19,13 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('16000000-0000-0000-0000-0000000000e5', 'eve-visite@example.test', '{"display_name":"Eve"}'),
   ('16000000-0000-0000-0000-0000000000f6', 'fred-visite@example.test', '{"display_name":"Fred"}'),
   ('16000000-0000-0000-0000-0000000000a7', 'lucien-visite@example.test', '{"display_name":"Lucien"}'),
-  ('16000000-0000-0000-0000-0000000000a8', 'gina-visite@example.test', '{"display_name":"Gina"}');
+  ('16000000-0000-0000-0000-0000000000a8', 'gina-visite@example.test', '{"display_name":"Gina"}'),
+  ('16000000-0000-0000-0000-0000000000a9', 'hugo.durand-visite@example.test', '{}'),
+  ('16000000-0000-0000-0000-0000000000aa', 'ines-visite@example.test', '{}');
+
+-- Hugo n'a ni pseudo ni nom complet ; Ines n'a qu'un nom complet.
+update public.profiles set full_name = 'Ines Martin'
+  where id = '16000000-0000-0000-0000-0000000000aa';
 
 insert into public.organizations (id, name, type, address) values
   ('26000000-0000-0000-0000-000000000001', 'EHPAD des Tilleuls', 'ehpad', '4 rue des Tilleuls, Lille'),
@@ -39,6 +45,8 @@ insert into public.care_recipients (id, full_name, created_by, ehpad_id, account
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('46000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000b2', 'principal', now()),
   ('46000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000c3', 'membre', now()),
+  ('46000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000a9', 'membre', now()),
+  ('46000000-0000-0000-0000-000000000001', '16000000-0000-0000-0000-0000000000aa', 'membre', now()),
   ('46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000d4', 'principal', now()),
   ('46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000c3', 'membre', now());
 
@@ -152,6 +160,34 @@ select is(
   null,
   'un lieu vide, pour une visite de la famille, reste sans lieu'
 );
+
+-- Un visiteur sans pseudo donne quand même un nom à la visite : le prénom de son
+-- nom complet, sinon ce qui précède l'arobase de son adresse.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000aa","role":"authenticated"}';
+insert into visit_ids
+  select 'ines', public.propose_visit(
+    '46000000-0000-0000-0000-000000000001',
+    now() + interval '6 days', now() + interval '6 days 1 hour', ''
+  );
+select is(
+  (select title from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'ines'),
+  'Visite de Ines',
+  'sans pseudo, le titre prend le prénom du nom complet'
+);
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a9","role":"authenticated"}';
+insert into visit_ids
+  select 'hugo', public.propose_visit(
+    '46000000-0000-0000-0000-000000000001',
+    now() + interval '6 days', now() + interval '6 days 1 hour', ''
+  );
+select is(
+  (select title from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'hugo'),
+  'Visite de hugo.durand-visite',
+  'sans pseudo ni nom complet, le titre prend le début de l''adresse'
+);
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 
 -- 3. Qui propose.
 select throws_ok(
