@@ -1,11 +1,11 @@
 -- Tests pgTAP des Messages du cercle (public.circle_messages et
 -- list_circle_messages) : le cercle d'une personne aidée et son compte Aîné
--- lié lisent le fil ; seul un membre du cercle y écrit, en son nom ; personne
+-- lié lisent le fil et y écrivent, chacun en son nom ; personne
 -- ne modifie ni ne supprime un message par l'API ; sans accès actif, plus rien.
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(50);
+select plan(49);
 
 -- Alice : aidante principale de Marcel (créatrice et rejointe).
 -- Bob : membre du cercle de Marcel (rejoint).
@@ -167,7 +167,7 @@ select is(
   'La fonction respecte la limite demandée'
 );
 
--- 4. Le compte Aîné lié lit, sans écrire.
+-- 4. Le compte Aîné lié lit le fil (son écriture : circle_messages_elder.test.sql).
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 select is(pg_temp.visible('49000000-0000-0000-0000-000000000001'), 2::bigint, 'Marcel lit le fil de son cercle');
 select is(
@@ -175,12 +175,6 @@ select is(
      from public.list_circle_messages('49000000-0000-0000-0000-000000000001')),
   array['Alice', 'Bob'],
   'Marcel voit qui a écrit chaque message'
-);
-select throws_ok(
-  $$insert into public.circle_messages (care_recipient_id, body)
-    values ('49000000-0000-0000-0000-000000000001', 'Bonjour')$$,
-  '42501', null,
-  'Marcel n''écrit pas au fil (version 1 : texte des aidants seulement)'
 );
 
 -- 5. Ni l'invitée en attente, ni un compte extérieur.
