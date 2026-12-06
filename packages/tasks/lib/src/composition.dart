@@ -9,6 +9,7 @@ import 'domain/usecases/get_equity_counter.dart';
 import 'domain/usecases/list_payers.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
+import 'domain/usecases/list_week_tasks.dart';
 import 'domain/usecases/take_task.dart';
 import 'presentation/equity_page.dart';
 import 'presentation/tasks_page.dart';
@@ -23,6 +24,7 @@ class TasksFeature {
 
   late final _repository = SupabaseTaskRepository(client);
   late final ListTasks _listTasks = makeListTasks(repository: _repository);
+  late final ListWeekTasks _listWeekTasks = makeListWeekTasks(repository: _repository);
   late final ListTasksOfType _listTasksOfType = makeListTasksOfType(repository: _repository);
 
   /// Le profil connecté se lit ici, au moment de l'action : ni le domain ni
@@ -46,7 +48,7 @@ class TasksFeature {
   /// L'onglet Accueil de l'app Famille : la semaine de la personne aidée.
   Widget weekPage({required String careRecipientId}) => WeekPage(
         careRecipientId: careRecipientId,
-        listTasks: _listTasks,
+        listWeekTasks: _listWeekTasks,
         takeTask: _takeTask,
         currentUserId: () => client.auth.currentUser?.id,
       );

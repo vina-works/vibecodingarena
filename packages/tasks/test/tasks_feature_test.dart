@@ -18,17 +18,28 @@ void main() {
       'cle-publishable-de-test',
       httpClient: MockClient((request) async {
         query = request.url;
-        return http.Response('[]', 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+          '[]',
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
       }),
     );
     addTearDown(client.dispose);
     final page = TasksFeature(client).weekPage(careRecipientId: 'proche-1') as WeekPage;
-    final result = await page.listTasks(careRecipientId: page.careRecipientId);
+    final result = await page.listWeekTasks(
+      careRecipientId: page.careRecipientId,
+      now: DateTime(2026, 12, 5, 15),
+    );
 
     expect(result, isA<Ok>());
     expect(query!.queryParameters['care_recipient_id'], 'eq.proche-1');
     expect(query!.queryParameters['status'], 'neq.fait');
-    expect(query!.queryParametersAll['due_at'], [startsWith('gte.'), startsWith('lt.')]);
+    expect(query!.queryParametersAll['due_at'], [
+      'gte.${DateTime(2026, 12, 5).toUtc().toIso8601String()}',
+      'lt.${DateTime(2026, 12, 12).toUtc().toIso8601String()}',
+    ]);
   });
 
   test("TasksFeature.createTask est l'ajout d'une tâche, joignable par l'API publique", () async {

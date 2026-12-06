@@ -3,7 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/task.dart';
 import '../domain/entities/task_week.dart';
-import '../domain/usecases/list_tasks.dart';
+import '../domain/usecases/list_week_tasks.dart';
 import '../domain/usecases/take_task.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
@@ -14,14 +14,14 @@ class WeekPage extends StatefulWidget {
   const WeekPage({
     super.key,
     required this.careRecipientId,
-    required this.listTasks,
+    required this.listWeekTasks,
     required this.takeTask,
     required this.currentUserId,
     this.now = DateTime.now,
   });
 
   final String careRecipientId;
-  final ListTasks listTasks;
+  final ListWeekTasks listWeekTasks;
   final TakeTask takeTask;
 
   /// Pour écrire « Toi » à la place de son propre pseudo.
@@ -36,6 +36,8 @@ class WeekPage extends StatefulWidget {
 
 class _WeekPageState extends State<WeekPage> {
   Result<List<Task>>? _result;
+  late DateTime _weekReference;
+  int _loadVersion = 0;
 
   /// La tâche dont la prise en charge est en cours : son bouton attend.
   String? _taking;
@@ -49,21 +51,31 @@ class _WeekPageState extends State<WeekPage> {
   @override
   void didUpdateWidget(WeekPage old) {
     super.didUpdateWidget(old);
-    if (old.careRecipientId != widget.careRecipientId) _load();
+    if (old.careRecipientId != widget.careRecipientId) {
+      _taking = null;
+      _load();
+    }
   }
 
   Future<void> _load() async {
     final id = widget.careRecipientId;
-    setState(() => _result = null);
-    final result = await widget.listTasks(careRecipientId: id);
-    if (!mounted || id != widget.careRecipientId) return;
+    final now = widget.now();
+    final version = ++_loadVersion;
+    setState(() {
+      _weekReference = now;
+      _result = null;
+    });
+    final result = await widget.listWeekTasks(careRecipientId: id, now: now);
+    if (!mounted || version != _loadVersion) return;
     setState(() => _result = result);
   }
 
   Future<void> _take(Task task) async {
+    if (_taking != null) return;
+    final version = _loadVersion;
     setState(() => _taking = task.id);
     final result = await widget.takeTask(task);
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     setState(() {
       _taking = null;
       if (result case Ok(value: final taken)) {
@@ -89,7 +101,7 @@ class _WeekPageState extends State<WeekPage> {
       );
     }
     return result.when(
-      ok: (tasks) => _content(TaskWeek.of(tasks, now: widget.now())),
+      ok: (tasks) => _content(TaskWeek.of(tasks, now: _weekReference)),
       err: (error) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

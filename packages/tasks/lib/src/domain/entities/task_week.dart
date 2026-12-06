@@ -1,16 +1,26 @@
 import 'task.dart';
 
+typedef TaskWeekRange = ({DateTime start, DateTime end});
+
 /// La semaine d'une personne aidée (voir « Semaine » dans le glossaire) : les
 /// tâches pas encore faites des 7 jours qui commencent aujourd'hui, rangées
 /// selon ce qu'elles attendent du cercle. Calculée, jamais stockée.
 class TaskWeek {
   const TaskWeek({this.nobody = const [], this.waiting = const [], this.takenCare = const []});
 
+  /// Les deux bornes sont des minuits locaux, même lors d'un changement d'heure.
+  static TaskWeekRange range(DateTime now) {
+    final local = now.toLocal();
+    return (
+      start: DateTime(local.year, local.month, local.day),
+      end: DateTime(local.year, local.month, local.day + 7),
+    );
+  }
+
   /// [now] vient de l'appelant : le domain ne lit pas l'horloge. Une tâche
   /// d'aujourd'hui reste visible même passé son heure, tant qu'elle n'est pas faite.
   factory TaskWeek.of(List<Task> tasks, {required DateTime now}) {
-    final start = DateTime(now.year, now.month, now.day);
-    final end = DateTime(now.year, now.month, now.day + 7);
+    final (:start, :end) = range(now);
     final inWeek = [
       for (final task in tasks)
         if (task.dueAt case final due? when task.status != TaskStatus.fait)

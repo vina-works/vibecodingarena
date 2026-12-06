@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
-import 'package:vca_tasks/src/domain/usecases/list_tasks.dart';
+import 'package:vca_tasks/src/domain/usecases/list_week_tasks.dart';
 import 'package:vca_tasks/src/domain/usecases/take_task.dart';
 import 'package:vca_tasks/src/presentation/week_page.dart';
 
@@ -43,12 +45,12 @@ FakeTaskRepository _repo() => FakeTaskRepository(
   ]),
 );
 
-Widget _app(FakeTaskRepository repo) => MaterialApp(
+Widget _app(FakeTaskRepository repo, {String careRecipientId = 'proche-1'}) => MaterialApp(
   theme: buildSimoneTheme(),
   home: Scaffold(
     body: WeekPage(
-      careRecipientId: 'proche-1',
-      listTasks: makeListTasks(repository: repo),
+      careRecipientId: careRecipientId,
+      listWeekTasks: makeListWeekTasks(repository: repo),
       takeTask: makeTakeTask(repository: repo, currentUserId: () => 'moi'),
       currentUserId: () => 'moi',
       now: () => DateTime(2026, 12, 5, 15),
@@ -107,6 +109,26 @@ void main() {
     expect(find.text('Pharmacie'), findsOneWidget);
     // La semaine se recharge : une tâche prise par un autre quitte « Personne ».
     expect(repo.calls, 2);
+  });
+
+  testWidgets("un refus de l'ancien cercle n'interrompt pas la nouvelle semaine", (tester) async {
+    final old = _repo()
+      ..gate = Completer<void>()
+      ..updateError = alreadyTakenError;
+    await tester.pumpWidget(_app(old));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel("Je m'en occupe : Pharmacie"));
+    await tester.pump();
+
+    final next = _repo();
+    await tester.pumpWidget(_app(next, careRecipientId: 'proche-2'));
+    await tester.pumpAndSettle();
+    expect(tester.widgetList<FilledButton>(find.byType(FilledButton)).first.onPressed, isNotNull);
+
+    old.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(alreadyTakenError.message), findsNothing);
+    expect(next.calls, 1);
   });
 
   testWidgets('dit quand rien n\'est prévu', (tester) async {
