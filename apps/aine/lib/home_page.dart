@@ -87,6 +87,10 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
   int _accessChecks = 0;
+
+  /// Numéro de la dernière lecture de l'accès, par l'accueil ou par l'écran d'abonnement : une
+  /// réponse de l'accueil plus ancienne que lui est ignorée, elle ne referme pas l'accueil rouvert.
+  int _accessReads = 0;
   String? _accessError;
 
   bool _loadingSos = true;
@@ -122,12 +126,13 @@ class _HomePageState extends State<HomePage> {
     });
     final res = await widget.getLinkedCareRecipient();
     final careRecipient = res.when(ok: (c) => c, err: (_) => null);
+    final reads = ++_accessReads;
     final stopped = careRecipient == null ? null : await _accessStopped(careRecipient.id);
     if (!mounted) return;
     setState(() {
       _loading = false;
       _accessError = null;
-      if (stopped != null) _noAccess = stopped;
+      if (stopped != null && reads == _accessReads) _noAccess = stopped;
       res.when(
         ok: (careRecipient) => _careRecipient = careRecipient,
         err: (error) => _loadError = elderErrorMessage(
@@ -154,8 +159,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshAccess({bool asked = false}) async {
     final id = _careRecipient?.id;
     if (id == null) return;
+    final reads = ++_accessReads;
     final stopped = await _accessStopped(id);
-    if (!mounted) return;
+    if (!mounted || reads != _accessReads) return;
     setState(() {
       // Le paywall n'est recréé (donc relu) que si l'abonnement vient de se lire : sans réseau,
       // il échouerait à son tour et remplacerait le message principal par son erreur. Au retour
@@ -163,6 +169,17 @@ class _HomePageState extends State<HomePage> {
       if (asked && stopped != null) _accessChecks++;
       if (stopped != null) _noAccess = stopped;
       _accessError = stopped == null && asked ? _accessCheckFailed : null;
+    });
+  }
+
+  /// L'écran d'abonnement vient de lire l'abonnement (au chargement, à « Réessayer ») : si l'accès
+  /// est actif, l'accueil revient sans que la personne ait à appuyer sur « Vérifier à nouveau ».
+  void _openIfActive(SubscriptionState state) {
+    if (!_noAccess || state is SubscriptionExpired) return;
+    _accessReads++;
+    setState(() {
+      _noAccess = false;
+      _accessError = null;
     });
   }
 
@@ -342,6 +359,7 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         audience: PaywallAudience.elder,
         careRecipientName: _careRecipient!.fullName.trim(),
+        onSubscriptionRead: _openIfActive,
       ),
     );
     final scrolling = [
