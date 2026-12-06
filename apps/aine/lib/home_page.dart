@@ -42,6 +42,9 @@ class _HomePageState extends State<HomePage> {
   String? _sosError;
   String? _callError;
 
+  /// Un appel est en route : un second appui ne doit pas en lancer un autre.
+  bool _calling = false;
+
   // Chargé une fois ici, pas dans build : l'AuthGate reconstruit l'accueil à
   // chaque changement du contrôleur (pendant la déconnexion, par exemple).
   @override
@@ -91,21 +94,24 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _callSos() async {
+    if (_calling) return;
     final contact = _sosContact;
     if (contact == null) return;
     setState(() {
+      _calling = true;
       _callError = null;
     });
     final res = await widget.placeSosCall(contact);
     if (!mounted) return;
-    res.when(
-      ok: (_) {},
-      err: (error) {
-        setState(() {
+    setState(() {
+      _calling = false;
+      res.when(
+        ok: (_) {},
+        err: (error) {
           _callError = error.message;
-        });
-      },
-    );
+        },
+      );
+    });
   }
 
   void _reloadAll() {
@@ -135,8 +141,11 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 32),
                   SosButton(
                     contact: _sosContact,
-                    onPressed:
-                        (_loadingSos || _sosContact == null) ? null : _callSos,
+                    onPressed: (!_loadingSos &&
+                            _sosContact != null &&
+                            !_calling)
+                        ? _callSos
+                        : null,
                   ),
                   if (_sosContact != null)
                     Padding(
@@ -188,6 +197,15 @@ class _HomePageState extends State<HomePage> {
                             color: theme.colorScheme.error,
                           ),
                         ),
+                      ),
+                    ),
+                  if (_loadError != null || _sosError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: FilledButton.icon(
+                        onPressed: _reloadAll,
+                        icon: const Icon(Icons.refresh, size: 32),
+                        label: const Text('Réessayer'),
                       ),
                     ),
                   const SizedBox(height: 48),
@@ -255,14 +273,6 @@ class _HomePageState extends State<HomePage> {
               color: _loadError == null ? theme.colorScheme.onSurface : theme.colorScheme.error,
             ),
           ),
-        ),
-      ],
-      if (_loadError != null || _sosError != null) ...[
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _reloadAll,
-          icon: const Icon(Icons.refresh, size: 32),
-          label: const Text('Réessayer'),
         ),
       ],
     ];

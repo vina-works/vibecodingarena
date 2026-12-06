@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
@@ -33,44 +34,24 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), callPermissionRequestCode)
                     }
                 }
-                "placeDirectCall" -> {
-                    val number = if (call.arguments is Map<*, *>) {
-                        call.argument<String>("number")
-                    } else {
-                        call.arguments as? String
-                    }
-                    if (number.isNullOrBlank()) {
-                        result.error("invalid_number", "Numéro manquant.", null)
-                    } else {
-                        try {
-                            val intent = Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number)))
-                            startActivity(intent)
-                            result.success(null)
-                        } catch (e: Exception) {
-                            result.error("call_failed", "L'appel n'a pas pu se lancer.", e.message)
-                        }
-                    }
-                }
-                "openDialer" -> {
-                    val number = if (call.arguments is Map<*, *>) {
-                        call.argument<String>("number")
-                    } else {
-                        call.arguments as? String
-                    }
-                    if (number.isNullOrBlank()) {
-                        result.error("invalid_number", "Numéro manquant.", null)
-                    } else {
-                        try {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)))
-                            startActivity(intent)
-                            result.success(null)
-                        } catch (e: Exception) {
-                            result.error("call_failed", "L'appel n'a pas pu se lancer.", e.message)
-                        }
-                    }
-                }
+                "placeDirectCall" -> startPhoneIntent(Intent.ACTION_CALL, call, result)
+                "openDialer" -> startPhoneIntent(Intent.ACTION_DIAL, call, result)
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun startPhoneIntent(action: String, call: MethodCall, result: MethodChannel.Result) {
+        val number = call.argument<String>("number")
+        if (number.isNullOrBlank()) {
+            result.error("invalid_number", "Numéro manquant.", null)
+            return
+        }
+        try {
+            startActivity(Intent(action, Uri.parse("tel:" + Uri.encode(number))))
+            result.success(null)
+        } catch (e: Exception) {
+            result.error("call_failed", "L'appel n'a pas pu se lancer.", e.message)
         }
     }
 

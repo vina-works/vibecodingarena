@@ -94,6 +94,10 @@ class _FakeCallPlatform implements CallPlatform {
   bool permissionGrantedOnRequest;
   SosCallException? shouldFailWith;
 
+  /// Posé pour retarder l'appel direct : deux appuis pendant l'attente ne
+  /// doivent lancer qu'un appel.
+  Completer<void>? gate;
+
   int hasPermissionCalls = 0;
   int requestPermissionCalls = 0;
   final directCalls = <String>[];
@@ -115,6 +119,7 @@ class _FakeCallPlatform implements CallPlatform {
 
   @override
   Future<void> placeDirectCall(String number) async {
+    if (gate != null) await gate!.future;
     if (shouldFailWith != null) throw shouldFailWith!;
     directCalls.add(number);
   }
@@ -430,5 +435,19 @@ void main() {
 
     pending.complete(const Result.ok(_defaultSosContact));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('deux appuis rapides ne lancent qu\'un appel', (tester) async {
+    final gate = Completer<void>();
+    final fake = _FakeCallPlatform(hasPermission: true);
+    await _launch(tester, platform: fake);
+    fake.gate = gate;
+    await tester.tap(find.text('Appeler'));
+    await tester.pump();
+    await tester.tap(find.text('Appeler'), warnIfMissed: false);
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(fake.directCalls, ['0612345678']);
   });
 }
