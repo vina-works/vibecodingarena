@@ -24,7 +24,14 @@ class SubscriptionGate {
   final Future<Result<bool>> Function(String careRecipientId) isPrincipal;
 
   /// L'écran de l'abonnement, qui remplace Planning, Activités et Journal sans accès actif.
-  final Widget Function(String careRecipientId, PaywallAudience audience) paywallPage;
+  /// Il rend au cadre l'état de chacune de ses lectures réussies (« Actualiser », « Réessayer »),
+  /// pour que les onglets s'ouvrent dès que l'accès est actif, sans autre geste.
+  final Widget Function(
+    String careRecipientId,
+    PaywallAudience audience,
+    ValueChanged<SubscriptionState> onSubscriptionRead,
+  )
+  paywallPage;
 
   /// L'heure courante, injectable pour les tests.
   final DateTime Function() now;
@@ -80,8 +87,11 @@ class FamilyShell extends StatefulWidget {
           subscriptionGate: SubscriptionGate(
             getSubscription: features.subscription.getSubscription,
             isPrincipal: features.circle.isPrincipal,
-            paywallPage: (id, audience) =>
-                features.subscription.paywallPage(careRecipientId: id, audience: audience),
+            paywallPage: (id, audience, onSubscriptionRead) => features.subscription.paywallPage(
+              careRecipientId: id,
+              audience: audience,
+              onSubscriptionRead: onSubscriptionRead,
+            ),
           ),
           onSignOut: onSignOut,
         );
@@ -239,7 +249,9 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
             ],
           ),
         _Blocked(:final audience) =>
-          _tab == tab ? widget.subscriptionGate.paywallPage(id, audience) : const SizedBox.shrink(),
+          _tab == tab
+              ? widget.subscriptionGate.paywallPage(id, audience, (state) => _openIfActive(id, state))
+              : const SizedBox.shrink(),
         _RoleUnknown(:final error) => _RoleError(
             error: error,
             onRetry: () {
@@ -248,6 +260,22 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
             },
           ),
       };
+
+  /// L'écran d'abonnement vient de lire l'abonnement (« Actualiser », « Réessayer ») : si l'accès est
+  /// actif, les onglets s'ouvrent sans autre geste. Il ne referme jamais rien : l'écran d'abonnement
+  /// ne s'affiche que cadre fermé, et la lecture du cadre reste seule à fermer.
+  void _openIfActive(String id, SubscriptionState state) {
+    if (id != _careRecipientId || _access is! _Blocked) return;
+    final access = switch (state) {
+      SubscriptionActive() => const _Open(),
+      TrialInProgress(:final daysLeft) => _Open(daysLeft: daysLeft),
+      SubscriptionExpired() => null,
+    };
+    if (access == null) return;
+    // Une lecture du cadre lancée avant celle de l'écran ne doit pas rendre l'accès fermé après coup.
+    _accessLoadId++;
+    setState(() => _access = access);
+  }
 
   /// Le paiement se fait hors de l'app et l'écran d'abonnement se relit seul : le cadre ne le voit
   /// pas. Toucher un onglet fermé relit donc l'abonnement, pour que les écrans s'ouvrent dès l'accès actif.

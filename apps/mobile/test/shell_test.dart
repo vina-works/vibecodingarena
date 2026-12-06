@@ -30,7 +30,7 @@ final _activeGate = SubscriptionGate(
   getSubscription: ({required careRecipientId}) async =>
       Result.ok(Subscription(careRecipientId: careRecipientId, status: 'active')),
   isPrincipal: (_) async => const Result.ok(true),
-  paywallPage: (id, audience) => Text('paywall de $id'),
+  paywallPage: (id, audience, _) => Text('paywall de $id'),
 );
 
 Widget _shell() => MaterialApp(
