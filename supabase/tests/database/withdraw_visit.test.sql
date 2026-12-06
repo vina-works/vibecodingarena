@@ -1,7 +1,7 @@
 -- Tests pgTAP du retrait d'une visite par son auteur (#36).
 -- Lancer : npx supabase test db
 begin;
-select plan(11);
+select plan(14);
 
 -- Bob, aidant principal de Lucien et auteur des visites ; Carl, membre du cercle ;
 -- Fred, un compte sans lien ; Lucien, le compte Aîné de Lucien.
@@ -59,6 +59,22 @@ select isnt(
 select is(
   (select count(*)::int from public.registrations where activity_id = (select activity_id from visit_ids where label = 'une')),
   1, 'l''inscription reste');
+select is(
+  (select r.status::text from public.registrations r where r.activity_id = (select activity_id from visit_ids where label = 'une')),
+  'refusee', 'l''inscription passe en refusee');
+select is(
+  (select r.cancelled_by from public.registrations r where r.activity_id = (select activity_id from visit_ids where label = 'une')),
+  '18000000-0000-0000-0000-0000000000b2'::uuid, 'la trace dit que Bob a retiré la visite');
+
+-- Lucien, qui avait encore la proposition affichée, répond « Oui » après le retrait.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000a7","role":"authenticated"}';
+update public.registrations set status = 'acceptee'
+  where activity_id = (select activity_id from visit_ids where label = 'une');
+reset role;
+select is(
+  (select r.status::text from public.registrations r where r.activity_id = (select activity_id from visit_ids where label = 'une')),
+  'refusee', 'une réponse tardive ne rend pas acceptée une visite retirée');
 
 -- Un second appel ne change rien : la date d'origine reste.
 create temp table first_date as

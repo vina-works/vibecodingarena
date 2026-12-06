@@ -2,8 +2,9 @@
 --
 -- Pourquoi : une proposition envoyée ne se reprenait pas. L'activité de la visite
 -- passe en annulée (`cancelled_at`), comme une activité de structure : la proposition
--- disparaît de l'app Aîné, qui ne lit que les activités non annulées. Aucune ligne
--- n'est supprimée. Seul l'auteur de la visite la retire, et seulement tant que la
+-- disparaît de l'app Aîné, qui ne lit que les activités non annulées. L'inscription
+-- passe en refusee avec la trace (`cancelled_by`), pour qu'une réponse tardive ne
+-- la rende pas acceptée. Aucune ligne n'est supprimée. Seul l'auteur de la visite la retire, et seulement tant que la
 -- personne aidée n'a pas répondu : après, c'est elle qui annule (`cancel_visit`).
 create or replace function public.withdraw_visit(p_activity_id uuid)
 returns void
@@ -39,7 +40,10 @@ begin
     return;
   end if;
 
-  select * into reg from public.registrations where activity_id = act.id;
+  -- Le verrou d'abord : si la personne aidée répond en même temps, soit sa
+  -- réponse passe avant et le retrait est refusé, soit le retrait passe avant et
+  -- sa réponse ne trouve plus de proposition en attente.
+  select * into reg from public.registrations where activity_id = act.id for update;
   if reg.status is distinct from 'proposee' then
     raise exception 'La personne a déjà répondu à cette visite.' using errcode = '22023';
   end if;
@@ -49,6 +53,11 @@ begin
   end if;
 
   update public.activities set cancelled_at = now() where id = act.id;
+  -- L'inscription passe en refusee avec la trace, comme une annulation : une
+  -- réponse tardive « Oui » sur une visite retirée ne la rend jamais acceptée.
+  update public.registrations
+    set status = 'refusee', cancelled_by = caller_id, cancelled_at = now()
+    where id = reg.id;
 end;
 $$;
 
