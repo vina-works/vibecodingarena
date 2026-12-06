@@ -81,5 +81,13 @@ insert into public.circle_messages (id, care_recipient_id, author_id, body, crea
   ('d0000000-0000-4000-8000-0000000000f3', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a3',
    'Je l''emmène jeudi prochain aussi !', date_trunc('day', now()) + interval '10 hours 40 minutes'),
   ('d0000000-0000-4000-8000-0000000000f4', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a1',
-   'Super. Je prends les courses mardi.', date_trunc('day', now()) + interval '10 hours 41 minutes')
+   'Super. Je prends les courses mardi.', date_trunc('day', now()) + interval '10 hours 41 minutes'),
+  ('d0000000-0000-4000-8000-0000000000f5', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a8',
+   'Oui, beaucoup. Merci Maxime.', date_trunc('day', now()) + interval '10 hours 45 minutes')
+on conflict (id) do nothing;
+
+-- Un message entre aidants : Robert (compte Aîné) ne le voit pas.
+insert into public.circle_messages (id, care_recipient_id, author_id, body, caregivers_only, created_at) values
+  ('d0000000-0000-4000-8000-0000000000f6', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a1',
+   'Je l''ai trouvé un peu fatigué hier, on en parle ce soir ?', true, date_trunc('day', now()) + interval '11 hours')
 on conflict (id) do nothing;
