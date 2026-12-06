@@ -24,14 +24,14 @@ final _counter = EquityCounter(
   monthlyCents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32050],
 );
 
-Widget _app(GetEquityCounter get, {ThemeData? theme}) => MaterialApp(
+Widget _app(GetEquityCounter get, {ThemeData? theme, DateTime Function()? now}) => MaterialApp(
   theme: theme,
   home: Scaffold(
     body: EquityPage(
       careRecipientId: 'proche-1',
       getEquityCounter: get,
       currentUserId: () => 'moi',
-      now: () => DateTime(2026, 12, 6, 10),
+      now: now ?? () => DateTime(2026, 12, 6, 10),
     ),
   ),
 );
@@ -95,25 +95,12 @@ void main() {
     expect(find.text(_n('33 % du temps du cercle, sur 4 h 30.')), findsOneWidget);
     expect(find.text(_n('Kate : 140 €')), findsOneWidget);
     expect(find.text(_n('44 % des dépenses, sur 320,50 €.')), findsOneWidget);
-    expect(_segments(tester), [
-      couleurs.aidant(1),
-      couleurs.aidantEteint,
-      couleurs.aidant(1),
-      couleurs.aidantEteint,
-    ]);
+    final (on, off) = (couleurs.aidant(1), couleurs.aidantEteint);
+    expect(_segments(tester), [on, off, on, off]);
 
     await tester.tap(find.widgetWithText(FilterChip, 'Tout le cercle'));
     await tester.pumpAndSettle();
     expect(find.text(_n('4 h 30')), findsOneWidget);
-  });
-
-  testWidgets('dit simplement combien de tâches comptent sans durée', (tester) async {
-    await tester.pumpWidget(
-      _app((_, {period}) async => Result.ok(EquityCounter(_counter.shares, withoutDuration: 2))),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('2 tâches faites sans heure de fin : comptées sans durée.'), findsOneWidget);
   });
 
   testWidgets("des tâches faites sans heure de fin ne passent pas pour « rien »", (tester) async {
@@ -122,14 +109,14 @@ void main() {
         (_, {period}) async => const Result.ok(
           EquityCounter([
             EquityShare(profileId: 'moi', displayName: 'Antoine', doneTasks: 1),
-          ], withoutDuration: 1),
+          ], withoutDuration: 2),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Rien encore'), findsNothing);
-    expect(find.text('1 tâche faite sans heure de fin : comptée sans durée.'), findsOneWidget);
+    expect(find.text('2 tâches faites sans heure de fin : comptées sans durée.'), findsOneWidget);
   });
 
   testWidgets("« Sur 1 an » montre l'année, mois par mois", (tester) async {
@@ -209,6 +196,17 @@ void main() {
     expect(find.text(_n('4 h 30')), findsOneWidget);
   });
 
+  testWidgets('une réponse arrivée après le passage au mois suivant s\'affiche', (tester) async {
+    var now = DateTime(2026, 12, 31, 23, 59);
+    final gate = Completer<Result<EquityCounter?>>();
+    await tester.pumpWidget(_app((_, {period}) => gate.future, now: () => now));
+    now = DateTime(2027);
+    gate.complete(Result.ok(_counter));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_n('4 h 30')), findsOneWidget);
+  });
+
   testWidgets('montre un indicateur pendant le chargement', (tester) async {
     final gate = Completer<Result<EquityCounter?>>();
     await tester.pumpWidget(_app((_, {period}) => gate.future));
@@ -232,6 +230,9 @@ void main() {
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.tap(find.text('Sur 1 an'));
+      await tester.pumpAndSettle();
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
     });
   }

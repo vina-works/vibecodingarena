@@ -35,6 +35,9 @@ class _EquityPageState extends State<EquityPage> {
   Result<EquityCounter?>? _result;
   bool _year = false;
 
+  /// Numéro du dernier chargement : seule sa réponse s'affiche.
+  int _loads = 0;
+
   /// Le membre dont on regarde la part ; null pour tout le cercle.
   String? _selected;
 
@@ -54,12 +57,11 @@ class _EquityPageState extends State<EquityPage> {
   }
 
   Future<void> _load() async {
-    final id = widget.careRecipientId;
-    final period = _period;
+    final load = ++_loads;
     setState(() => _result = null);
-    final result = await widget.getEquityCounter(id, period: period);
+    final result = await widget.getEquityCounter(widget.careRecipientId, period: _period);
     // Une réponse pour un proche ou une période qu'on a quittés ne s'affiche pas.
-    if (!mounted || id != widget.careRecipientId || period != _period) return;
+    if (!mounted || load != _loads) return;
     setState(() => _result = result);
   }
 
@@ -159,29 +161,24 @@ class _EquityPageState extends State<EquityPage> {
     final selected = members.where((m) => m.share.profileId == _selected).firstOrNull;
     final off = couleurs?.aidantEteint ?? scheme.surfaceContainerHighest;
     return [
-      _GaugeCard(
-        'Temps donné',
-        members,
-        (s) => s.minutes,
-        _hours,
-        selected: selected,
-        off: off,
-        top: 'Les plus présents',
-        part: 'du temps du cercle',
-        note: missing,
-      ),
-      const SizedBox(height: 12),
-      _GaugeCard(
-        'Argent avancé',
-        members,
-        (s) => s.paidCents,
-        _euros,
-        selected: selected,
-        off: off,
-        top: 'Les plus gros montants',
-        part: 'des dépenses',
-      ),
-      const SizedBox(height: 16),
+      for (final (title, value, format, top, part, note) in [
+        ('Temps donné', _minutesOf, _hours, 'Les plus présents', 'du temps du cercle', missing),
+        ('Argent avancé', _centsOf, _euros, 'Les plus gros montants', 'des dépenses', null),
+      ]) ...[
+        _GaugeCard(
+          title,
+          members,
+          value,
+          format,
+          selected: selected,
+          off: off,
+          top: top,
+          part: part,
+          note: note,
+        ),
+        const SizedBox(height: 12),
+      ],
+      const SizedBox(height: 4),
       Semantics(
         container: true,
         label: "Voir la part d'une personne",
@@ -228,6 +225,9 @@ TextStyle _chipLabel(ColorScheme scheme, bool selected) =>
     TextStyle(color: selected ? scheme.onPrimaryContainer : scheme.onSurface);
 
 typedef _Member = ({EquityShare share, String label, Color color});
+
+int _minutesOf(EquityShare s) => s.minutes;
+int _centsOf(EquityShare s) => s.paidCents;
 
 /// Une jauge : le total (ou la part du membre choisi), une barre faite d'un
 /// segment par membre dans l'ordre du cercle, puis une phrase qui la résume.
@@ -454,16 +454,19 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          Semantics(
-            liveRegion: liveRegion,
-            child: Text(text, textAlign: TextAlign.center),
-          ),
-          ?action,
-        ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: liveRegion,
+              child: Text(text, textAlign: TextAlign.center),
+            ),
+            ?action,
+          ],
+        ),
       ),
     );
   }
