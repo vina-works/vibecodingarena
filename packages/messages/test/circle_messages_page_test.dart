@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_messages/vca_messages.dart';
@@ -28,7 +30,12 @@ class _Fake {
   Future<Result<List<CircleMessage>>> list({required String careRecipientId}) async =>
       listError ?? Result.ok(messages);
 
-  Future<Result<void>> send({required String careRecipientId, required String body}) async {
+  // caregiversOnly accepté : le faux suit SendCircleMessage avant et après #409.
+  Future<Result<void>> send({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
     sent.add(body);
     if (sendResult.isOk) {
       messages = [...messages, _message('new', 'Antoine', body, _now, mine: true)];
@@ -128,6 +135,42 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Bonjour');
   });
 
+  testWidgets("la fin d’un envoi ne vide pas le brouillon d’un autre cercle", (tester) async {
+    final oldSend = Completer<Result<void>>();
+    final asked = <String>[];
+    Widget page(String id) => MaterialApp(
+      home: Scaffold(
+        body: CircleMessagesPage(
+          careRecipientId: id,
+          listMessages: ({required careRecipientId}) async {
+            asked.add(careRecipientId);
+            return const Result.ok([]);
+          },
+          sendMessage: ({required careRecipientId, required body, caregiversOnly = false}) => oldSend.future,
+        ),
+      ),
+    );
+    final field = find.byType(TextField);
+    final send = find.widgetWithText(FilledButton, 'Envoyer');
+    await tester.pumpWidget(page('cr-1'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'Premier cercle');
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pump();
+
+    await tester.pumpWidget(page('cr-2'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'Nouveau brouillon');
+    await tester.pump();
+    oldSend.complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(field).controller!.text, 'Nouveau brouillon');
+    expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+    expect(asked, ['cr-1', 'cr-2']);
+  });
+
   testWidgets('changer de proche relit le fil du nouveau proche', (tester) async {
     final asked = <String>[];
     Widget page(String id) => MaterialApp(
@@ -140,7 +183,8 @@ void main() {
               _message('m-$careRecipientId', 'Kate', 'Fil de $careRecipientId', _now),
             ]);
           },
-          sendMessage: ({required careRecipientId, required body}) async => const Result.ok(null),
+          sendMessage: ({required careRecipientId, required body, caregiversOnly = false}) async =>
+              const Result.ok(null),
           now: () => _now,
         ),
       ),

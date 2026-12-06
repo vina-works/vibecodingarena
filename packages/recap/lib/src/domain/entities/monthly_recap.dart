@@ -61,10 +61,14 @@ class RecapResident {
   const RecapResident({
     required this.id,
     required this.fullName,
+    this.photoPath,
+    this.photoUrl,
   });
 
   final String id;
   final String fullName;
+  final String? photoPath;
+  final String? photoUrl;
 }
 
 /// Compteurs synthétiques enregistrés dans `monthly_recaps.summary_stats`.

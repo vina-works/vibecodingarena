@@ -1,3 +1,4 @@
+---
 name: vca_auth
 description: Feature auth (inscription, connexion, récupération du mot de passe) et profil avec rôle.
 publish_to: none

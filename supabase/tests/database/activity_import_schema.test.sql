@@ -206,5 +206,5 @@ select throws_ok(
   '23514', null, 'un lien source hors http(s) est refusé'
 );
 
-select * from finish();
+select finish();
 rollback;

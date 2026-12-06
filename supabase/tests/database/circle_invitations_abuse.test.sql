@@ -91,13 +91,13 @@ grant all on abuse_created to authenticated;
 
 set local request.jwt.claims = '{"sub":"1d000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select lives_ok(
-  $$insert into abuse_created
-    select 'spam-1', * from public.create_circle_invitation(
+  $$insert into abuse_created (label, id, token, expires_at)
+    select 'spam-1', id, token, expires_at from public.create_circle_invitation(
       '4d000000-0000-0000-0000-000000000001', 'spam@example.test')$$,
   'le 1er envoi à une adresse pour ce proche passe');
 select lives_ok(
-  $$insert into abuse_created
-    select 'spam-2', * from public.create_circle_invitation(
+  $$insert into abuse_created (label, id, token, expires_at)
+    select 'spam-2', id, token, expires_at from public.create_circle_invitation(
       '4d000000-0000-0000-0000-000000000001', '  SPAM@Example.TEST ')$$,
   'le 2e envoi à la même adresse (normalisée) pour ce proche passe');
 select throws_ok(
@@ -154,5 +154,5 @@ select is(
       and email = 'multi@example.test'),
   0, 'aucune invitation n''est créée sur le 6e cercle');
 
-select * from finish();
+select finish();
 rollback;

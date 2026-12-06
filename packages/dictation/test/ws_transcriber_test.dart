@@ -344,10 +344,29 @@ void main() {
   });
 
   group('sttStreamUri', () {
-    test('convertit http:// en ws:// avec le port et le chemin /stt/stream', () {
+    test('force wss:// pour les hôtes distants même en http:// ou ws://', () {
       expect(
         sttStreamUri('http://hote:8010'),
-        Uri.parse('ws://hote:8010/stt/stream'),
+        Uri.parse('wss://hote:8010/stt/stream'),
+      );
+      expect(
+        sttStreamUri('ws://hote:8010'),
+        Uri.parse('wss://hote:8010/stt/stream'),
+      );
+    });
+
+    test('autorise ws:// uniquement pour les adresses locales', () {
+      expect(
+        sttStreamUri('http://127.0.0.1:8010'),
+        Uri.parse('ws://127.0.0.1:8010/stt/stream'),
+      );
+      expect(
+        sttStreamUri('http://localhost:8010'),
+        Uri.parse('ws://localhost:8010/stt/stream'),
+      );
+      expect(
+        sttStreamUri('http://10.0.2.2:8010'),
+        Uri.parse('ws://10.0.2.2:8010/stt/stream'),
       );
     });
 
@@ -364,15 +383,15 @@ void main() {
         Uri.parse('wss://hote/stt/stream'),
       );
       expect(
-        sttStreamUri('http://hote:8010/stt/stream/'),
-        Uri.parse('ws://hote:8010/stt/stream'),
+        sttStreamUri('http://127.0.0.1:8010/stt/stream/'),
+        Uri.parse('ws://127.0.0.1:8010/stt/stream'),
       );
     });
 
     test('retire les barres obliques finales sans produire de double barre', () {
       expect(
-        sttStreamUri('http://hote:8010/'),
-        Uri.parse('ws://hote:8010/stt/stream'),
+        sttStreamUri('http://127.0.0.1:8010/'),
+        Uri.parse('ws://127.0.0.1:8010/stt/stream'),
       );
       expect(
         sttStreamUri('https://hote///'),

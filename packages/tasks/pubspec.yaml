@@ -1,3 +1,4 @@
+---
 name: vca_tasks
 description: "Tâches du planning partagé : planning, détail, statut, dépenses (FAM-04 à FAM-08)."
 publish_to: none

@@ -13,6 +13,9 @@ DEFAULT_STT_MODEL_REVISION = "ea30d66debe3740a08b573244286791d423d6b3e"
 DEFAULT_OCR_MODEL_ID = "zai-org/GLM-OCR"
 DEFAULT_OCR_MODEL_REVISION = "2e85a62840ccac27daa451df36c736c4636b8628"
 
+DEFAULT_DEVICE = "cuda:0"
+DEFAULT_DTYPE = "bfloat16"
+
 
 def _int_env(name: str, default: int) -> int:
     raw = os.environ.get(name)
@@ -75,8 +78,8 @@ class GatewaySettings:
 class SttSettings:
     model_id: str = DEFAULT_STT_MODEL_ID
     model_revision: str = DEFAULT_STT_MODEL_REVISION
-    device: str = "cuda:0"
-    dtype: str = "bfloat16"
+    device: str = DEFAULT_DEVICE
+    dtype: str = DEFAULT_DTYPE
     max_audio_seconds: int = 300
     ws_idle_timeout_seconds: float = 30.0
     max_concurrent_streams: int = 4
@@ -87,8 +90,8 @@ class SttSettings:
         return cls(
             model_id=os.environ.get("STT_MODEL_ID", DEFAULT_STT_MODEL_ID),
             model_revision=os.environ.get("STT_MODEL_REVISION", DEFAULT_STT_MODEL_REVISION),
-            device=os.environ.get("STT_DEVICE", "cuda:0"),
-            dtype=os.environ.get("STT_DTYPE", "bfloat16"),
+            device=os.environ.get("STT_DEVICE", DEFAULT_DEVICE),
+            dtype=os.environ.get("STT_DTYPE", DEFAULT_DTYPE),
             max_audio_seconds=_int_env("MAX_AUDIO_SECONDS", 300),
             ws_idle_timeout_seconds=float(os.environ.get("WS_IDLE_TIMEOUT_SECONDS", "30")),
             max_concurrent_streams=_int_env("MAX_CONCURRENT_STREAMS", 4),
@@ -100,8 +103,8 @@ class SttSettings:
 class OcrSettings:
     model_id: str = DEFAULT_OCR_MODEL_ID
     model_revision: str = DEFAULT_OCR_MODEL_REVISION
-    device: str = "cuda:0"
-    dtype: str = "bfloat16"
+    device: str = DEFAULT_DEVICE
+    dtype: str = DEFAULT_DTYPE
     max_image_pixels: int = 25_000_000
     max_new_tokens: int = 4096
 
@@ -110,8 +113,8 @@ class OcrSettings:
         return cls(
             model_id=os.environ.get("OCR_MODEL_ID", DEFAULT_OCR_MODEL_ID),
             model_revision=os.environ.get("OCR_MODEL_REVISION", DEFAULT_OCR_MODEL_REVISION),
-            device=os.environ.get("OCR_DEVICE", "cuda:0"),
-            dtype=os.environ.get("OCR_DTYPE", "bfloat16"),
+            device=os.environ.get("OCR_DEVICE", DEFAULT_DEVICE),
+            dtype=os.environ.get("OCR_DTYPE", DEFAULT_DTYPE),
             max_image_pixels=_int_env("MAX_IMAGE_PIXELS", 25_000_000),
             max_new_tokens=_int_env("OCR_MAX_NEW_TOKENS", 4096),
         )

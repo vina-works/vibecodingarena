@@ -79,5 +79,5 @@ select is(
   'Robert ne voit exactement que ces trois photos'
 );
 
-select * from finish();
+select finish();
 rollback;

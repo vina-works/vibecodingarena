@@ -110,5 +110,5 @@ select is(
   'la famille lit la présence mise à jour et la note remise à null'
 );
 
-select * from finish();
+select finish();
 rollback;

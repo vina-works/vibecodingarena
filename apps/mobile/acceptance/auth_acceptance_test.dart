@@ -72,6 +72,8 @@ class _FakeBackend implements AuthRepository {
 
   @override
   Stream<void> get passwordRecoveryStarted => recoveryLinks.stream;
+
+  Future<void> dispose() => recoveryLinks.close();
 }
 
 Future<(_FakeBackend, AuthController)> _launch(
@@ -79,6 +81,7 @@ Future<(_FakeBackend, AuthController)> _launch(
   Stream<AppError> linkFailed = const Stream<AppError>.empty(),
 }) async {
   final backend = _FakeBackend();
+  addTearDown(backend.dispose);
   final controller = AuthController(
     AuthUseCases.fromRepository(backend, linkFailed: linkFailed),
   );
