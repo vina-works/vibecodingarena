@@ -4,7 +4,7 @@
 -- position et lien d'inscription. Rien de tout ça ne s'écrit depuis l'app.
 -- Lancer : npx supabase test db
 begin;
-select plan(20);
+select plan(23);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('19000000-0000-0000-0000-0000000000a1', 'alice-import@example.test', '{"display_name":"Alice"}'),
@@ -100,6 +100,35 @@ select throws_ok(
   'le personnel ne change pas le lien d''inscription importé'
 );
 
+-- Le personnel garde la main sur sa propre structure : nom, adresse et type d'origine.
+select lives_ok(
+  $$update public.organizations set name = 'Club des Tilleuls 2', address = '4 rue Test, Lille', type = 'mairie'
+    where id = (select organization_id from public.organization_staff
+                where profile_id = '19000000-0000-0000-0000-0000000000a1')$$,
+  'le personnel modifie le nom, l''adresse et le type d''origine de sa structure'
+);
+
+-- Il ne pose pas non plus un identifiant externe sur sa propre structure.
+select throws_ok(
+  $$update public.organizations set external_id = 'AGENDA-pris'
+    where id = (select organization_id from public.organization_staff
+                where profile_id = '19000000-0000-0000-0000-0000000000a1')$$,
+  '42501',
+  null,
+  'le personnel ne change pas l''identifiant externe de sa structure'
+);
+
+-- Il ne pose aucun champ d'import à la création d'une activité.
+select throws_ok(
+  $$insert into public.activities (organization_id, title, starts_at, ends_at, location, capacity, theme, price_type)
+    select organization_id, 'Faux tarif', '2027-02-10 15:00:00+01', '2027-02-10 17:00:00+01', 'Salle', 10, 'Sport', 'payant'
+    from public.organization_staff
+    where profile_id = '19000000-0000-0000-0000-0000000000a1'$$,
+  '42501',
+  null,
+  'le personnel ne pose pas le tarif à la création'
+);
+
 -- Bob, sans structure, n'écrit rien non plus.
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select throws_ok(
@@ -107,7 +136,7 @@ select throws_ok(
     where id = '29000000-0000-0000-0000-000000000001'$$,
   '42501',
   null,
-  'un compte ne change pas l''identifiant externe d''une structure'
+  'un compte sans structure ne change pas l''identifiant externe d''une structure'
 );
 
 reset role;
