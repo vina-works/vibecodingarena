@@ -8,7 +8,8 @@ import '../domain/usecases/start_checkout.dart';
 import 'trial_banner.dart';
 
 /// Qui regarde l'écran. Trois textes, et un seul de ces trois peut acheter :
-/// l'aidant principal. Le compte Aîné ne voit ni prix ni bouton d'achat (il se vouvoie).
+/// l'aidant principal. Le compte Aîné ne voit ni prix, ni bouton d'achat, ni bandeau d'essai
+/// (il se vouvoie).
 enum PaywallAudience { principal, member, elder }
 
 /// L'écran de l'abonnement d'une personne aidée : l'essai qui court, l'accès qui s'est
@@ -180,7 +181,10 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     final toSettle = state is SubscriptionExpired && state.hasLiveSubscription;
     return [
       switch (state) {
-        TrialInProgress(:final daysLeft) => TrialBanner(daysLeft: daysLeft, elder: elder),
+        // Décision d'Antoine (6 décembre) : le bandeau d'essai ne s'adresse qu'à la famille, qui
+        // paie. Le compte Aîné ne voit aucun décompte ; son app rouvre de toute façon l'accueil.
+        TrialInProgress() when elder => const SizedBox.shrink(),
+        TrialInProgress(:final daysLeft) => TrialBanner(daysLeft: daysLeft),
         SubscriptionActive() => _title(theme, _isPrincipal ? 'Ton abonnement est actif.' : "L'abonnement est actif."),
         SubscriptionExpired() => _title(theme, toSettle ? "L'abonnement n'est plus actif" : "L'essai est terminé"),
       },

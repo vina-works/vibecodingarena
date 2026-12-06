@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// La phrase du bandeau. [elder] : le compte Aîné se lit au vouvoiement.
-String trialBannerText(int daysLeft, {bool elder = false}) =>
-    "Il ${elder ? 'vous' : 'te'} reste $daysLeft ${daysLeft == 1 ? 'jour' : 'jours'} d'essai";
+/// La phrase du bandeau, au tutoiement : seule la famille le voit, jamais le compte Aîné.
+String trialBannerText(int daysLeft) => "Il te reste $daysLeft ${daysLeft == 1 ? 'jour' : 'jours'} d'essai";
 
 /// Bandeau « Il te reste N jours d'essai », à poser en haut de n'importe quel écran
 /// tant que l'essai court (voir « Essai » dans le glossaire).
 class TrialBanner extends StatelessWidget {
-  const TrialBanner({super.key, required this.daysLeft, this.elder = false});
+  const TrialBanner({super.key, required this.daysLeft});
 
   final int daysLeft;
-  final bool elder;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = trialBannerText(daysLeft, elder: elder);
+    final text = trialBannerText(daysLeft);
     return Semantics(
       container: true,
       label: text,

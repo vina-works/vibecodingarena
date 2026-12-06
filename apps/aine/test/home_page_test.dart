@@ -2389,6 +2389,62 @@ void main() {
       expect(find.textContaining("doit s'abonner"), findsNothing);
     });
 
+    // Décision d'Antoine (6 décembre) : la bannière d'essai ne s'affiche qu'à
+    // la famille. L'aîné ne paie pas : rien ne lui parle d'essai ni de jours.
+    final trialWords = RegExp(
+      r"essai|\bjours?\b|Il vous reste",
+      caseSensitive: false,
+    );
+
+    testWidgets("essai en cours : ni bandeau d'essai ni jours restants", (
+      tester,
+    ) async {
+      await _launch(
+        tester,
+        subscriptionServer: _FakeSubscriptionServer(
+          row: _subscriptionRow(trialLeft: const Duration(days: 5)),
+        ),
+      );
+
+      expect(find.byType(TodayDateHeader), findsOneWidget);
+      // Les quatre onglets restent montés : skipOffstage faux les regarde tous.
+      expect(find.byType(TrialBanner, skipOffstage: false), findsNothing);
+      expect(
+        find.textContaining(trialWords, skipOffstage: false),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+      "l'écran d'abonnement qui lit un essai en cours ne montre jamais le bandeau",
+      (tester) async {
+        // L'accueil lit « arrêté », puis l'écran d'abonnement relit et trouve
+        // l'essai qui court : aucune image ne doit montrer le décompte.
+        final server = _FakeSubscriptionServer(
+          row: _subscriptionRow(trialLeft: const Duration(days: 5)),
+        )..queue.add(_subscriptionRow());
+        var watching = true;
+        final seen = <String>[];
+        addTearDown(() => watching = false);
+        // Chaque image dessinée est regardée, pas seulement la dernière.
+        tester.binding.addPersistentFrameCallback((_) {
+          if (!watching) return;
+          final texts = find.textContaining(trialWords, skipOffstage: false);
+          for (final e in texts.evaluate()) {
+            seen.add((e.widget as Text).data ?? '');
+          }
+          final banners = find.byType(TrialBanner, skipOffstage: false);
+          if (banners.evaluate().isNotEmpty) seen.add('TrialBanner');
+        });
+
+        await _launch(tester, subscriptionServer: server);
+
+        expect(seen, isEmpty);
+        // L'accès est ouvert : l'accueil revient, le SOS avec lui.
+        expect(find.byType(TodayDateHeader), findsOneWidget);
+      },
+    );
+
     testWidgets(
       "l'abonnement illisible ne coupe pas l'accueil : la base garde la barrière",
       (tester) async {
