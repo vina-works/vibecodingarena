@@ -427,6 +427,30 @@ void main() {
     expect(find.text('PM'), findsNothing);
   });
 
+  testWidgets("la saisie au clavier de l'heure accepte 15 h", (tester) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    final picked = showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 14, minute: 0),
+      initialEntryMode: TimePickerEntryMode.input,
+    );
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, '15');
+    await tester.enterText(fields.last, '00');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Veuillez indiquer une heure valide'), findsNothing);
+    expect(await picked, const TimeOfDay(hour: 15, minute: 0));
+  });
+
   testWidgets(
     'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
     (tester) async {

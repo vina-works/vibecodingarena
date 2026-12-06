@@ -48,6 +48,12 @@ class _WebAppState extends State<WebApp> {
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Le cadran suit la langue, mais la saisie au clavier de l'heure ne
+      // regarde que ce réglage : sans lui, « 15 » est refusé.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
       theme: buildSimoneTheme(
         mode: _themeMode,
         taille: SimoneTaille.partenaire,
