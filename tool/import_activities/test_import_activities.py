@@ -269,21 +269,70 @@ class ReadWorkbookTest(unittest.TestCase):
             os.remove(path)
         self.assertEqual(rows, [{'id': 'Thé dansant', 'AA': 'ligne 1\nligne 2'}])
 
-    def test_refuse_dtd_et_entites_xml(self):
+    def _write_raw_xlsx(self, files):
         handle, path = tempfile.mkstemp(suffix='.xlsx')
         os.close(handle)
         with zipfile.ZipFile(path, 'w') as z:
-            z.writestr('xl/workbook.xml',
-                       '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
-                       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>')
-            z.writestr('xl/_rels/workbook.xml.rels',
-                       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>')
+            for name, content in files.items():
+                z.writestr(name, content)
+        return path
+
+    def test_rejette_xml_avec_doctype(self):
+        path = self._write_raw_xlsx({
+            'xl/workbook.xml': '<?xml version="1.0"?><!DOCTYPE foo><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>',
+            'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+        })
         try:
             with self.assertRaises(ValueError):
                 imp.read_workbook(path)
         finally:
             os.remove(path)
 
+    def test_rejette_xml_avec_entity(self):
+        path = self._write_raw_xlsx({
+            'xl/workbook.xml': '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="s" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>',
+            'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+            'xl/worksheets/sheet1.xml': '<?xml version="1.0"?><!ENTITY xxe SYSTEM "file:///etc/passwd"><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
+        })
+        try:
+            with self.assertRaises(ValueError):
+                imp.read_workbook(path)
+        finally:
+            os.remove(path)
+
+    def test_rejette_chemin_zip_suspect_dans_relations(self):
+        path = self._write_raw_xlsx({
+            'xl/workbook.xml': '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>',
+            'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="../../etc/passwd"/></Relationships>',
+        })
+        try:
+            with self.assertRaises(ValueError):
+                imp.read_workbook(path)
+        finally:
+            os.remove(path)
+
+    def test_rejette_chemin_zip_absolu_dans_archive(self):
+        path = self._write_raw_xlsx({
+            'xl/workbook.xml': '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>',
+            'xl/_rels/workbook.xml.rels': '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+            '/xl/sharedStrings.xml': '<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+        })
+        try:
+            with self.assertRaises(ValueError):
+                imp.read_workbook(path)
+        finally:
+            os.remove(path)
+
+    def test_rejette_entree_xml_trop_volumineuse(self):
+        path = make_workbook([org('MAIRIE-00001')], [act('OA-1')])
+        old_limit = imp.MAX_XML_BYTES
+        imp.MAX_XML_BYTES = 100
+        try:
+            with self.assertRaises(ValueError):
+                imp.read_workbook(path)
+        finally:
+            imp.MAX_XML_BYTES = old_limit
+            os.remove(path)
 
 class SqlTest(unittest.TestCase):
     def setUp(self):

@@ -26,7 +26,7 @@ class SubscriptionGate {
   /// Vrai quand l'utilisateur est l'aidant principal du cercle de cette personne aidée.
   final Future<Result<bool>> Function(String careRecipientId) isPrincipal;
 
-  /// L'écran de l'abonnement, qui remplace Planning, Activités et Journal sans accès actif.
+  /// L'écran de l'abonnement, qui remplace les onglets de la personne aidée sans accès actif.
   /// Il rend au cadre l'état de chacune de ses lectures réussies (« Actualiser », « Réessayer »),
   /// pour que les onglets s'ouvrent dès que l'accès est actif, sans autre geste.
   final Widget Function(
@@ -63,8 +63,9 @@ class FamilyFeatures {
   final RecapUrlOpener? openRecapUrl;
 }
 
-/// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
-/// qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant et après).
+/// Écran principal une fois connecté : Accueil (la semaine), Planning, Cercle au centre sur le dôme,
+/// Activités, qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant
+/// et après), et Équité.
 ///
 /// Il reçoit des fonctions qui construisent les pages, pour se tester sans client Supabase.
 class FamilyShell extends StatefulWidget {
@@ -74,6 +75,8 @@ class FamilyShell extends StatefulWidget {
     required this.tasksPage,
     required this.activitiesPage,
     required this.journalPage,
+    required this.weekPage,
+    required this.equityPage,
     required this.dictationPage,
     this.documentPage,
     this.recapsPage,
@@ -88,6 +91,8 @@ class FamilyShell extends StatefulWidget {
           tasksPage: (id) => features.tasks.page(careRecipientId: id),
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
           journalPage: (id) => features.journal.page(careRecipientId: id),
+          weekPage: (id) => features.tasks.weekPage(careRecipientId: id),
+          equityPage: (id) => features.tasks.equityPage(careRecipientId: id),
           dictationPage: (id) => features.dictation.page(careRecipientId: id),
           documentPage: features.dictation.canScanDocument
               ? (id) => features.dictation.documentPage(careRecipientId: id)!
@@ -115,6 +120,8 @@ class FamilyShell extends StatefulWidget {
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
+  final Widget Function(String careRecipientId) weekPage;
+  final Widget Function(String careRecipientId) equityPage;
 
   /// Écran plein, ouvert depuis Planning par le bouton « Dicter ».
   final Widget Function(String careRecipientId) dictationPage;
@@ -139,7 +146,7 @@ sealed class _Access {
   const _Access();
 }
 
-/// Planning et Activités (avec le Journal) sont ouverts. [daysLeft] n'est posé que pendant l'essai.
+/// Les onglets de la personne aidée sont ouverts. [daysLeft] n'est posé que pendant l'essai.
 final class _Open extends _Access {
   const _Open({this.daysLeft});
   final int? daysLeft;
@@ -158,14 +165,16 @@ final class _RoleUnknown extends _Access {
 }
 
 class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
-  static const _planningTab = 0;
-  static const _cercleTab = 1;
-  static const _activitiesTab = 2;
+  static const _weekTab = 0;
+  static const _planningTab = 1;
+  static const _cercleTab = 2;
+  static const _activitiesTab = 3;
+  static const _equityTab = 4;
 
-  // On arrive sur Cercle : Planning et Activités attendent qu'un proche y soit choisi.
+  // On arrive sur Cercle : les autres onglets attendent qu'un proche y soit choisi.
   int _tab = _cercleTab;
 
-  /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
+  /// La personne aidée choisie dans l'onglet Cercle. Tous les autres onglets en dépendent.
   String? _careRecipientId;
 
   /// Null tant que la première lecture de [_careRecipientId] n'est pas revenue : rien de protégé ne s'affiche.
@@ -263,7 +272,7 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _planningVersion++);
   }
 
-  /// Planning ou Activités : [content] seulement quand l'accès est ouvert. L'écran d'abonnement
+  /// Un onglet de la personne aidée (tous sauf Cercle) : [content] seulement quand l'accès est ouvert. L'écran d'abonnement
   /// ne se construit que sur l'onglet [tab] affiché : un seul à la fois, relu à chaque visite.
   Widget _gated(String id, int tab, Widget Function(String id) content) => switch (_access) {
         null => const Center(child: CircularProgressIndicator(semanticsLabel: "Chargement de l'abonnement")),
@@ -311,11 +320,34 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     if (id != null && tab != _cercleTab && _access != null && _access is! _Open) _loadAccess(id);
   }
 
+  static const _mois = [
+    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+  ];
+
+  /// L'en-tête de chaque onglet, d'après les maquettes (docs/marque/ecrans).
+  /// Les titres évitent le libellé de l'onglet : la barre le dit déjà.
+  ({String titre, String? surtitre, bool foret}) _enTeteDe(int tab) {
+    final mois = _mois[widget.subscriptionGate.now().month - 1];
+    return switch (tab) {
+      _weekTab => (titre: 'Les 7 jours', surtitre: 'Pour tout le cercle', foret: true),
+      _planningTab => (
+          titre: '$mois ${widget.subscriptionGate.now().year}',
+          surtitre: 'Le planning',
+          foret: false,
+        ),
+      _activitiesTab => (titre: 'Sorties et ateliers', surtitre: 'À faire ensemble', foret: true),
+      _equityTab => (titre: mois, surtitre: 'Équité, ce mois-ci', foret: false),
+      _ => (titre: 'Le cercle', surtitre: null, foret: false),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = _careRecipientId;
     final hasAccess = _access is _Open;
     final pages = [
+      id == null ? const _NoCareRecipient() : _gated(id, _weekTab, widget.weekPage),
       id == null
           ? const _NoCareRecipient()
           : _gated(id, _planningTab,
@@ -326,42 +358,51 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
         upcoming: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.activitiesPage),
         journal: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.journalPage),
       ),
+      id == null ? const _NoCareRecipient() : _gated(id, _equityTab, widget.equityPage),
     ];
+    final enTete = _enTeteDe(_tab);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Vibe Coding Arena'),
-        actions: [
-          if (id != null && hasAccess && widget.recapsPage != null)
-            IconButton(
-              tooltip: 'Carnets du mois',
-              onPressed: () => _openRecaps(id),
-              icon: const Icon(Icons.auto_stories_outlined),
-            ),
-          if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
-            IconButton(
-              tooltip: 'Lire un document',
-              onPressed: () => _openDocument(id),
-              icon: const Icon(Icons.document_scanner_outlined),
-            ),
-          if (_tab == _planningTab && id != null && hasAccess)
-            IconButton(
-              tooltip: 'Dicter',
-              onPressed: () => _openDictation(id),
-              icon: const Icon(Icons.mic),
-            ),
-          IconButton(
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onSignOut,
-            icon: const Icon(Icons.logout),
+      body: Column(
+        children: [
+          SimoneEnTete(
+            titre: enTete.titre,
+            surtitre: enTete.surtitre,
+            foret: enTete.foret,
+            actions: [
+                if (id != null && hasAccess && widget.recapsPage != null)
+                  IconButton(
+                    tooltip: 'Carnets du mois',
+                    onPressed: () => _openRecaps(id),
+                    icon: const Icon(Icons.auto_stories_outlined),
+                  ),
+                if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
+                  IconButton(
+                    tooltip: 'Lire un document',
+                    onPressed: () => _openDocument(id),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                  ),
+                if (_tab == _planningTab && id != null && hasAccess)
+                  IconButton(
+                    tooltip: 'Dicter',
+                    onPressed: () => _openDictation(id),
+                    icon: const Icon(Icons.mic),
+                  ),
+                IconButton(
+                  tooltip: 'Se déconnecter',
+                  onPressed: widget.onSignOut,
+                  icon: const Icon(Icons.logout),
+                ),
+            ],
           ),
+          Expanded(child: IndexedStack(index: _tab, children: pages)),
         ],
       ),
-      body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: SimoneBarre(
         selectedIndex: _tab,
         centre: _cercleTab,
         onDestinationSelected: _selectTab,
         destinations: const [
+          SimoneDestination(icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Accueil'),
           SimoneDestination(
             icon: Icons.calendar_month_outlined,
             selectedIcon: Icons.calendar_month,
@@ -373,6 +414,7 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
             selectedIcon: Icons.local_activity,
             label: 'Activités',
           ),
+          SimoneDestination(icon: Icons.balance_outlined, selectedIcon: Icons.balance, label: 'Équité'),
         ],
       ),
     );

@@ -43,6 +43,7 @@ export type Deps = {
 };
 
 export const DEFAULT_SITE_URL = "https://vca.tenkko.fr";
+export const MAX_BODY_BYTES = 4096;
 // Format rendu par create_circle_invitation : 32 octets en base64url, 43 caractères.
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -68,8 +69,75 @@ class HttpError extends Error {
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
+}
+
+/**
+ * Valide `SITE_URL` : n'accepte que `https:`, ou `http://localhost` /
+ * `http://127.0.0.1` en local. Tout autre schéma (`javascript:`, `data:`,
+ * `http:` distant, etc.) ou URL invalide se replie sur `DEFAULT_SITE_URL`.
+ */
+export function resolveSiteUrl(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return DEFAULT_SITE_URL;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+  if (url.username || url.password) return DEFAULT_SITE_URL;
+  if (url.protocol === "https:") return url.toString();
+  if (
+    url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1")
+  ) {
+    return url.toString();
+  }
+  return DEFAULT_SITE_URL;
+}
+
+async function readJsonBody(req: Request): Promise<unknown> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (!Number.isFinite(declared) || declared < 0 || declared > MAX_BODY_BYTES) {
+      throw new HttpError(400, MESSAGES.malformed);
+    }
+  }
+  if (!req.body) throw new HttpError(400, MESSAGES.malformed);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new HttpError(400, MESSAGES.malformed);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw new HttpError(400, MESSAGES.malformed);
+  }
 }
 
 function bearerToken(req: Request): string | null {
@@ -141,7 +209,8 @@ function stripTrailingSlashes(value: string): string {
 export function buildMail(invitation: Invitation, token: string, siteUrl: string): Mail {
   const inviter = clean(invitation.inviterName) ?? "Quelqu'un de ta famille";
   const recipient = clean(invitation.careRecipientName) ?? "ton proche";
-  const link = `${stripTrailingSlashes(siteUrl)}/invitation?token=${encodeURIComponent(token)}`;
+  const safeSiteUrl = stripTrailingSlashes(resolveSiteUrl(siteUrl));
+  const link = `${safeSiteUrl}/invitation?token=${encodeURIComponent(token)}`;
   return {
     to: invitation.email,
     // Aucun nom : le sujet est la première chose lue, et le seul texte visible
@@ -180,12 +249,7 @@ export function createHandler(deps: Deps) {
       }
       if (!callerId) throw new HttpError(401, MESSAGES.unauthenticated);
 
-      let body: unknown;
-      try {
-        body = await req.json();
-      } catch {
-        throw new HttpError(400, MESSAGES.malformed);
-      }
+      const body = await readJsonBody(req);
       const token = (body as { token?: unknown } | null)?.token;
       if (typeof token !== "string" || !TOKEN.test(token)) {
         throw new HttpError(400, MESSAGES.malformed);

@@ -3,6 +3,7 @@
 // Le texte dicté et la clé ne sont jamais loggés.
 
 export const MAX_TEXT_LENGTH = 4000;
+export const MAX_BODY_BYTES = 32 * 1024;
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 // Identifiant vérifié sur le catalogue public d'OpenRouter (/api/v1/models).
 export const MODEL = "anthropic/claude-haiku-5.5";
@@ -40,8 +41,48 @@ const badModel = () =>
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
+}
+
+async function readJsonBody(req: Request): Promise<unknown> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const parsedLength = Number(contentLength);
+    if (Number.isFinite(parsedLength) && parsedLength > MAX_BODY_BYTES) {
+      throw new HttpError(400, "La demande est trop volumineuse.");
+    }
+  }
+  if (!req.body) {
+    throw new HttpError(400, "La demande est mal formée.");
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(400, "La demande est trop volumineuse.");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw new HttpError(400, "La demande est mal formée.");
+  }
 }
 
 export function bearerToken(req: Request): string | null {
@@ -175,12 +216,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       const token = bearerToken(req);
       if (!token) throw new HttpError(401, "Reconnecte-toi pour utiliser la dictée.");
 
-      let body: unknown;
-      try {
-        body = await req.json();
-      } catch {
-        throw new HttpError(400, "La demande est mal formée.");
-      }
+      const body = await readJsonBody(req);
       const { careRecipientId, text } = parseInput(body);
 
       let member: boolean;
@@ -201,6 +237,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       try {
         res = await deps.fetch(OPENROUTER_URL, {
           method: "POST",
+          redirect: "error",
           headers: {
             authorization: `Bearer ${deps.apiKey}`,
             "content-type": "application/json",
@@ -244,6 +281,7 @@ export function membershipViaRpc(
   return async (token, careRecipientId) => {
     const res = await doFetch(`${supabaseUrl}/rest/v1/rpc/is_in_circle`, {
       method: "POST",
+      redirect: "error",
       headers: {
         apikey: anonKey,
         authorization: `Bearer ${token}`,

@@ -5,9 +5,9 @@
 import nodemailer from "npm:nodemailer@6.10.1";
 import {
   createHandler,
-  DEFAULT_SITE_URL,
   json,
   MESSAGES,
+  resolveSiteUrl,
   smtpConfig,
   smtpSender,
   supabaseDeps,
@@ -28,6 +28,6 @@ if (!serviceKey) {
     }),
     // null si une variable SMTP manque : chaque appel répond alors 503.
     sendMail: smtp ? smtpSender(smtp, (options) => nodemailer.createTransport(options)) : null,
-    siteUrl: Deno.env.get("SITE_URL") || DEFAULT_SITE_URL,
+    siteUrl: resolveSiteUrl(Deno.env.get("SITE_URL")),
   }));
 }

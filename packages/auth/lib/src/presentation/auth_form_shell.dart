@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'auth_brand.dart';
+
 /// Cadre commun des écrans d'authentification : titre, champs, messages, actions.
 class AuthFormShell extends StatelessWidget {
   const AuthFormShell({
@@ -8,12 +10,16 @@ class AuthFormShell extends StatelessWidget {
     required this.children,
     this.error,
     this.info,
+    this.brand,
   });
 
   final String title;
   final List<Widget> children;
   final String? error;
   final String? info;
+
+  /// Nom et logo de l'app, au-dessus du titre.
+  final AuthBrand? brand;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +34,16 @@ class AuthFormShell extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (brand != null) ...[
+                  ExcludeSemantics(child: Center(child: brand!.logo)),
+                  const SizedBox(height: 8),
+                  Text(
+                    brand!.name,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(title, style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 16),
                 ...children,

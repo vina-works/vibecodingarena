@@ -13,6 +13,7 @@ import 'package:vca_subscription/vca_subscription.dart';
 import 'app.dart';
 import 'document_picker.dart';
 import 'elder_auth_texts.dart';
+import 'news_with_visits.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
@@ -58,7 +59,13 @@ Future<void> main() async {
       speech: FlutterTtsSpeechSynthesizer(),
       loadProposal: proposal.loadProposal,
       answerProposal: proposal.answerProposal,
-      loadElderJournal: composeLoadElderJournal(Supabase.instance.client),
+      listUpcomingVisits: composeListUpcomingVisits(Supabase.instance.client),
+      listTodayAgenda: composeListTodayAgenda(Supabase.instance.client),
+      cancelVisit: composeCancelVisit(Supabase.instance.client),
+      loadElderJournal: makeLoadNewsWithVisits(
+        loadJournal: composeLoadElderJournal(Supabase.instance.client),
+        listRecentVisits: composeListRecentVisits(Supabase.instance.client),
+      ),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),

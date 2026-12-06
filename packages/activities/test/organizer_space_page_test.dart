@@ -48,6 +48,12 @@ class _FakeOrgRepository implements OrganizationRepository {
           createdAt: DateTime.utc(2026, 12, 5),
         ),
       );
+
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) async =>
+      const Result.ok(null);
 }
 
 void main() {
@@ -129,6 +135,54 @@ void main() {
     await tester.tap(find.byTooltip('Supprimer'));
     await tester.pumpAndSettle();
     expect(find.text('Aucune activité publiée pour le moment.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'une structure sans activité : nom en titre du thème et état vide qui guide',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS de Lille',
+        type: OrganizationType.ccas,
+        address: 'Place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(FakeActivityRepository()),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final nameFinder = find.text('CCAS de Lille');
+    final titleLarge = Theme.of(tester.element(nameFinder)).textTheme.titleLarge!;
+    expect(tester.widget<Text>(nameFinder).style?.fontSize, titleLarge.fontSize);
+    expect(tester.widget<Text>(find.text('Mes activités')).style?.fontSize,
+        titleLarge.fontSize);
+
+    expect(find.byIcon(Icons.event_available_outlined), findsOneWidget);
+    expect(find.text('Aucune activité publiée pour le moment.'), findsOneWidget);
+    expect(
+      find.text(
+        "Publie ta première activité : les familles la retrouvent dans leur catalogue d'activités.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Publier ma première activité'), findsOneWidget);
   });
 
   testWidgets('permet de pointer Venu / Pas venu et joindre un mot aux familles',

@@ -7,6 +7,7 @@ import 'package:vca_activities/src/domain/usecases/list_activities.dart';
 import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
 import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
+import 'package:vca_activities/src/presentation/activity_card.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_activity_repository.dart';
@@ -41,8 +42,8 @@ ListActivities _listing(Result<List<Activity>> result) =>
     makeListActivities(repository: FakeActivityRepository(result), now: () => _now);
 
 List<String?> _titles(WidgetTester tester) => tester
-    .widgetList<ListTile>(find.byType(ListTile))
-    .map((tile) => (tile.title! as Text).data)
+    .widgetList<ActivityCard>(find.byType(ActivityCard))
+    .map((card) => card.activity.title)
     .toList();
 
 final _activities = [
@@ -52,13 +53,20 @@ final _activities = [
 ];
 
 void main() {
-  testWidgets('affiche les activités à venir avec titre, date, lieu et places', (tester) async {
+  testWidgets('affiche les activités à venir en cartes avec titre, date, lieu et places', (tester) async {
     await tester.pumpWidget(_app(_listing(Result.ok(_activities))));
     await tester.pumpAndSettle();
 
     expect(_titles(tester), ['Atelier mémoire', 'Sortie au théâtre']);
-    expect(find.text('le 9 décembre 2026 à 10 h 05, Maison des associations, 1 place'), findsOneWidget);
-    expect(find.text('le 12 décembre 2026 à 14 h 30, Théâtre municipal, 20 places'), findsOneWidget);
+    expect(find.byType(Card), findsNWidgets(2));
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.text('Mercredi 9 décembre, 10 h 05'), findsOneWidget);
+    expect(find.text('Maison des associations'), findsOneWidget);
+    expect(find.text('1 place'), findsOneWidget);
+    expect(find.text('Samedi 12 décembre, 14 h 30'), findsOneWidget);
+    expect(find.text('Théâtre municipal'), findsOneWidget);
+    expect(find.text('20 places'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Proposer à mon proche'), findsNWidgets(2));
     expect(find.text('Loto passé'), findsNothing);
   });
 
@@ -72,7 +80,7 @@ void main() {
     expect(_titles(tester), ['Gym douce', 'Sortie au théâtre']);
     expect(find.text('En cours'), findsOneWidget);
     expect(
-      find.descendant(of: find.widgetWithText(ListTile, 'Gym douce'), matching: find.text('En cours')),
+      find.descendant(of: find.widgetWithText(ActivityCard, 'Gym douce'), matching: find.text('En cours')),
       findsOneWidget,
     );
   });
@@ -91,7 +99,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'piscine');
     await tester.pump();
-    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(ActivityCard), findsNothing);
     expect(find.text('Aucune activité ne correspond à ta recherche. Essaie un autre mot.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '');
@@ -104,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Aucune activité n'est prévue pour le moment. Reviens bientôt, les structures en publient régulièrement."), findsOneWidget);
-    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(ActivityCard), findsNothing);
   });
 
   testWidgets('bascule sur les activités passées, la plus récente en premier, avec leurs photos', (tester) async {
@@ -126,8 +134,12 @@ void main() {
     await tester.tap(find.text('Passées'));
     await tester.pumpAndSettle();
     expect(_titles(tester), ['Loto passé', 'Atelier cuisine']);
-    expect(find.text('le 20 novembre 2026 à 14 h 00, Cuisine du foyer, 2 photos'), findsOneWidget);
-    expect(find.text('le 1 décembre 2026 à 15 h 00, Salle des fêtes, aucune photo'), findsOneWidget);
+    expect(find.text('Vendredi 20 novembre, 14 h'), findsOneWidget);
+    expect(find.text('Cuisine du foyer'), findsOneWidget);
+    expect(find.text('2 photos'), findsOneWidget);
+    expect(find.text('Mardi 1 décembre, 15 h'), findsOneWidget);
+    expect(find.text('Aucune photo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('a')), findsOneWidget);
 
     await tester.tap(find.text('À venir'));
     await tester.pumpAndSettle();

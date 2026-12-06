@@ -54,6 +54,8 @@ THEMES = {
 PRICE_TYPES = ('gratuit', 'payant', 'a_preciser')
 NO_ADDRESS = 'Adresse non communiquée'
 MAX_ID = 120  # borne de external_id en base
+MAX_XML_BYTES = 50 * 1024 * 1024  # borne par entrée XML contre les zip bombs
+FORBIDDEN_XML_DECL = re.compile(rb'<!\s*(?:DOCTYPE|ENTITY)\b', re.IGNORECASE)
 URL = re.compile(r'^https?://')
 HOUR = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
@@ -92,34 +94,58 @@ def _column_index(ref):
     return n - 1
 
 
-def _check_xml_safe(data):
-    """Refuse toute déclaration DTD ou entité XML avant parsing."""
-    encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8'
-    if DTD_OR_ENTITY.search(data.decode(encoding, errors='ignore')):
-        raise ValueError('Déclaration DTD ou entité XML interdite dans le classeur')
+def _validate_zip_path(member):
+    """Rejette les chemins absolus ou sortant de l'archive zip."""
+    if not member or member.startswith(('/', '\\')) or '\\' in member or ':' in member:
+        raise ValueError(f'Chemin zip invalide : {member!r}')
+    parts = member.split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        raise ValueError(f'Chemin zip invalide : {member!r}')
+
+
+def _read_xml_bytes(z, member):
+    """Lit une entrée XML du zip en bornant sa taille et en bloquant DOCTYPE/ENTITY."""
+    _validate_zip_path(member)
+    info = z.getinfo(member)
+    if info.file_size > MAX_XML_BYTES:
+        raise ValueError(f'Entrée XML trop volumineuse ({member}) : {info.file_size} octets')
+    with z.open(info) as f:
+        data = f.read(MAX_XML_BYTES + 1)
+    if len(data) > MAX_XML_BYTES:
+        raise ValueError(f'Entrée XML trop volumineuse ({member}) : au-delà de {MAX_XML_BYTES} octets')
+    if FORBIDDEN_XML_DECL.search(data):
+        raise ValueError(f'Déclaration XML interdite (DOCTYPE ou ENTITY) dans {member}')
     return data
 
 
+def _parse_xml(z, member):
+    return ET.fromstring(_read_xml_bytes(z, member))
 def read_workbook(path):
     """Renvoie {nom de feuille: [ligne en dict]} ; une cellule vide vaut None."""
     with zipfile.ZipFile(path) as z:
+        for info in z.infolist():
+            name = info.filename.rstrip('/') if info.is_dir() else info.filename
+            _validate_zip_path(name)
         shared = []
         if 'xl/sharedStrings.xml' in z.namelist():
-            shared_xml = _check_xml_safe(z.read('xl/sharedStrings.xml'))
-            for _, el in ET.iterparse(io.BytesIO(shared_xml)):
+            shared_data = _read_xml_bytes(z, 'xl/sharedStrings.xml')
+            for _, el in ET.iterparse(io.BytesIO(shared_data)):
                 if el.tag == NS + 'si':
                     shared.append(_si_text(el))
                     el.clear()
-        rels_xml = _check_xml_safe(z.read('xl/_rels/workbook.xml.rels'))
-        rels = {r.get('Id'): r.get('Target') for r in ET.fromstring(rels_xml)}
-        workbook_xml = _check_xml_safe(z.read('xl/workbook.xml'))
+        rels = {r.get('Id'): r.get('Target') for r in _parse_xml(z, 'xl/_rels/workbook.xml.rels')}
         workbook = {}
-        for sheet in ET.fromstring(workbook_xml).find(NS + 'sheets'):
-            target = rels[sheet.get(REL_ID)].lstrip('/')
+        for sheet in _parse_xml(z, 'xl/workbook.xml').find(NS + 'sheets'):
+            raw_target = rels[sheet.get(REL_ID)]
+            if not raw_target or '\\' in raw_target or ':' in raw_target:
+                raise ValueError(f'Cible de relation invalide : {raw_target!r}')
+            target = raw_target.lstrip('/')
+            _validate_zip_path(target)
             member = target if target.startswith('xl/') else 'xl/' + target
+            _validate_zip_path(member)
             rows = []
-            sheet_xml = _check_xml_safe(z.read(member))
-            for _, el in ET.iterparse(io.BytesIO(sheet_xml)):
+            sheet_data = _read_xml_bytes(z, member)
+            for _, el in ET.iterparse(io.BytesIO(sheet_data)):
                 if el.tag != NS + 'row':
                     continue
                 cells = {}

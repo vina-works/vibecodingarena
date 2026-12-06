@@ -8,7 +8,7 @@
 //
 // Contrat : `POST { care_recipient_id }` avec le jeton de l'appelant, réponse
 // `200 { url }`, ou `{ error }` (une phrase en français) avec 400, 401, 403,
-// 404, 405, 409, 500, 502 ou 503.
+// 404, 405, 409, 413, 500, 502 ou 503.
 
 export type Subscription = { customerId: string | null; status: string | null };
 
@@ -60,6 +60,7 @@ export type Deps = {
 };
 
 export const DEFAULT_SITE_URL = "https://vca.tenkko.fr";
+export const MAX_BODY_BYTES = 8 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Un abonnement encore en vie chez Stripe : on le gère par le portail, on n'en
 // ouvre pas un second. `incomplete` (paiement abandonné), `canceled` et
@@ -70,6 +71,7 @@ export const MESSAGES = {
   method: "Cette adresse n'accepte que les demandes POST.",
   unauthenticated: "Connecte-toi pour gérer l'abonnement.",
   malformed: "Choisis la personne aidée avant de gérer son abonnement.",
+  payloadTooLarge: "La demande est trop volumineuse.",
   forbidden: "Seul l'aidant principal peut gérer l'abonnement de cette personne.",
   noSubscription: "Aucun abonnement à gérer pour cette personne.",
   alreadySubscribed: "Un abonnement est déjà en cours pour cette personne. Gère-le depuis le portail.",
@@ -87,8 +89,46 @@ class HttpError extends Error {
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
+}
+
+async function readBodyWithLimit(req: Request, maxBytes: number): Promise<string> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new HttpError(413, MESSAGES.payloadTooLarge);
+    }
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError(413, MESSAGES.payloadTooLarge);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
 }
 
 function bearerToken(req: Request): string | null {
@@ -130,9 +170,10 @@ export function createBillingHandler(kind: "checkout" | "portal", deps: Deps) {
       }
       if (!callerId) throw new HttpError(401, MESSAGES.unauthenticated);
 
+      const raw = await readBodyWithLimit(req, MAX_BODY_BYTES);
       let body: unknown;
       try {
-        body = await req.json();
+        body = JSON.parse(raw);
       } catch {
         throw new HttpError(400, MESSAGES.malformed);
       }
@@ -224,6 +265,7 @@ export function stripeApi(secretKey: string, doFetch: typeof fetch = fetch): Str
       method: init.method,
       headers,
       body: init.body,
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
     // Jamais le corps de la réponse : Stripe y cite parfois des données du client.
@@ -297,7 +339,10 @@ export function supabaseDeps(
       select: "stripe_customer_id,status",
       care_recipient_id: `eq.${careRecipientId}`,
     });
-    const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, { headers: service });
+    const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, {
+      headers: service,
+      redirect: "error",
+    });
     if (!res.ok) throw new Error(`subscriptions : ${res.status}`);
     const row = (await res.json() as { stripe_customer_id?: string | null; status?: string | null }[])?.[0];
     return row ? { customerId: row.stripe_customer_id ?? null, status: row.status ?? null } : null;
@@ -308,6 +353,7 @@ export function supabaseDeps(
     async callerId(token) {
       const res = await doFetch(`${base}/auth/v1/user`, {
         headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
+        redirect: "error",
       });
       if (res.status === 401 || res.status === 403) return null;
       if (!res.ok) throw new Error(`auth/v1/user : ${res.status}`);
@@ -325,6 +371,7 @@ export function supabaseDeps(
       });
       const res = await doFetch(`${base}/rest/v1/circle_members?${query}`, {
         headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
+        redirect: "error",
       });
       if (res.status === 401 || res.status === 403) return false;
       if (!res.ok) throw new Error(`circle_members : ${res.status}`);
@@ -343,6 +390,7 @@ export function supabaseDeps(
       const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, {
         method: "PATCH",
         headers: { ...service, "content-type": "application/json", prefer: "return=representation" },
+        redirect: "error",
         body: JSON.stringify({ stripe_customer_id: customerId }),
       });
       if (!res.ok) throw new Error(`subscriptions : ${res.status}`);

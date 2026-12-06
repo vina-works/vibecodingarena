@@ -102,14 +102,13 @@ const TIME_BUTTON_PATTERNS: Record<'Début' | 'Fin', RegExp> = {
 
 /**
  * Choisit une heure dans le sélecteur Material, en mode saisie au clavier
- * (le cadran se pilote mal). Le sélecteur est en anglais et au format 12 h.
+ * (le cadran se pilote mal). Le sélecteur est en français et au format 24 h.
  */
-export async function pickTime(page: Page, which: 'Début' | 'Fin', hour12: number, minute: number, period: 'AM' | 'PM') {
+export async function pickTime(page: Page, which: 'Début' | 'Fin', hour: number, minute: number) {
   await page.getByRole('button', { name: TIME_BUTTON_PATTERNS[which] }).click();
-  await page.getByRole('button', { name: 'Switch to text input mode' }).click();
-  await type(page.getByRole('textbox', { name: 'Hour' }), String(hour12));
+  await page.getByRole('button', { name: 'Passer au mode de saisie au format texte' }).click();
+  await type(page.getByRole('textbox', { name: 'Heure' }), String(hour));
   await type(page.getByRole('textbox', { name: 'Minute' }), String(minute).padStart(2, '0'));
-  await page.getByRole('radio', { name: period }).click();
   await page.getByRole('button', { name: 'OK', exact: true }).click();
 }
 

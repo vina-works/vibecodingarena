@@ -163,16 +163,12 @@ void main() {
     expect(backend.openedUrls, hasLength(1));
   });
 
-  testWidgets('sans carnet, une phrase dit qu\'il arrivera en fin de mois', (
-    tester,
-  ) async {
+  testWidgets('sans carnet, la carte ne montre rien (#310)', (tester) async {
     await _show(tester, _FakeBackend());
 
-    expect(
-      find.text('Votre premier carnet arrivera au début du mois prochain.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('carnet'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
+    expect(tester.getSize(find.byType(LatestMonthlyRecapCard)).height, 0);
   });
 
   testWidgets(

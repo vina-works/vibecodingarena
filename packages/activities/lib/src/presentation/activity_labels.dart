@@ -1,14 +1,6 @@
 const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
     'septembre', 'octobre', 'novembre', 'décembre'];
 
-/// Début en heure locale, par exemple « le 9 décembre 2026 à 14 h 30 ».
-/// Écrit à la main pour ne pas ajouter de dépendance au package.
-String startsAtLabel(DateTime startsAt) {
-  final local = startsAt.toLocal();
-  final minutes = local.minute.toString().padLeft(2, '0');
-  return 'le ${local.day} ${_months[local.month - 1]} ${local.year} à ${local.hour} h $minutes';
-}
-
 /// « 1 place », « 12 places », « places non communiquées » quand la source n'en donne pas.
 String capacityLabel(int? capacity) => switch (capacity) {
       null => 'places non communiquées',
@@ -26,3 +18,15 @@ String photoCountLabel(int count) => switch (count) {
 /// Texte alternatif d'une photo, par exemple « Photo 2 sur 5 de Loto du club ».
 String photoLabel(String activityTitle, int index, int count) =>
     'Photo ${index + 1} sur $count de $activityTitle';
+
+const _weekdays = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+/// Début en heure locale pour une carte, comme la maquette : « Dimanche 13 décembre, 15 h ».
+/// L'année ne s'écrit que si elle n'est pas celle de [now].
+String cardDateLabel(DateTime startsAt, DateTime now) {
+  final local = startsAt.toLocal();
+  final year = local.year == now.toLocal().year ? '' : ' ${local.year}';
+  final minutes = local.minute == 0 ? '' : ' ${local.minute.toString().padLeft(2, '0')}';
+  return '${_weekdays[local.weekday - 1]} ${local.day} ${_months[local.month - 1]}$year, '
+      '${local.hour} h$minutes';
+}

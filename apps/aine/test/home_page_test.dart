@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +18,7 @@ import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
 import 'package:vca_aine/speech.dart';
+import 'package:vca_aine/today_date_header.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
@@ -160,8 +163,13 @@ class _FakeGetDailyRecap {
 }
 
 class _FakeSpeech implements SpeechSynthesizer {
+  String? spoken;
+
   @override
-  Future<Result<void>> speak(String text) async => const Result.ok(null);
+  Future<Result<void>> speak(String text) async {
+    spoken = text;
+    return const Result.ok(null);
+  }
 
   @override
   Future<Result<void>> stop() async => const Result.ok(null);
@@ -260,6 +268,19 @@ class _FakeRecaps {
 Future<Result<List<MonthlyRecap>>> _noRecaps({
   required String careRecipientId,
 }) async => const Result.ok([]);
+
+Future<Result<List<UpcomingVisit>>> _noVisits({
+  required String careRecipientId,
+}) async => const Result.ok([]);
+
+UpcomingVisit _visit(String id, String title, DateTime startsAt) =>
+    UpcomingVisit(
+      registrationId: id,
+      title: title,
+      startsAt: startsAt,
+      endsAt: startsAt.add(const Duration(hours: 1)),
+      location: '',
+    );
 
 Future<Result<String>> _noDownloadUrl({required String storagePath}) async =>
     const Result.err(AppError(AppErrorCode.unexpected, 'Inutile ici.'));
@@ -416,6 +437,10 @@ Future<_FakeBackend> _launch(
   _FakeRecaps? recaps,
   _FakeSubscriptionServer? subscriptionServer,
   _FakeOpener? opener,
+  ListUpcomingVisits? upcomingVisits,
+  ListTodayAgenda? todayAgenda,
+  CancelVisit? cancelVisit,
+  _FakeSpeech? speech,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(
@@ -435,9 +460,12 @@ Future<_FakeBackend> _launch(
       auth: controller,
       getLinkedCareRecipient: loader.call,
       getDailyRecap: getDailyRecap.call,
-      speech: _FakeSpeech(),
+      speech: speech ?? _FakeSpeech(),
       loadProposal: proposalUseCases.loadProposal,
       answerProposal: proposalUseCases.answerProposal,
+      listUpcomingVisits: upcomingVisits ?? _noVisits,
+      listTodayAgenda: todayAgenda,
+      cancelVisit: cancelVisit,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -453,6 +481,58 @@ Future<_FakeBackend> _launch(
   return backend;
 }
 
+/// L'accueil seul, avec la police Roboto du dépôt. Les tests écrivent en
+/// Ahem, dont chaque lettre est aussi large que haute : les phrases y passent sur
+/// deux fois plus de lignes que sur un téléphone, et un test de hauteur mentirait.
+Future<void> _pumpHomeWithRealFont(
+  WidgetTester tester, {
+  _FakeProposalRepository? proposalRepo,
+}) async {
+  // Police Roboto (licence Apache 2.0, voir test/fonts/LICENSE.txt) : elle n'est pas
+  // présente dans tous les SDK Flutter, par exemple celui de la CI.
+  final bytes = File('test/fonts/Roboto-Regular.ttf').readAsBytesSync();
+  final loader = FontLoader('Roboto')
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+
+  final backend = _FakeBackend();
+  final controller = AuthController(
+    AuthUseCases.fromRepository(backend, texts: elderAuthTexts),
+  );
+  await controller.init();
+  final proposals = ProposalUseCases.fromRepository(
+    proposalRepo ?? _FakeProposalRepository(),
+  );
+  final recaps = _FakeRecaps();
+  final base = buildSimoneTheme(taille: SimoneTaille.senior);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: base.copyWith(
+        textTheme: base.textTheme.apply(fontFamily: 'Roboto'),
+      ),
+      home: HomePage(
+        controller: controller,
+        getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
+        loadProposal: proposals.loadProposal,
+        answerProposal: proposals.answerProposal,
+        listUpcomingVisits: _noVisits,
+        loadElderJournal: _defaultElderJournalLoader,
+        getSosContact: () async => const Result.ok(_defaultSosContact),
+        placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listMonthlyRecaps: recaps.list,
+        getRecapDownloadUrl: recaps.url,
+        openPdf: recaps.open,
+        subscription: _subscriptionFeature(
+          _FakeSubscriptionServer(row: _activeSubscription),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('la connexion de l\'app Aîné ne propose pas de s\'inscrire', (
     tester,
@@ -465,6 +545,7 @@ void main() {
 
   testWidgets('la connexion vouvoie : mot de passe oublié', (tester) async {
     await _launch(tester, signedIn: false);
+    await tester.ensureVisible(find.text('Mot de passe oublié ?'));
     await tester.tap(find.text('Mot de passe oublié ?'));
     await tester.pumpAndSettle();
     expect(
@@ -486,13 +567,14 @@ void main() {
     expect(find.text('Saisis ton mot de passe.'), findsNothing);
   });
 
-  testWidgets('connectée, la personne aidée est saluée par son nom', (
+  testWidgets("connectée, l'accueil s'ouvre sur la date du jour, comme la maquette", (
     tester,
   ) async {
     final recap = _FakeGetDailyRecap(Result.ok(_recap()));
     await _launch(tester, displayName: 'Mamie', recap: recap);
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
-    expect(find.text('Bonjour Mamie'), findsNothing);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
+    // La maquette « Ma journée » n'a pas de salutation : la date en tient lieu.
+    expect(find.textContaining('Bonjour'), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
     expect(find.text('Écouter'), findsOneWidget);
     expect(recap.lastCareRecipientId, _jeanne.id);
@@ -535,7 +617,7 @@ void main() {
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
     expect(linked.calls, 2);
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
     expect(find.text(message), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
   });
@@ -588,6 +670,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(
@@ -602,7 +685,7 @@ void main() {
 
     pending.complete(const Result.ok(_jeanne));
     await tester.pumpAndSettle();
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
   });
 
   testWidgets('la fiche n\'est pas relue à chaque changement du contrôleur', (
@@ -625,7 +708,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.signedIn, isFalse);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+    expect(find.byType(TodayDateHeader), findsNothing);
   });
 
   testWidgets('une déconnexion impossible est expliquée sur l\'accueil', (
@@ -641,7 +724,7 @@ void main() {
     );
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
     expect(
       find.text("La déconnexion n'a pas abouti. Réessayez."),
       findsOneWidget,
@@ -653,7 +736,7 @@ void main() {
     'thème Simone senior : texte de 26 px, bouton de déconnexion de 84 px',
     (tester) async {
       await _launch(tester);
-      final context = tester.element(find.text('Bonjour Jeanne Martin'));
+      final context = tester.element(find.byType(TodayDateHeader));
       final theme = Theme.of(context);
       expect(theme.colorScheme, simoneClair);
       expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
@@ -669,7 +752,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await _launch(tester);
-    final context = tester.element(find.text('Bonjour Jeanne Martin'));
+    final context = tester.element(find.byType(TodayDateHeader));
     expect(Theme.of(context).colorScheme, simoneSombre);
   });
 
@@ -679,7 +762,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _launch(tester);
-    final context = tester.element(find.text('Bonjour Jeanne Martin'));
+    final context = tester.element(find.byType(TodayDateHeader));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
   });
 
@@ -691,7 +774,7 @@ void main() {
       );
       await _launch(tester, proposalRepo: repo);
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.text('Gym douce'), findsOneWidget);
       expect(find.textContaining('10/12/2026'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
@@ -814,7 +897,7 @@ void main() {
       );
       await _launch(tester, proposalRepo: repo);
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(
         find.text('Aucune activité proposée pour le moment.'),
         findsOneWidget,
@@ -873,6 +956,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(
@@ -887,6 +971,167 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Les nouvelles'), findsOneWidget);
   });
+
+  testWidgets(
+    'les prochaines visites : sous les nouvelles, avec jour, heure et prénom',
+    (tester) async {
+      _tallScreen(tester);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => Result.ok([
+          // jeudi 10 décembre 2026
+          _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+        ]),
+      );
+
+      expect(find.text('Prochaines visites'), findsOneWidget);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+      expect(find.text('jeudi 10 décembre à 15 h'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Prochaines visites')).dy,
+        greaterThan(tester.getTopLeft(find.text('Les nouvelles')).dy),
+      );
+    },
+  );
+
+  testWidgets(
+    "l'accueil : « Annuler la visite » passe par l'annulation puis relit les visites",
+    (tester) async {
+      _tallScreen(tester);
+      final cancelled = <String>[];
+      var reads = 0;
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok(
+            reads == 1
+                ? [_visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15))]
+                : const [],
+          );
+        },
+        cancelVisit: ({required registrationId}) async {
+          cancelled.add(registrationId);
+          return const Result.ok(null);
+        },
+      );
+
+      await tester.ensureVisible(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oui, annuler'));
+      await tester.pumpAndSettle();
+
+      expect(cancelled, ['r1']);
+      expect(find.text('Visite de Bob'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'après un Oui, la carte relit les visites et montre la visite acceptée',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok([
+            // La visite n'existe dans l'agenda qu'une fois la proposition acceptée.
+            if (repo.answerCalls > 0)
+              _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+          ]);
+        },
+      );
+      expect(find.text('Prochaines visites'), findsNothing);
+      expect(reads, 1);
+
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(reads, 2);
+      expect(find.text('Prochaines visites'), findsOneWidget);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'un Non ne relit pas les visites',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return const Result.ok([]);
+        },
+      );
+
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.pumpAndSettle();
+
+      expect(repo.answerCalls, 1);
+      expect(reads, 1);
+    },
+  );
+
+  testWidgets(
+    'des visites qui ne se chargent pas ne cachent ni le SOS ni le reste',
+    (tester) async {
+      _tallScreen(tester);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => const Result.err(
+          AppError(
+            AppErrorCode.unexpected,
+            "Vos visites n'ont pas pu se charger. Réessayez.",
+          ),
+        ),
+      );
+
+      expect(
+        find.text("Vos visites n'ont pas pu se charger. Réessayez."),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Appeler'), findsOneWidget);
+      expect(find.text('Les nouvelles'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'avec trois visites sur 320 x 568, le SOS reste en bas et visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => Result.ok([
+          _visit('r1', 'Visite de Ada', DateTime(2026, 12, 7, 10)),
+          _visit('r2', 'Visite de Bob', DateTime(2026, 12, 8, 10)),
+          _visit('r3', 'Visite de Cléo', DateTime(2026, 12, 9, 10)),
+        ]),
+      );
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      await tester.ensureVisible(find.text('Visite de Cléo'));
+      await tester.pump();
+      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')), sos);
+    },
+  );
 
   testWidgets(
     'sur un petit écran, le SOS reste en bas et visible, le reste défile',
@@ -909,6 +1154,127 @@ void main() {
       expect(sosAfter, sos);
     },
   );
+
+  testWidgets("l'accueil : le récap vocal lit aussi la visite du jour", (
+    tester,
+  ) async {
+    _tallScreen(tester);
+    final speech = _FakeSpeech();
+    await _launch(
+      tester,
+      speech: speech,
+      recap: _FakeGetDailyRecap(
+        Result.ok(
+          DailyRecap(
+            careRecipientId: _jeanne.id,
+            day: DateTime.now(),
+            entries: const [],
+          ),
+        ),
+      ),
+      todayAgenda: ({required String careRecipientId}) async => Result.ok([
+        AgendaEntry(
+          registrationId: 'inscription-1',
+          title: 'Visite de Marie',
+          startsAt: DateTime(2026, 12, 6, 15, 30),
+          endsAt: DateTime(2026, 12, 6, 16, 30),
+          location: null,
+          isVisit: true,
+        ),
+      ]),
+    );
+
+    await tester.ensureVisible(find.text('Écouter'));
+    await tester.pump();
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(
+      speech.spoken,
+      'Voici votre journée. Visite de Marie, à 15 heures 30.',
+    );
+  });
+
+  testWidgets("l'accueil montre les moments du jour sous « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    String? askedFor;
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        askedFor = careRecipientId;
+        return Result.ok([
+          AgendaEntry(
+            registrationId: 'inscription-1',
+            title: 'Visite de Marie',
+            startsAt: DateTime(2026, 12, 6, 15),
+            endsAt: DateTime(2026, 12, 6, 16),
+            location: null,
+            isVisit: true,
+          ),
+        ]);
+      },
+    );
+
+    expect(askedFor, _jeanne.id);
+    expect(find.text("Aujourd'hui"), findsOneWidget);
+    expect(find.text('15 h'), findsOneWidget);
+    expect(find.text('Visite de Marie'), findsOneWidget);
+    // La journée se lit avant le bouton Écouter, comme sur la maquette.
+    expect(
+      tester.getTopLeft(find.text('Visite de Marie')).dy,
+      lessThan(tester.getTopLeft(find.text('Écouter')).dy),
+    );
+  });
+
+  testWidgets("une visite annulée sur l'accueil quitte aussi « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    var agendaReads = 0;
+    var cancelledOnce = false;
+    final today = DateTime.now();
+    final visit = DateTime(today.year, today.month, today.day, 23, 30);
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        agendaReads++;
+        return Result.ok([
+          if (!cancelledOnce)
+            AgendaEntry(
+              registrationId: 'r1',
+              title: 'Visite de Bob',
+              startsAt: visit,
+              endsAt: visit.add(const Duration(minutes: 20)),
+              location: null,
+              isVisit: true,
+            ),
+        ]);
+      },
+      upcomingVisits: ({required careRecipientId}) async =>
+          Result.ok(cancelledOnce ? const [] : [_visit('r1', 'Visite de Bob', visit)]),
+      cancelVisit: ({required registrationId}) async {
+        cancelledOnce = true;
+        return const Result.ok(null);
+      },
+    );
+    expect(find.text('23 h 30'), findsOneWidget);
+    final readsBefore = agendaReads;
+
+    await tester.ensureVisible(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oui, annuler'));
+    await tester.pumpAndSettle();
+
+    expect(agendaReads, greaterThan(readsBefore));
+    expect(find.text('23 h 30'), findsNothing);
+    expect(find.text("Aujourd'hui"), findsNothing);
+  });
+
+  testWidgets("sans agenda branché, l'accueil n'affiche pas « Aujourd'hui »", (tester) async {
+    await _launch(tester);
+
+    expect(find.text("Aujourd'hui"), findsNothing);
+  });
 
   testWidgets("fiche liée : le dernier Carnet du mois s'ouvre en un appui", (
     tester,
@@ -945,15 +1311,120 @@ void main() {
     expect(find.text('Votre carnet du mois'), findsNothing);
   });
 
-  testWidgets("sans carnet encore, l'accueil l'annonce en une phrase", (
-    tester,
-  ) async {
-    await _launch(tester);
+  testWidgets(
+    "sans carnet encore, l'accueil n'affiche aucun message de Carnet",
+    (tester) async {
+      await _launch(tester);
 
-    expect(
-      find.text('Votre premier carnet arrivera au début du mois prochain.'),
-      findsOneWidget,
+      expect(find.textContaining('carnet'), findsNothing);
+      expect(find.text('Votre carnet du mois'), findsNothing);
+    },
+  );
+
+  group('un jour sans rien de prévu, sur 375 x 667 (#310)', () {
+    void smallPhone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets("l'accueil ne défile pas et tous les boutons sont visibles", (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _pumpHomeWithRealFont(tester);
+
+      final scrollables = tester.stateList<ScrollableState>(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollables, isNotEmpty);
+      for (final scrollable in scrollables) {
+        expect(scrollable.position.maxScrollExtent, 0);
+      }
+      const screen = Rect.fromLTWH(0, 0, 375, 667);
+      for (final label in [
+        'Écouter',
+        'Les nouvelles',
+        sosButtonLabel,
+        'Se déconnecter',
+      ]) {
+        final rect = tester.getRect(find.text(label));
+        expect(screen.contains(rect.topLeft), isTrue, reason: label);
+        expect(screen.contains(rect.bottomRight), isTrue, reason: label);
+      }
+    });
+
+    testWidgets("« Écouter » a la hauteur d'un bouton senior (84 px)", (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _launch(tester);
+
+      final button = find.ancestor(
+        of: find.text('Écouter'),
+        matching: find.byType(FilledButton),
+      );
+      expect(tester.getSize(button).height, SimoneTaille.senior.cible);
+    });
+
+    testWidgets('sans proposition, le cadre ne réserve pas 340 px', (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _launch(tester);
+
+      expect(
+        find.text('Aucune activité proposée pour le moment.'),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(ProposalPanel)).height, lessThan(200));
+    });
+
+    testWidgets(
+      'avec une proposition, le cadre garde 340 px et le SOS reste visible',
+      (tester) async {
+        smallPhone(tester);
+        await _launch(
+          tester,
+          proposalRepo: _FakeProposalRepository(
+            pendingResult: Result.ok(_sampleProposal),
+          ),
+        );
+
+        expect(tester.getSize(find.byType(ProposalPanel)).height, 340);
+        expect(
+          tester.getRect(find.text(sosButtonLabel)).bottom,
+          lessThanOrEqualTo(667),
+        );
+        final oui = find.widgetWithText(FilledButton, 'Oui');
+        expect(
+          tester.getSize(oui).height,
+          greaterThanOrEqualTo(SimoneTaille.senior.cible),
+        );
+      },
     );
+
+    testWidgets('texte agrandi : le haut défile et une barre le montre', (
+      tester,
+    ) async {
+      smallPhone(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await _launch(tester);
+
+      final bar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(bar.thumbVisibility, isTrue);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(Scrollbar),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    });
   });
 
   testWidgets(
@@ -1219,6 +1690,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () => pending.future,
         placeSosCall: makePlaceSosCall(platform: fake),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(
@@ -1370,7 +1842,7 @@ void main() {
         expect(find.text(eldersText), findsOneWidget);
         expectNoPurchase(tester, server, opener);
         // L'accueil est remplacé : ni salutation, ni proposition, ni récap.
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
         expect(find.text('Les nouvelles'), findsNothing);
         expect(find.text('Écouter'), findsNothing);
         // La sécurité d'abord : le SOS appelle, et la déconnexion reste là.
@@ -1492,7 +1964,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(eldersText), findsNothing);
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
     });
 
     testWidgets(
@@ -1506,7 +1978,7 @@ void main() {
         await tester.tap(find.text('Vérifier à nouveau'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text('Vérifier à nouveau'), findsNothing);
       },
     );
@@ -1536,7 +2008,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(eldersText), findsOneWidget);
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
 
         // La lecture suivante réussit : la phrase d'erreur disparaît.
         server.row = _subscriptionRow();
@@ -1570,7 +2042,7 @@ void main() {
         await tester.tap(find.text('Réessayer'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -1584,7 +2056,7 @@ void main() {
           ..queue.add(_subscriptionRow());
         await _launch(tester, subscriptionServer: server);
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -1615,11 +2087,11 @@ void main() {
           AppLifecycleState.resumed,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
 
         late.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -1641,7 +2113,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
       },
     );
 
@@ -1650,7 +2122,7 @@ void main() {
       (tester) async {
         final server = _FakeSubscriptionServer(row: _activeSubscription);
         await _launch(tester, subscriptionServer: server);
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
 
         server.row = _subscriptionRow(status: 'canceled');
         tester.binding.handleAppLifecycleStateChanged(
@@ -1668,7 +2140,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(eldersText), findsOneWidget);
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
       },
     );
   });
@@ -1693,7 +2165,7 @@ void main() {
         subscriptionServer: _FakeSubscriptionServer(row: _activeSubscription),
       );
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.textContaining("doit s'abonner"), findsNothing);
       expect(find.text('Vérifier à nouveau'), findsNothing);
     });
@@ -1708,7 +2180,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.textContaining("doit s'abonner"), findsNothing);
     });
 
@@ -1717,7 +2189,7 @@ void main() {
       (tester) async {
         await _launch(tester, subscriptionServer: _FakeSubscriptionServer());
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.textContaining("doit s'abonner"), findsNothing);
       },
     );

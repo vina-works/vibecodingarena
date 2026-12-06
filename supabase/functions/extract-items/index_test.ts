@@ -3,6 +3,7 @@ import {
   createHandler,
   type Deps,
   ExpiredSessionError,
+  MAX_BODY_BYTES,
   MAX_TEXT_LENGTH,
   membershipViaRpc,
   OPENROUTER_URL,
@@ -25,7 +26,7 @@ function modelReply(content: string, status = 200): Response {
   return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status });
 }
 
-type Call = { url: string; body: Record<string, unknown>; headers: Headers };
+type Call = { url: string; body: Record<string, unknown>; headers: Headers; redirect?: RequestRedirect };
 
 function deps(
   over: Partial<Deps> = {},
@@ -45,6 +46,7 @@ function deps(
         url: String(input),
         body: JSON.parse(String(init?.body)),
         headers: new Headers(init?.headers),
+        redirect: init?.redirect,
       });
       return Promise.resolve(reply());
     },
@@ -227,6 +229,7 @@ Deno.test("la requête à OpenRouter refuse la conservation des données", async
   assertEquals(calls.length, 1);
   const [call] = calls;
   assertEquals(call.url, OPENROUTER_URL);
+  assertEquals(call.redirect, "error");
   assertEquals((call.body.provider as Record<string, unknown>).data_collection, "deny");
   assertEquals(call.headers.get("authorization"), "Bearer cle-de-test");
   assert((call.body.temperature as number) <= 0.2);
@@ -243,11 +246,13 @@ Deno.test("membershipViaRpc interroge is_in_circle avec le jeton de l'appelant",
       url: String(input),
       body: JSON.parse(String(init?.body)),
       headers: new Headers(init?.headers),
+      redirect: init?.redirect,
     });
     return Promise.resolve(new Response("true", { status: 200 }));
   });
   assertEquals(await check("jeton-appelant", recipient), true);
   assertEquals(seen[0].url, "https://api.local/rest/v1/rpc/is_in_circle");
+  assertEquals(seen[0].redirect, "error");
   assertEquals(seen[0].headers.get("authorization"), "Bearer jeton-appelant");
   assertEquals(seen[0].headers.get("apikey"), "cle-publishable");
   assertEquals(seen[0].body, { target_care_recipient: recipient });
@@ -292,4 +297,74 @@ Deno.test("sans clé OpenRouter configurée : 500 sans appel", async () => {
   assertEquals(res.status, 500);
   await errorOf(res);
   assertEquals(calls.length, 0);
+});
+
+Deno.test("toutes les réponses JSON incluent cache-control: no-store", async () => {
+  const { d } = deps();
+  const ok = await createHandler(d)(post({ care_recipient_id: recipient, text }));
+  assertEquals(ok.status, 200);
+  assertEquals(ok.headers.get("cache-control"), "no-store");
+
+  const methodErr = await createHandler(d)(new Request("http://local/extract-items"));
+  assertEquals(methodErr.status, 405);
+  assertEquals(methodErr.headers.get("cache-control"), "no-store");
+
+  const authErr = await createHandler(d)(post({ care_recipient_id: recipient, text }, null));
+  assertEquals(authErr.status, 401);
+  assertEquals(authErr.headers.get("cache-control"), "no-store");
+
+  const badInput = await createHandler(d)(post({ care_recipient_id: "123", text }));
+  assertEquals(badInput.status, 400);
+  assertEquals(badInput.headers.get("cache-control"), "no-store");
+
+  const { d: noKey } = deps({ apiKey: undefined });
+  const serverErr = await createHandler(noKey)(post({ care_recipient_id: recipient, text }));
+  assertEquals(serverErr.status, 500);
+  assertEquals(serverErr.headers.get("cache-control"), "no-store");
+});
+
+Deno.test("refuse un corps de requête de plus de 32 Ko (400) sans appeler le modèle", async () => {
+  // Le texte reste court : seul un champ en trop alourdit le corps. Sans la limite,
+  // la demande serait valide ; le refus ne vient donc pas de MAX_TEXT_LENGTH.
+  const withPadding = (size: number) =>
+    JSON.stringify({ care_recipient_id: recipient, text, padding: "x".repeat(size) });
+  const request = (body: string) =>
+    new Request("http://local/extract-items", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer jeton-appelant",
+        "content-type": "application/json",
+      },
+      body,
+    });
+  const small = await createHandler(deps().d)(request(withPadding(MAX_BODY_BYTES - 1024)));
+  assertEquals(small.status, 200);
+
+  const { d, calls, memberChecks } = deps();
+  const res = await createHandler(d)(request(withPadding(MAX_BODY_BYTES)));
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  await errorOf(res);
+  assertEquals(calls.length, 0);
+  assertEquals(memberChecks.length, 0);
+});
+
+Deno.test("refuse un en-tête content-length supérieur à 32 Ko (400)", async () => {
+  const { d, calls, memberChecks } = deps();
+  const res = await createHandler(d)(
+    new Request("http://local/extract-items", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer jeton-appelant",
+        "content-type": "application/json",
+        "content-length": String(MAX_BODY_BYTES + 1),
+      },
+      body: JSON.stringify({ care_recipient_id: recipient, text }),
+    }),
+  );
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  await errorOf(res);
+  assertEquals(calls.length, 0);
+  assertEquals(memberChecks.length, 0);
 });

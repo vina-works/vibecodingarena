@@ -52,6 +52,7 @@ Map<String, Object?> _proposalRow({
   String startsAt = '2026-12-10T14:00:00+00:00',
   String endsAt = '2026-12-10T16:00:00+00:00',
   String location = 'Salle des fêtes',
+  String? type,
 }) => {
   'id': id,
   'status': status,
@@ -62,6 +63,7 @@ Map<String, Object?> _proposalRow({
     'starts_at': startsAt,
     'ends_at': endsAt,
     'location': location,
+    'type': ?type,
   },
 };
 
@@ -327,6 +329,62 @@ void main() {
         res.when(ok: (_) => null, err: (e) => e.message),
         "Cette proposition n'existe plus.",
       );
+    },
+  );
+
+  test(
+    'pendingProposal : une activité de type visite est reconnue, pas une animation',
+    () async {
+      final (client, fakeHttp) = await signedInClient([
+        (200, [_proposalRow(id: 'reg-v', title: 'Visite de Marie', type: 'visite')]),
+        (200, [_proposalRow(id: 'reg-a', type: 'atelier')]),
+      ]);
+
+      final visit = await composeProposal(
+        client,
+      ).loadProposal(careRecipientId: 'cr-1');
+      final other = await composeProposal(
+        client,
+      ).loadProposal(careRecipientId: 'cr-1');
+
+      expect(visit.when(ok: (p) => p?.isVisit, err: (_) => null), isTrue);
+      expect(other.when(ok: (p) => p?.isVisit, err: (_) => null), isFalse);
+      final get = fakeHttp.capturedRequests.firstWhere(
+        (request) => request.method == 'GET',
+      );
+      expect(get.url.queryParameters['select'], contains('type'));
+    },
+  );
+
+  test(
+    'answerProposal : une visite répondue reste reconnue (update, puis relecture)',
+    () async {
+      final (client, fakeHttp) = await signedInClient([
+        (
+          200,
+          [_proposalRow(id: 'reg-v', status: 'acceptee', title: 'Visite de Marie', type: 'visite')],
+        ),
+        (200, <Object?>[]),
+        (
+          200,
+          _proposalRow(id: 'reg-v', status: 'refusee', title: 'Visite de Marie', type: 'visite'),
+        ),
+      ]);
+
+      final updated = await composeProposal(
+        client,
+      ).answerProposal(registrationId: 'reg-v', accepted: true);
+      final reread = await composeProposal(
+        client,
+      ).answerProposal(registrationId: 'reg-v', accepted: true);
+
+      expect(updated.when(ok: (p) => p.isVisit, err: (_) => null), isTrue);
+      expect(reread.when(ok: (p) => p.isVisit, err: (_) => null), isTrue);
+      for (final request in fakeHttp.capturedRequests.where(
+        (r) => r.url.path.endsWith('/registrations'),
+      )) {
+        expect(request.url.queryParameters['select'], contains('type'));
+      }
     },
   );
 }

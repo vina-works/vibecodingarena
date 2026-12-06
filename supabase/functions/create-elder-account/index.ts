@@ -10,6 +10,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 // L'Auth hache le mot de passe avec bcrypt, qui ne lit que 72 octets.
 export const MAX_PASSWORD_BYTES = 72;
 export const MAX_EMAIL_LENGTH = 254;
+export const MAX_BODY_BYTES = 8192;
 
 export type CreateUserResult =
   | { ok: true; id: string }
@@ -95,8 +96,48 @@ class HttpError extends Error {
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
+}
+
+async function readJsonBody(req: Request): Promise<unknown> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+      throw new HttpError(400, MESSAGES.malformed);
+    }
+  }
+  if (!req.body) {
+    throw new HttpError(400, MESSAGES.malformed);
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new HttpError(400, MESSAGES.malformed);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new HttpError(400, MESSAGES.malformed);
+  }
 }
 
 export function bearerToken(req: Request): string | null {
@@ -201,12 +242,7 @@ export function createHandler(deps: Deps) {
       }
       if (!callerId) throw new HttpError(401, MESSAGES.unauthenticated);
 
-      let body: unknown;
-      try {
-        body = await req.json();
-      } catch {
-        throw new HttpError(400, MESSAGES.malformed);
-      }
+      const body = await readJsonBody(req);
       const { careRecipientId, email, password } = parseInput(body);
 
       let principal: boolean;
@@ -316,6 +352,7 @@ export function supabaseDeps(config: Config): Deps {
     async callerId(token) {
       const res = await doFetch(`${base}/auth/v1/user`, {
         headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
+        redirect: "error",
       });
       if (res.status === 401 || res.status === 403) return null;
       if (!res.ok) throw new Error(`auth/v1/user : ${res.status}`);
@@ -333,6 +370,7 @@ export function supabaseDeps(config: Config): Deps {
       });
       const res = await doFetch(`${base}/rest/v1/circle_members?${query}`, {
         headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
+        redirect: "error",
       });
       if (res.status === 401 || res.status === 403) return false;
       if (!res.ok) throw new Error(`circle_members : ${res.status}`);
@@ -347,6 +385,7 @@ export function supabaseDeps(config: Config): Deps {
       });
       const res = await doFetch(`${base}/rest/v1/care_recipients?${query}`, {
         headers: service,
+        redirect: "error",
       });
       if (!res.ok) throw new Error(`care_recipients : ${res.status}`);
       const rows = await res.json() as { account_id?: unknown }[];
@@ -358,6 +397,7 @@ export function supabaseDeps(config: Config): Deps {
       const res = await doFetch(`${base}/auth/v1/admin/users`, {
         method: "POST",
         headers: { ...service, "content-type": "application/json" },
+        redirect: "error",
         // E-mail confirmé d'office : aucun SMTP n'est nécessaire.
         body: JSON.stringify({
           email,
@@ -392,7 +432,10 @@ export function supabaseDeps(config: Config): Deps {
       // Les messages d'erreur ne citent jamais l'adresse.
       const wanted = email.toLowerCase();
       const query = new URLSearchParams({ filter: wanted, per_page: "50" });
-      const res = await doFetch(`${base}/auth/v1/admin/users?${query}`, { headers: service });
+      const res = await doFetch(`${base}/auth/v1/admin/users?${query}`, {
+        headers: service,
+        redirect: "error",
+      });
       if (!res.ok) throw new Error(`admin/users : ${res.status}`);
       const body = await res.json() as { users?: Record<string, unknown>[] };
       const user = (body.users ?? []).find((u) =>
@@ -411,7 +454,10 @@ export function supabaseDeps(config: Config): Deps {
     async hasTraces(userId) {
       const rows = async (table: string, params: Record<string, string>) => {
         const query = new URLSearchParams({ ...params, limit: "1" });
-        const res = await doFetch(`${base}/rest/v1/${table}?${query}`, { headers: service });
+        const res = await doFetch(`${base}/rest/v1/${table}?${query}`, {
+          headers: service,
+          redirect: "error",
+        });
         if (!res.ok) throw new Error(`${table} : ${res.status}`);
         const body = await res.json();
         return Array.isArray(body) ? body : [];
@@ -432,6 +478,7 @@ export function supabaseDeps(config: Config): Deps {
         method: "PUT",
         headers: { ...service, "content-type": "application/json" },
         body: JSON.stringify({ password }),
+        redirect: "error",
       });
       if (res.ok) return "ok";
       const code = await authErrorCode(res);
@@ -455,6 +502,7 @@ export function supabaseDeps(config: Config): Deps {
           prefer: "return=representation",
         },
         body: JSON.stringify({ account_id: accountId }),
+        redirect: "error",
       });
       if (!res.ok) throw new Error(`care_recipients : ${res.status}`);
       const rows = await res.json();
@@ -465,6 +513,7 @@ export function supabaseDeps(config: Config): Deps {
       const res = await doFetch(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
         method: "DELETE",
         headers: service,
+        redirect: "error",
       });
       if (!res.ok) throw new Error(`admin/users : ${res.status}`);
     },

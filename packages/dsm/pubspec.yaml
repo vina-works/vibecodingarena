@@ -15,3 +15,18 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+
+# Polices du design system. Une app les obtient en dépendant de vca_dsm.
+# Atkinson Hyperlegible Next : licence OFL (fonts/OFL-Atkinson.txt).
+# Garet Heavy (titres) : licence Type Forward, usage à confirmer (voir la PR).
+flutter:
+  fonts:
+    - family: Atkinson Hyperlegible Next
+      fonts:
+        - asset: fonts/AtkinsonHyperlegibleNext-Regular.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Bold.ttf
+          weight: 700
+    - family: Garet
+      fonts:
+        - asset: fonts/Garet-Heavy.ttf
+          weight: 800

@@ -12,6 +12,10 @@ const _unauthenticated = AppError(
   AppErrorCode.unauthenticated,
   'Connecte-toi pour accéder aux Carnets du mois.',
 );
+const _notFound = AppError(
+  AppErrorCode.notFound,
+  'Ce Carnet du mois est introuvable.',
+);
 const _unexpected = AppError(
   AppErrorCode.unexpected,
   'Impossible de charger les Carnets du mois. Réessaie dans un instant.',
@@ -106,6 +110,7 @@ class SupabaseRecapRepository implements RecapRepository {
       final status = int.tryParse(e.statusCode ?? '');
       if (status == 401) return const Result.err(_unauthenticated);
       if (status == 403) return const Result.err(_forbidden);
+      if (status == 404) return const Result.err(_notFound);
       return const Result.err(
         AppError(
           AppErrorCode.unexpected,
@@ -146,16 +151,12 @@ class SupabaseRecapRepository implements RecapRepository {
     } on FunctionException catch (e) {
       if (e.status == 401) return const Result.err(_unauthenticated);
       if (e.status == 403) return const Result.err(_forbidden);
+      if (e.status == 404) return const Result.err(_notFound);
       if (e.status == 400) {
         final msg = _extractMessage(e.details) ?? 'Demande invalide.';
         return Result.err(AppError(AppErrorCode.validation, msg));
       }
-      return Result.err(
-        AppError(
-          AppErrorCode.unexpected,
-          _extractMessage(e.details) ?? _generateFailed.message,
-        ),
-      );
+      return const Result.err(_generateFailed);
     } catch (_) {
       return const Result.err(_generateFailed);
     }
