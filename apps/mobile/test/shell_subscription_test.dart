@@ -199,9 +199,10 @@ void main() {
     await tester.tap(find.text('Choisir Mamie'));
     await tester.pump();
     await _choose(tester, 'Papi');
+    // Planning de Papi est ouvert avant la réponse tardive : aucun toucher d'onglet ne la rattrape ensuite.
+    await _openTab(tester, 'Planning');
     backend.held['mamie']!.complete();
     await tester.pumpAndSettle();
-    await _openTab(tester, 'Planning');
 
     expect(find.text('planning de papi'), findsOneWidget);
     expect(find.textContaining('paywall'), findsNothing);
