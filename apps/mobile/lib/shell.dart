@@ -39,26 +39,21 @@ class FamilyShell extends StatefulWidget {
     required this.onSignOut,
   });
 
-  FamilyShell.fromFeatures(
-    FamilyFeatures features, {
-    Key? key,
-    required VoidCallback? onSignOut,
-  }) : this(
-         key: key,
-         circlePage: (onSelected) =>
-             features.circle.page(onCareRecipientSelected: onSelected),
-         tasksPage: (id) => features.tasks.page(careRecipientId: id),
-         activitiesPage: (id) => features.activities.page(careRecipientId: id),
-         journalPage: (id) => features.journal.page(careRecipientId: id),
-         dictationPage: (id) => features.dictation.page(careRecipientId: id),
-         documentPage: features.dictation.canScanDocument
-             ? (id) => features.dictation.documentPage(careRecipientId: id)!
-             : null,
-         onSignOut: onSignOut,
-       );
+  FamilyShell.fromFeatures(FamilyFeatures features, {Key? key, required VoidCallback? onSignOut})
+      : this(
+          key: key,
+          circlePage: (onSelected) => features.circle.page(onCareRecipientSelected: onSelected),
+          tasksPage: (id) => features.tasks.page(careRecipientId: id),
+          activitiesPage: (id) => features.activities.page(careRecipientId: id),
+          journalPage: (id) => features.journal.page(careRecipientId: id),
+          dictationPage: (id) => features.dictation.page(careRecipientId: id),
+          documentPage: features.dictation.canScanDocument
+              ? (id) => features.dictation.documentPage(careRecipientId: id)!
+              : null,
+          onSignOut: onSignOut,
+        );
 
-  final Widget Function(ValueChanged<String?> onCareRecipientSelected)
-  circlePage;
+  final Widget Function(ValueChanged<String?> onCareRecipientSelected) circlePage;
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
@@ -93,17 +88,12 @@ class _FamilyShellState extends State<FamilyShell> {
   Future<void> _openDictation(String id) =>
       _openFullScreen((id) => widget.dictationPage(id), id);
 
-  Future<void> _openDocument(String id) =>
-      _openFullScreen(widget.documentPage, id);
+  Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
 
-  Future<void> _openFullScreen(
-    Widget Function(String id)? page,
-    String id,
-  ) async {
+  Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
     if (page == null) return;
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => page(id)));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page(id)));
     if (mounted) setState(() => _planningVersion++);
   }
 
@@ -113,15 +103,10 @@ class _FamilyShellState extends State<FamilyShell> {
     final pages = [
       id == null
           ? const _NoCareRecipient()
-          : KeyedSubtree(
-              key: ValueKey(_planningVersion),
-              child: widget.tasksPage(id),
-            ),
+          : KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id)),
       widget.circlePage((id) => setState(() => _careRecipientId = id)),
       _ActivitiesTabs(
-        upcoming: id == null
-            ? const _NoCareRecipient()
-            : widget.activitiesPage(id),
+        upcoming: id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
         journal: id == null ? const _NoCareRecipient() : widget.journalPage(id),
       ),
     ];
