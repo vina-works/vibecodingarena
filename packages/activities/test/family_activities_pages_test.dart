@@ -192,4 +192,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Photos : Atelier'), findsOneWidget);
   });
+
+  testWidgets(
+      'propositions : statuts en couleurs du thème (lisibles en sombre) et état vide qui guide',
+      (tester) async {
+    final repo = FakeActivityRepository();
+    final ctrl = ActivitiesController(ActivitiesUseCases.fromRepository(repo));
+    await ctrl.loadFamilyData();
+    final dark = ThemeData(brightness: Brightness.dark, useMaterial3: true);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: dark,
+        home: Scaffold(body: FamilyRegistrationsPage(controller: ctrl)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.volunteer_activism_outlined), findsOneWidget);
+    expect(
+      find.text(
+        'Aucune activité proposée pour le moment. Ouvre le catalogue pour choisir une activité adaptée à ton proche.',
+      ),
+      findsOneWidget,
+    );
+    final title = find.text('Propositions et accompagnements');
+    expect(
+      tester.widget<Text>(title).style?.fontSize,
+      Theme.of(tester.element(title)).textTheme.titleLarge!.fontSize,
+    );
+
+    await repo.createQuickCareRecipient(fullName: 'Simone');
+    await repo.proposeActivity(activityId: 'act-1', careRecipientId: 'cr-1');
+    await ctrl.loadFamilyData();
+    await tester.pumpAndSettle();
+
+    final chip = tester.widget<Chip>(find.byType(Chip));
+    expect(chip.backgroundColor, dark.colorScheme.secondaryContainer);
+  });
 }
