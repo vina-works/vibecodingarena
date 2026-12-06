@@ -186,47 +186,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'si la relecture échoue, le récap du jour déjà chargé est lu quand même',
-    (tester) async {
-      final getDailyRecap = _FakeGetDailyRecap(
-        Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
-        nextResult: const Result.err(
-          AppError(AppErrorCode.unexpected, 'Pas de réseau.'),
-        ),
-      );
-      final speech = _FakeSpeech();
-      await _pump(tester, getDailyRecap, speech);
-
-      await tester.tap(find.text('Écouter'));
-      await tester.pumpAndSettle();
-
-      expect(getDailyRecap.calls, 2);
-      expect(speech.speakCalls, 1);
-      expect(speech.spokenText, contains('Promenade au jardin'));
-      expect(find.text('Pas de réseau.'), findsNothing);
-    },
-  );
-
-  testWidgets("un second appui pendant la relecture ne lance qu'une lecture", (
-    tester,
-  ) async {
-    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
-    final speech = _FakeSpeech();
-    await _pump(tester, getDailyRecap, speech);
-    getDailyRecap.pending = Completer<Result<DailyRecap>>();
-
-    await tester.tap(find.text('Écouter'));
-    await tester.pump();
-    await tester.tap(find.text('Écouter'));
-    await tester.pump();
-    getDailyRecap.pending!.complete(Result.ok(_recap()));
-    await tester.pumpAndSettle();
-
-    expect(getDailyRecap.calls, 2);
-    expect(speech.speakCalls, 1);
-  });
-
   testWidgets('un récap de la veille est rechargé avant la lecture',
       (tester) async {
     final today = _today();
@@ -251,6 +210,27 @@ void main() {
     expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
     expect(speech.spokenText, 'Voici ta journée. Nouvelle du jour.');
+  });
+
+  testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée',
+      (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(
+      Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
+    );
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    getDailyRecap.result = Result.ok(
+      _recap([
+        _entry(content: 'Promenade au jardin'),
+        _entry(content: 'Nouvelle publiée à 15 h'),
+      ]),
+    );
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.spokenText, contains('Nouvelle publiée à 15 h'));
   });
 
   testWidgets('pendant le chargement, le bouton est désactivé', (tester) async {

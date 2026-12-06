@@ -20,20 +20,23 @@ class FlutterTtsSpeechSynthesizer implements SpeechSynthesizer {
   final FlutterTts _tts;
   bool _configured = false;
 
-  Future<void> _configure() async {
-    if (_configured) return;
-    await _tts.setLanguage('fr-FR');
+  Future<bool> _configure() async {
+    if (_configured) return true;
+    final language = await _tts.setLanguage('fr-FR');
+    if (language != 1) return false;
     await _tts.setSpeechRate(0.45);
     await _tts.setVolume(1);
     await _tts.awaitSpeakCompletion(true);
     _configured = true;
+    return true;
   }
 
   @override
   Future<Result<void>> speak(String text) async {
     try {
-      await _configure();
-      await _tts.speak(text);
+      if (!await _configure()) return const Result.err(speechError);
+      final spoken = await _tts.speak(text);
+      if (spoken != 1) return const Result.err(speechError);
       return const Result.ok(null);
     } catch (_) {
       return const Result.err(speechError);
