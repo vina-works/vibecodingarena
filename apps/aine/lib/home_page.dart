@@ -19,6 +19,7 @@ import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
 import 'today_date_header.dart';
+import 'today_moments.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -91,6 +92,9 @@ class _HomePageState extends State<HomePage> {
 
   bool _loading = true;
   CareRecipient? _careRecipient;
+
+  /// Monte quand une visite vient d'être annulée : « Aujourd'hui » se relit.
+  int _visitsCancelled = 0;
   String? _loadError;
 
   /// Vrai quand l'abonnement dit que l'accès est arrêté : le paywall remplace alors l'accueil.
@@ -261,6 +265,18 @@ class _HomePageState extends State<HomePage> {
         },
       );
     });
+  }
+
+  /// L'annulation de la carte des visites, qui relit aussi « Aujourd'hui » : une visite annulée
+  /// ne doit pas rester dans la journée. Absente si l'app ne permet pas d'annuler.
+  CancelVisit? get _cancelVisit {
+    final cancel = widget.cancelVisit;
+    if (cancel == null) return null;
+    return ({required String registrationId}) async {
+      final res = await cancel(registrationId: registrationId);
+      if (mounted && res.isOk) setState(() => _visitsCancelled++);
+      return res;
+    };
   }
 
   void _reloadAll() {
@@ -489,6 +505,14 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       const SizedBox(height: 16),
+      // Les moments du jour avant le bouton Écouter, comme la maquette « Ma journée ».
+      if (widget.listTodayAgenda case final agenda?)
+        TodayMoments(
+          // Une nouvelle clé relit la liste : la visite acceptée y apparaît tout de suite.
+          key: ValueKey(('moments', _visitsReads, _visitsCancelled)),
+          careRecipientId: _careRecipient!.id,
+          listTodayAgenda: agenda,
+        ),
       RecapPlayer(
         careRecipientId: _careRecipient!.id,
         getDailyRecap: widget.getDailyRecap,
@@ -516,7 +540,7 @@ class _HomePageState extends State<HomePage> {
         key: ValueKey(_visitsReads),
         careRecipientId: _careRecipient!.id,
         listUpcomingVisits: widget.listUpcomingVisits,
-        cancelVisit: widget.cancelVisit,
+        cancelVisit: _cancelVisit,
       ),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,

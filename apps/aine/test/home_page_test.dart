@@ -1195,6 +1195,87 @@ void main() {
     );
   });
 
+  testWidgets("l'accueil montre les moments du jour sous « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    String? askedFor;
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        askedFor = careRecipientId;
+        return Result.ok([
+          AgendaEntry(
+            registrationId: 'inscription-1',
+            title: 'Visite de Marie',
+            startsAt: DateTime(2026, 12, 6, 15),
+            endsAt: DateTime(2026, 12, 6, 16),
+            location: null,
+            isVisit: true,
+          ),
+        ]);
+      },
+    );
+
+    expect(askedFor, _jeanne.id);
+    expect(find.text("Aujourd'hui"), findsOneWidget);
+    expect(find.text('15 h'), findsOneWidget);
+    expect(find.text('Visite de Marie'), findsOneWidget);
+    // La journée se lit avant le bouton Écouter, comme sur la maquette.
+    expect(
+      tester.getTopLeft(find.text('Visite de Marie')).dy,
+      lessThan(tester.getTopLeft(find.text('Écouter')).dy),
+    );
+  });
+
+  testWidgets("une visite annulée sur l'accueil quitte aussi « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    var agendaReads = 0;
+    var cancelledOnce = false;
+    final today = DateTime.now();
+    final visit = DateTime(today.year, today.month, today.day, 23, 30);
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        agendaReads++;
+        return Result.ok([
+          if (!cancelledOnce)
+            AgendaEntry(
+              registrationId: 'r1',
+              title: 'Visite de Bob',
+              startsAt: visit,
+              endsAt: visit.add(const Duration(minutes: 20)),
+              location: null,
+              isVisit: true,
+            ),
+        ]);
+      },
+      upcomingVisits: ({required careRecipientId}) async =>
+          Result.ok(cancelledOnce ? const [] : [_visit('r1', 'Visite de Bob', visit)]),
+      cancelVisit: ({required registrationId}) async {
+        cancelledOnce = true;
+        return const Result.ok(null);
+      },
+    );
+    expect(find.text('23 h 30'), findsOneWidget);
+    final readsBefore = agendaReads;
+
+    await tester.ensureVisible(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oui, annuler'));
+    await tester.pumpAndSettle();
+
+    expect(agendaReads, greaterThan(readsBefore));
+    expect(find.text('23 h 30'), findsNothing);
+    expect(find.text("Aujourd'hui"), findsNothing);
+  });
+
+  testWidgets("sans agenda branché, l'accueil n'affiche pas « Aujourd'hui »", (tester) async {
+    await _launch(tester);
+
+    expect(find.text("Aujourd'hui"), findsNothing);
+  });
+
   testWidgets("fiche liée : le dernier Carnet du mois s'ouvre en un appui", (
     tester,
   ) async {
