@@ -1350,6 +1350,26 @@ void main() {
       expect(find.text('Vérifier à nouveau'), findsNothing);
     });
 
+    testWidgets("« Vérifier à nouveau » qui échoue le dit, sans rouvrir l'accueil", (tester) async {
+      _tallScreen(tester);
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      await _launch(tester, subscriptionServer: server);
+
+      server.row = null;
+      await tester.tap(find.text('Vérifier à nouveau'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant."), findsOneWidget);
+      expect(find.text(eldersText), findsOneWidget);
+      expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+
+      // La lecture suivante réussit : la phrase d'erreur disparaît.
+      server.row = _subscriptionRow();
+      await tester.tap(find.text('Vérifier à nouveau'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("pas pu vérifier"), findsNothing);
+    });
+
     testWidgets("si l'accès s'arrête pendant que l'app est ouverte, le retour au premier plan affiche le paywall", (
       tester,
     ) async {

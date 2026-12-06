@@ -126,7 +126,6 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     setState(() {
       _loading = false;
-      _accessChecks++;
       _accessError = null;
       if (stopped != null) _noAccess = stopped;
       res.when(
@@ -158,7 +157,9 @@ class _HomePageState extends State<HomePage> {
     final stopped = await _accessStopped(id);
     if (!mounted) return;
     setState(() {
-      _accessChecks++;
+      // Le paywall n'est recréé (donc relu) que si l'abonnement vient de se lire : sans réseau,
+      // il échouerait à son tour et remplacerait le message principal par son erreur.
+      if (asked && stopped != null) _accessChecks++;
       if (stopped != null) _noAccess = stopped;
       _accessError = stopped == null && asked ? _accessCheckFailed : null;
     });
