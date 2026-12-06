@@ -2,6 +2,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
   createHandler,
   type Deps,
+  MAX_BODY_BYTES,
   MESSAGES,
   type Row,
   StripeHttpError,
@@ -165,6 +166,38 @@ Deno.test("un corps signé mais qui n'est pas du JSON répond 400", async () => 
   const { deps, spy } = setup();
   assertEquals((await deliver(deps, "pas du json")).status, 400);
   assertEquals(spy.saves.length, 0);
+});
+
+Deno.test("réponses JSON : en-tête cache-control no-store", async () => {
+  const { deps } = setup();
+  const ok = await deliver(deps, checkoutEvent);
+  assertEquals(ok.status, 200);
+  assertEquals(ok.headers.get("cache-control"), "no-store");
+
+  const err = await createHandler(deps)(new Request("https://exemple.test/f", { method: "GET" }));
+  assertEquals(err.status, 405);
+  assertEquals(err.headers.get("cache-control"), "no-store");
+});
+
+Deno.test("un corps au-delà de MAX_BODY_BYTES répond 413 sans lire ni écrire", async () => {
+  const { deps, spy } = setup();
+  const oversized = "x".repeat(MAX_BODY_BYTES + 1);
+  const res = await createHandler(deps)(
+    new Request("https://exemple.test/f", { method: "POST", body: oversized }),
+  );
+  assertEquals(res.status, 413);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  assertEquals((await res.json()).error, MESSAGES.payloadTooLarge);
+  assertEquals(spy.retrieved.length + spy.saves.length, 0);
+
+  const declared = await createHandler(deps)(
+    new Request("https://exemple.test/f", {
+      method: "POST",
+      headers: { "content-length": String(MAX_BODY_BYTES + 1) },
+      body: "{}",
+    }),
+  );
+  assertEquals(declared.status, 413);
 });
 
 // --- Événements ---
@@ -402,6 +435,7 @@ Deno.test("stripeSubscriptions : relit l'abonnement, période sur l'abonnement o
     const state = await stripeSubscriptions("cle-stripe-de-test", doFetch).retrieveSubscription("sub_fake1");
     assertEquals(state, sub());
     assertEquals(calls[0].url, "https://api.stripe.com/v1/subscriptions/sub_fake1");
+    assertEquals(calls[0].init.redirect, "error");
     assertEquals(new Headers(calls[0].init.headers).get("authorization"), "Bearer cle-stripe-de-test");
   }
 });
@@ -428,6 +462,7 @@ Deno.test("supabaseDeps : la lecture et l'écriture conditionnelle de la ligne d
     status: "active",
   });
   assertEquals(new URL(calls[0].url).searchParams.get("stripe_customer_id"), "eq.cus_fake1");
+  assertEquals(calls[0].init.redirect, "error");
 
   const ok = await d.saveSubscription(
     careRecipient,
@@ -438,6 +473,7 @@ Deno.test("supabaseDeps : la lecture et l'écriture conditionnelle de la ligne d
   assert(ok);
   const patch = calls[1];
   assertEquals(patch.init.method, "PATCH");
+  assertEquals(patch.init.redirect, "error");
   const q = new URL(patch.url).searchParams;
   assertEquals(q.get("care_recipient_id"), `eq.${careRecipient}`);
   // Compare-and-swap : la ligne ne change que si elle porte encore l'abonnement lu.

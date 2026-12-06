@@ -56,6 +56,7 @@ export type Deps = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOLERANCE_SECONDS = 300;
+export const MAX_BODY_BYTES = 64 * 1024;
 // Les valeurs que la contrainte de `subscriptions.status` accepte.
 const KNOWN_STATUSES = new Set([
   "incomplete",
@@ -74,6 +75,7 @@ export const MESSAGES = {
   method: "Cette adresse n'accepte que les demandes POST.",
   badSignature: "La signature de l'événement n'est pas valable.",
   malformed: "L'événement est mal formé.",
+  payloadTooLarge: "La demande est trop volumineuse.",
   notConfigured: "Le webhook Stripe n'est pas encore configuré.",
   failed: "L'événement n'a pas pu être traité. Stripe réessaiera.",
 } as const;
@@ -94,8 +96,46 @@ class HttpError extends Error {
 export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
+}
+
+async function readBodyWithLimit(req: Request, maxBytes: number): Promise<string> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const declared = Number(contentLength);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new HttpError(413, MESSAGES.payloadTooLarge);
+    }
+  }
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError(413, MESSAGES.payloadTooLarge);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
 }
 
 function hexToBytes(text: string): Uint8Array<ArrayBuffer> | null {
@@ -181,7 +221,7 @@ export function createHandler(deps: Deps) {
       }
 
       // Corps brut : la signature porte sur les octets reçus, pas sur du JSON reformaté.
-      const raw = await req.text();
+      const raw = await readBodyWithLimit(req, MAX_BODY_BYTES);
       if (!await verifySignature(raw, req.headers.get("stripe-signature"), deps.webhookSecret, now())) {
         console.error("stripe-webhook : signature refusée");
         throw new HttpError(400, MESSAGES.badSignature);
@@ -301,6 +341,7 @@ export function stripeSubscriptions(secretKey: string, doFetch: typeof fetch = f
     async retrieveSubscription(id: string): Promise<SubscriptionState> {
       const res = await doFetch(`${STRIPE_API}/subscriptions/${encodeURIComponent(id)}`, {
         headers: { authorization: `Bearer ${secretKey}` },
+        redirect: "error",
         signal: AbortSignal.timeout(15_000),
       });
       // Jamais le corps de la réponse : Stripe y cite parfois des données du client.
@@ -353,7 +394,10 @@ export function supabaseDeps(config: Config): Pick<Deps, "findRow" | "saveSubscr
       });
       if ("careRecipientId" in by) query.set("care_recipient_id", `eq.${by.careRecipientId}`);
       else query.set("stripe_customer_id", `eq.${by.customerId}`);
-      const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, { headers: service });
+      const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, {
+        headers: service,
+        redirect: "error",
+      });
       if (!res.ok) throw new Error(`subscriptions : ${res.status}`);
       const row = (await res.json() as DbRow[])?.[0];
       return row
@@ -376,6 +420,7 @@ export function supabaseDeps(config: Config): Pick<Deps, "findRow" | "saveSubscr
       const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, {
         method: "PATCH",
         headers: { ...service, "content-type": "application/json", prefer: "return=representation" },
+        redirect: "error",
         body: JSON.stringify({
           stripe_customer_id: values.customerId,
           stripe_subscription_id: values.subscriptionId,

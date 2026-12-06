@@ -2,6 +2,7 @@ import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 import {
   createBillingHandler,
   type Deps,
+  MAX_BODY_BYTES,
   MESSAGES,
   stripeApi,
   type StripeApi,
@@ -113,6 +114,40 @@ for (const kind of ["checkout", "portal"] as const) {
       assertEquals(res.status, 400);
       assertEquals(spy.principalChecks.length, 0);
     }
+  });
+
+  Deno.test(`${kind} : un corps au-delà de MAX_BODY_BYTES répond 413`, async () => {
+    const { deps, spy } = setup();
+    const oversized = JSON.stringify({ care_recipient_id: careRecipient, pad: "x".repeat(MAX_BODY_BYTES) });
+    const res = await createBillingHandler(kind, deps)(post(oversized));
+    assertEquals(res.status, 413);
+    assertEquals(res.headers.get("cache-control"), "no-store");
+    assertEquals((await res.json()).error, MESSAGES.payloadTooLarge);
+    assertEquals(spy.principalChecks.length, 0);
+
+    const declared = await createBillingHandler(kind, deps)(
+      new Request("https://exemple.test/f", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer jeton-principal",
+          "content-length": String(MAX_BODY_BYTES + 1),
+        },
+        body: JSON.stringify(ask),
+      }),
+    );
+    assertEquals(declared.status, 413);
+  });
+
+  Deno.test(`${kind} : réponses JSON portent cache-control no-store`, async () => {
+    const { deps } = setup({}, { customerId: "cus_fake1", status: "canceled" });
+    const ok = await createBillingHandler(kind, deps)(post(ask));
+    assertEquals(ok.status, 200);
+    assertEquals(ok.headers.get("cache-control"), "no-store");
+
+    const err = await createBillingHandler(kind, deps)(post(ask, null));
+    assertEquals(err.status, 401);
+    assertEquals(err.headers.get("cache-control"), "no-store");
   });
 
   Deno.test(`${kind} : un membre non principal ou un tiers reçoit 403, rien chez Stripe`, async () => {
@@ -308,6 +343,7 @@ Deno.test("stripeApi : crée le client Stripe rattaché à la personne aidée", 
   assertEquals(id, "cus_fake9");
   assertEquals(calls[0].url, "https://api.stripe.com/v1/customers");
   assertEquals(calls[0].init.method, "POST");
+  assertEquals(calls[0].init.redirect, "error");
   assertEquals(header(calls[0], "authorization"), `Bearer ${secretKey}`);
   assertEquals(form(calls[0]).get("metadata[care_recipient_id]"), careRecipient);
 });
@@ -388,10 +424,12 @@ Deno.test("supabaseDeps : l'abonnement se lit avec la clé service, le rôle ave
   assertEquals(await d.findSubscription(careRecipient), { customerId: "cus_fake1", status: "active" });
   assert(calls[0].url.startsWith("https://api.exemple.test/rest/v1/subscriptions?"));
   assertEquals(new URL(calls[0].url).searchParams.get("care_recipient_id"), `eq.${careRecipient}`);
+  assertEquals(calls[0].init.redirect, "error");
   assertEquals(header(calls[0], "authorization"), "Bearer service-test");
 
   await d.isPrincipal("jeton-x", caller, careRecipient);
   const q = new URL(calls[1].url).searchParams;
+  assertEquals(calls[1].init.redirect, "error");
   assertEquals(q.get("role"), "eq.principal");
   assertEquals(q.get("joined_at"), "not.is.null");
   assertEquals(q.get("profile_id"), `eq.${caller}`);
@@ -415,6 +453,12 @@ const config = (doFetch: typeof fetch) => ({
   fetch: doFetch,
 });
 
+Deno.test("supabaseDeps : callerId envoie redirect error", async () => {
+  const { calls, doFetch } = fakeFetch({ id: caller });
+  assertEquals(await supabaseDeps(config(doFetch)).callerId("jeton-x"), caller);
+  assertEquals(calls[0].init.redirect, "error");
+});
+
 Deno.test("supabaseDeps : sans ligne, findSubscription rend null", async () => {
   const { doFetch } = sequenceFetch([[]]);
   assertEquals(await supabaseDeps(config(doFetch)).findSubscription(careRecipient), null);
@@ -426,6 +470,7 @@ Deno.test("supabaseDeps : le client Stripe ne s'écrit que s'il est vide", async
   assertEquals(saved, "cus_fake1");
   assertEquals(calls.length, 1);
   assertEquals(calls[0].init.method, "PATCH");
+  assertEquals(calls[0].init.redirect, "error");
   const q = new URL(calls[0].url).searchParams;
   assertEquals(q.get("care_recipient_id"), `eq.${careRecipient}`);
   assertEquals(q.get("stripe_customer_id"), "is.null");
