@@ -42,6 +42,14 @@ class TasksFeature {
   /// passer par l'écran des tâches (la dictée, FAM-10).
   CreateTask get createTask => _createTask;
 
+  /// L'onglet Accueil de l'app Famille : la semaine de la personne aidée.
+  Widget weekPage({required String careRecipientId}) => WeekPage(
+        careRecipientId: careRecipientId,
+        listTasks: _listTasks,
+        takeTask: _takeTask,
+        currentUserId: () => client.auth.currentUser?.id,
+      );
+
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,
         listTasks: _listTasks,
@@ -53,13 +61,5 @@ class TasksFeature {
         createTask: _createTask,
         getEquityCounter: _getEquityCounter,
         canSeeEquityCounter: _canSeeEquityCounter,
-      );
-
-  /// L'onglet Accueil de l'app Famille : la semaine de la personne aidée.
-  Widget weekPage({required String careRecipientId}) => WeekPage(
-        careRecipientId: careRecipientId,
-        listTasks: _listTasks,
-        takeTask: _takeTask,
-        currentUserId: () => client.auth.currentUser?.id,
       );
 }
