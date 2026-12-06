@@ -1,7 +1,7 @@
 # Copie de /opt/vibecodingarena/Caddyfile sur tenkko.
 # Trois apps, trois noms. Chaque nom sert aussi l'API Supabase sur ses propres
 # chemins : l'app et l'API ont la même origine, aucun CORS à régler.
-# Ports locaux : 8084 famille, 8085 aine, 8086 partenaire (8080 à 8083 sont pris).
+# Ports locaux : 8084 famille, 8085 aine, 8086 partenaire, 8087 landing (8080 à 8083 sont pris).
 
 # App Famille (apps/mobile compilée en web)
 famille.tenkko.fr {
@@ -64,4 +64,15 @@ partenaire.tenkko.fr {
     handle {
         reverse_proxy 127.0.0.1:8086
     }
+}
+
+# Landing page (landing/, HTML statique servi par un nginx)
+simone.tenkko.fr {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+    reverse_proxy 127.0.0.1:8087
 }

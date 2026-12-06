@@ -24,16 +24,7 @@ Reste à fournir avant la mise en ligne : une adresse de contact pour les struct
 
 ## Mise en ligne sur tenkko
 
-La landing sera servie sur `https://simone.tenkko.fr/`. Les apps ont leurs propres domaines (voir `docs/deploiement.md`). Elle n'est pas encore en ligne.
-
-Fichiers à servir : tout le dossier `landing/`, tel quel. Dans un bloc Caddy, avec un dossier copié sur le serveur :
-
-```
-root * /opt/vibecodingarena/landing
-file_server
-```
-
-Les fichiers de `/opt` appartiennent à root : la copie et le rechargement de Caddy demandent `sudo`, comme pour l'app.
+La landing est servie sur `https://simone.tenkko.fr/` par le conteneur `vca-landing`, qui sert le dossier `landing/` tel quel. Les commandes sont dans `docs/deploiement.md`, section 3 bis. Le bloc Caddy est dans `deploy/Caddyfile`.
 
 ## Crédits
 
