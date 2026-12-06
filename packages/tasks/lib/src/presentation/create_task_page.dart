@@ -102,7 +102,12 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
                 for (final type in TaskType.values)
                   DropdownMenuItem(value: type, child: Text(taskTypeLabel(type))),
               ],
-              onChanged: _sending ? null : (type) => setState(() => _type = type),
+              onChanged: _sending
+                  ? null
+                  : (type) => setState(() {
+                        _type = type;
+                        _error = null;
+                      }),
             ),
             if (_type == TaskType.depense)
               TextField(
@@ -126,6 +131,7 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
             ]),
             TextField(
               controller: _note,
+              onChanged: (_) => _clearError(),
               minLines: 2,
               maxLines: 5,
               decoration: const InputDecoration(labelText: 'Note', helperText: 'Facultative'),
