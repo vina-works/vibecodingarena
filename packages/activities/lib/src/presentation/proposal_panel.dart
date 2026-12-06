@@ -13,11 +13,16 @@ class ProposalPanel extends StatefulWidget {
     required this.careRecipientId,
     required this.loadProposal,
     required this.answerProposal,
+    this.onAnswered,
   });
 
   final String careRecipientId;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+
+  /// Appelé une fois, quand la réponse est enregistrée : l'accueil s'en sert pour
+  /// relire ce qui dépend de la réponse, comme les prochaines visites.
+  final ValueChanged<ActivityProposal>? onAnswered;
 
   @override
   State<ProposalPanel> createState() => _ProposalPanelState();
@@ -73,6 +78,7 @@ class _ProposalPanelState extends State<ProposalPanel> {
         err: (error) => _answerError = error.message,
       );
     });
+    if (_answered case final answered?) widget.onAnswered?.call(answered);
   }
 
   @override

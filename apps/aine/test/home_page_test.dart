@@ -919,6 +919,65 @@ void main() {
   );
 
   testWidgets(
+    'après un Oui, la carte relit les visites et montre la visite acceptée',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok([
+            // La visite n'existe dans l'agenda qu'une fois la proposition acceptée.
+            if (repo.answerCalls > 0)
+              _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+          ]);
+        },
+      );
+      expect(find.text('Aucune visite prévue pour le moment.'), findsOneWidget);
+      expect(reads, 1);
+
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(reads, 2);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+      expect(find.text('Aucune visite prévue pour le moment.'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'un Non ne relit pas les visites',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return const Result.ok([]);
+        },
+      );
+
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.pumpAndSettle();
+
+      expect(repo.answerCalls, 1);
+      expect(reads, 1);
+    },
+  );
+
+  testWidgets(
     'des visites qui ne se chargent pas ne cachent ni le SOS ni le reste',
     (tester) async {
       _tallScreen(tester);

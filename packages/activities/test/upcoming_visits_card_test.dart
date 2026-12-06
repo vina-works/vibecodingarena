@@ -89,6 +89,20 @@ void main() {
     },
   );
 
+  testWidgets('le premier du mois est écrit « 1er »', (tester) async {
+    await tester.pumpWidget(
+      _harness(
+        ({required careRecipientId}) async => Result.ok([
+          // mardi 1er décembre 2026
+          _visit('r1', 'Visite de Bob', DateTime(2026, 12, 1, 15)),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('mardi 1er décembre à 15 h'), findsOneWidget);
+  });
+
   testWidgets('plusieurs visites : dans l\'ordre reçu, chacune sur sa ligne', (
     tester,
   ) async {

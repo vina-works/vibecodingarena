@@ -31,8 +31,7 @@ const _accessCheckFailed =
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
 /// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le dernier
-/// Carnet du mois et la
-/// lecture d'un document (si le service OCR est configuré), le bouton d'appel
+/// Carnet du mois et la lecture d'un document (si le service OCR est configuré), le bouton d'appel
 /// de l'aidant toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -90,6 +89,9 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
   int _accessChecks = 0;
+
+  /// Monte quand une proposition vient d'être acceptée : les prochaines visites se relisent.
+  int _visitsReads = 0;
   String? _accessError;
 
   bool _loadingSos = true;
@@ -451,6 +453,11 @@ class _HomePageState extends State<HomePage> {
           careRecipientId: _careRecipient!.id,
           loadProposal: widget.loadProposal,
           answerProposal: widget.answerProposal,
+          onAnswered: (answered) {
+            if (answered.status == RegistrationStatus.acceptee) {
+              setState(() => _visitsReads++);
+            }
+          },
         ),
       ),
       const SizedBox(height: 16),
@@ -476,6 +483,8 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(height: 24),
       UpcomingVisitsCard(
+        // Une nouvelle clé relit la carte : la visite acceptée y apparaît tout de suite.
+        key: ValueKey(_visitsReads),
         careRecipientId: _careRecipient!.id,
         listUpcomingVisits: widget.listUpcomingVisits,
       ),

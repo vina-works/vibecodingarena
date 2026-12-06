@@ -36,7 +36,9 @@ String formatVisitSlot(DateTime startsAt) {
   final minutes = startsAt.minute == 0
       ? ''
       : ' ${startsAt.minute.toString().padLeft(2, '0')}';
-  return '$weekday ${startsAt.day} $month à ${startsAt.hour} h$minutes';
+  // « 1er » pour le premier du mois, comme on l'écrit et le dit en français.
+  final day = startsAt.day == 1 ? '1er' : '${startsAt.day}';
+  return '$weekday $day $month à ${startsAt.hour} h$minutes';
 }
 
 enum _Phase { loading, ready, failed }

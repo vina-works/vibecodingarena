@@ -61,7 +61,8 @@ Map<String, Object?> _row(
 };
 
 void main() {
-  final now = DateTime.utc(2026, 12, 6, 10);
+  // Une heure locale, comme DateTime.now() : le repository doit la passer en UTC.
+  final now = DateTime(2026, 12, 6, 11);
 
   Future<(SupabaseUpcomingVisitsRepository, _FakeHttp)> repo(
     List<(int, Object?)> responses,
@@ -111,7 +112,10 @@ void main() {
       expect(q['status'], 'eq.acceptee');
       expect(q['activities.type'], 'eq.visite');
       expect(q['activities.cancelled_at'], 'is.null');
-      expect(q['activities.ends_at'], 'gte.${now.toIso8601String()}');
+      expect(
+      q['activities.ends_at'],
+      'gte.${now.toUtc().toIso8601String()}',
+    );
       expect(q['select'], contains('activities!inner('));
     },
   );
