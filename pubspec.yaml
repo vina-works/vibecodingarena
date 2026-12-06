@@ -20,3 +20,4 @@ workspace:
   - packages/organizations
   - packages/notifications
   - packages/ocr
+  - packages/recap

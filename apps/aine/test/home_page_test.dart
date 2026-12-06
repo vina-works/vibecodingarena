@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
+import 'package:vca_aine/document_picker.dart';
 import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
@@ -14,6 +15,7 @@ import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -291,6 +293,8 @@ Future<_FakeBackend> _launch(
   SosContact? contact = _defaultSosContact,
   _FakeCallPlatform? platform,
   GetSosContact? getSosContact,
+  ExtractTextFromImage? extractDocumentText,
+  PickDocumentImage? pickDocument,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -311,6 +315,8 @@ Future<_FakeBackend> _launch(
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
+      extractDocumentText: extractDocumentText,
+      pickDocument: pickDocument,
     ),
   );
   await tester.pumpAndSettle();
@@ -672,6 +678,58 @@ void main() {
         find.widgetWithText(FilledButton, 'Appeler'),
       );
       expect(sosAfter, sos);
+    },
+  );
+
+  testWidgets('sans service de lecture configuré, aucun bouton de lecture', (
+    tester,
+  ) async {
+    await _launch(tester);
+    expect(find.text('Lire un document'), findsNothing);
+  });
+
+  testWidgets('service configuré : Lire un document mène à la lecture', (
+    tester,
+  ) async {
+    await _launch(
+      tester,
+      extractDocumentText: (_) async =>
+          const Result.ok(OcrResult(text: 'Repas du jeudi : pot-au-feu')),
+      pickDocument: (_) async => const OcrImageInput(
+        bytes: [1],
+        fileName: 'menu.jpg',
+        contentType: 'image/jpeg',
+      ),
+    );
+    await tester.ensureVisible(find.text('Lire un document'));
+    await tester.tap(find.text('Lire un document'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prendre une photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repas du jeudi : pot-au-feu'), findsOneWidget);
+  });
+
+  testWidgets(
+    'petit écran avec lecture de document : le SOS reste en bas et visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(
+        tester,
+        extractDocumentText: (_) async => const Result.ok(OcrResult(text: 'x')),
+        pickDocument: (_) async => null,
+      );
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      await tester.ensureVisible(find.text('Lire un document'));
+      await tester.pump();
+      expect(
+        tester.getRect(find.widgetWithText(FilledButton, 'Appeler')),
+        sos,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 

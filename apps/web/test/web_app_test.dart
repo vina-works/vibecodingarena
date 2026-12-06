@@ -7,6 +7,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_web/app.dart';
 
@@ -280,11 +281,62 @@ class _FakeOcrRepo implements OcrRepository {
       const Result.ok(OcrResult(text: 'Atelier chant\n20/12/2026 14h00'));
 }
 
+class _FakeRecapRepo implements RecapRepository {
+  final List<MonthlyRecap> recaps = [
+    MonthlyRecap(
+      id: 'rec-1',
+      careRecipientId: 'cr-1',
+      periodMonth: '2026-11',
+      storagePath: 'cr-1/2026-11.pdf',
+      title: 'Carnet du mois de novembre 2026 : Simone',
+      summaryStats: const RecapSummaryStats(activitiesCount: 2, attendedCount: 2),
+      generatedAt: DateTime.utc(2026, 12, 1, 6),
+    ),
+  ];
+
+  @override
+  Future<Result<List<RecapResident>>> listEhpadResidents({
+    required String ehpadId,
+  }) async =>
+      const Result.ok([RecapResident(id: 'cr-1', fullName: 'Simone')]);
+
+  @override
+  Future<Result<List<MonthlyRecap>>> listMonthlyRecaps({
+    required String careRecipientId,
+  }) async =>
+      Result.ok(List.of(recaps));
+
+  @override
+  Future<Result<String>> getRecapDownloadUrl({
+    required String storagePath,
+  }) async =>
+      Result.ok('https://storage.test/$storagePath');
+
+  @override
+  Future<Result<MonthlyRecap>> generateMonthlyRecap({
+    required String careRecipientId,
+    required String periodMonth,
+  }) async {
+    final created = MonthlyRecap(
+      id: 'rec-$periodMonth',
+      careRecipientId: careRecipientId,
+      periodMonth: periodMonth,
+      storagePath: '$careRecipientId/$periodMonth.pdf',
+      title: 'Carnet du mois de ${formatFrenchPeriodMonth(periodMonth)} : Simone',
+      summaryStats: const RecapSummaryStats(activitiesCount: 3),
+      generatedAt: DateTime.utc(2026, 12, 6, 9),
+    );
+    recaps.insert(0, created);
+    return Result.ok(created);
+  }
+}
+
 Future<void> _pumpWebApp(
   WidgetTester tester,
   Size size, {
   Organization? initialOrg,
   OcrController? ocr,
+  RecapController? recap,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -315,6 +367,7 @@ Future<void> _pumpWebApp(
       activities: acts,
       notifications: notifs,
       journal: journal,
+      recap: recap,
       ocr: ocr,
     ),
   );
@@ -435,5 +488,41 @@ void main() {
     );
 
     expect(find.text('Importer une affiche (OCR)'), findsOneWidget);
+  });
+
+  testWidgets('affiche Carnets du mois pour un EHPAD et permet la génération',
+      (tester) async {
+    final recapRepo = _FakeRecapRepo();
+    final recap = RecapController(
+      RecapUseCases(
+        listEhpadResidents: makeListEhpadRecapResidents(repository: recapRepo),
+        listMonthlyRecaps: makeListMonthlyRecaps(repository: recapRepo),
+        getRecapDownloadUrl: makeGetRecapDownloadUrl(repository: recapRepo),
+        generateMonthlyRecap: makeGenerateMonthlyRecap(repository: recapRepo),
+      ),
+      now: () => DateTime.utc(2026, 12, 6),
+    );
+
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: Organization(
+        id: 'ehpad-1',
+        name: 'EHPAD des Ormes',
+        type: OrganizationType.ehpad,
+        address: '3 rue des Ormes, Lens',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+      recap: recap,
+    );
+
+    expect(find.text('Carnets du mois'), findsOneWidget);
+    await tester.tap(find.text('Carnets du mois'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Carnet du mois de novembre 2026 : Simone'), findsOneWidget);
+    await tester.tap(find.text('Générer le carnet'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Carnet du mois généré'), findsOneWidget);
   });
 }
