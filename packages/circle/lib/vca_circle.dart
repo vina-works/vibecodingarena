@@ -1,7 +1,8 @@
 /// API publique de la feature circle. Les apps et les autres features n'importent que ce fichier.
 library;
 
-export 'src/composition.dart' show CircleFeature, composeGetLinkedCareRecipient;
+export 'src/composition.dart'
+    show AcceptInvitationPageBuilder, CircleFeature, composeAcceptCircleInvitation, composeGetLinkedCareRecipient;
 export 'src/domain/entities/care_recipient.dart';
 export 'src/domain/entities/circle_invitation.dart';
 export 'src/domain/entities/invitation_link.dart' show invitationLink, invitationTokenFrom;
