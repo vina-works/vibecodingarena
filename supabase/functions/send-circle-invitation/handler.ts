@@ -97,11 +97,36 @@ function frenchDate(iso: string): string {
   return `${day} ${parts.month} ${parts.year} à ${Number(parts.hour)} h ${parts.minute}`;
 }
 
-/** Un nom saisi par un utilisateur, sans caractère de contrôle (sujet sur une ligne). */
+/**
+ * Un nom saisi par un utilisateur, ou null s'il manque ou ressemble à un lien
+ * (#197) : il part depuis l'adresse du domaine, vers n'importe qui. Le nom est
+ * alors remplacé en entier par le texte neutre, plutôt que réécrit : aucun
+ * morceau de l'adresse ne paraît dans l'e-mail.
+ */
 function clean(name: string | null): string | null {
-  // deno-lint-ignore no-control-regex
-  const value = (name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
-  return value || null;
+  const value = (name ?? "")
+    // Pleine chasse ramenée à l'ASCII : le point et l'arobase pleine chasse
+    // ne passent pas à côté du test de lien.
+    .normalize("NFKC")
+    // Caractères invisibles (espace sans largeur, inversion de sens) : retirés
+    // avant le test, sinon un point précédé d'une espace sans largeur lui échappe.
+    .replace(/\p{Cf}+/gu, "")
+    // deno-lint-ignore no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .trim();
+  return value && !looksLikeLink(value) ? value : null;
+}
+
+/**
+ * Vrai si une messagerie pourrait faire un lien d'une partie du texte : une
+ * arobase (adresse e-mail), `://` (URL), ou un point suivi d'une lettre ou d'un
+ * chiffre et précédé de tout sauf une espace ou une ponctuation (domaine,
+ * `www.`, adresse IP ; un symbole ou un accent seul suffit à un détecteur de
+ * liens). « M. Martin » et « J. Dupont » passent : leur point est suivi d'une espace.
+ */
+function looksLikeLink(text: string): boolean {
+  return text.includes("@") || text.includes("://") ||
+    /(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/u.test(text);
 }
 
 export function buildMail(invitation: Invitation, token: string, siteUrl: string): Mail {
@@ -110,7 +135,9 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
   const link = `${siteUrl.replace(/\/+$/, "")}/invitation?token=${encodeURIComponent(token)}`;
   return {
     to: invitation.email,
-    subject: `${inviter} t'invite dans le cercle familial de ${recipient}`,
+    // Aucun nom : le sujet est la première chose lue, et le seul texte visible
+    // dans la liste des messages.
+    subject: "Invitation à rejoindre un cercle familial",
     text: [
       "Bonjour,",
       "",
@@ -122,7 +149,7 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
       `Ce lien est valable jusqu'au ${frenchDate(invitation.expiresAt)}, heure de Paris.`,
       "Il ne sert qu'une fois : ne le transmets à personne.",
       "",
-      "Si tu ne t'attendais pas à cette invitation, ignore ce message.",
+      "Tu ne connais pas cette personne ? Ignore ce message, rien ne se passera sans toi.",
     ].join("\n"),
   };
 }

@@ -79,6 +79,26 @@ Map<String, Object?> _regRow({String status = 'proposee'}) => {
     };
 
 void main() {
+  test('lit une activité importée : places vides, structure office de tourisme', () async {
+    final row = _activityRow()
+      ..['capacity'] = null
+      ..['organizations'] = {'name': 'Office de tourisme du Val', 'type': 'office_tourisme'};
+    final client = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: _FakeHttp([(200, _sessionPayload), (200, [row])]),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+    await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
+
+    final res = await composeActivities(client).listCatalog();
+    final activity = res.when(ok: (l) => l.single, err: (e) => throw StateError('$e'));
+    expect(activity.capacity, isNull);
+    expect(activity.remainingSeats, isNull);
+    expect(activity.organizationTypeLabel, 'Office de tourisme');
+  });
+
   Future<SupabaseClient> signedInClient(List<(int, Object?)> responses) async {
     final client = SupabaseClient(
       'https://example.test',

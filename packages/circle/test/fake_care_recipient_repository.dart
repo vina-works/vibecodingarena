@@ -32,6 +32,7 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   final Map<String, List<CircleMember>> circleMembers = {};
   AppError? membersError;
   String? lastMembersCareRecipientId;
+  int listMembersCalls = 0;
 
   /// La fiche liée au compte connecté, comme le compte Aîné la voit.
   CareRecipient? linked;
@@ -97,6 +98,7 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
 
   @override
   Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId}) async {
+    listMembersCalls++;
     lastMembersCareRecipientId = careRecipientId;
     final error = membersError;
     return error == null ? Result.ok([...?circleMembers[careRecipientId]]) : Result.err(error);

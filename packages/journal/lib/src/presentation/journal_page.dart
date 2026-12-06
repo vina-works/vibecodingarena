@@ -58,7 +58,7 @@ class _JournalPageState extends State<JournalPage> {
     }
     return result.when(
       ok: (entries) => entries.isEmpty
-          ? _message("L'EHPAD n'a encore rien publié sur ce proche.")
+          ? _message("Pas de nouvelle pour l'instant. Si ton proche est dans un EHPAD, ses nouvelles apparaîtront ici.")
           : ListView.separated(
               itemCount: entries.length,
               separatorBuilder: (_, _) => const Divider(height: 1),

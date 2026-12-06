@@ -60,6 +60,42 @@ void main() {
     expect(find.text('Montant en euros'), findsNothing);
   });
 
+  testWidgets("le message « Donne un titre » disparaît dès qu'on écrit le titre", (tester) async {
+    await _openForm(tester, FakeTaskRepository(const Result.ok([])));
+
+    await _submit(tester);
+    expect(find.text(emptyTitleError.message), findsOneWidget);
+
+    await _fill(tester, title: 'Pharmacie');
+    await tester.pump();
+
+    expect(find.text(emptyTitleError.message), findsNothing);
+  });
+  testWidgets("le message « Choisis le type » disparaît dès qu'on choisit un type", (tester) async {
+    await _openForm(tester, FakeTaskRepository(const Result.ok([])));
+
+    await _fill(tester, title: 'Pharmacie');
+    await _submit(tester);
+    expect(find.text(missingTypeError.message), findsOneWidget);
+
+    await _fill(tester, type: 'Course');
+
+    expect(find.text(missingTypeError.message), findsNothing);
+  });
+
+  testWidgets("un montant refusé disparaît avec son champ quand on quitte le type Dépense", (tester) async {
+    await _openForm(tester, FakeTaskRepository(const Result.ok([])));
+
+    await _fill(tester, title: 'Pharmacie', type: 'Dépense', amount: 'douze');
+    await _submit(tester);
+    expect(find.textContaining('montant'), findsWidgets);
+
+    await _fill(tester, type: 'Course');
+
+    expect(find.text('Montant en euros'), findsNothing);
+    expect(find.textContaining('Écris le montant'), findsNothing);
+  });
+
   testWidgets("un titre vide est refusé avec un message, rien n'est créé, la saisie reste", (tester) async {
     final repo = FakeTaskRepository(const Result.ok([]));
     await _openForm(tester, repo);

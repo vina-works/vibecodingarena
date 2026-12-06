@@ -117,7 +117,7 @@ void main() {
 
   testWidgets("une annulation refusée s'affiche en phrase et garde la ligne", (tester) async {
     final invitations = await _section(tester, currentProfileId: 'p1');
-    const refused = AppError(AppErrorCode.conflict, 'Cette invitation a déjà été acceptée.');
+    const refused = AppError(AppErrorCode.forbidden, "Tu ne peux pas annuler cette invitation.");
     invitations.error = refused;
 
     await tester.tap(find.text(_cancel));

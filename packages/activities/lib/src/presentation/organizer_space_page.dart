@@ -363,9 +363,13 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     final active = items.where((a) => !a.isCancelled).toList();
     final totalRegistered =
         active.fold<int>(0, (sum, a) => sum + a.registeredCount);
-    final totalCapacity = active.fold<int>(0, (sum, a) => sum + a.capacity);
+    // Le taux de remplissage ne porte que sur les activités dont on connaît les places.
+    final sized = active.where((a) => a.capacity != null);
+    final sizedRegistered =
+        sized.fold<int>(0, (sum, a) => sum + a.registeredCount);
+    final totalCapacity = sized.fold<int>(0, (sum, a) => sum + a.capacity!);
     final fillRatio = totalCapacity > 0
-        ? (totalRegistered / totalCapacity).clamp(0.0, 1.0)
+        ? (sizedRegistered / totalCapacity).clamp(0.0, 1.0)
         : 0.0;
     final fillPercent = (fillRatio * 100).round();
 
@@ -395,16 +399,20 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                 ),
                 _KpiPill(
                   label: 'Inscrits cumulés',
-                  value: '$totalRegistered sur $totalCapacity ($fillPercent %)',
+                  value: totalCapacity > 0
+                      ? '$totalRegistered ($sizedRegistered sur $totalCapacity places, $fillPercent %)'
+                      : '$totalRegistered',
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: fillRatio,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(4),
-            ),
+            if (totalCapacity > 0) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: fillRatio,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -472,9 +480,10 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     }
 
     return filtered.map((activity) {
-      final fillRatio = activity.capacity > 0
-          ? (activity.registeredCount / activity.capacity).clamp(0.0, 1.0)
-          : 0.0;
+      final capacity = activity.capacity;
+      final fillRatio = capacity != null && capacity > 0
+          ? (activity.registeredCount / capacity).clamp(0.0, 1.0)
+          : null;
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Card(
@@ -498,15 +507,19 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${activity.registeredCount} inscrits sur ${activity.capacity}',
+                    activity.capacity == null
+                        ? '${activity.registeredCount} inscrits'
+                        : '${activity.registeredCount} inscrits sur ${activity.capacity}',
                     style: theme.textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(
-                    value: fillRatio,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+                  if (fillRatio != null) ...[
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: fillRatio,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,

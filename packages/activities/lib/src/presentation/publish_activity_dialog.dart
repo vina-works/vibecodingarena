@@ -47,7 +47,7 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _titleCtrl.text = initial.title;
       _descriptionCtrl.text = initial.description;
       _locationCtrl.text = initial.location;
-      _capacityCtrl.text = '${initial.capacity}';
+      _capacityCtrl.text = initial.capacity?.toString() ?? '';
       _theme = activityThemes.contains(initial.theme)
           ? initial.theme
           : activityThemes.first;

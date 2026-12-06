@@ -23,6 +23,24 @@ void main() {
       });
     }
 
+    for (final raw in [' - ', "'", '’', '- - -']) {
+      test('refuse une saisie faite seulement de séparateurs (« $raw »)', () {
+        final error = _error(addCareRecipientInterest([], raw));
+        expect(error.code, AppErrorCode.validation);
+        expect(error.message, emptyInterestError.message);
+      });
+    }
+
+    test('normalizeCareRecipientInterests refuse une saisie faite seulement de séparateurs', () {
+      final error = _error(normalizeCareRecipientInterests(['Musique', ' - - ']));
+      expect(error.code, AppErrorCode.validation);
+      expect(error.message, emptyInterestError.message);
+    });
+
+    test('garde le comportement d\'un texte valide (« Jardinage »)', () {
+      expect(_value(addCareRecipientInterest(['Jeux'], '  Jardinage  ')), ['Jeux', 'Jardinage']);
+    });
+
     test('accepte 60 caractères, refuse 61', () {
       expect(addCareRecipientInterest([], 'a' * 60).isOk, isTrue);
       // Comme Postgres, on compte les caractères, pas les unités UTF-16.

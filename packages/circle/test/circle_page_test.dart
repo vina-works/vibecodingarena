@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/care_recipient.dart';
 import 'package:vca_circle/src/domain/entities/circle_member.dart';
+import 'package:vca_circle/src/domain/entities/phone_sharing.dart';
 import 'package:vca_circle/src/domain/usecases/create_care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_my_care_recipients.dart';
 import 'package:vca_circle/src/domain/usecases/update_care_recipient_city.dart';
 import 'package:vca_circle/src/presentation/circle_page.dart';
+import 'package:vca_circle/src/presentation/sos_phone_section.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_care_recipient_repository.dart';
@@ -50,11 +52,21 @@ Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => Materia
 void main() {
   testWidgets('affiche mes proches, et choisir un proche prévient l\'app', (tester) async {
     final selected = <String?>[];
-    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone]), selected));
+    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone, _marcel]), selected));
     await tester.pumpAndSettle();
+    expect(selected, isEmpty);
 
     await tester.tap(find.text('Simone'));
     await tester.pump();
+
+    expect(selected, ['proche-1']);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
+  });
+
+  testWidgets("avec un seul proche, il est choisi tout de suite", (tester) async {
+    final selected = <String?>[];
+    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone]), selected));
+    await tester.pumpAndSettle();
 
     expect(selected, ['proche-1']);
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
@@ -126,7 +138,28 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  testWidgets("le message « Écris le nom » disparaît dès qu'on écrit le nom", (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_nameField, '   ');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Écris le nom de ton proche.'), findsOneWidget);
+
+    await tester.enterText(_nameField, 'Simone');
+    await tester.pump();
+
+    expect(find.text('Écris le nom de ton proche.'), findsNothing);
+  });
+
   testWidgets('erreur de création : la phrase, le nom gardé, et la liste rechargée', (tester) async {
+    // Assez haut pour que toute la page soit construite, y compris les sections
+    // du proche que la liste rechargée choisit toute seule.
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final repo = FakeCareRecipientRepository();
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
@@ -147,7 +180,7 @@ void main() {
 
   group('ville du proche choisi', () {
     testWidgets('pas de champ de ville tant qu\'aucun proche n\'est choisi', (tester) async {
-      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel]), []));
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel, _simone]), []));
       await tester.pumpAndSettle();
 
       expect(_cityField, findsNothing);
@@ -297,5 +330,77 @@ void main() {
     answer.complete(const Result.ok([_simone]));
     await tester.pumpAndSettle();
     expect(find.text('Simone'), findsOneWidget);
+  });
+
+  testWidgets("le réglage du bouton SOS s'affiche pour le proche choisi", (tester) async {
+    final asked = <String>[];
+    // Deux proches : avec un seul, la page le choisit d'office (#210) et le réglage
+    // s'affiche avant tout choix.
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CirclePage(
+          onCareRecipientSelected: (_) {},
+          listMyCareRecipients: makeListMyCareRecipients(repository: repo),
+          createCareRecipient: makeCreateCareRecipient(repository: repo),
+          listCircleMembers: makeListCircleMembers(repository: repo),
+          sosPhone: SosPhoneAccess(
+            getMyPhone: () async => const Result.ok('0612345678'),
+            updateMyPhone: (_) async => const Result.ok(null),
+            getMyPhoneSharing: ({required careRecipientId}) async {
+              asked.add(careRecipientId);
+              return const Result.ok(PhoneSharing(isPrincipal: true, shared: false));
+            },
+            setPhoneSharedWithElder: ({required careRecipientId, required shared}) async => const Result.ok(null),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Bouton SOS de Simone'), findsNothing);
+
+    await tester.tap(find.text('Simone'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Bouton SOS de Simone'), 200, scrollable: find.byType(Scrollable).first);
+
+    expect(find.text('Bouton SOS de Simone'), findsOneWidget);
+    expect(asked, ['proche-1']);
+  });
+
+  testWidgets('changer de proche recharge le bouton SOS pour son cercle', (tester) async {
+    final asked = <String>[];
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CirclePage(
+          onCareRecipientSelected: (_) {},
+          listMyCareRecipients: makeListMyCareRecipients(repository: repo),
+          createCareRecipient: makeCreateCareRecipient(repository: repo),
+          listCircleMembers: makeListCircleMembers(repository: repo),
+          sosPhone: SosPhoneAccess(
+            getMyPhone: () async => const Result.ok(null),
+            updateMyPhone: (_) async => const Result.ok(null),
+            getMyPhoneSharing: ({required careRecipientId}) async {
+              asked.add(careRecipientId);
+              return Result.ok(PhoneSharing(isPrincipal: true, shared: careRecipientId == 'proche-1'));
+            },
+            setPhoneSharedWithElder: ({required careRecipientId, required shared}) async => const Result.ok(null),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Simone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcel'));
+    await tester.pumpAndSettle();
+    final title = find.text('Bouton SOS de Marcel');
+    await tester.scrollUntilVisible(title, 200, scrollable: find.byType(Scrollable).first);
+
+    expect(asked, ['proche-1', 'proche-2']);
+    expect(find.text('Bouton SOS de Simone'), findsNothing);
+    final toggle = find.widgetWithText(SwitchListTile, "Marcel peut m'appeler avec le bouton SOS");
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
   });
 }
