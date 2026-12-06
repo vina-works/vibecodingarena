@@ -37,7 +37,7 @@ curl -s http://100.117.32.27:8010/health
 Variables de `stt-ocr-gateway` dans `~/.config/stt-ocr-api/api.env` (mode `600`, au moins une des deux clés requise) :
 
 - `MEDIA_TOKEN_SECRET` : secret ASCII (>= 32 caractères) partagé avec l'Edge Function `media-token` sur `tenkko`.
-- `CORS_ALLOW_ORIGINS` : origines autorisées séparées par des virgules (ex. `https://vca.tenkko.fr`).
+- `CORS_ALLOW_ORIGINS` : origines autorisées séparées par des virgules (ex. `https://famille.tenkko.fr,https://aine.tenkko.fr,https://partenaire.tenkko.fr`).
 - `API_KEY` : facultative, réservée aux appels serveur ou administration.
 
 Ne colle jamais ces secrets dans un commit, un ticket ou un log.
