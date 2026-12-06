@@ -324,22 +324,24 @@ Deno.test("toutes les réponses JSON incluent cache-control: no-store", async ()
 });
 
 Deno.test("refuse un corps de requête de plus de 32 Ko (400) sans appeler le modèle", async () => {
-  assertEquals(MAX_BODY_BYTES, 32 * 1024);
-  const { d, calls, memberChecks } = deps();
-  const oversized = JSON.stringify({
-    care_recipient_id: recipient,
-    text: "a".repeat(MAX_BODY_BYTES),
-  });
-  const res = await createHandler(d)(
+  // Le texte reste court : seul un champ en trop alourdit le corps. Sans la limite,
+  // la demande serait valide ; le refus ne vient donc pas de MAX_TEXT_LENGTH.
+  const withPadding = (size: number) =>
+    JSON.stringify({ care_recipient_id: recipient, text, padding: "x".repeat(size) });
+  const request = (body: string) =>
     new Request("http://local/extract-items", {
       method: "POST",
       headers: {
         authorization: "Bearer jeton-appelant",
         "content-type": "application/json",
       },
-      body: oversized,
-    }),
-  );
+      body,
+    });
+  const small = await createHandler(deps().d)(request(withPadding(MAX_BODY_BYTES - 1024)));
+  assertEquals(small.status, 200);
+
+  const { d, calls, memberChecks } = deps();
+  const res = await createHandler(d)(request(withPadding(MAX_BODY_BYTES)));
   assertEquals(res.status, 400);
   assertEquals(res.headers.get("cache-control"), "no-store");
   await errorOf(res);
