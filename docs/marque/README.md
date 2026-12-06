@@ -1,6 +1,6 @@
 # Marque Simone
 
-Les livrables de marque de Simone, « L'assistance de gestion des aînés ».
+Les livrables de marque de Simone, « L'assistante de gestion des aînés ».
 
 | Fichier | Contenu |
 | --- | --- |

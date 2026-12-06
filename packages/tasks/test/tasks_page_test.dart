@@ -15,6 +15,7 @@ Widget _app(ListTasks listTasks, {String? careRecipientId = 'proche-1'}) => Mate
           careRecipientId: careRecipientId,
           listTasks: listTasks,
           listTasksOfType: _noExpenses,
+          now: () => DateTime(2026, 12, 9, 8),
         ),
       ),
     );
@@ -30,22 +31,106 @@ Task _task(String title, TaskType type, DateTime? dueAt, {String careRecipientId
     Task(id: title, careRecipientId: careRecipientId, title: title, type: type, dueAt: dueAt);
 
 void main() {
-  testWidgets('affiche les tâches, la plus proche échéance en haut', (tester) async {
-    await tester.pumpWidget(_app(_listing(Result.ok([
-      _task('Acheter les médicaments', TaskType.course, DateTime(2026, 12, 12, 10, 5)),
-      _task('Rembourser le taxi', TaskType.depense, null),
-      _task('Cardiologue', TaskType.rdv, DateTime(2026, 12, 9, 14, 30)),
-    ]))));
+  List<String?> titles(WidgetTester tester) => tester
+      .widgetList<ListTile>(find.byType(ListTile, skipOffstage: false))
+      .map((tile) => (tile.title! as Text).data)
+      .toList();
+
+  testWidgets('montre le mois, puis les tâches du jour choisi et celles sans échéance', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        _listing(
+          Result.ok([
+            _task('Cardiologue', TaskType.rdv, DateTime(2026, 12, 9, 14, 30)),
+            _task('Kiné', TaskType.rdv, DateTime(2026, 12, 9, 17)),
+            _task('Acheter les médicaments', TaskType.course, DateTime(2026, 12, 12, 10, 5)),
+            _task('Rembourser le taxi', TaskType.depense, null),
+          ]),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    final titles = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map((tile) => (tile.title! as Text).data)
-        .toList();
-    expect(titles, ['Cardiologue', 'Acheter les médicaments', 'Rembourser le taxi']);
+    expect(find.text('Décembre 2026'), findsOneWidget);
+    expect(find.text('Mercredi 9 décembre'), findsOneWidget);
+    expect(find.text('Sans échéance', skipOffstage: false), findsOneWidget);
+    expect(titles(tester), ['Cardiologue', 'Kiné', 'Rembourser le taxi']);
     expect(find.text('Rendez-vous, le 9 décembre 2026 à 14 h 30'), findsOneWidget);
-    expect(find.text('Course, le 12 décembre 2026 à 10 h 05'), findsOneWidget);
-    expect(find.text('Dépense, sans échéance'), findsOneWidget);
+    expect(find.text('Dépense, sans échéance', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.text('12'));
+    await tester.pumpAndSettle();
+    expect(find.text('Samedi 12 décembre'), findsOneWidget);
+    expect(titles(tester), ['Acheter les médicaments', 'Rembourser le taxi']);
+
+    await tester.tap(find.text('10'));
+    await tester.pumpAndSettle();
+    expect(find.text("Rien n'est prévu ce jour."), findsOneWidget);
+    expect(titles(tester), ['Rembourser le taxi']);
+  });
+
+  testWidgets('marque chaque jour du statut le plus urgent de ses tâches', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _app(
+        _listing(
+          Result.ok([
+            Task(
+              id: 'a',
+              careRecipientId: 'proche-1',
+              title: 'Pharmacie',
+              type: TaskType.course,
+              dueAt: DateTime(2026, 12, 10, 10),
+            ),
+            Task(
+              id: 'b',
+              careRecipientId: 'proche-1',
+              title: 'Appel',
+              type: TaskType.rdv,
+              dueAt: DateTime(2026, 12, 10, 18),
+              status: TaskStatus.prisEnCharge,
+              assignedTo: 'p',
+            ),
+            Task(
+              id: 'c',
+              careRecipientId: 'proche-1',
+              title: 'Atelier',
+              type: TaskType.rdv,
+              dueAt: DateTime(2026, 12, 11, 13),
+              status: TaskStatus.prisEnCharge,
+              assignedTo: 'p',
+            ),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel("10 décembre, il manque quelqu'un"), findsOneWidget);
+    expect(find.bySemanticsLabel('11 décembre, tout est pris en charge'), findsOneWidget);
+    expect(find.bySemanticsLabel("9 décembre, aujourd'hui"), findsOneWidget);
+    expect(find.text('Tout est pris en charge'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('change de mois et garde les tâches de ce mois', (tester) async {
+    await tester.pumpWidget(
+      _app(_listing(Result.ok([_task('Vœux', TaskType.rdv, DateTime(2027, 1, 1, 11))]))),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Janv.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Janvier 2027'), findsOneWidget);
+    expect(find.text('Vendredi 1 janvier'), findsOneWidget);
+    expect(titles(tester), ['Vœux']);
+
+    await tester.tap(find.text('Déc.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Décembre 2026'), findsOneWidget);
+    expect(find.text('Mercredi 9 décembre'), findsOneWidget);
   });
 
   testWidgets('le dit en une phrase quand il n\'y a aucune tâche', (tester) async {
@@ -99,7 +184,7 @@ void main() {
     pending['proche-1']!.complete(Result.ok([taskOf('proche-1')]));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tâche de proche-2'), findsOneWidget);
-    expect(find.text('Tâche de proche-1'), findsNothing);
+    expect(find.text('Tâche de proche-2', skipOffstage: false), findsOneWidget);
+    expect(find.text('Tâche de proche-1', skipOffstage: false), findsNothing);
   });
 }

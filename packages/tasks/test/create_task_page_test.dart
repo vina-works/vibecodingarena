@@ -20,6 +20,8 @@ Future<void> _openForm(WidgetTester tester, FakeTaskRepository repo) async {
         listTasks: makeListTasks(repository: repo),
         listTasksOfType: makeListTasksOfType(repository: repo),
         createTask: makeCreateTask(repository: repo, currentUserId: () => 'moi'),
+        // Un autre jour que l'échéance proposée : le planning doit sauter au jour créé.
+        now: () => DateTime(2000),
       ),
     ),
   ));
@@ -108,7 +110,7 @@ void main() {
     expect([repo.creations, find.text('Carte vitale').evaluate().length], [0, 1]);
   });
 
-  testWidgets('la tâche créée apparaît dans le planning à sa place', (tester) async {
+  testWidgets('le planning s\'ouvre sur le jour de la tâche créée', (tester) async {
     final repo = FakeTaskRepository(Result.ok(
         [_task('Passé', DateTime(2000)), _task('Futur', DateTime(2099)), _task('Sans date', null)]));
     await _openForm(tester, repo);
@@ -121,8 +123,10 @@ void main() {
     await _submit(tester);
 
     expect(find.text('Tâche ajoutée.'), findsOneWidget);
-    final titles = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title! as Text).data);
-    expect(titles, ['Passé', 'Kiné', 'Futur', 'Sans date']);
+    final titles = tester
+        .widgetList<ListTile>(find.byType(ListTile, skipOffstage: false))
+        .map((t) => (t.title! as Text).data);
+    expect(titles, ['Kiné', 'Sans date']);
   });
 
   testWidgets('un montant illisible est refusé, un montant à la française est gardé', (tester) async {

@@ -140,8 +140,8 @@ void main() {
     await tester.tap(find.text('Planning'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cardiologue'), findsOneWidget);
-    expect(find.text('Dépense, sans échéance'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
+    expect(find.text('Dépense, sans échéance', skipOffstage: false), findsOneWidget);
     expect(find.text('23,00$_nbsp€'), findsNothing);
   });
 }

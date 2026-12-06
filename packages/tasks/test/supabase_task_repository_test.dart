@@ -111,6 +111,27 @@ void main() {
         const Payer(profileId: 'profil-mia'));
   });
 
+  test("lit une tâche faite pour l'équité, avec ses dates, ou sans", () {
+    final task = doneTaskFromRow({
+      'type': 'rdv',
+      'amount': null,
+      'assigned_to': 'moi',
+      'paid_by': null,
+      'due_at': '2026-12-02T13:00:00+00:00',
+      'ends_at': '2026-12-02T14:30:00+00:00',
+      'done_at': '2026-12-02T15:00:00+00:00',
+    });
+    expect(task.assignedTo, 'moi');
+    expect(task.duration, const Duration(minutes: 90));
+    expect(task.doneAt, DateTime.utc(2026, 12, 2, 15));
+
+    final expense = doneTaskFromRow(
+        {'type': 'depense', 'amount': '12.5', 'paid_by': 'profil-mia', 'done_at': null});
+    expect([expense.amount, expense.paidBy, expense.duration, expense.doneAt],
+        [12.5, 'profil-mia', null, null]);
+    expect(() => doneTaskFromRow({'type': 'inconnu'}), throwsFormatException);
+  });
+
   test("l'ajout n'écrit ni statut, ni responsable, ni source : la base les pose", () {
     expect(
       taskInsertRow(careRecipientId: 'proche-1', title: 'Taxi', type: TaskType.depense,

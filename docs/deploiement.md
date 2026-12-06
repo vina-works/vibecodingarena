@@ -101,6 +101,15 @@ ssh tenkko 'docker rm -f vca-landing; docker run -d --name vca-landing --restart
 
 Pour mettre la page à jour, relancer la première commande seule, sans redémarrer le conteneur : elle vide le dossier sans le supprimer. Ne jamais supprimer `~/landing` lui-même : le conteneur resterait branché sur l'ancien dossier, qui serait vide. L'enregistrement DNS `simone` se crée comme ceux des apps (section 4).
 
+Depuis Windows, `tar` dans un tube PowerShell abîme les fichiers binaires (polices, images) : copier avec `scp` à la place, puis rendre le dossier lisible. `scp -r` crée les sous-dossiers en `drwx------` ; le conteneur nginx tourne avec un autre utilisateur et répond alors `403 Forbidden` (`Permission denied` dans `docker logs vca-landing`).
+
+```
+scp -r landing/. tenkko:~/landing/
+ssh tenkko 'chmod -R a+rX ~/landing'
+```
+
+`scp` ajoute et remplace des fichiers sans supprimer ceux que `main` a retirés : les supprimer à la main sur le serveur.
+
 ## 4. Caddy
 
 Sur tenkko, chaque app a son fichier dans `/opt/<app>/Caddyfile`, importé par `/etc/caddy/Caddyfile`. Ces fichiers appartiennent à root : il faut `sudo`.

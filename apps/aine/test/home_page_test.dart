@@ -438,6 +438,7 @@ Future<_FakeBackend> _launch(
   _FakeOpener? opener,
   ListUpcomingVisits? upcomingVisits,
   ListTodayAgenda? todayAgenda,
+  CancelVisit? cancelVisit,
   _FakeSpeech? speech,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
@@ -463,6 +464,7 @@ Future<_FakeBackend> _launch(
       answerProposal: proposalUseCases.answerProposal,
       listUpcomingVisits: upcomingVisits ?? _noVisits,
       listTodayAgenda: todayAgenda,
+      cancelVisit: cancelVisit,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -987,6 +989,40 @@ void main() {
         tester.getTopLeft(find.text('Prochaines visites')).dy,
         greaterThan(tester.getTopLeft(find.text('Les nouvelles')).dy),
       );
+    },
+  );
+
+  testWidgets(
+    "l'accueil : « Annuler la visite » passe par l'annulation puis relit les visites",
+    (tester) async {
+      _tallScreen(tester);
+      final cancelled = <String>[];
+      var reads = 0;
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok(
+            reads == 1
+                ? [_visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15))]
+                : const [],
+          );
+        },
+        cancelVisit: ({required registrationId}) async {
+          cancelled.add(registrationId);
+          return const Result.ok(null);
+        },
+      );
+
+      await tester.ensureVisible(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oui, annuler'));
+      await tester.pumpAndSettle();
+
+      expect(cancelled, ['r1']);
+      expect(find.text('Visite de Bob'), findsNothing);
     },
   );
 
