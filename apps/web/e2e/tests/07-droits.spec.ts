@@ -79,8 +79,10 @@ test.describe('Droits vérifiés par la base (RLS)', () => {
     const add = await rpc(me, 'add_organization_staff_by_email', { p_email: s.family.email });
     expectDenied(add, 'not attached to an organization');
 
-    // Un autre compte que le sien : changer son propre rôle est refusé à tous, admin compris.
-    const role = await rpc(me, 'set_user_role', { target: s.family.userId, new_role: 'admin' });
+    // Un autre compte que le sien : changer son propre rôle est refusé à tous, admin
+    // compris. Un compte jetable : si la garde cédait, aucun autre scénario n'en pâtirait.
+    const target = (await freshAccount('Cible')).session;
+    const role = await rpc(me, 'set_user_role', { target: target.userId, new_role: 'admin' });
     expectDenied(role, 'forbidden');
 
     const asso = await signIn(s.association.email, s.association.password);

@@ -12,17 +12,29 @@ test.describe('Interface', () => {
     await shot(page, '26-theme-menu');
     await page.keyboard.press('Escape');
 
-    // Chaque thème change vraiment le rendu : trois images différentes.
-    const renders = [(await page.screenshot()).toString('base64')];
-    for (const [label, file] of [['Thème sombre', '27-theme-sombre'], ['Contraste élevé', '27-theme-contraste'], ['Thème clair', '']]) {
+    // Chaque thème change vraiment le rendu. On compare le corps de la page, sans
+    // la barre du haut : l'icône du bouton de thème change avec le mode et
+    // suffirait à faire différer les images. La souris est écartée (survol) et
+    // les animations du menu sont finies avant chaque capture.
+    const renderBody = async () => {
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(600);
+      const { width, height } = page.viewportSize()!;
+      return (await page.screenshot({ clip: { x: 0, y: 64, width, height: height - 64 } })).toString('base64');
+    };
+    const renders = [await renderBody()];
+    for (const [label, file] of [['Thème sombre', '27-theme-sombre'], ['Contraste élevé', '27-theme-contraste']]) {
       await page.getByRole('button', { name: 'Changer le thème' }).click();
       await page.getByRole('menuitem', { name: label }).click();
       await expect(page.getByRole('menuitem')).toHaveCount(0);
-      if (file) await shot(page, file);
-      else await page.waitForTimeout(400);
-      renders.push((await page.screenshot()).toString('base64'));
+      renders.push(await renderBody());
+      await shot(page, file);
     }
-    expect(new Set(renders.slice(0, 3)).size, 'clair, sombre et contraste élevé doivent différer').toBe(3);
+    expect(new Set(renders).size, 'clair, sombre et contraste élevé doivent différer').toBe(3);
+
+    await page.getByRole('button', { name: 'Changer le thème' }).click();
+    await page.getByRole('menuitem', { name: 'Thème clair' }).click();
+    expect(await renderBody(), 'retour au thème clair').toBe(renders[0]);
 
     await button(page, 'Actualiser les données').click();
     await expect(text(page, s.association.orgName)).toBeVisible();
