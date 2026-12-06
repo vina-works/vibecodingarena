@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_activities/src/data/repositories/supabase_activity_repository.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -357,5 +358,45 @@ void main() {
       (u) => u.path.endsWith('/circle_members'),
     );
     expect(circleMembersUrl.queryParameters['joined_at'], 'not.is.null');
+  });
+
+  test('le catalogue ne lit que les activités ordinaires, jamais une visite', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, <Map<String, dynamic>>[]),
+    ]);
+
+    await composeActivities(client).listCatalog();
+
+    final url = fakeHttp.requestedUrls.firstWhere((u) => u.path.endsWith('/activities'));
+    expect(url.queryParameters['type'], 'eq.activite');
+  });
+
+  test('la liste de la structure ne lit que ses activités ordinaires', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, <Map<String, dynamic>>[]),
+    ]);
+
+    await composeActivities(client).listByOrganization('org-1');
+
+    final url = fakeHttp.requestedUrls.firstWhere((u) => u.path.endsWith('/activities'));
+    expect(url.queryParameters['organization_id'], 'eq.org-1');
+    expect(url.queryParameters['type'], 'eq.activite');
+  });
+
+  test('les listes de la famille ne lisent que les activités ordinaires', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, <Map<String, dynamic>>[]),
+      (200, <Map<String, dynamic>>[]),
+    ]);
+    final repository = SupabaseActivityRepository(client);
+
+    await repository.listUpcomingActivities(from: DateTime.utc(2026, 12, 6));
+    await repository.listPastActivities(before: DateTime.utc(2026, 12, 6));
+
+    final urls = fakeHttp.requestedUrls.where((u) => u.path.endsWith('/activities')).toList();
+    expect(urls, hasLength(2));
+    for (final url in urls) {
+      expect(url.queryParameters['type'], 'eq.activite');
+    }
   });
 }

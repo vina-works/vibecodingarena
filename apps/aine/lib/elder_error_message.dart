@@ -9,4 +9,6 @@ const sessionExpiredMessage = 'Votre session a expiré. Reconnectez-vous.';
 /// propre phrase, parce que la personne a alors un geste à faire ; le reste
 /// devient [fallback], propre à l'écran.
 String elderErrorMessage(AppError error, {required String fallback}) =>
-    error.code == AppErrorCode.unauthenticated ? sessionExpiredMessage : fallback;
+    error.code == AppErrorCode.unauthenticated
+    ? sessionExpiredMessage
+    : fallback;

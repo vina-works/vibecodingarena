@@ -37,6 +37,22 @@ class _FakeBackend {
 
 final _now = DateTime.utc(2026, 12, 6, 12);
 
+/// Un écran d'abonnement de test : son texte, et un « Actualiser » qui relit l'abonnement.
+class _FakePaywall extends StatelessWidget {
+  const _FakePaywall({required this.text, required this.read});
+
+  final String text;
+  final Future<void> Function() read;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Text(text),
+          TextButton(onPressed: read, child: const Text('Actualiser')),
+        ],
+      );
+}
+
 Widget _app(_FakeBackend backend) => MaterialApp(
       home: FamilyShell(
         circlePage: (onSelected) => Column(
@@ -55,7 +71,14 @@ Widget _app(_FakeBackend backend) => MaterialApp(
         subscriptionGate: SubscriptionGate(
           getSubscription: backend.getSubscription,
           isPrincipal: backend.isPrincipal,
-          paywallPage: (id, audience) => Text('paywall de $id pour ${audience.name}'),
+          paywallPage: (id, audience, onSubscriptionRead) => _FakePaywall(
+            text: 'paywall de $id pour ${audience.name}',
+            // Comme le vrai écran : lit l'abonnement, rend son état au cadre, jamais sur une erreur.
+            read: () async {
+              final result = await backend.getSubscription(careRecipientId: id);
+              if (result case Ok(:final value)) onSubscriptionRead(value.stateAt(_now));
+            },
+          ),
           now: () => _now,
         ),
         onSignOut: () {},
@@ -272,6 +295,98 @@ void main() {
 
     expect(find.text('planning de mamie'), findsOneWidget);
     expect(find.textContaining('paywall'), findsNothing);
+  });
+
+  group("« Actualiser » de l'écran d'abonnement rouvre les onglets (#317)", () {
+    Future<void> blockedOnPlanning(WidgetTester tester) async {
+      backend
+        ..put('mamie', status: 'canceled')
+        ..principalOf.add('mamie');
+      await tester.pumpWidget(_app(backend));
+      await _choose(tester, 'Mamie');
+      await _openTab(tester, 'Planning');
+      expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+    }
+
+    testWidgets('après le paiement, « Actualiser » ouvre Planning sans toucher un onglet', (tester) async {
+      await blockedOnPlanning(tester);
+
+      backend.put('mamie', status: 'active');
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('planning de mamie'), findsOneWidget);
+      expect(find.textContaining('paywall'), findsNothing);
+      expect(find.byTooltip('Dicter'), findsOneWidget);
+    });
+
+    testWidgets('sur Activités, « Actualiser » ouvre À venir et le Journal', (tester) async {
+      await blockedOnPlanning(tester);
+      await _openTab(tester, 'Activités');
+
+      backend.put('mamie', status: 'active');
+      await tester.tap(find.text('Actualiser').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('activités de mamie'), findsOneWidget);
+      expect(find.textContaining('paywall'), findsNothing);
+      await _openTab(tester, 'Journal');
+      expect(find.text('journal de mamie'), findsOneWidget);
+    });
+
+    testWidgets('un essai redevenu en cours ouvre aussi les onglets, avec son bandeau', (tester) async {
+      await blockedOnPlanning(tester);
+
+      backend.put('mamie', trialEndsAt: _now.add(const Duration(days: 4, hours: 1)));
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('planning de mamie'), findsOneWidget);
+      expect(find.text("Il te reste 5 jours d'essai"), findsOneWidget);
+    });
+
+    testWidgets("tant que l'accès est arrêté, « Actualiser » laisse l'écran d'abonnement", (tester) async {
+      await blockedOnPlanning(tester);
+
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+      expect(find.text('planning de mamie'), findsNothing);
+    });
+
+    testWidgets('une lecture en erreur ne rouvre rien', (tester) async {
+      await blockedOnPlanning(tester);
+
+      backend.subscriptions.remove('mamie');
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+      expect(find.text('planning de mamie'), findsNothing);
+    });
+
+    testWidgets('une lecture du cadre plus ancienne ne referme pas les onglets rouverts', (tester) async {
+      await blockedOnPlanning(tester);
+
+      // Le cadre relit (retour dans l'app) : sa réponse « arrêté » est encore en vol quand l'écran rouvre.
+      backend.hold('mamie');
+      final late = backend.held['mamie']!;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      backend
+        ..put('mamie', status: 'active')
+        ..held.remove('mamie');
+      await tester.tap(find.text('Actualiser'));
+      await tester.pumpAndSettle();
+      expect(find.text('planning de mamie'), findsOneWidget);
+
+      late.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('planning de mamie'), findsOneWidget);
+      expect(find.textContaining('paywall'), findsNothing);
+    });
   });
 
   testWidgets('sans personne aidée choisie, rien n\'est lu', (tester) async {

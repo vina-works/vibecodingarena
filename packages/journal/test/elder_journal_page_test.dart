@@ -271,7 +271,7 @@ void main() {
   );
 
   testWidgets(
-    'le corps est en grand texte (>= 24) et les boutons sont hauts (>= 48)',
+    'le corps reprend le style bodyLarge du thème et les boutons sont hauts (>= 48)',
     (tester) async {
       final entry = _entry(
         id: 'e1',
@@ -288,6 +288,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(
+            textTheme: const TextTheme(bodyLarge: TextStyle(fontSize: 26)),
+          ),
           home: ElderJournalPage(
             careRecipientId: 'cr-1',
             loadElderJournal: loader,
@@ -299,8 +302,8 @@ void main() {
       final textWidget = tester.widget<Text>(
         find.text('Grand corps de texte pour personne aidée.'),
       );
-      final fontSize = textWidget.style?.fontSize ?? 0;
-      expect(fontSize, greaterThanOrEqualTo(24));
+      expect(textWidget.style?.fontSize, 26);
+      expect(textWidget.style?.height, 1.4);
 
       final prevSize = tester.getSize(
         find.widgetWithText(OutlinedButton, 'Précédente'),
