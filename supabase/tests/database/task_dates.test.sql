@@ -3,7 +3,7 @@
 -- ne se pose que par la base, quand la tâche passe en fait.
 -- Lancer : npx supabase test db
 begin;
-select plan(9);
+select plan(10);
 
 -- Paul a créé Rose et en est le principal, Mia est membre (a accepté).
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -106,6 +106,17 @@ select is(
   (select ends_at from public.tasks where id = '51900000-0000-0000-0000-000000000001'),
   '2026-12-12 10:30+01'::timestamptz,
   'un compte hors du cercle ne change pas la fin'
+);
+
+-- 10. Une tâche peut être faite avant son échéance.
+insert into public.tasks (id, care_recipient_id, title, type, status, due_at, created_by) values
+  ('51900000-0000-0000-0000-000000000005', '41900000-0000-0000-0000-000000000001', 'Courses en avance', 'course', 'fait',
+   now() + interval '1 month', '11900000-0000-0000-0000-0000000000a1');
+
+select is(
+  (select done_at from public.tasks where id = '51900000-0000-0000-0000-000000000005'),
+  now(),
+  'une tâche faite en avance reçoit la date de réalisation courante'
 );
 
 select * from finish();
