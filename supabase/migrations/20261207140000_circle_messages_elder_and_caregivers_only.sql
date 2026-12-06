@@ -23,8 +23,8 @@ drop policy if exists "circle_messages_select" on public.circle_messages;
 create policy "circle_messages_select"
   on public.circle_messages for select to authenticated
   using (
-    public.is_in_circle(care_recipient_id)
-    or (care_recipient_id = public.my_care_recipient_id() and not caregivers_only)
+    (public.is_in_circle(care_recipient_id) or care_recipient_id = (select public.my_care_recipient_id()))
+    and (not caregivers_only or care_recipient_id is distinct from (select public.my_care_recipient_id()))
   );
 
 drop policy if exists "circle_messages_insert" on public.circle_messages;
@@ -34,8 +34,9 @@ create policy "circle_messages_insert"
     author_id = (select auth.uid())
     and (
       public.is_in_circle(care_recipient_id)
-      or (care_recipient_id = public.my_care_recipient_id() and not caregivers_only)
+      or care_recipient_id = (select public.my_care_recipient_id())
     )
+    and (not caregivers_only or care_recipient_id is distinct from (select public.my_care_recipient_id()))
   );
 
 -- Le type de retour change (caregivers_only) : il faut supprimer la fonction.
@@ -80,8 +81,9 @@ as $$
   where m.care_recipient_id = p_care_recipient_id
     and (
       public.is_in_circle(p_care_recipient_id)
-      or (p_care_recipient_id = public.my_care_recipient_id() and not m.caregivers_only)
+      or p_care_recipient_id = (select public.my_care_recipient_id())
     )
+    and (not m.caregivers_only or p_care_recipient_id is distinct from (select public.my_care_recipient_id()))
     and public.has_active_access(p_care_recipient_id)
   order by m.created_at desc, m.id desc
   limit least(greatest(coalesce(p_limit, 200), 1), 500);

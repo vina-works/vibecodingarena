@@ -5,7 +5,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(27);
+select plan(30);
 
 -- Alice : aidante principale de Marcel. Bob : membre du cercle de Marcel.
 -- Marcel : compte Aîné lié à la fiche de Marcel, sans pseudo ni nom complet,
@@ -167,7 +167,24 @@ reset role;
 update public.care_recipients set account_id = '19100000-0000-0000-0000-0000000000d4'
  where id = '49100000-0000-0000-0000-000000000001';
 
--- 8. Sans accès actif, le compte Aîné ne lit ni n'écrit plus (même porte que le cercle, #260).
+-- 8. Le compte Aîné reste exclu des messages entre aidants, même s'il est aussi membre du cercle.
+insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
+  ('49100000-0000-0000-0000-000000000001', '19100000-0000-0000-0000-0000000000d4', 'membre', now());
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"19100000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+select is(pg_temp.visible('49100000-0000-0000-0000-000000000001'), 1::bigint,
+  'Le compte Aîné lié aussi membre ne lit pas les messages entre aidants');
+select is(pg_temp.listed('49100000-0000-0000-0000-000000000001'), 1::bigint,
+  'Le compte Aîné lié aussi membre ne liste pas les messages entre aidants');
+select throws_ok(
+  $$insert into public.circle_messages (care_recipient_id, body, caregivers_only)
+    values ('49100000-0000-0000-0000-000000000001', 'Message réservé aux aidants', true)$$,
+  '42501', null,
+  'Le compte Aîné lié aussi membre ne publie pas de message entre aidants'
+);
+reset role;
+
+-- 9. Sans accès actif, le compte Aîné ne lit ni n'écrit plus (même porte que le cercle, #260).
 update public.subscriptions set trial_ends_at = now() - interval '1 second'
  where care_recipient_id = '49100000-0000-0000-0000-000000000001';
 set local role authenticated;
