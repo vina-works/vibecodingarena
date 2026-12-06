@@ -139,4 +139,22 @@ void main() {
     expect(outcome(res),
         (AppErrorCode.unexpected, "La tâche n'a pas pu être enregistrée. Réessaie."));
   });
+
+  test("les payeurs viennent dans l'ordre d'arrivée dans le cercle, du premier au dernier",
+      () async {
+    await repository([(200, <Object>[])]).listPayers(careRecipientId: 'proche-1');
+
+    expect(filters(0), contains('order=joined_at.asc.nullslast,profile_id.asc.nullslast'));
+  });
+
+  test("l'équité ne lit que les tâches faites de la période, sur done_at", () async {
+    final from = DateTime.utc(2026, 12), to = DateTime.utc(2027);
+    final res = await repository([
+      (200, [{'type': 'rdv', 'assigned_to': 'moi', 'done_at': '2026-12-02T15:00:00+00:00'}]),
+    ]).listDoneTasks(careRecipientId: 'proche-1', from: from, to: to);
+
+    expect(res.when(ok: (t) => t.single.assignedTo, err: (e) => e), 'moi');
+    expect(filters(0), allOf(contains('status=eq.fait'), contains('done_at=gte.2026-12-01'),
+        contains('done_at=lt.2027-01-01'), contains('ends_at')));
+  });
 }

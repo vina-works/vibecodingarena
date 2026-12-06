@@ -103,8 +103,8 @@ class SupabaseTaskRepository implements TaskRepository {
           .eq('care_recipient_id', careRecipientId)
           .not('joined_at', 'is', null)
           // L'ordre d'arrivée donne sa couleur à chacun dans les jauges d'équité.
-          .order('joined_at')
-          .order('profile_id');
+          .order('joined_at', ascending: true)
+          .order('profile_id', ascending: true);
       return Result.ok([for (final row in rows) payerFromRow(row)]);
     } on PostgrestException catch (e) {
       return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
