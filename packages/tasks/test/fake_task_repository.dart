@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_tasks/src/domain/entities/equity_counter.dart';
 import 'package:vca_tasks/src/domain/entities/payer.dart';
 import 'package:vca_tasks/src/domain/entities/task.dart';
+import 'package:vca_tasks/src/domain/entities/task_week.dart';
 import 'package:vca_tasks/src/domain/repositories/task_repository.dart';
 
 /// Une tâche « Cardiologue » sans échéance, pour les tests de prise en charge.
@@ -36,10 +38,34 @@ class FakeTaskRepository implements TaskRepository {
   String? lastNote;
 
   @override
-  Future<Result<List<Task>>> listTasks({required String careRecipientId}) async {
+  Future<Result<List<Task>>> listTasks({required String careRecipientId, TaskWeekRange? week}) async {
     calls++;
     lastCareRecipientId = careRecipientId;
     return result;
+  }
+
+  /// Rendue par [listDoneTasks] ; null : les tâches `fait` de [result], sans dates.
+  Result<List<DoneTask>>? doneTasks;
+
+  /// La période demandée au dernier [listDoneTasks].
+  (DateTime?, DateTime?)? lastDoneRange;
+
+  @override
+  Future<Result<List<DoneTask>>> listDoneTasks(
+      {required String careRecipientId, DateTime? from, DateTime? to}) async {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDoneRange = (from, to);
+    return doneTasks ??
+        switch (result) {
+          Ok(:final value) => Result.ok([
+              for (final t in value)
+                if (t.status == TaskStatus.fait)
+                  DoneTask(type: t.type, amount: t.amount, assignedTo: t.assignedTo,
+                      paidBy: t.paidBy, dueAt: t.dueAt),
+            ]),
+          Err(:final error) => Result.err(error),
+        };
   }
 
   @override

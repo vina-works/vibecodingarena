@@ -179,4 +179,55 @@ void main() {
     );
     expect(circleMembersUrl.queryParameters['joined_at'], 'not.is.null');
   });
+
+  test('une visite acceptée ne devient pas une activité sans accompagnateur', () async {
+    final future =
+        DateTime.now().toUtc().add(const Duration(hours: 10)).toIso8601String();
+    final created =
+        DateTime.now().toUtc().subtract(const Duration(hours: 1)).toIso8601String();
+
+    final client = await signedInClient([
+      (200, [{'care_recipient_id': 'cr-1'}]),
+      (200, <Map<String, dynamic>>[]),
+      // registrations : une visite acceptée, sans tâche d'accompagnement
+      (
+        200,
+        [
+          {
+            'id': 'reg-visite',
+            'status': 'acceptee',
+            'task_id': null,
+            'created_at': created,
+            'care_recipients': {'full_name': 'Simone'},
+            'activities': {
+              'title': 'Visite de Bob',
+              'starts_at': future,
+              'photos': <String>[],
+              'type': 'visite',
+            },
+            'tasks': null,
+          },
+        ],
+      ),
+      (200, null),
+    ]);
+
+    final res = await composeNotifications(client).listNotifications();
+    final list = res.when(ok: (items) => items, err: (_) => <AppNotification>[]);
+    expect(list.where((n) => n.id.endsWith('reg-visite')), isEmpty);
+  });
+
+  test('alerte de remplissage : seules les activités ordinaires de la structure sont lues', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, <Map<String, dynamic>>[]),
+      (200, <Map<String, dynamic>>[]),
+      (200, {'organization_id': 'org-1'}),
+      (200, <Map<String, dynamic>>[]),
+    ]);
+
+    await composeNotifications(client).listNotifications();
+
+    final url = fakeHttp.requestedUrls.firstWhere((u) => u.path.endsWith('/activities'));
+    expect(url.queryParameters['type'], 'eq.activite');
+  });
 }

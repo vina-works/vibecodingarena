@@ -4,7 +4,7 @@ Page de présentation de Simone, en HTML et CSS statiques, sans build ni dépend
 
 ## Ce qu'elle contient
 
-- Un hero sur une grande photo, avec le titre et les deux badges App Store et Google Play. Les badges ne mènent nulle part tant que l'appli n'est pas publiée : ils sont marqués `aria-disabled` et leur texte alternatif dit « bientôt disponible ».
+- Un hero sur une grande photo, avec le titre et les deux badges App Store et Google Play. Tant que l'appli n'est pas publiée, les badges ouvrent la démo de l'appli Famille (`https://famille.tenkko.fr`) et leur texte alternatif le dit. Le bouton « Ouvrir l'appli Aîné » mène à la démo Aîné et « Ouvrir l'espace partenaire » à la démo partenaire.
 - Le cercle de Robert, repris du pitch deck, le fonctionnement en trois étapes, l'équité entre aidants, les offres et une FAQ.
 - Deux thèmes, clair et sombre, choisis selon le système puis par le bouton lune de l'en-tête.
 
@@ -14,7 +14,7 @@ Ouvre `landing/index.html` dans un navigateur, ou sers le dossier : `npx serve l
 
 ## Brancher les boutons des stores
 
-Les badges sont les badges officiels en français (`img/badge-app-store-fr.png`, `img/badge-google-play-fr.png`), sans retouche, conformément aux règles d'Apple et de Google. Quand l'appli est publiée, remplace dans `index.html` chaque `<a class="badge" role="link" aria-disabled="true" ...>` par un lien `href` vers la fiche du store, retire `role`, `aria-disabled` et la mention « bientôt disponible » des textes alternatifs.
+Les badges sont les badges officiels en français (`img/badge-app-store-fr.png`, `img/badge-google-play-fr.png`), sans retouche, conformément aux règles d'Apple et de Google. Quand l'appli est publiée, remplace dans `index.html` le `href` des deux badges (aujourd'hui `https://famille.tenkko.fr`, aux deux endroits où ils apparaissent) par la fiche du store, et ajuste leur texte alternatif, qui parle aujourd'hui de la démo.
 
 La photo du hero (`img/hero-gouter.jpg`, Unsplash, 2400 px) et les portraits du cercle (`img/cercle/`) sont ceux du pitch deck.
 
@@ -24,16 +24,7 @@ Reste à fournir avant la mise en ligne : une adresse de contact pour les struct
 
 ## Mise en ligne sur tenkko
 
-Aujourd'hui `https://vca.tenkko.fr/` sert l'app Flutter (`apps/mobile`, voir `docs/deploiement.md`). La landing n'y est pas encore. Le choix de l'adresse est à trancher avant la mise en ligne.
-
-Fichiers à servir : tout le dossier `landing/`, tel quel. Dans un bloc Caddy, avec un dossier copié sur le serveur :
-
-```
-root * /opt/vibecodingarena/landing
-file_server
-```
-
-Les fichiers de `/opt` appartiennent à root : la copie et le rechargement de Caddy demandent `sudo`, comme pour l'app.
+La landing est servie sur `https://simone.tenkko.fr/` par le conteneur `vca-landing`, qui sert le dossier `landing/` tel quel. Les commandes sont dans `docs/deploiement.md`, section 3 bis. Le bloc Caddy est dans `deploy/Caddyfile`.
 
 ## Crédits
 

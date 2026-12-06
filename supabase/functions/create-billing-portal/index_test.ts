@@ -6,6 +6,7 @@ Deno.test("create-billing-portal : ouvre le portail, jamais Checkout", async () 
   const { calls, doFetch } = fakeBackend();
   const res = await handler((k) => FAKE_ENV[k], doFetch)(fakeRequest());
   assertEquals(res.status, 200);
+  assertEquals(res.headers.get("cache-control"), "no-store");
   assertEquals(await res.json(), { url: "https://portail.exemple.test/s" });
   assertEquals(calls.includes("/v1/billing_portal/sessions"), true);
   assertEquals(calls.includes("/v1/checkout/sessions"), false);

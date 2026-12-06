@@ -1,8 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../../domain/entities/equity_counter.dart';
 import '../../domain/entities/payer.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_week.dart';
 import '../../domain/repositories/task_repository.dart';
 
 class SupabaseTaskRepository implements TaskRepository {
@@ -14,13 +16,20 @@ class SupabaseTaskRepository implements TaskRepository {
   /// l'utilisateur est membre : le filtre ci-dessous choisit la personne aidée,
   /// il ne protège rien.
   @override
-  Future<Result<List<Task>>> listTasks({required String careRecipientId}) async {
+  Future<Result<List<Task>>> listTasks({
+    required String careRecipientId,
+    TaskWeekRange? week,
+  }) async {
     try {
-      final rows = await _client
-          .from('tasks')
-          .select(_columns)
-          .eq('care_recipient_id', careRecipientId)
-          .order('due_at', ascending: true, nullsFirst: false);
+      var query = _client.from('tasks').select(_columns).eq('care_recipient_id', careRecipientId);
+      if (week != null) {
+        // Filtre avant la limite de lignes : les tâches passées ne remplissent pas la réponse.
+        query = query
+            .gte('due_at', week.start.toUtc().toIso8601String())
+            .lt('due_at', week.end.toUtc().toIso8601String())
+            .neq('status', TaskStatus.fait.dbName);
+      }
+      final rows = await query.order('due_at', ascending: true, nullsFirst: false);
       return Result.ok([for (final row in rows) taskFromRow(row)]);
     } on PostgrestException catch (e) {
       if (e.code == '42501') {
@@ -29,6 +38,26 @@ class SupabaseTaskRepository implements TaskRepository {
         );
       }
       return const Result.err(_unexpected);
+    } catch (_) {
+      return const Result.err(_unexpected);
+    }
+  }
+
+  /// Même RLS que [listTasks]. Le filtre sur `done_at` se fait en base : une
+  /// année de tâches ne remplit pas la limite de lignes de la réponse.
+  @override
+  Future<Result<List<DoneTask>>> listDoneTasks(
+      {required String careRecipientId, DateTime? from, DateTime? to}) async {
+    try {
+      var query = _client
+          .from('tasks')
+          .select('type, amount, assigned_to, paid_by, due_at, ends_at, done_at')
+          .eq('care_recipient_id', careRecipientId)
+          .eq('status', TaskStatus.fait.dbName);
+      if (from != null) query = query.gte('done_at', from.toUtc().toIso8601String());
+      if (to != null) query = query.lt('done_at', to.toUtc().toIso8601String());
+      final rows = await query;
+      return Result.ok([for (final row in rows) doneTaskFromRow(row)]);
     } catch (_) {
       return const Result.err(_unexpected);
     }
@@ -72,7 +101,10 @@ class SupabaseTaskRepository implements TaskRepository {
           .from('circle_members')
           .select('profile_id, profiles(display_name)')
           .eq('care_recipient_id', careRecipientId)
-          .not('joined_at', 'is', null);
+          .not('joined_at', 'is', null)
+          // L'ordre d'arrivée donne sa couleur à chacun dans les jauges d'équité.
+          .order('joined_at', ascending: true)
+          .order('profile_id', ascending: true);
       return Result.ok([for (final row in rows) payerFromRow(row)]);
     } on PostgrestException catch (e) {
       return Result.err(e.code == '42501' ? _forbiddenPayers : _payersFailed);
@@ -261,6 +293,26 @@ Task taskFromRow(Map<String, dynamic> row) {
     note: row['note'] as String? ?? '',
     paidBy: row['paid_by'] as String?,
     payerName: _displayNameFromRow(row['payer']),
+  );
+}
+
+/// Transforme une ligne de `public.tasks` en [DoneTask]. Lève une
+/// [FormatException] sur un type inconnu ou un montant illisible.
+DoneTask doneTaskFromRow(Map<String, dynamic> row) {
+  final type = TaskType.fromName(row['type'] as String?) ??
+      (throw FormatException('Type de tâche inconnu : ${row['type']}'));
+  DateTime? date(String key) => switch (row[key]) {
+        final String s => DateTime.parse(s),
+        _ => null,
+      };
+  return DoneTask(
+    type: type,
+    amount: _amountFromRow(row['amount']),
+    assignedTo: row['assigned_to'] as String?,
+    paidBy: row['paid_by'] as String?,
+    dueAt: date('due_at'),
+    endsAt: date('ends_at'),
+    doneAt: date('done_at'),
   );
 }
 

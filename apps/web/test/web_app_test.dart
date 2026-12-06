@@ -10,6 +10,7 @@ import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_web/app.dart';
+import 'package:vca_web/app_logo.dart';
 
 class _FakeAuthRepo implements AuthRepository {
   Profile? signedInProfile;
@@ -92,6 +93,12 @@ class _FakeOrgRepo implements OrganizationRepository {
       createdAt: DateTime.utc(2026, 12, 5),
     ),
   );
+
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) async =>
+      const Result.ok(null);
 }
 
 class _FakeActivityRepo implements ActivityManagementRepository {
@@ -347,6 +354,7 @@ Future<void> _pumpWebApp(
   OcrController? ocr,
   RecapController? recap,
   MyPhoneUseCases? myPhone,
+  bool login = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -385,6 +393,7 @@ Future<void> _pumpWebApp(
   await tester.pumpAndSettle();
 
   expect(find.text('Connexion'), findsOneWidget);
+  if (!login) return;
   await tester.enterText(
     find.widgetWithText(TextField, 'E-mail'),
     'sarah@example.test',
@@ -451,12 +460,24 @@ void main() {
     expect(await picked, const TimeOfDay(hour: 15, minute: 0));
   });
 
+  testWidgets('la connexion montre le nom et le logo au-dessus des champs', (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800), login: false);
+
+    expect(find.text('Simone - Espace partenaire'), findsOneWidget);
+    expect(tester.getSize(find.byType(AppLogo)).width, lessThanOrEqualTo(64));
+    expect(
+      tester.getTopLeft(find.byType(AppLogo)).dy,
+      lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'E-mail')).dy),
+    );
+  });
+
   testWidgets(
     'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
     (tester) async {
       await _pumpWebApp(tester, const Size(1280, 800));
 
-      expect(find.text('Simone - Espace partenaire'), findsOneWidget);
       expect(find.text('Bienvenue Sarah'), findsOneWidget);
       expect(find.text('Suivi proche'), findsNothing);
       expect(find.text('Inscrire ma structure'), findsWidgets);
@@ -506,6 +527,42 @@ void main() {
       await tester.tap(find.byTooltip('Se déconnecter'));
       await tester.pumpAndSettle();
       expect(find.text('Connexion'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'grand écran (1440 px) : en-tête sur papier avec le logo, contenu calé en haut',
+    (tester) async {
+      await _pumpWebApp(tester, const Size(1440, 900));
+
+      final appBar = find.byType(AppBar);
+      expect(
+        find.descendant(of: appBar, matching: find.byType(AppLogo)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('Simone')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('Espace partenaire')),
+        findsOneWidget,
+      );
+      // L'en-tête est posé sur le papier, pas sur une bande verte.
+      final cs = Theme.of(tester.element(appBar)).colorScheme;
+      final barMaterial = tester.widget<Material>(
+        find.descendant(of: appBar, matching: find.byType(Material)).first,
+      );
+      expect(barMaterial.color, cs.surface);
+
+      // Une page courte commence sous l'en-tête, elle ne flotte pas au milieu.
+      await tester.tap(find.text('Notifications'));
+      await tester.pumpAndSettle();
+      final headerBottom = tester.getBottomLeft(appBar).dy;
+      expect(
+        tester.getTopLeft(find.text('Rappel atelier')).dy,
+        lessThan(headerBottom + 160),
+      );
     },
   );
 

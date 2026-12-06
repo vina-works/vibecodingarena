@@ -18,9 +18,18 @@ Widget _app(List<Task> tasks, {String? currentUserId = 'moi'}) {
         listTasks: makeListTasks(repository: repo),
         listTasksOfType: makeListTasksOfType(repository: repo),
         currentUserId: () => currentUserId,
+        now: () => DateTime(2026, 12, 9),
       ),
     ),
   );
+}
+
+/// Les tâches passent sous le calendrier : on fait défiler jusqu'à la ligne avant de la toucher.
+Future<void> _openTask(WidgetTester tester, String title) async {
+  await tester.ensureVisible(find.text(title, skipOffstage: false));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(title));
+  await tester.pumpAndSettle();
 }
 
 Task _task(
@@ -68,8 +77,7 @@ void main() {
     ]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cardiologue'));
-    await tester.pumpAndSettle();
+    await _openTask(tester, 'Cardiologue');
 
     expect(find.byType(TaskDetailPage), findsOneWidget);
     expect(_field(tester, 'Type'), 'Rendez-vous');
@@ -82,8 +90,7 @@ void main() {
     await tester.pumpWidget(_app([_task('Acheter le pain', type: TaskType.course)]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Acheter le pain'));
-    await tester.pumpAndSettle();
+    await _openTask(tester, 'Acheter le pain');
 
     expect(_field(tester, 'Responsable'), "Personne pour l'instant");
     expect(_field(tester, 'Échéance'), "Pas d'échéance");
@@ -94,8 +101,7 @@ void main() {
     await tester.pumpWidget(_app([_task('Cardiologue', assignedTo: 'moi', assigneeName: 'Alice')]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cardiologue'));
-    await tester.pumpAndSettle();
+    await _openTask(tester, 'Cardiologue');
 
     expect(_field(tester, 'Responsable'), 'Toi');
   });
@@ -104,8 +110,7 @@ void main() {
     await tester.pumpWidget(_app([_task('Cardiologue', assignedTo: 'profil-secret')]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cardiologue'));
-    await tester.pumpAndSettle();
+    await _openTask(tester, 'Cardiologue');
 
     expect(_field(tester, 'Responsable'), 'Un membre du cercle');
     expect(find.textContaining('profil-secret'), findsNothing);
@@ -127,6 +132,7 @@ void main() {
             return listTasks(careRecipientId: careRecipientId);
           },
           listTasksOfType: makeListTasksOfType(repository: repo),
+          now: () => DateTime(2026, 12, 1),
         ),
       ),
     ));

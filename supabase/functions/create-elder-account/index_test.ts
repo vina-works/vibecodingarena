@@ -3,6 +3,7 @@ import {
   createHandler,
   type CreateUserResult,
   type Deps,
+  MAX_BODY_BYTES,
   MESSAGES,
   supabaseDeps,
 } from "./index.ts";
@@ -471,7 +472,13 @@ Deno.test("500 : la liaison et la suppression échouent, l'identifiant seul est 
 
 // --- L'implémentation HTTP (fetch simulé, aucun réseau) -----------------------
 
-type Call = { url: URL; method: string; headers: Headers; body: unknown };
+type Call = {
+  url: URL;
+  method: string;
+  headers: Headers;
+  body: unknown;
+  redirect?: RequestRedirect;
+};
 
 function fakeFetch(routes: (call: Call) => Response) {
   const calls: Call[] = [];
@@ -481,6 +488,7 @@ function fakeFetch(routes: (call: Call) => Response) {
       method: init?.method ?? "GET",
       headers: new Headers(init?.headers),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      redirect: init?.redirect,
     };
     calls.push(call);
     return Promise.resolve(routes(call));
@@ -847,4 +855,74 @@ Deno.test("http : bout en bout, la liaison échoue et l'utilisateur est supprim�
     ],
   );
   assertNoSecrets(logs);
+});
+
+// --- Durcissement HTTP -------------------------------------------------------
+
+Deno.test("cache-control : toutes les réponses JSON portent no-store", async () => {
+  const { d } = deps();
+  const ok = await createHandler(d)(post(valid));
+  assertEquals(ok.headers.get("cache-control"), "no-store");
+  await ok.text();
+
+  const badMethod = await createHandler(d)(new Request("http://local/create-elder-account"));
+  assertEquals(badMethod.headers.get("cache-control"), "no-store");
+  await badMethod.text();
+
+  const unauth = await createHandler(d)(post(valid, null));
+  assertEquals(unauth.headers.get("cache-control"), "no-store");
+  await unauth.text();
+
+  const badInput = await createHandler(d)(post({ ...valid, email: "invalide" }));
+  assertEquals(badInput.headers.get("cache-control"), "no-store");
+  await badInput.text();
+});
+
+Deno.test("400 : refuse un corps qui dépasse la limite de taille (avant JSON.parse)", async () => {
+  const { d, spy } = deps();
+  const oversized = JSON.stringify({ ...valid, extra: "a".repeat(MAX_BODY_BYTES) });
+  const res = await createHandler(d)(post(oversized));
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  assertEquals(await messageOf(res), MESSAGES.malformed);
+  assertEquals(spy.isPrincipal.length, 0);
+  assertEquals(spy.createUser.length, 0);
+});
+
+Deno.test("400 : refuse un content-length supérieur à la limite", async () => {
+  const { d, spy } = deps();
+  const req = new Request("http://local/create-elder-account", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer jeton-appelant",
+      "content-length": String(MAX_BODY_BYTES + 1),
+    },
+    body: JSON.stringify(valid),
+  });
+  const res = await createHandler(d)(req);
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  assertEquals(await messageOf(res), MESSAGES.malformed);
+  assertEquals(spy.isPrincipal.length, 0);
+  assertEquals(spy.createUser.length, 0);
+});
+
+Deno.test("http : les appels Supabase Auth/REST désactivent les redirections", async () => {
+  const { d, calls } = http(({ url, method }) => {
+    if (url.pathname === "/auth/v1/user") return jsonRes(200, { id: caller });
+    if (url.pathname === "/rest/v1/circle_members") return jsonRes(200, [{ id: "m" }]);
+    if (url.pathname === "/rest/v1/care_recipients" && method === "GET") {
+      return jsonRes(200, [{ account_id: null }]);
+    }
+    if (url.pathname === "/auth/v1/admin/users") return jsonRes(200, { id: created });
+    if (method === "PATCH") return jsonRes(200, [{ id: recipient }]);
+    return jsonRes(404, {});
+  });
+  const res = await createHandler(d)(post(valid));
+  assertEquals(res.status, 201);
+  assert(calls.length > 0);
+  for (const call of calls) {
+    assertEquals(call.redirect, "error");
+  }
 });

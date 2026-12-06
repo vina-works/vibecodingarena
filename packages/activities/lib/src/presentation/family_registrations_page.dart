@@ -32,12 +32,14 @@ class FamilyRegistrationsPage extends StatelessWidget {
                 children: [
                   Text(
                     'Propositions et accompagnements',
-                    style: theme.textTheme.headlineSmall,
+                    style: theme.textTheme.titleLarge,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Valide le choix de ton proche et retrouve les photos des ateliers.',
-                    style: theme.textTheme.bodyMedium,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   if (controller.info != null)
                     Padding(
@@ -63,12 +65,25 @@ class FamilyRegistrationsPage extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   if (items.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          "Aucune activité proposée pour le moment. Ouvre le catalogue pour choisir une activité adaptée à ton proche.",
-                          textAlign: TextAlign.center,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 32,
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.volunteer_activism_outlined,
+                              size: 40,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              "Aucune activité proposée pour le moment. Ouvre le catalogue pour choisir une activité adaptée à ton proche.",
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
                       ),
                     )
@@ -125,20 +140,22 @@ class _RegistrationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    // Couleurs du thème plutôt qu'en dur : elles restent lisibles en sombre.
     final (bg, fg, statusText) = switch (registration.status) {
       RegistrationStatus.proposee => (
-          Colors.amber.shade100,
-          Colors.amber.shade900,
+          cs.secondaryContainer,
+          cs.onSecondaryContainer,
           "En attente de l'accord de ${registration.careRecipientName}",
         ),
       RegistrationStatus.acceptee => (
-          Colors.green.shade100,
-          Colors.green.shade900,
+          cs.primaryContainer,
+          cs.onPrimaryContainer,
           'Acceptée par ${registration.careRecipientName}',
         ),
       RegistrationStatus.refusee => (
-          Colors.grey.shade200,
-          Colors.grey.shade800,
+          cs.surfaceContainerHighest,
+          cs.onSurfaceVariant,
           'Refusée par ${registration.careRecipientName}',
         ),
     };
@@ -207,12 +224,12 @@ class _RegistrationCard extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
+                      color: cs.primaryContainer,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       'Tâche au planning : Accompagner ${registration.careRecipientName}',
-                      style: TextStyle(color: Colors.green.shade900),
+                      style: TextStyle(color: cs.onPrimaryContainer),
                     ),
                   ),
                   OutlinedButton.icon(

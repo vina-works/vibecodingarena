@@ -217,8 +217,12 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
     JournalEntry entry, {
     required bool isActive,
   }) {
-    final title = 'Nouvelle du ${dayMonthYearLabel(entry.entryDate)}';
-    final publishedDate = publicationDateLabel(entry.createdAt);
+    final day = dayMonthYearLabel(entry.entryDate);
+    final title = entry.isVisit ? 'Visite du $day' : 'Nouvelle du $day';
+    // Une visite n'est pas publiée : pas de « Publiée le ».
+    final publishedDate = entry.isVisit
+        ? null
+        : publicationDateLabel(entry.createdAt);
 
     return Semantics(
       liveRegion: isActive,
@@ -233,20 +237,19 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              publishedDate,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            if (publishedDate != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                publishedDate,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 24),
             Text(
               entry.content,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontSize: 24,
-                height: 1.4,
-              ),
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
             ),
           ],
         ),

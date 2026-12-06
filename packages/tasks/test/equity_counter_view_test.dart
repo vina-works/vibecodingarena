@@ -74,7 +74,7 @@ void main() {
         .widgetList<ListTile>(find.byType(ListTile))
         .map((tile) => (tile.title! as Text).data)
         .toList();
-    expect(names, ['Mia', 'Toi', 'Un membre du cercle']);
+    expect(names, ['Toi', 'Mia', 'Un membre du cercle']);
     expect(find.text('Tâches faites : 3'), findsOneWidget);
     expect(find.text('Dépenses payées : 1${_nbsp}234,50$_nbsp€'), findsOneWidget);
   });
@@ -96,7 +96,7 @@ void main() {
 
     expect(find.text('Équité'), findsNothing);
     expect(repo.lastPrincipalCheck, ('proche-1', 'moi'));
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("ouvrir le planning ne charge les tâches qu'une fois pour vérifier le rôle",
@@ -128,7 +128,7 @@ void main() {
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
     expect(find.text('Équité'), findsOneWidget);
   });
 
@@ -142,7 +142,7 @@ void main() {
 
     expect(find.text('Équité'), findsNothing);
     expect(find.text('Le cercle ne répond pas.'), findsNothing);
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("sans use case, l'écran n'affiche pas le compteur", (tester) async {
@@ -189,7 +189,7 @@ void main() {
     final gate = Completer<Result<EquityCounter?>>();
     await tester.pumpWidget(_app(_repo(),
         canSeeEquityCounter: (_) async => const Result.ok(true),
-        getEquityCounter: (_) => gate.future));
+        getEquityCounter: (_, {period}) => gate.future));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Équité'));
     await tester.pump();
@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Équité'), findsNothing);
     expect(find.text('Mia'), findsNothing);
     expect(repo.lastPrincipalCheck, ('proche-2', 'moi'));
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('en changeant de proche, cache « Équité » tant que le rôle sur le nouveau est inconnu',

@@ -7,11 +7,14 @@ import '../domain/usecases/list_activities.dart';
 import '../domain/usecases/list_past_activities.dart';
 import '../domain/usecases/load_suggestion_criteria.dart';
 import '../domain/usecases/propose_activity.dart';
+import '../domain/usecases/propose_visit.dart';
 import '../domain/usecases/suggest_activities.dart';
-import 'activity_labels.dart';
+import 'activity_card.dart';
 import 'activity_photos_page.dart';
+import 'propose_visit_dialog.dart';
 
-/// Écran Activités : les activités à venir des structures, avec une recherche par mot,
+/// Écran Activités : les activités à venir des structures, en cartes comme la maquette
+/// `aidant-activites.html`, avec une recherche par mot,
 /// des suggestions selon les centres d'intérêt et la ville du proche, et un bouton
 /// pour les proposer à son proche ; les activités passées, dont on ouvre les photos d'un tap.
 class ActivitiesPage extends StatefulWidget {
@@ -21,6 +24,7 @@ class ActivitiesPage extends StatefulWidget {
     required this.listActivities,
     required this.listPastActivities,
     required this.proposeActivity,
+    this.proposeVisit,
     this.loadSuggestionCriteria,
     this.photoBuilder = networkPhoto,
     this.now = DateTime.now,
@@ -33,6 +37,9 @@ class ActivitiesPage extends StatefulWidget {
   final ListActivities listActivities;
   final ListPastActivities listPastActivities;
   final ProposeActivity proposeActivity;
+
+  /// Null : l'écran ne propose pas de visite.
+  final ProposeVisit? proposeVisit;
 
   /// Null : l'écran ne montre pas de suggestions.
   final LoadSuggestionCriteria? loadSuggestionCriteria;
@@ -115,6 +122,27 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     ));
   }
 
+  Future<void> _proposeVisit() async {
+    final careRecipientId = widget.careRecipientId;
+    final proposeVisit = widget.proposeVisit;
+    if (careRecipientId == null || proposeVisit == null) return;
+    // Un tap à côté ne ferme pas la boîte : l'aidant perdrait sa saisie, et
+    // pendant l'envoi il ne verrait ni la confirmation ni l'erreur.
+    final sent = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProposeVisitDialog(
+        careRecipientId: careRecipientId,
+        proposeVisit: proposeVisit,
+        now: widget.now,
+      ),
+    );
+    if (sent != true || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('Proposition de visite envoyée.')),
+    );
+  }
+
   void _show(_Period period) {
     setState(() => _period = period);
     if (!_results.containsKey(period)) _fetch(period);
@@ -144,6 +172,18 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        if (widget.proposeVisit != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: widget.careRecipientId == null ? null : _proposeVisit,
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Proposer une visite'),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: SegmentedButton<_Period>(
@@ -210,13 +250,12 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           // gardent leur place en tête de liste.
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: suggestions.length + shown.length * 2 - 1,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            itemCount: suggestions.length + shown.length,
             itemBuilder: (context, index) {
               if (index < suggestions.length) return suggestions[index];
-              final i = index - suggestions.length;
-              if (i.isOdd) return const Divider(height: 1);
-              final a = shown[i ~/ 2];
-              return past ? _pastTile(a) : _upcomingTile(a, now);
+              final a = shown[index - suggestions.length];
+              return _spaced(past ? _pastCard(a, now) : _upcomingCard(a, now));
             },
           );
         },
@@ -243,23 +282,22 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
         ],
       );
 
-  Widget _pastTile(Activity a) => ListTile(
-        title: Text(a.title),
-        subtitle: Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${photoCountLabel(a.photos.length)}'),
-        trailing: const Icon(Icons.photo_library_outlined),
+  /// L'écart entre deux cartes de la liste.
+  Widget _spaced(Widget card) => Padding(padding: const EdgeInsets.only(bottom: 12), child: card);
+
+  Widget _pastCard(Activity a, DateTime now) => ActivityCard(
+        activity: a,
+        now: now,
+        photoBuilder: widget.photoBuilder,
+        past: true,
         onTap: () => _openPhotos(a),
       );
 
-  Widget _upcomingTile(Activity a, DateTime now) => ListTile(
-        title: Text(a.title),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (a.isOngoingAt(now)) const Text('En cours'),
-            Text('${startsAtLabel(a.startsAt)}, ${a.location}, ${capacityLabel(a.capacity)}'),
-            _proposeAction(a),
-          ],
-        ),
+  Widget _upcomingCard(Activity a, DateTime now) => ActivityCard(
+        activity: a,
+        now: now,
+        photoBuilder: widget.photoBuilder,
+        action: _proposeAction(a),
       );
 
   void _refreshCriteria() {
@@ -284,22 +322,21 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                   'Cercle pour voir ici des activités qui lui correspondent.',
               action: TextButton(onPressed: _refreshCriteria, child: const Text('Actualiser')),
             ),
-            const Divider(height: 1),
           ];
         }
         final suggested = suggestActivities(upcoming, criteria);
         if (suggested.isEmpty) return const [];
         return [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.only(bottom: 12),
             child: Semantics(
               header: true,
               child: Text('Suggestions pour ton proche', style: Theme.of(context).textTheme.titleMedium),
             ),
           ),
-          for (final a in suggested) _upcomingTile(a, now),
+          for (final a in suggested) _spaced(_upcomingCard(a, now)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
             child: Semantics(
               header: true,
               child: Text('Toutes les activités', style: Theme.of(context).textTheme.titleMedium),
@@ -313,7 +350,6 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           liveRegion: true,
           action: TextButton(onPressed: _refreshCriteria, child: const Text('Réessayer')),
         ),
-        const Divider(height: 1),
       ],
     );
   }
@@ -321,13 +357,21 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   /// Le bouton « Proposer à mon proche », ou « Déjà proposée » quand on le sait.
   Widget _proposeAction(Activity activity) {
     if (_proposed.contains(activity.id)) {
-      return const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Déjà proposée'));
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(Icons.check_circle_outline),
+            SizedBox(width: 8),
+            Expanded(child: Text('Déjà proposée')),
+          ],
+        ),
+      );
     }
     final enabled = widget.careRecipientId != null && !_sending.contains(activity.id);
-    return TextButton.icon(
+    return FilledButton(
       onPressed: enabled ? () => _propose(activity) : null,
-      icon: const Icon(Icons.send_outlined),
-      label: const Text('Proposer à mon proche'),
+      child: const Text('Proposer à mon proche'),
     );
   }
 }
@@ -343,7 +387,7 @@ class _SuggestionNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

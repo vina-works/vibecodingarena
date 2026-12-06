@@ -37,6 +37,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   image_picker: ^1.1.2
   supabase_flutter: ^2.18.3
+  url_launcher: ^6.3.2
   vca_activities: any
   vca_auth: any
   vca_dsm: any
@@ -44,7 +45,9 @@ dependencies:
   vca_dictation: any
   vca_journal: any
   vca_ocr: any
+  vca_recap: any
   vca_shared: any
+  vca_subscription: any
   vca_tasks: any
 
 dev_dependencies:
@@ -73,6 +76,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 
+import 'app_logo.dart';
 import 'shell.dart';
 
 class App extends StatelessWidget {
@@ -17,7 +18,7 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     final features = this.features;
     return MaterialApp(
-      title: 'Vibe Coding Arena',
+      title: 'Simone Famille',
       // Gabarit famille du design system ; le soir, le thème sombre suit le
       // réglage du téléphone.
       theme: buildSimoneTheme(taille: SimoneTaille.famille),
@@ -27,6 +28,10 @@ class App extends StatelessWidget {
       ),
       home: AuthGate(
         controller: auth,
+        brand: const AuthBrand(
+          name: 'Simone Famille',
+          logo: AppLogo(),
+        ),
         homeBuilder: features == null
             ? null
             : (context, controller) => FamilyShell.fromFeatures(

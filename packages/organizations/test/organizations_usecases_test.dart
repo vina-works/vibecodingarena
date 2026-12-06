@@ -5,6 +5,7 @@ import 'package:vca_organizations/src/domain/repositories/organization_repositor
 import 'package:vca_organizations/src/domain/usecases/add_organization_staff.dart';
 import 'package:vca_organizations/src/domain/usecases/get_my_organization.dart';
 import 'package:vca_organizations/src/domain/usecases/list_organization_staff.dart';
+import 'package:vca_organizations/src/domain/usecases/remove_organization_staff.dart';
 import 'package:vca_organizations/src/domain/usecases/save_my_organization.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -12,6 +13,7 @@ class FakeOrganizationRepository implements OrganizationRepository {
   int getCalls = 0;
   int saveCalls = 0;
   int addStaffCalls = 0;
+  int removeStaffCalls = 0;
   Organization? stored;
   final List<OrganizationMember> staff = [];
 
@@ -55,6 +57,15 @@ class FakeOrganizationRepository implements OrganizationRepository {
     );
     staff.add(member);
     return Result.ok(member);
+  }
+
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) async {
+    removeStaffCalls++;
+    staff.removeWhere((m) => m.profileId == profileId);
+    return const Result.ok(null);
   }
 }
 
@@ -155,6 +166,32 @@ void main() {
       final members =
           listRes.when(ok: (m) => m, err: (_) => throw StateError(''));
       expect(members.single.email, 'carol@mairie.fr');
+    });
+
+    test('removeOrganizationStaff refuse un identifiant vide sans appeler le repository',
+        () async {
+      final repo = FakeOrganizationRepository();
+      final res = await makeRemoveOrganizationStaff(repository: repo)(
+        profileId: '   ',
+      );
+      expect(_code(res), AppErrorCode.validation);
+      expect(repo.removeStaffCalls, 0);
+    });
+
+    test('removeOrganizationStaff nettoie l\'identifiant et retire le membre',
+        () async {
+      final repo = FakeOrganizationRepository();
+      final addRes = await makeAddOrganizationStaff(repository: repo)(
+        email: 'carol@mairie.fr',
+      );
+      final added = addRes.when(ok: (m) => m, err: (_) => throw StateError(''));
+
+      final removeRes = await makeRemoveOrganizationStaff(repository: repo)(
+        profileId: '  ${added.profileId}  ',
+      );
+      expect(removeRes.isOk, isTrue);
+      expect(repo.removeStaffCalls, 1);
+      expect(repo.staff, isEmpty);
     });
   });
 }

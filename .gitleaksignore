@@ -1,0 +1,3 @@
+# Clé publique par défaut de `supabase start` (pile locale de développement uniquement).
+README.md:generic-api-key:21
+apps/web/e2e/package.json:generic-api-key:6

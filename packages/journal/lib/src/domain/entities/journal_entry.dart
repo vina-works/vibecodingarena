@@ -8,6 +8,7 @@ class JournalEntry {
     required this.createdAt,
     this.mood,
     this.meal,
+    this.isVisit = false,
   });
 
   final String id;
@@ -24,4 +25,9 @@ class JournalEntry {
 
   /// Moment de la publication. Départage deux entrées du même jour.
   final DateTime createdAt;
+
+  /// Vrai pour une visite passée que l'app Aîné glisse parmi les nouvelles :
+  /// ce n'est pas une publication de l'EHPAD, l'écran la titre « Visite du … »
+  /// et n'affiche pas de date de publication.
+  final bool isVisit;
 }

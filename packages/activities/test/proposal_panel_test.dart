@@ -20,6 +20,7 @@ Widget _testHarness({
   required AnswerProposal answerProposal,
   double width = 400,
   double height = 700,
+  ValueChanged<ActivityProposal>? onAnswered,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -30,6 +31,7 @@ Widget _testHarness({
           careRecipientId: 'cr-1',
           loadProposal: loadProposal,
           answerProposal: answerProposal,
+          onAnswered: onAnswered,
         ),
       ),
     ),
@@ -83,6 +85,61 @@ void main() {
       expect(find.byType(Scrollable), findsNothing);
     },
   );
+
+  testWidgets('une réponse enregistrée est annoncée une seule fois', (
+    tester,
+  ) async {
+    final answered = <ActivityProposal>[];
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) async =>
+            Result.ok(_testProposal),
+        answerProposal: ({required registrationId, required accepted}) async =>
+            Result.ok(
+              ActivityProposal(
+                registrationId: registrationId,
+                activityTitle: 'Atelier poterie',
+                startsAt: _testProposal.startsAt,
+                endsAt: _testProposal.endsAt,
+                location: 'Maison de quartier',
+                status: RegistrationStatus.acceptee,
+              ),
+            ),
+        onAnswered: answered.add,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(answered, hasLength(1));
+    expect(answered.single.status, RegistrationStatus.acceptee);
+  });
+
+  testWidgets('une réponse qui échoue reste sans annonce', (tester) async {
+    final answered = <ActivityProposal>[];
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) async =>
+            Result.ok(_testProposal),
+        answerProposal: ({required registrationId, required accepted}) async =>
+            const Result.err(
+              AppError(
+                AppErrorCode.unexpected,
+                "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+              ),
+            ),
+        onAnswered: answered.add,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(answered, isEmpty);
+  });
 
   testWidgets(
     'petit téléphone (320x568) et texte à 130 % : aucun débordement, gros boutons',
@@ -383,4 +440,47 @@ void main() {
       );
     },
   );
+
+  group('hauteur dans une colonne qui défile (#310)', () {
+    Widget scrolling(LoadProposal load) => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ProposalPanel(
+            careRecipientId: 'cr-1',
+            loadProposal: load,
+            answerProposal:
+                ({required registrationId, required accepted}) async =>
+                    Result.ok(_testProposal),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('sans proposition, le panneau prend la hauteur de sa phrase', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        scrolling(({required careRecipientId}) async => const Result.ok(null)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Aucune activité proposée pour le moment.'),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(ProposalPanel)).height, lessThan(200));
+    });
+
+    testWidgets('avec une proposition, le panneau garde 340 px', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        scrolling(({required careRecipientId}) async => Result.ok(_testProposal)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(ProposalPanel)).height, 340);
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+    });
+  });
 }

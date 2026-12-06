@@ -8,9 +8,12 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 import 'app.dart';
 import 'document_picker.dart';
+import 'elder_auth_texts.dart';
+import 'news_with_visits.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
@@ -30,7 +33,11 @@ Future<void> main() async {
   );
 
   final auth = AuthController(
-    composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
+    composeAuth(
+      Supabase.instance.client,
+      redirectTo: _redirectUrl(),
+      texts: elderAuthTexts,
+    ),
   );
   await auth.init();
   final proposal = composeProposal(Supabase.instance.client);
@@ -45,14 +52,20 @@ Future<void> main() async {
   runApp(
     App(
       auth: auth,
-      getLinkedCareRecipient:
-          composeGetLinkedCareRecipient(Supabase.instance.client),
+      getLinkedCareRecipient: composeGetLinkedCareRecipient(
+        Supabase.instance.client,
+      ),
       getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
       speech: FlutterTtsSpeechSynthesizer(),
       loadProposal: proposal.loadProposal,
       answerProposal: proposal.answerProposal,
-      loadElderJournal:
-          composeLoadElderJournal(Supabase.instance.client),
+      listUpcomingVisits: composeListUpcomingVisits(Supabase.instance.client),
+      listTodayAgenda: composeListTodayAgenda(Supabase.instance.client),
+      cancelVisit: composeCancelVisit(Supabase.instance.client),
+      loadElderJournal: makeLoadNewsWithVisits(
+        loadJournal: composeLoadElderJournal(Supabase.instance.client),
+        listRecentVisits: composeListRecentVisits(Supabase.instance.client),
+      ),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),
@@ -61,6 +74,7 @@ Future<void> main() async {
       // à l'Espace partenaire.
       listMonthlyRecaps: recap.listMonthlyRecaps,
       getRecapDownloadUrl: recap.getRecapDownloadUrl,
+      subscription: SubscriptionFeature(Supabase.instance.client),
       extractDocumentText: ocr?.extractText,
       pickDocument: ocr == null ? null : pickDocumentImage,
     ),

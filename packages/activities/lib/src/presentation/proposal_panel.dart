@@ -13,11 +13,16 @@ class ProposalPanel extends StatefulWidget {
     required this.careRecipientId,
     required this.loadProposal,
     required this.answerProposal,
+    this.onAnswered,
   });
 
   final String careRecipientId;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+
+  /// Appelé une fois, quand la réponse est enregistrée : l'accueil s'en sert pour
+  /// relire ce qui dépend de la réponse, comme les prochaines visites.
+  final ValueChanged<ActivityProposal>? onAnswered;
 
   @override
   State<ProposalPanel> createState() => _ProposalPanelState();
@@ -73,59 +78,56 @@ class _ProposalPanelState extends State<ProposalPanel> {
         err: (error) => _answerError = error.message,
       );
     });
+    if (_answered case final answered?) widget.onAnswered?.call(answered);
   }
+
+  /// Hauteur du panneau quand il porte une proposition (ou sa réponse) : Oui et
+  /// Non gardent leur taille sur tous les écrans. Sans proposition, le panneau
+  /// ne prend que la hauteur de sa phrase, pour laisser la place à l'accueil.
+  static const _proposalHeight = 340.0;
 
   @override
   Widget build(BuildContext context) {
+    final hasProposal =
+        !_loading &&
+        _loadError == null &&
+        (_answered != null || _proposal != null);
+    final body = _body(context);
+    return hasProposal ? SizedBox(height: _proposalHeight, child: body) : body;
+  }
+
+  Widget _body(BuildContext context) {
     final theme = Theme.of(context);
 
     if (_loading) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: Semantics(
-                label: 'Chargement de la proposition',
-                child: const CircularProgressIndicator(),
-              ),
-            ),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: Semantics(
+            label: 'Chargement de la proposition',
+            child: const CircularProgressIndicator(),
           ),
-        ],
+        ),
       );
     }
 
     if (_loadError != null) {
       return Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        _loadError!,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _load,
-                      child: const Text('Réessayer'),
-                    ),
-                  ],
-                ),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _loadError!,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: theme.colorScheme.error,
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _load, child: const Text('Réessayer')),
         ],
       );
     }
@@ -133,7 +135,8 @@ class _ProposalPanelState extends State<ProposalPanel> {
     if (_answered != null) {
       final title = _answered!.activityTitle;
       final message = switch (_answered!.status) {
-        RegistrationStatus.acceptee => "C'est noté. Vous participerez à $title.",
+        RegistrationStatus.acceptee =>
+          "C'est noté. Vous participerez à $title.",
         RegistrationStatus.refusee =>
           "C'est noté. Vous ne participerez pas à $title.",
         _ => "Votre réponse n'a pas été enregistrée. Réessayez.",
@@ -171,19 +174,13 @@ class _ProposalPanelState extends State<ProposalPanel> {
     }
 
     if (_proposal == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: Text(
-                'Aucune activité proposée pour le moment.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall,
-              ),
-            ),
-          ),
-        ],
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'Aucune activité proposée pour le moment.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall,
+        ),
       );
     }
 

@@ -88,7 +88,7 @@ class _OrganizationFormCardState extends State<OrganizationFormCard> {
               children: [
                 Text(
                   isEditing ? 'Modifier ma structure' : 'Inscrire ma structure',
-                  style: theme.textTheme.headlineSmall,
+                  style: theme.textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
