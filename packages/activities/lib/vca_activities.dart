@@ -7,9 +7,11 @@ export 'src/composition.dart'
         ActivitiesUseCases,
         ProposalUseCases,
         composeActivities,
+        composeListTodayAgenda,
         composeListUpcomingVisits,
         composeProposal;
 export 'src/domain/entities/activity_proposal.dart';
+export 'src/domain/entities/agenda_entry.dart';
 export 'src/domain/entities/care_recipient_summary.dart';
 export 'src/domain/entities/csv_activity_row.dart';
 export 'src/domain/entities/managed_activity.dart';
@@ -19,6 +21,7 @@ export 'src/domain/repositories/activity_management_repository.dart';
 export 'src/domain/repositories/proposal_repository.dart';
 export 'src/domain/repositories/upcoming_visits_repository.dart';
 export 'src/domain/usecases/answer_proposal.dart';
+export 'src/domain/usecases/list_today_agenda.dart';
 export 'src/domain/usecases/list_upcoming_visits.dart';
 export 'src/domain/usecases/load_proposal.dart';
 export 'src/presentation/activities_catalog_page.dart';

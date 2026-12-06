@@ -3,11 +3,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
+import 'data/repositories/supabase_agenda_repository.dart';
 import 'data/repositories/supabase_proposal_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
 import 'data/repositories/supabase_upcoming_visits_repository.dart';
 import 'domain/entities/csv_activity_row.dart';
 import 'data/repositories/supabase_suggestion_criteria_repository.dart';
+import 'data/repositories/supabase_visit_repository.dart';
 import 'domain/repositories/activity_management_repository.dart';
 import 'domain/repositories/proposal_repository.dart';
 import 'domain/usecases/add_activity_photo.dart';
@@ -24,12 +26,14 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
+import 'domain/usecases/list_today_agenda.dart';
 import 'domain/usecases/list_upcoming_visits.dart';
 import 'domain/usecases/load_proposal.dart';
 import 'domain/usecases/load_suggestion_criteria.dart';
 import 'domain/usecases/mark_attendance.dart';
 import 'domain/usecases/propose_activity.dart';
 import 'domain/usecases/propose_managed_activity.dart';
+import 'domain/usecases/propose_visit.dart';
 import 'domain/usecases/respond_to_proposal.dart';
 import 'domain/usecases/update_activity.dart';
 import 'domain/usecases/upload_activity_photo.dart';
@@ -47,6 +51,7 @@ class ActivitiesFeature {
   late final ListPastActivities _listPastActivities = makeListPastActivities(repository: _repository);
   late final ProposeActivity _proposeActivity =
       makeProposeActivity(repository: SupabaseRegistrationRepository(client));
+  late final ProposeVisit _proposeVisit = makeProposeVisit(repository: SupabaseVisitRepository(client));
   late final LoadSuggestionCriteria _loadSuggestionCriteria =
       makeLoadSuggestionCriteria(repository: SupabaseSuggestionCriteriaRepository(client));
 
@@ -55,6 +60,7 @@ class ActivitiesFeature {
         listActivities: _listActivities,
         listPastActivities: _listPastActivities,
         proposeActivity: _proposeActivity,
+        proposeVisit: _proposeVisit,
         loadSuggestionCriteria: _loadSuggestionCriteria,
       );
 }
@@ -155,3 +161,8 @@ ProposalUseCases composeProposal(SupabaseClient client) =>
 /// Câblage de la carte « Prochaines visites » de l'app Aîné (AIN-06, #36).
 ListUpcomingVisits composeListUpcomingVisits(SupabaseClient client) =>
     makeListUpcomingVisits(repository: SupabaseUpcomingVisitsRepository(client));
+
+/// Câblage de ce qui est prévu aujourd'hui pour la personne aidée, activités et
+/// visites acceptées : le récap vocal de la journée le lit (#36).
+ListTodayAgenda composeListTodayAgenda(SupabaseClient client) =>
+    makeListTodayAgenda(repository: SupabaseAgendaRepository(client));

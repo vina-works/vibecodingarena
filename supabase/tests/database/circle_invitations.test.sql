@@ -177,12 +177,12 @@ select lives_ok(
          (select id from created_invitations where label = 'marc')),
   'le créateur sans ligne dans le cercle révoque une invitation');
 
--- Mia lit les invitations et ne révoque pas.
+-- Mia, simple membre, ne lit pas les invitations du cercle et ne révoque pas.
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is(
   (select count(*)::int from public.circle_invitations
     where care_recipient_id = '49000000-0000-0000-0000-000000000001'),
-  3, 'un membre qui a accepté lit les invitations du cercle');
+  0, 'un simple membre qui a accepté ne lit pas les invitations du cercle');
 select throws_ok(
   format('select public.revoke_circle_invitation(%L)',
          (select id from created_invitations where label = 'bob')),

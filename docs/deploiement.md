@@ -14,7 +14,7 @@ Tout tourne sur le serveur Scaleway `tenkko` (alias SSH `tenkko`), derrière Cad
 | Espace partenaire | `apps/web` | `partenaire.tenkko.fr` | `vca-partenaire` | `127.0.0.1:8086` |
 
 - Chaque domaine sert son app et l'API Supabase sur les mêmes chemins (même origine, pas de CORS). L'API reste la même pile : `famille.tenkko.fr/auth/v1`, `aine.tenkko.fr/auth/v1` et `partenaire.tenkko.fr/auth/v1` parlent à la même base. `famille.tenkko.fr` est le nom de référence de la pile (`SITE_URL`, `API_EXTERNAL_URL`, liens des e-mails).
-- `vca.tenkko.fr` est supprimé. `simone.tenkko.fr` est réservé à la landing page, hors de ce document.
+- `vca.tenkko.fr` est supprimé. `simone.tenkko.fr` sert la landing page (`landing/`, statique) depuis le conteneur `vca-landing`, sur `127.0.0.1:8087` (section 3 bis).
 - Reste à faire : SMTP.
 
 ## Prérequis sur le serveur
@@ -90,11 +90,22 @@ docker run -d --name vca-partenaire --restart unless-stopped -p 127.0.0.1:8086:8
 
 Sans Docker sur le serveur pour construire (ou pour gagner du temps), construire en local avec `--platform linux/amd64` puis transférer : `docker save vca-famille | gzip | ssh tenkko 'gunzip | docker load'`. Pour mettre à jour une app : reconstruire son image, la transférer, puis `docker rm -f vca-<app>` et relancer le `docker run` ci-dessus.
 
+## 3 bis. Landing page
+
+HTML statique, sans build : un nginx sans root sert le dossier `landing/` copié sur le serveur.
+
+```
+tar -C landing -cf - . | ssh tenkko 'mkdir -p ~/landing && find ~/landing -mindepth 1 -delete && tar -C ~/landing -xf -'
+ssh tenkko 'docker rm -f vca-landing; docker run -d --name vca-landing --restart unless-stopped -p 127.0.0.1:8087:8080 -v ~/landing:/usr/share/nginx/html:ro nginxinc/nginx-unprivileged:1.27-alpine'
+```
+
+Pour mettre la page à jour, relancer la première commande seule, sans redémarrer le conteneur : elle vide le dossier sans le supprimer. Ne jamais supprimer `~/landing` lui-même : le conteneur resterait branché sur l'ancien dossier, qui serait vide. L'enregistrement DNS `simone` se crée comme ceux des apps (section 4).
+
 ## 4. Caddy
 
 Sur tenkko, chaque app a son fichier dans `/opt/<app>/Caddyfile`, importé par `/etc/caddy/Caddyfile`. Ces fichiers appartiennent à root : il faut `sudo`.
 
-`deploy/Caddyfile` déclare les trois domaines. Pour chacun, il envoie `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1` et `/graphql/v1` vers la passerelle (`127.0.0.1:8000`), et tout le reste vers l'app. Studio n'est pas exposé. Pas de CORS à régler : l'app et l'API ont la même origine.
+`deploy/Caddyfile` déclare les trois domaines des apps et celui de la landing (qui n'a pas d'API). Pour chacun, il envoie `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1` et `/graphql/v1` vers la passerelle (`127.0.0.1:8000`), et tout le reste vers l'app. Studio n'est pas exposé. Pas de CORS à régler : l'app et l'API ont la même origine.
 
 ```
 sudo cp deploy/Caddyfile /opt/vibecodingarena/Caddyfile

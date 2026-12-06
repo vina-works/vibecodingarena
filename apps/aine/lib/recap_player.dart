@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 
@@ -15,11 +16,16 @@ class RecapPlayer extends StatefulWidget {
     required this.careRecipientId,
     required this.getDailyRecap,
     required this.speech,
+    this.listTodayAgenda,
   });
 
   final String careRecipientId;
   final GetDailyRecap getDailyRecap;
   final SpeechSynthesizer speech;
+
+  /// Ce qui est prévu aujourd'hui, activités et visites acceptées. Absent : le
+  /// récap ne lit que les nouvelles publiées.
+  final ListTodayAgenda? listTodayAgenda;
 
   @override
   State<RecapPlayer> createState() => _RecapPlayerState();
@@ -30,6 +36,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
   bool _playing = false;
   bool _hasPlayed = false;
   DailyRecap? _recap;
+  List<AgendaEntry> _agenda = const [];
   String? _loadError;
   String? _speechError;
   int _generation = 0;
@@ -53,16 +60,34 @@ class _RecapPlayerState extends State<RecapPlayer> {
         _speechError = null;
       });
     }
+    final day = DateTime.now();
+    // Les deux sources se chargent ensemble et l'une peut tomber sans l'autre :
+    // une visite prévue se lit même si les nouvelles ne sont pas arrivées.
+    final agendaLoad = widget.listTodayAgenda?.call(
+      careRecipientId: widget.careRecipientId,
+    );
     final res = await widget.getDailyRecap(
       careRecipientId: widget.careRecipientId,
-      day: DateTime.now(),
+      day: day,
     );
+    final agendaRes = await agendaLoad;
     if (!mounted) return;
+    final agenda = agendaRes?.when(ok: (entries) => entries, err: (_) => null);
     setState(() {
       _loading = false;
+      _agenda = agenda ?? const [];
       res.when(
         ok: (recap) => _recap = recap,
         err: (error) {
+          // Sans nouvelles mais avec un agenda, on lit l'agenda seul.
+          if (agenda != null) {
+            _recap = DailyRecap(
+              careRecipientId: widget.careRecipientId,
+              day: day,
+              entries: const [],
+            );
+            return;
+          }
           _recap = null;
           _loadError = elderErrorMessage(
             error,
@@ -87,7 +112,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
       _hasPlayed = false;
       _speechError = null;
     });
-    final res = await widget.speech.speak(buildRecapSpeech(recap));
+    final res = await widget.speech.speak(
+      buildRecapSpeech(recap, agenda: _agenda),
+    );
     if (!mounted || generation != _generation) return;
     setState(() {
       _playing = false;

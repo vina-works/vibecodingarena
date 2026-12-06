@@ -2,13 +2,10 @@
 -- (migration 20261207100700_activities_photos_constraint.sql).
 -- Lancer : npx supabase test db
 begin;
-select plan(12);
+select plan(13);
 
-insert into auth.users (id, email, raw_user_meta_data) values
-  ('12000000-0000-0000-0000-0000000000a1', 'alice-photos@example.test', '{"display_name":"Alice"}');
-
-insert into public.organizations (id, name, kind, address, created_by) values
-  ('12000000-0000-0000-0000-0000000000b1', 'Club des Lilas', 'association', '12 rue Nationale, Lille', '12000000-0000-0000-0000-0000000000a1');
+insert into public.organizations (id, name, type, address) values
+  ('12000000-0000-0000-0000-0000000000b1', 'Club des Lilas', 'association', '12 rue Nationale, Lille');
 
 -- 1. Cas valides : tableau vide, chemin <uuid>/photo.jpg, prefixe activity-photos/, URL https://.
 select lives_ok(
@@ -120,7 +117,18 @@ select throws_ok(
   'Une entree depassant 500 caracteres est refusee'
 );
 
--- 10. Refus de plus de 20 photos.
+-- 10. Borne de 20 photos : exactement 20 acceptees, 21 refusees.
+select lives_ok(
+  $$update public.activities
+    set photos = (
+      select array_agg('12000000-0000-0000-0000-0000000000c1/p' || i || '.jpg')
+      from generate_series(1, 20) as i
+    )
+    where id = '12000000-0000-0000-0000-0000000000c1'$$,
+  'Exactement 20 photos sont acceptees'
+);
+
+-- 11. Refus de plus de 20 photos.
 select throws_ok(
   $$update public.activities
     set photos = (
