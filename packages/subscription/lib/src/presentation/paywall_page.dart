@@ -42,6 +42,7 @@ class PaywallPage extends StatefulWidget {
   State<PaywallPage> createState() => _PaywallPageState();
 }
 
+const _conflictText = "Ton paiement est en cours d'enregistrement. Actualise dans un instant.";
 const _checkoutOpened =
     "La page de paiement s'est ouverte dans ton navigateur. Une fois fini, reviens ici : l'écran se met à jour.";
 const _portalOpened =
@@ -80,15 +81,24 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _load();
   }
 
-  Future<void> _load() async {
+  SubscriptionState? _stateNow() => switch (_subscription) {
+    Ok(:final value) => value.stateAt(widget.now()),
+    _ => null,
+  };
+
+  /// [keepErrorIfUnchanged] : après un 409, la relecture ne doit pas effacer la phrase qui
+  /// explique pourquoi rien n'a changé (le webhook n'a pas encore écrit l'abonnement).
+  Future<void> _load({bool keepErrorIfUnchanged = false}) async {
     final id = ++_loadId;
+    final before = _stateNow();
     final result = await widget.getSubscription(careRecipientId: widget.careRecipientId);
     // Deux lectures peuvent se croiser (retour du navigateur, puis « Actualiser ») : seule la
     // dernière lancée compte, sinon une vieille réponse réafficherait « S'abonner » après le paiement.
     if (!mounted || id != _loadId) return;
     setState(() {
       _subscription = result;
-      if (result.isOk) {
+      if (result case Ok(:final value)) {
+        if (keepErrorIfUnchanged && value.stateAt(widget.now()) == before) return;
         _error = null;
         _info = null;
       }
@@ -110,11 +120,16 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      result.when(ok: (_) => _info = info, err: (e) => _error = e.message);
+      result.when(
+        ok: (_) => _info = info,
+        // « Déjà abonné » : la phrase de la fonction renvoie vers un portail que l'écran n'offre pas
+        // encore. L'écran dit plutôt ce qui se passe, et relit l'abonnement.
+        err: (e) => _error = e.code == AppErrorCode.conflict ? _conflictText : e.message,
+      );
     });
     // « Déjà abonné » veut dire que le webhook n'a peut-être pas encore écrit l'abonnement que
     // l'écran affiche : on le relit, pour proposer le portail plutôt qu'un second paiement.
-    if (result case Err(error: AppError(code: AppErrorCode.conflict))) _load();
+    if (result case Err(error: AppError(code: AppErrorCode.conflict))) _load(keepErrorIfUnchanged: true);
   }
 
   @override
@@ -175,8 +190,7 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
       Semantics(header: true, child: Text(text, style: theme.textTheme.titleLarge));
 
   String _expiredText(String name, {required bool toSettle}) => switch (widget.audience) {
-    PaywallAudience.principal when toSettle =>
-      "Le dernier paiement n'a pas abouti. Pour continuer à utiliser le cercle de $name, mets à jour ton paiement.",
+    PaywallAudience.principal when toSettle => "Pour continuer à utiliser le cercle de $name, règle ton abonnement.",
     PaywallAudience.principal =>
       "Pour continuer à utiliser le cercle de $name, abonne-toi. Le paiement se fait en ligne.",
     PaywallAudience.member when toSettle =>

@@ -292,6 +292,19 @@ void main() {
 
       expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
       expect(find.text('Ton abonnement est actif.'), findsOneWidget);
+      expect(find.textContaining("en cours d'enregistrement"), findsNothing);
+    });
+
+    testWidgets("si la relecture est encore expirée, la phrase explique et reste affichée", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      h.checkout = const Result.err(AppError(AppErrorCode.conflict, 'Un abonnement est déjà en cours.'));
+
+      await tester.tap(find.text("S'abonner"));
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
+      expect(find.text("Ton paiement est en cours d'enregistrement. Actualise dans un instant."), findsOneWidget);
+      expect(find.text("S'abonner"), findsOneWidget);
     });
   });
 
