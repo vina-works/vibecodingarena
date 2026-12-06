@@ -4,7 +4,7 @@
 -- mois de la personne aidée. Les structures gardent leur comportement actuel.
 -- Lancer : npx supabase test db
 begin;
-select plan(36);
+select plan(39);
 
 -- Paula, aidante principale d'Éliane ; Marc, membre du cercle ; Éliane, le
 -- compte Aîné lié ; Samir, personnel de l'EHPAD où réside Éliane ; Stella,
@@ -228,16 +228,26 @@ set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000a1","r
 select is(public.zz_snapshot(), '0,0,0,0,0,2,0,1', 'Sans ligne d''abonnement : Paula est bloquée et lit sa fiche');
 
 -- 7. Un membre bloqué ne se rouvre pas l'accès en se faisant passer pour du
---    personnel : il crée sa structure, y rattache la fiche d'Éliane ou y propose
---    une activité, et reste bloqué.
+--    personnel. Seul, il crée sa structure puis y propose une activité ou écrit
+--    au journal ; il ne peut pas non plus rattacher la fiche à une structure.
 select lives_ok(
   $$select public.create_organization('EHPAD de Paula', 'ehpad', '3 rue des Tests, Arras')$$,
   'Paula crée sa propre structure'
 );
-select is(
-  public.zz_rows($q$update public.care_recipients set ehpad_id = public.my_organization_id() where id = '48000000-0000-0000-0000-000000000001'$q$),
-  1, 'Paula rattache la fiche d''Éliane à sa structure'
+select throws_ok(
+  $$update public.care_recipients set ehpad_id = public.my_organization_id()
+    where id = '48000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'Paula ne rattache pas la fiche d''Éliane à une structure sans accès actif'
 );
+-- Un rattachement posé pendant l'essai (ici en superutilisateur) ne rend pas
+-- l'accès à un compte du cercle devenu personnel de la structure.
+reset role;
+set local request.jwt.claims = '';
+update public.care_recipients set ehpad_id = (select organization_id from public.organization_staff
+    where profile_id = '18000000-0000-0000-0000-0000000000a1')
+  where id = '48000000-0000-0000-0000-000000000001';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(public.zz_snapshot(), '0,0,0,0,0,2,0,1',
   'Paula, devenue personnel de la fiche, ne retrouve ni inscriptions, ni Carnets, ni PDF');
 select lives_ok(
@@ -254,6 +264,27 @@ select throws_ok(
   $$insert into public.journal_entries (ehpad_id, care_recipient_id, author_id, content)
     values (public.my_organization_id(), '48000000-0000-0000-0000-000000000001', '18000000-0000-0000-0000-0000000000a1', 'Faux')$$,
   '42501', null, 'Paula n''écrit pas dans le journal d''Éliane depuis sa structure'
+);
+
+-- Le compte Aîné lié ne compte pas non plus comme personnel de sa propre fiche.
+set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select lives_ok(
+  $$select public.create_organization('Structure d''Éliane', 'ehpad', '4 rue des Tests, Arras')$$,
+  'Éliane crée une structure'
+);
+reset role;
+set local request.jwt.claims = '';
+update public.care_recipients set ehpad_id = (select organization_id from public.organization_staff
+    where profile_id = '18000000-0000-0000-0000-0000000000c3')
+  where id = '48000000-0000-0000-0000-000000000001';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is(public.zz_snapshot(), '0,0,0,0,0,0,0,1',
+  'Éliane, rattachée à une structure dont elle est le personnel, ne lit toujours que sa fiche');
+select throws_ok(
+  $$insert into public.journal_entries (ehpad_id, care_recipient_id, author_id, content)
+    values (public.my_organization_id(), '48000000-0000-0000-0000-000000000001', '18000000-0000-0000-0000-0000000000c3', 'Faux')$$,
+  '42501', null, 'Éliane n''écrit pas dans son propre journal depuis sa structure'
 );
 
 -- 8. Un visiteur anonyme ne lit rien (inchangé).

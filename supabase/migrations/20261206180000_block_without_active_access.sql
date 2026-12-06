@@ -18,6 +18,11 @@
 -- (care_recipients.ehpad_id, modifiable par le cercle) ou y propose une activité,
 -- puis passe pour du personnel. Un compte du cercle ne compte donc jamais comme
 -- structure ici, quitte à perdre sa vue de personnel tant que l'accès est fermé.
+-- Le même contournement avec un second compte (celui-ci crée la structure, le
+-- membre bloqué y rattache la fiche) est fermé en refusant de changer
+-- `ehpad_id` sans accès actif (§ 6). Reste ouvert : un rattachement posé pendant
+-- l'essai ou l'abonnement garde son effet après coup. C'est le pendant du résident
+-- d'EHPAD sur devis : décision de Terence sur #256.
 --
 -- Restent lisibles sans accès actif : care_recipients, circle_members et
 -- subscriptions, pour que l'aidant principal voie l'état et puisse payer.
@@ -112,3 +117,31 @@ create policy "monthly_recaps_objects_select"
         )
     )
   );
+
+-- 6. Le rattachement à un EHPAD ne se change plus sans accès actif. Sans cela, un
+--    membre bloqué rattache la fiche à la structure d'un second compte, qui passe
+--    la porte des structures. Un déclencheur plutôt qu'une politique : une
+--    politique restrictive sur care_recipients fermerait aussi les autres champs
+--    de la fiche, que le ticket laisse ouverts. Les appels sans compte (clé
+--    service, migrations) ne sont pas concernés.
+create or replace function public.care_recipients_guard_ehpad_without_access()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is not null
+     and new.ehpad_id is distinct from old.ehpad_id
+     and not public.has_active_access(new.id) then
+    raise exception 'ehpad_id cannot change without active access' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.care_recipients_guard_ehpad_without_access() from public, anon, authenticated;
+
+drop trigger if exists care_recipients_guard_ehpad on public.care_recipients;
+create trigger care_recipients_guard_ehpad
+  before update of ehpad_id on public.care_recipients
+  for each row execute function public.care_recipients_guard_ehpad_without_access();
