@@ -19,6 +19,7 @@ const _elderOnlyPackageFiles = [
   '../../packages/activities/lib/src/domain/usecases/answer_proposal.dart',
   '../../packages/activities/lib/src/domain/usecases/load_proposal.dart',
   '../../packages/activities/lib/src/domain/usecases/list_today_agenda.dart',
+  '../../packages/activities/lib/src/domain/usecases/list_recent_visits.dart',
   '../../packages/activities/lib/src/data/repositories/supabase_agenda_repository.dart',
   '../../packages/journal/lib/src/presentation/elder_journal_page.dart',
   '../../packages/journal/lib/src/data/repositories/supabase_elder_journal_repository.dart',
