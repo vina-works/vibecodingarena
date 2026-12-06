@@ -18,4 +18,4 @@ Chaque étape qui change un comportement suit « Tests d'abord » d'`AGENTS.md` 
 7. Écrire les tests widget, puis le contrôleur (`ChangeNotifier`) et les écrans dans `presentation/`, qui n'appellent que les use cases de `composition.dart`. Déclarer le package dans le `pubspec.yaml` de chaque app qui l'utilise et le brancher dans son `lib/app.dart`. Si un droit est nécessaire : ajouter la permission dans `packages/shared/lib/src/access/permissions.dart` avec son test (`packages/shared/test/access_test.dart`). Le front masque, la RLS protège : les deux sont obligatoires.
 8. Lancer `dart run tool/check.dart`. `apps/mobile/test/architecture_test.dart` refuse toute violation de dépendance : ne pas contourner la règle, corriger la structure.
 
-Texte visible en français, tutoiement, sans emoji ni tiret cadratin.
+Texte visible en français, tutoiement (vouvoiement pour un texte que lit un aîné), sans emoji ni tiret cadratin.

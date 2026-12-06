@@ -53,7 +53,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Terme | Code | Définition | Ne pas dire |
 |---|---|---|---|
 | **App** | `apps/<nom>` ; première app : `apps/mobile` (`vca_mobile`) | Un front end Flutter. Elle ne contient que le démarrage (`main.dart`), le câblage (`app.dart`) et ce qui lui est propre. Trois sont prévues : une web et deux mobiles. | `frontend`, `client` (HOM-01) |
-| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile, mais sans lien « S'inscrire » (`AuthGate(showSignUp: false)`) : c'est la famille qui crée le compte. L'accueil salue la personne aidée liée au compte par son nom. | aucun |
+| **App Aîné** | `apps/aine` (`vca_aine`) ; titre à l'écran « Mon espace » | La deuxième app mobile, celle de la personne aidée : texte agrandi, fort contraste, gros boutons. Connexion par e-mail et mot de passe, comme l'app mobile, mais sans lien « S'inscrire » (`AuthGate(showSignUp: false)`) : c'est la famille qui crée le compte. L'accueil salue la personne aidée liée au compte par son nom. Ses textes vouvoient la personne aidée (« vous »), contrairement au reste du produit. | aucun |
 | **Package** | `packages/<nom>`, nom Dart `vca_<nom>`, `resolution: workspace` | Un module Dart du monorepo, partagé par les apps. | `module`, `lib` |
 | **Feature** | `packages/<nom>` (aujourd'hui `auth`) | Une fonctionnalité métier complète, avec ses trois couches, dans un package. | `module`, `fonctionnalité` dans un nom de dossier |
 | **Noyau partagé** | `packages/shared` (`vca_shared`) | Le Dart pur commun : `Result`, `AppError`, rôles et permissions, `Env`, **Clé de comparaison**. Il ne connaît aucune feature. | `core`, `common`, `utils` |
@@ -110,7 +110,7 @@ Les références `D-xx` renvoient à « Doublons à unifier », `HOM-xx` à « H
 | Réf. | Mot | Sens à employer |
 |---|---|---|
 | HOM-01 | **client** | Quatre sens dans le dépôt. (1) Le rôle `client` (`AppRole.client`) : un profil de type client. (2) `SupabaseClient`, l'objet du SDK qui parle à l'API : toujours préciser « client Supabase ». (3) Le front end d'un utilisateur : dire « app ». (4) Le « client » d'un produit : pas encore défini (A-02). Pas de variable `client` seule hors du SDK. |
-| HOM-02 | **user** | Le rôle `user` (`AppRole.user`, `'user'`) est le rôle par défaut d'un profil. `auth.users` est la table des comptes de Supabase. Dans un texte pour l'utilisateur, dire « toi » (tutoiement) ou « compte », jamais « user ». |
+| HOM-02 | **user** | Le rôle `user` (`AppRole.user`, `'user'`) est le rôle par défaut d'un profil. `auth.users` est la table des comptes de Supabase. Dans un texte pour l'utilisateur, dire « toi » (tutoiement) ou « compte », jamais « user ». Un texte que lit un aîné dit « vous ». |
 | HOM-03 | **compte / profil** | Le **compte** (`auth.users`) sert à se connecter ; le **profil** (`profiles`) porte les données de l'application et le rôle. Le code applicatif ne manipule que le profil. |
 | HOM-04 | **App** | `App` (le widget racine), `AppRole`, `AppError` : le préfixe veut dire « de l'application entière ». `apps/<nom>` désigne un front end. Dire « app » seul pour un front end, « application » pour l'ensemble du produit. |
 | HOM-05 | **session** | La session d'authentification Supabase (connexion d'un appareil). Ne pas l'employer pour une session de travail d'un agent ou d'un terminal : préciser. |
