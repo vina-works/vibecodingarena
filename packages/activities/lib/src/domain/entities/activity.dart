@@ -29,7 +29,8 @@ class Activity {
   final String? organizationAddress;
 
   /// Nombre de places prévues par la structure, pas les places restantes.
-  final int capacity;
+  /// Null quand la source ne le donne pas (activité importée) : ce n'est pas zéro.
+  final int? capacity;
 
   /// Adresses des photos publiées après l'activité, dans l'ordre de publication.
   /// Vide tant que la structure n'en a publié aucune.

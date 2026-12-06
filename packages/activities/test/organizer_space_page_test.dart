@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -367,6 +368,127 @@ void main() {
     expect(find.text('Atelier mémoire'), findsNothing);
   });
 
+  testWidgets(
+      'le tableau de bord compte tous les inscrits, même sans nombre de places',
+      (tester) async {
+    final now = DateTime.now();
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Mairie de Lille',
+        type: OrganizationType.mairie,
+        address: 'Place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    ManagedActivity activity(String id, String title, int? capacity, int registered) =>
+        ManagedActivity(
+          id: id,
+          organizationId: 'org-1',
+          organizationName: 'Mairie de Lille',
+          organizationType: 'mairie',
+          title: title,
+          description: '',
+          startsAt: now.add(const Duration(days: 3)),
+          endsAt: now.add(const Duration(days: 3, hours: 2)),
+          location: 'Salle',
+          capacity: capacity,
+          registeredCount: registered,
+          theme: 'Jeux',
+          photos: const [],
+          createdAt: now,
+        );
+
+    final actRepo = FakeActivityRepository()
+      ..activities.addAll([
+        activity('a-1', 'Avec places', 10, 4),
+        activity('a-2', 'Sans places', null, 6),
+      ]);
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 10 inscrits au total ; le taux de remplissage ne porte que sur l'activité à places.
+    expect(find.text('Inscrits cumulés : 10 (4 sur 10 places, 40 %)'), findsOneWidget);
+    // La carte sans places dit « 6 inscrits » et n'a pas de barre de remplissage.
+    expect(find.text('6 inscrits'), findsOneWidget);
+    expect(find.text('4 inscrits sur 10'), findsOneWidget);
+    // Une barre pour le tableau de bord, une pour l'activité à places.
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+  });
+
+  testWidgets(
+        'le tableau de bord n affiche pas « sur 0 » sans aucune place connue',
+      (tester) async {
+    final now = DateTime.now();
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'Mairie de Lille',
+        type: OrganizationType.mairie,
+        address: 'Place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+    final actRepo = FakeActivityRepository()
+      ..activities.add(
+        ManagedActivity(
+          id: 'a-1',
+          organizationId: 'org-1',
+          organizationName: 'Mairie de Lille',
+          organizationType: 'mairie',
+          title: 'Sans places',
+          description: '',
+          startsAt: now.add(const Duration(days: 3)),
+          endsAt: now.add(const Duration(days: 3, hours: 2)),
+          location: 'Salle',
+          capacity: null,
+          registeredCount: 5,
+          theme: 'Jeux',
+          photos: const [],
+          createdAt: now,
+        ),
+      );
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inscrits cumulés : 5'), findsOneWidget);
+    expect(find.textContaining('sur 0'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('permet de prévisualiser et importer un programme CSV en lot',
       (tester) async {
     final orgRepo = _FakeOrgRepository()
@@ -462,4 +584,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Équipe de la structure'), findsNothing);
   });
+
+  testWidgets(
+      'importe une affiche par OCR puis pré-remplit et publie une activité',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+    final ocrCtrl = OcrController(
+      OcrUseCases.fromRepository(_FakeOcrRepository()),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+            ocrController: ocrCtrl,
+            pickOcrImage: () async => const OcrImageInput(
+              bytes: [1, 2, 3],
+              fileName: 'affiche.png',
+              contentType: 'image/png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Importer une affiche (OCR)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choisir une image'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Utiliser ce texte'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Publier une activité'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Atelier peinture conviviale'), findsOneWidget);
+    expect(find.text('Salle des Tilleuls, Lyon'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.pumpAndSettle();
+
+    expect(actRepo.activities.length, 1);
+    expect(actRepo.activities.single.title, 'Atelier peinture conviviale');
+    expect(actRepo.activities.single.location, 'Salle des Tilleuls, Lyon');
+    expect(actRepo.activities.single.theme, 'Atelier créatif');
+    expect(actRepo.activities.single.capacity, 18);
+  });
+}
+
+class _FakeOcrRepository implements OcrRepository {
+  @override
+  Future<Result<OcrResult>> extractText(OcrImageInput input) async =>
+      const Result.ok(
+        OcrResult(
+          text: 'Atelier peinture conviviale\n'
+              'Le 20/12/2026 de 14h30 à 16h30\n'
+              'Lieu : Salle des Tilleuls, Lyon\n'
+              '18 places\n'
+              'Matériel fourni.',
+        ),
+      );
 }

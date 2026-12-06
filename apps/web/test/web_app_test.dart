@@ -4,6 +4,7 @@ import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_web/app.dart';
@@ -272,10 +273,17 @@ class _FakeJournalRepo implements JournalRepository {
       const Result.ok([]);
 }
 
+class _FakeOcrRepo implements OcrRepository {
+  @override
+  Future<Result<OcrResult>> extractText(OcrImageInput input) async =>
+      const Result.ok(OcrResult(text: 'Atelier chant\n20/12/2026 14h00'));
+}
+
 Future<void> _pumpWebApp(
   WidgetTester tester,
   Size size, {
   Organization? initialOrg,
+  OcrController? ocr,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -306,6 +314,7 @@ Future<void> _pumpWebApp(
       activities: acts,
       notifications: notifs,
       journal: journal,
+      ocr: ocr,
     ),
   );
   await tester.pumpAndSettle();
@@ -399,5 +408,24 @@ void main() {
     await tester.tap(find.text('Journal EHPAD'));
     await tester.pumpAndSettle();
     expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
+  });
+
+  testWidgets('affiche Importer une affiche (OCR) quand OCR est configuré',
+      (tester) async {
+    final ocr = OcrController(OcrUseCases.fromRepository(_FakeOcrRepo()));
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+      ocr: ocr,
+    );
+
+    expect(find.text('Importer une affiche (OCR)'), findsOneWidget);
   });
 }

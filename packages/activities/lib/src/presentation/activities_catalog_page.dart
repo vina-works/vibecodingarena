@@ -229,17 +229,20 @@ class _ActivityCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Chip(label: Text(activity.theme)),
-                Text(
-                  seats > 0
-                      ? '$seats place(s) disponible(s)'
-                      : 'Complet',
-                  style: TextStyle(
-                    color: seats > 0
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.error,
-                    fontWeight: FontWeight.w600,
+                if (seats == null)
+                  Text('Places non communiquées', style: theme.textTheme.bodyMedium)
+                else
+                  Text(
+                    seats > 0
+                        ? '$seats place(s) disponible(s)'
+                        : 'Complet',
+                    style: TextStyle(
+                      color: seats > 0
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -263,7 +266,7 @@ class _ActivityCard extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             FilledButton.tonal(
-              onPressed: seats > 0 ? onPropose : null,
+              onPressed: seats == null || seats > 0 ? onPropose : null,
               child: const Text('Proposer à mon proche'),
             ),
           ],

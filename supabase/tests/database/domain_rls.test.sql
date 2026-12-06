@@ -335,8 +335,9 @@ select is(
   'Carol, hors du cercle, ne lit pas le profil de Dina'
 );
 
--- 7.5 Carol ajoute Dina à un cercle à elle pour lire son profil. Une invitation
---     reste possible, mais seule Dina peut la marquer acceptée (joined_at).
+-- 7.5 Carol ajoute Dina à un cercle à elle pour lire son profil. Depuis #158,
+--     elle ne crée plus de ligne en attente : on invite par lien. Une ligne en
+--     attente d'avant #158 reste, et personne ne la marque acceptée par l'API.
 insert into public.care_recipients (id, full_name, created_by) values
   ('40000000-0000-0000-0000-000000000004', 'Leurre', '10000000-0000-0000-0000-0000000000c3');
 
@@ -347,11 +348,18 @@ select throws_ok(
   'Carol ne peut pas ajouter Dina à son cercle comme si Dina avait accepté'
 );
 
-select lives_ok(
+select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('40000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-0000000000f6', 'membre')$$,
-  'Carol peut inviter Dina dans son cercle'
+  '42501', null,
+  'Carol ne crée plus de ligne en attente pour Dina dans son cercle'
 );
+
+-- Une ligne en attente d'avant #158, posée en superutilisateur.
+reset role;
+insert into public.circle_members (care_recipient_id, profile_id, role) values
+  ('40000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-0000000000f6', 'membre');
+set local role authenticated;
 
 select throws_ok(
   $$update public.circle_members set joined_at = now()
@@ -449,14 +457,17 @@ select throws_ok(
   'Bob ne se rattache à aucune structure en écrivant organization_staff'
 );
 
--- 8.4 Dina accepte elle-même l'invitation de Carol.
+-- 8.4 Dina ne remplit plus elle-même son joined_at : l'ancien chemin
+--     d'acceptation est fermé (#158). Elle rejoint un cercle par un lien
+--     (accept_circle_invitation, testé dans accept_circle_invitation.test.sql).
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-0000000000f6","role":"authenticated"}';
 
-select lives_ok(
+select throws_ok(
   $$update public.circle_members set joined_at = now()
     where care_recipient_id = '40000000-0000-0000-0000-000000000004'
       and profile_id = '10000000-0000-0000-0000-0000000000f6'$$,
-  'Dina peut accepter une invitation dans un cercle'
+  '42501', null,
+  'Dina n''accepte plus une ligne en attente en remplissant son joined_at'
 );
 
 -- 8.5 Ajout manuel d'une tâche (tasks_insert) : un membre du cercle le peut,
