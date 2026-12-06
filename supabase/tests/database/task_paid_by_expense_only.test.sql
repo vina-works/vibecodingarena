@@ -98,5 +98,5 @@ select lives_ok(
   'une dépense sans payeur change de type'
 );
 
-select * from finish();
+select finish();
 rollback;

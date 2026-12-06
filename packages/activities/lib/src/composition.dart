@@ -27,6 +27,7 @@ import 'domain/usecases/list_catalog_activities.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
+import 'domain/usecases/list_my_pending_visits.dart';
 import 'domain/usecases/list_past_activities.dart';
 import 'domain/usecases/list_recent_visits.dart';
 import 'domain/usecases/list_today_agenda.dart';
@@ -39,6 +40,7 @@ import 'domain/usecases/propose_managed_activity.dart';
 import 'domain/usecases/propose_visit.dart';
 import 'domain/usecases/respond_to_proposal.dart';
 import 'domain/usecases/update_activity.dart';
+import 'domain/usecases/withdraw_visit.dart';
 import 'domain/usecases/upload_activity_photo.dart';
 import 'presentation/activities_page.dart';
 
@@ -54,7 +56,12 @@ class ActivitiesFeature {
   late final ListPastActivities _listPastActivities = makeListPastActivities(repository: _repository);
   late final ProposeActivity _proposeActivity =
       makeProposeActivity(repository: SupabaseRegistrationRepository(client));
-  late final ProposeVisit _proposeVisit = makeProposeVisit(repository: SupabaseVisitRepository(client));
+  late final ProposeVisit _proposeVisit = makeProposeVisit(repository: _visitRepository);
+  late final _visitRepository = SupabaseVisitRepository(client);
+  late final ListMyPendingVisits _listMyPendingVisits =
+      makeListMyPendingVisits(repository: _visitRepository);
+  late final WithdrawVisit _withdrawVisit =
+      makeWithdrawVisit(repository: _visitRepository);
   late final LoadSuggestionCriteria _loadSuggestionCriteria =
       makeLoadSuggestionCriteria(repository: SupabaseSuggestionCriteriaRepository(client));
 
@@ -64,6 +71,8 @@ class ActivitiesFeature {
         listPastActivities: _listPastActivities,
         proposeActivity: _proposeActivity,
         proposeVisit: _proposeVisit,
+        listMyPendingVisits: _listMyPendingVisits,
+        withdrawVisit: _withdrawVisit,
         loadSuggestionCriteria: _loadSuggestionCriteria,
       );
 }

@@ -12,6 +12,7 @@ import 'package:vca_subscription/vca_subscription.dart';
 import 'document_picker.dart';
 import 'document_reader_page.dart';
 import 'elder_error_message.dart';
+import 'home_tabs.dart';
 import 'latest_monthly_recap_card.dart';
 import 'recap_player.dart';
 import 'sos/place_sos_call.dart';
@@ -31,11 +32,11 @@ const noLinkedCareRecipientMessage =
 const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
-/// Accueil de la personne aidée, en une colonne : la date du jour, la proposition
-/// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le
-/// dernier Carnet du mois et la lecture d'un document (si le service OCR est
-/// configuré), le bouton d'appel de l'aidant toujours en bas, puis de quoi se
-/// déconnecter.
+/// Accueil de la personne aidée, en quatre onglets comme les maquettes Aîné : Journée (la date,
+/// les moments du jour, le récap vocal, les nouvelles, le dernier Carnet du mois, la lecture d'un
+/// document si le service OCR est configuré, la déconnexion), Activités (la proposition en cours
+/// et les prochaines visites), Messages (vide tant que les messages du cercle ne sont pas
+/// branchés) et Appeler (le bouton SOS).
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -87,8 +88,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final AppLifecycleListener _lifecycleListener;
 
-  /// Partagé par la zone qui défile et sa barre : sans lui, la barre ne trouve pas son défilement.
-  final _scrollController = ScrollController();
+  /// L'onglet affiché : Journée à l'ouverture.
+  HomeTab _tab = HomeTab.day;
 
   bool _loading = true;
   CareRecipient? _careRecipient;
@@ -132,7 +133,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _lifecycleListener.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -300,65 +300,24 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (!_loading && _loadError == null && _careRecipient != null) {
-      // Au-delà de 160 % de taille de texte, la date, l'appel et les deux
-      // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
-      // que de couper. Au plancher de 130 %, rien ne défile.
-      final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
-      final stack = _stack(theme);
-      final bottom = _bottom(theme, controller);
+      // Quatre onglets, comme les maquettes Aîné (choix d'Antoine, 6 décembre). Tous restent
+      // montés : une visite acceptée dans Activités relit aussitôt « Aujourd'hui » dans Journée.
+      // L'entrée Appeler de la barre reste visible sur chaque onglet (AIN-03).
       return Scaffold(
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              // Le SOS reste en bas, toujours visible (AIN-03) ; la proposition,
-              // le récap et les nouvelles s'empilent au-dessus et défilent si
-              // l'écran est trop petit. Au-delà de 160 % de taille de texte,
-              // tout défile ensemble plutôt que de couper.
-              child: bounded
-                  ? Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            // La barre reste visible : un haut qui défile sans
-                            // rien le montrer coupe un bouton sans prévenir.
-                            child: Scrollbar(
-                              controller: _scrollController,
-                              thumbVisibility: true,
-                              child: SingleChildScrollView(
-                                controller: _scrollController,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: stack,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          ...bottom,
-                        ],
-                      ),
-                    )
-                  : Scrollbar(
-                      controller: _scrollController,
-                      thumbVisibility: true,
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ...stack,
-                            const SizedBox(height: 16),
-                            ...bottom,
-                          ],
-                        ),
-                      ),
-                    ),
-            ),
+          child: IndexedStack(
+            index: _tab.index,
+            children: [
+              HomeTabView(children: _dayTab(theme, controller)),
+              HomeTabView(children: _activitiesTab()),
+              const HomeTabView(children: [NoCircleMessages()]),
+              HomeTabView(children: _sosBlock(theme)),
+            ],
           ),
+        ),
+        bottomNavigationBar: HomeTabBar(
+          selected: _tab,
+          onSelected: (tab) => setState(() => _tab = tab),
         ),
       );
     }
@@ -484,26 +443,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la date du jour,
-  /// la proposition d'activité, le récap vocal, l'accès aux nouvelles puis les
-  /// prochaines visites.
-  List<Widget> _stack(ThemeData theme) {
+  /// L'onglet Journée, comme la maquette « Ma journée » : la date, les moments du jour, le
+  /// récap vocal, les nouvelles, le dernier Carnet du mois, la lecture d'un document, puis de
+  /// quoi se déconnecter.
+  List<Widget> _dayTab(ThemeData theme, AuthController controller) {
     return [
       // Comme la maquette « Ma journée » : la date du jour ouvre l'accueil, sans salutation.
       const TodayDateHeader(),
-      const SizedBox(height: 16),
-      // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
-      // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
-      ProposalPanel(
-        careRecipientId: _careRecipient!.id,
-        loadProposal: widget.loadProposal,
-        answerProposal: widget.answerProposal,
-        onAnswered: (answered) {
-          if (answered.status == RegistrationStatus.acceptee) {
-            setState(() => _visitsReads++);
-          }
-        },
-      ),
       const SizedBox(height: 16),
       // Les moments du jour avant le bouton Écouter, comme la maquette « Ma journée ».
       if (widget.listTodayAgenda case final agenda?)
@@ -534,14 +480,6 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
-      // L'espace au-dessus vient de la carte : sans visite, elle ne prend aucune place.
-      UpcomingVisitsCard(
-        // Une nouvelle clé relit la carte : la visite acceptée y apparaît tout de suite.
-        key: ValueKey(_visitsReads),
-        careRecipientId: _careRecipient!.id,
-        listUpcomingVisits: widget.listUpcomingVisits,
-        cancelVisit: _cancelVisit,
-      ),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,
         listMonthlyRecaps: widget.listMonthlyRecaps,
@@ -567,15 +505,37 @@ class _HomePageState extends State<HomePage> {
           label: const Text('Lire un document'),
         ),
       ],
+      const SizedBox(height: 32),
+      ..._signOut(theme, controller),
     ];
   }
 
-  /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
-  List<Widget> _bottom(ThemeData theme, AuthController controller) => [
-    ..._sosBlock(theme),
-    const SizedBox(height: 16),
-    ..._signOut(theme, controller),
-  ];
+  /// L'onglet Activités : la proposition d'activité en cours, puis les prochaines visites.
+  List<Widget> _activitiesTab() {
+    return [
+      // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
+      // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
+      ProposalPanel(
+        careRecipientId: _careRecipient!.id,
+        loadProposal: widget.loadProposal,
+        answerProposal: widget.answerProposal,
+        onAnswered: (answered) {
+          if (answered.status == RegistrationStatus.acceptee) {
+            setState(() => _visitsReads++);
+          }
+        },
+      ),
+      const SizedBox(height: 16),
+      // L'espace au-dessus vient de la carte : sans visite, elle ne prend aucune place.
+      UpcomingVisitsCard(
+        // Une nouvelle clé relit la carte : la visite acceptée y apparaît tout de suite.
+        key: ValueKey(_visitsReads),
+        careRecipientId: _careRecipient!.id,
+        listUpcomingVisits: widget.listUpcomingVisits,
+        cancelVisit: _cancelVisit,
+      ),
+    ];
+  }
 
   /// L'appel de l'aidant, avec de quoi relire son numéro s'il ne se charge pas.
   /// L'appel reste joignable même si la proposition ne se charge pas ;

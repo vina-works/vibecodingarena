@@ -119,5 +119,5 @@ select is(
   'une tâche faite en avance reçoit la date de réalisation courante'
 );
 
-select * from finish();
+select finish();
 rollback;

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -21,6 +23,7 @@ class WebApp extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
     this.myPhone,
   });
 
@@ -31,6 +34,7 @@ class WebApp extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
   final MyPhoneUseCases? myPhone;
 
   @override
@@ -44,6 +48,17 @@ class _WebAppState extends State<WebApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Simone - Espace partenaire',
+      // Sans ces délégués, les sélecteurs de date et d'heure s'affichent en
+      // anglais et au format 12 h (AM/PM).
+      locale: const Locale('fr', 'FR'),
+      supportedLocales: const [Locale('fr', 'FR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Le cadran suit la langue, mais la saisie au clavier de l'heure ne
+      // regarde que ce réglage : sans lui, « 15 » est refusé.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
       theme: buildSimoneTheme(
         mode: _themeMode,
         taille: SimoneTaille.partenaire,
@@ -70,6 +85,7 @@ class _WebAppState extends State<WebApp> {
             journal: widget.journal,
             recap: widget.recap,
             ocr: widget.ocr,
+            dictation: widget.dictation,
             myPhone: widget.myPhone,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
@@ -90,6 +106,7 @@ class WebHomeShell extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
     this.myPhone,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -102,6 +119,7 @@ class WebHomeShell extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
   final MyPhoneUseCases? myPhone;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
@@ -194,12 +212,14 @@ class _WebHomeShellState extends State<WebHomeShell> {
             organizationController: widget.organizations,
             activitiesController: widget.activities,
             ocrController: widget.ocr,
+            dictationController: widget.dictation,
           ),
           if (showJournal)
             EhpadJournalPage(
               ehpadId: org.id,
               ehpadName: org.name,
               controller: widget.journal,
+              dictation: widget.dictation,
               ocrController: widget.ocr,
             ),
           if (showRecaps)

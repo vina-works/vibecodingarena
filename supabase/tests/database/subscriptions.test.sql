@@ -340,5 +340,5 @@ select throws_ok(
   'Paula n''appelle pas la fonction qui pose l''essai'
 );
 
-select * from finish();
+select finish();
 rollback;

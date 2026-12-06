@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
@@ -143,7 +147,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     bool stepFree = false,
     bool companionWelcome = true,
@@ -157,7 +161,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required DateTime startsAt,
     required DateTime endsAt,
     required String location,
-    required int capacity,
+    int? capacity,
     required String theme,
     required bool stepFree,
     required bool companionWelcome,
@@ -272,6 +276,37 @@ class _FakeOcrRepo implements OcrRepository {
       const Result.ok(OcrResult(text: 'Atelier chant\n20/12/2026 14h00'));
 }
 
+class _FakeWebRecorder implements AudioRecorder {
+  StreamController<Uint8List>? _controller;
+
+  @override
+  Stream<Uint8List> get audio => _controller?.stream ?? const Stream.empty();
+
+  @override
+  Future<Result<void>> start() async {
+    _controller = StreamController<Uint8List>.broadcast();
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<void> stop() async {
+    await _controller?.close();
+    _controller = null;
+  }
+}
+
+class _FakeWebTranscriber implements Transcriber {
+  @override
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    await audio.drain<void>();
+    return const Result.ok('Nouvelle dictée.');
+  }
+}
+
 class _FakeRecapRepo implements RecapRepository {
   final List<MonthlyRecap> recaps = [
     MonthlyRecap(
@@ -353,6 +388,7 @@ Future<void> _pumpWebApp(
   Organization? initialOrg,
   OcrController? ocr,
   RecapController? recap,
+  TextDictationController? dictation,
   MyPhoneUseCases? myPhone,
   bool login = true,
 }) async {
@@ -387,6 +423,7 @@ Future<void> _pumpWebApp(
       journal: journal,
       recap: recap,
       ocr: ocr,
+      dictation: dictation,
       myPhone: myPhone,
     ),
   );
@@ -407,6 +444,59 @@ Future<void> _pumpWebApp(
 }
 
 void main() {
+  testWidgets("les sélecteurs de date et d'heure parlent français, en 24 h", (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    showDatePicker(
+      context: context,
+      initialDate: DateTime(2026, 12, 10),
+      firstDate: DateTime(2026),
+      lastDate: DateTime(2027),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une date'), findsOneWidget);
+    expect(find.text('Annuler'), findsOneWidget);
+    expect(find.text('Select date'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 15, minute: 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une heure'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('PM'), findsNothing);
+  });
+
+  testWidgets("la saisie au clavier de l'heure accepte 15 h", (tester) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    final picked = showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 14, minute: 0),
+      initialEntryMode: TimePickerEntryMode.input,
+    );
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, '15');
+    await tester.enterText(fields.last, '00');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Veuillez indiquer une heure valide'), findsNothing);
+    expect(await picked, const TimeOfDay(hour: 15, minute: 0));
+  });
+
   testWidgets('la connexion montre le nom et le logo au-dessus des champs', (
     tester,
   ) async {
@@ -615,7 +705,6 @@ void main() {
       expect(find.text('Lire un document (OCR)'), findsOneWidget);
     },
   );
-
   testWidgets('affiche Carnets du mois pour un EHPAD et permet la génération', (
     tester,
   ) async {
@@ -654,6 +743,54 @@ void main() {
     await tester.tap(find.text('Générer le carnet'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Carnet du mois généré'), findsOneWidget);
+  });
+
+  testWidgets('affiche Dicter dans Journal EHPAD uniquement quand STT est configuré',
+      (tester) async {
+    final ehpad = Organization(
+      id: 'ehpad-1',
+      name: 'EHPAD des Ormes',
+      type: OrganizationType.ehpad,
+      address: '3 rue des Ormes, Lens',
+      createdAt: DateTime.utc(2026, 12, 5),
+    );
+    final dictation = TextDictationController(
+      recorder: _FakeWebRecorder(),
+      transcribe: makeTranscribeText(transcriber: _FakeWebTranscriber()),
+    );
+    addTearDown(dictation.dispose);
+
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: ehpad,
+      dictation: dictation,
+    );
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter la description'), findsOneWidget);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Journal EHPAD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter'), findsOneWidget);
+
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: ehpad,
+      dictation: null,
+    );
+    await tester.tap(find.text('Publier une activité'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter la description'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Journal EHPAD'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dicter'), findsNothing);
   });
 
   testWidgets('absence du bouton Mon profil quand myPhone est null', (

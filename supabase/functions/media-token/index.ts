@@ -25,11 +25,19 @@ export type Deps = {
   verifyUser: (token: string) => Promise<string>;
 };
 
+const CORS_HEADERS: Record<string, string> = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
+
 function json(status: number, body: unknown, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
+      ...CORS_HEADERS,
       "cache-control": "no-store",
       ...extraHeaders,
     },
@@ -63,7 +71,10 @@ function base64UrlEncode(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_");
+  let end = encoded.length;
+  while (end > 0 && encoded[end - 1] === "=") end--;
+  return encoded.slice(0, end);
 }
 
 function validateSecret(secret: string | undefined): Uint8Array<ArrayBuffer> {
@@ -181,6 +192,9 @@ export function verifyUserViaAuth(
 
 export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
   return async (req) => {
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
     try {
       if (req.method !== "POST") {
         throw new HttpError(405, "Cette adresse n'accepte que POST.");

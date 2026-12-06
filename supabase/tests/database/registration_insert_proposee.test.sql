@@ -155,5 +155,5 @@ select is(
   'Marthe n''a que la proposition d''Alice, sans tâche liée'
 );
 
-select * from finish();
+select finish();
 rollback;

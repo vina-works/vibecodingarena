@@ -72,5 +72,5 @@ select throws_ok(
   'sans compte, un payeur hors du cercle donne toujours 23514'
 );
 
-select * from finish();
+select finish();
 rollback;

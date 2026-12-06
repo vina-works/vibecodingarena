@@ -1,3 +1,4 @@
+---
 name: vca_shared
 description: Noyau partagé en Dart pur (Result, erreurs, rôles et permissions, environnement).
 publish_to: none

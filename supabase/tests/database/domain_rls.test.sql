@@ -17,22 +17,22 @@ insert into auth.users (id, email, raw_user_meta_data) values
 -- 1. Visiteur anonyme : refus sur toutes les tables métier.
 set local role anon;
 select throws_ok(
-  $$select * from public.organizations$$,
+  $$select 1 from public.organizations$$,
   '42501', null,
   'anon ne lit pas organizations'
 );
 select throws_ok(
-  $$select * from public.activities$$,
+  $$select 1 from public.activities$$,
   '42501', null,
   'anon ne lit pas activities'
 );
 select throws_ok(
-  $$select * from public.care_recipients$$,
+  $$select 1 from public.care_recipients$$,
   '42501', null,
   'anon ne lit pas care_recipients'
 );
 select throws_ok(
-  $$select * from public.registrations$$,
+  $$select 1 from public.registrations$$,
   '42501', null,
   'anon ne lit pas registrations'
 );
@@ -536,5 +536,5 @@ select throws_ok(
   'registrations_insert_linked_care_recipient refuse seule l''inscription d''une personne aidée non liée'
 );
 
-select * from finish();
+select finish();
 rollback;

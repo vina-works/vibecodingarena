@@ -12,11 +12,12 @@ class _FakeHttp extends http.BaseClient {
 
   final List<(int, Object?)> responses;
   final requestedUrls = <Uri>[];
+  final requestedBodies = <String>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requestedUrls.add(request.url);
-    await request.finalize().bytesToString();
+    requestedBodies.add(await request.finalize().bytesToString());
     final (status, body) = responses.removeAt(0);
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body))),
@@ -358,6 +359,120 @@ void main() {
       (u) => u.path.endsWith('/circle_members'),
     );
     expect(circleMembersUrl.queryParameters['joined_at'], 'not.is.null');
+  });
+
+  test('listRegistrationsForActivity accepte registered_by null (auteur supprimé)', () async {
+    final row = _regRow()..['registered_by'] = null;
+    final client = await signedInClient([
+      (200, [row]),
+      (
+        200,
+        [
+          {'care_recipient_id': 'cr-1', 'full_name': 'Simone Dupuis'},
+        ],
+      ),
+    ]);
+
+    final res = await composeActivities(client).listRegistrationsForActivity('act-1');
+    final record = res.when(ok: (l) => l.single, err: (e) => throw StateError('$e'));
+    expect(record.registeredBy, isNull);
+    expect(record.careRecipientName, 'Simone Dupuis');
+  });
+
+  test('lit tarif et liens importés et écrit capacity null sans toucher aux champs importés', () async {
+    final rowPayant = _activityRow()
+      ..['capacity'] = null
+      ..['price_type'] = 'payant'
+      ..['price_eur'] = 12.5
+      ..['registration_url'] = 'https://mairie.test/inscrire'
+      ..['source_url'] = 'https://mairie.test/agenda';
+    final rowGratuit = _activityRow()..['price_type'] = 'gratuit';
+    final rowAPreciser = _activityRow()..['price_type'] = 'a_preciser';
+
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, [rowPayant, rowGratuit, rowAPreciser]),
+      (200, rowPayant),
+      (200, rowPayant),
+    ]);
+    final uc = composeActivities(client);
+
+    final listRes = await uc.listByOrganization('org-1');
+    final items = listRes.when(ok: (l) => l, err: (e) => throw StateError('$e'));
+    expect(items[0].priceType, 'payant');
+    expect(items[0].priceEur, 12.5);
+    expect(items[0].priceLabel, '12,50 €');
+    expect(items[0].registrationUrl, 'https://mairie.test/inscrire');
+    expect(items[0].sourceUrl, 'https://mairie.test/agenda');
+    expect(items[1].priceLabel, 'Gratuit');
+    expect(items[2].priceLabel, 'Tarif à préciser');
+
+    final created = await uc.createActivity(
+      organizationId: 'org-1',
+      title: 'Atelier ouvert',
+      description: '',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Mairie',
+      capacity: null,
+      theme: 'Chant',
+    );
+    expect(created.isOk, isTrue);
+
+    final updated = await uc.updateActivity(
+      activityId: 'act-1',
+      title: 'Atelier ouvert',
+      description: '',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Mairie',
+      capacity: null,
+      theme: 'Chant',
+      stepFree: false,
+      companionWelcome: true,
+    );
+    expect(updated.isOk, isTrue);
+
+    final writeBodies = fakeHttp.requestedBodies.skip(2).toList();
+    expect(writeBodies.length, 2);
+    for (final raw in writeBodies) {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      expect(decoded.containsKey('capacity'), isTrue);
+      expect(decoded['capacity'], isNull);
+      expect(decoded.containsKey('price_type'), isFalse);
+      expect(decoded.containsKey('price_eur'), isFalse);
+      expect(decoded.containsKey('registration_url'), isFalse);
+      expect(decoded.containsKey('source_url'), isFalse);
+    }
+  });
+
+  test('listRegistrationsForActivity signe photo_path si renvoyé et retombe sur null', () async {
+    final row1 = _regRow()..['id'] = 'reg-1'..['care_recipient_id'] = 'cr-1';
+    final row2 = _regRow()..['id'] = 'reg-2'..['care_recipient_id'] = 'cr-2';
+    final client = await signedInClient([
+      (200, [row1, row2]),
+      (
+        200,
+        [
+          {
+            'care_recipient_id': 'cr-1',
+            'full_name': 'Robert',
+            'photo_path': 'cr-1/photo.jpg',
+          },
+          {
+            'care_recipient_id': 'cr-2',
+            'full_name': 'Simone',
+            'photo_path': 'cr-2/photo.jpg',
+          },
+        ],
+      ),
+      (200, {'signedURL': '/object/sign/profile-photos/cr-1/photo.jpg?token=abc'}),
+      (403, {'error': 'forbidden'}),
+    ]);
+
+    final res = await composeActivities(client).listRegistrationsForActivity('act-1');
+    final list = res.when(ok: (l) => l, err: (e) => throw StateError('$e'));
+    expect(list[0].careRecipientPhotoUrl, contains('/object/sign/profile-photos/cr-1/photo.jpg?token=abc'));
+    expect(list[1].careRecipientPhotoUrl, isNull);
   });
 
   test('le catalogue ne lit que les activités ordinaires, jamais une visite', () async {

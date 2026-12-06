@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 
 import 'ehpad_journal_controller.dart';
@@ -12,6 +13,7 @@ class EhpadJournalPage extends StatefulWidget {
     required this.ehpadId,
     required this.ehpadName,
     required this.controller,
+    this.dictation,
     this.ocrController,
     this.pickOcrImage,
   });
@@ -19,6 +21,7 @@ class EhpadJournalPage extends StatefulWidget {
   final String ehpadId;
   final String ehpadName;
   final EhpadJournalController controller;
+  final TextDictationController? dictation;
   final OcrController? ocrController;
   final Future<OcrImageInput?> Function()? pickOcrImage;
 
@@ -102,9 +105,13 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([
+        widget.controller,
+        if (widget.dictation != null) widget.dictation!,
+      ]),
       builder: (context, _) {
         final ctrl = widget.controller;
+        final dictating = widget.dictation?.isActive ?? false;
         if (ctrl.loadingResidents) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -159,6 +166,7 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           DropdownButtonFormField<String>(
+                            isExpanded: true,
                             initialValue: ctrl.selectedResidentId,
                             decoration: const InputDecoration(
                               labelText: 'Résident',
@@ -167,7 +175,22 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                                 .map(
                                   (r) => DropdownMenuItem(
                                     value: r.id,
-                                    child: Text(r.fullName),
+                                    child: Row(
+                                      children: [
+                                        _PersonAvatar(
+                                          name: r.fullName,
+                                          photoUrl: r.photoUrl,
+                                          radius: 14,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            r.fullName,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 )
                                 .toList(),
@@ -193,13 +216,21 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                           ],
                           TextField(
                             controller: _contentCtrl,
-                            enabled: !ctrl.busy,
+                            enabled: !ctrl.busy && !dictating,
                             maxLines: 3,
                             decoration: const InputDecoration(
                               labelText: 'Nouvelle du jour',
                               hintText: 'Ex. Atelier jardinage ce matin...',
                             ),
                           ),
+                          if (widget.dictation != null) ...[
+                            const SizedBox(height: 8),
+                            TextDictationBar(
+                              controller: widget.dictation!,
+                              targetController: _contentCtrl,
+                              enabled: !ctrl.busy,
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           Row(
                             children: [
@@ -254,7 +285,8 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: FilledButton.icon(
-                              onPressed: ctrl.busy ? null : _submit,
+                              onPressed:
+                                  (ctrl.busy || dictating) ? null : _submit,
                               icon: const Icon(Icons.send),
                               label: Text(
                                 ctrl.busy
@@ -311,6 +343,57 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _PersonAvatar extends StatelessWidget {
+  const _PersonAvatar({
+    required this.name,
+    this.photoUrl,
+    this.radius = 16,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final double radius;
+
+  static String _initials(String raw) {
+    final parts = raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = _initials(name);
+    final url = photoUrl?.trim();
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: radius,
+        child: (url != null && url.isNotEmpty)
+            ? ClipOval(
+                child: Image.network(
+                  url,
+                  width: radius * 2,
+                  height: radius * 2,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Text(
+                    initials,
+                    style: TextStyle(fontSize: radius * 0.78),
+                  ),
+                ),
+              )
+            : Text(
+                initials,
+                style: TextStyle(fontSize: radius * 0.78),
+              ),
+      ),
     );
   }
 }
