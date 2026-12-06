@@ -1,5 +1,5 @@
 -- Tests pgTAP du titre d'une nouvelle et de la lecture par le compte Aîné lié
--- (migration 20261206120000_journal_entry_title_elder_read.sql, #35) :
+-- (migration 20261206121000_journal_entry_title_elder_read.sql, #35) :
 -- la colonne title est nullable et bornée à 120 caractères, le compte Aîné
 -- lié lit les nouvelles de sa fiche dans son EHPAD actuel seulement, sans
 -- aucun droit d'écriture, et le cercle et le personnel gardent leurs accès.
