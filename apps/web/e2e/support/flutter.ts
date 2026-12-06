@@ -23,7 +23,9 @@ export const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Champ par son libellé. Flutter ajoute le texte d'aide (hintText) au nom accessible. */
 export const field = (page: Page, label: string) =>
-  page.getByRole('textbox', { name: new RegExp(`^${escape(label)}( |$)`) });
+  page
+    .getByRole('textbox', { name: label, exact: true })
+    .or(page.getByRole('textbox', { name: `${label} ` }));
 
 /**
  * Valeur d'un champ. Flutter ne recopie la valeur dans l'input accessible qu'une
@@ -93,12 +95,17 @@ export async function freshAccount(who: string) {
   return { email: session.email, password: s.password, name, session };
 }
 
+const TIME_BUTTON_PATTERNS: Record<'Début' | 'Fin', RegExp> = {
+  'Début': /^Début : /,
+  'Fin': /^Fin : /,
+};
+
 /**
  * Choisit une heure dans le sélecteur Material, en mode saisie au clavier
  * (le cadran se pilote mal). Le sélecteur est en anglais et au format 12 h.
  */
 export async function pickTime(page: Page, which: 'Début' | 'Fin', hour12: number, minute: number, period: 'AM' | 'PM') {
-  await page.getByRole('button', { name: new RegExp(`^${which} : `) }).click();
+  await page.getByRole('button', { name: TIME_BUTTON_PATTERNS[which] }).click();
   await page.getByRole('button', { name: 'Switch to text input mode' }).click();
   await type(page.getByRole('textbox', { name: 'Hour' }), String(hour12));
   await type(page.getByRole('textbox', { name: 'Minute' }), String(minute).padStart(2, '0'));

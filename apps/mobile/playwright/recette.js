@@ -5,6 +5,37 @@ const fs = require('fs');
 const path = require('path');
 
 const cfg = JSON.parse(fs.readFileSync(process.argv[2] || path.join(__dirname, '../../../config/e2e.json'), 'utf8'));
+const DEFAULT_ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '::1', '[::1]'];
+const ALLOWED_HOSTS = new Set([
+  ...DEFAULT_ALLOWED_HOSTS,
+  ...(process.env.E2E_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean),
+]);
+
+function parseAllowedUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl));
+  } catch {
+    throw new Error(`URL de l'application invalide : ${rawUrl}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Protocole d'URL non autorisé : ${parsed.protocol}`);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_HOSTS.has(host)) {
+    throw new Error(`Hôte d'URL non autorisé : ${host}`);
+  }
+  return parsed.href;
+}
+
+async function safeGoto(targetPage, rawUrl) {
+  const safeUrl = parseAllowedUrl(rawUrl);
+  return targetPage.goto(safeUrl);
+}
+
 const APP = process.env.APP_URL || 'http://127.0.0.1:3000/';
 const OUT = path.resolve(__dirname, 'shots');
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -25,7 +56,6 @@ const P = cfg.E2E_CARE_RECIPIENT;
 const V = cfg.E2E_EMPTY_CARE_RECIPIENT;
 const prefix = 'e2e-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-';
 
-const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 class Skip extends Error {}
 const results = [];
 let n = 0;
@@ -56,8 +86,7 @@ async function step(name, fn) {
   console.log(`${status}  ${name}${note ? '  : ' + note : ''}`);
 }
 
-const role = (r, name, opts = {}) =>
-  page.getByRole(r, { name: r === 'textbox' ? new RegExp('(^| )' + esc(name) + '( [A-ZÉ]|$)') : name, ...opts });
+const role = (r, name, opts = {}) => page.getByRole(r, { name, ...opts });
 const text = (t, exact = false) => page.getByText(t, { exact });
 async function see(t, timeout = 15000) {
   const end = Date.now() + timeout;
@@ -68,7 +97,7 @@ async function see(t, timeout = 15000) {
   throw new Error(`« ${t} » n'apparaît pas à l'écran`);
 }
 async function clickNamed(t) {
-  const b = page.getByRole('button', { name: new RegExp(esc(t)) });
+  const b = page.getByRole('button', { name: t });
   if (await b.count()) return b.first().click({ force: true });
   return text(t).first().click({ force: true });
 }
@@ -138,7 +167,7 @@ async function cleanText() {
 }
 
 async function open() {
-  await page.goto(APP);
+  await safeGoto(page, APP);
   await page.waitForSelector('flt-semantics-placeholder', { state: 'attached', timeout: 30000 });
   await page.waitForTimeout(1500);
   await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click({ force: true }));
@@ -156,7 +185,17 @@ async function chooseCareRecipient(name) {
   await nav('Cercle');
   await page.mouse.move(187, 400);
   for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -1500); await page.waitForTimeout(250); }
-  await page.getByRole('button', { name: new RegExp('^' + esc(name) + '( |$)') }).first().click({ force: true });
+  const buttons = await page.getByRole('button', { name }).all();
+  for (const btn of buttons) {
+    const raw = (await btn.getAttribute('aria-label')) ?? (await btn.textContent()) ?? '';
+    const label = raw.replace(/\s+/g, ' ').trim();
+    if (label === name || label.startsWith(`${name} `)) {
+      await btn.click({ force: true });
+      await page.waitForTimeout(1500);
+      return;
+    }
+  }
+  await page.getByRole('button', { name }).first().click({ force: true });
   await page.waitForTimeout(1500);
 }
 
