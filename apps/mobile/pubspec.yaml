@@ -44,6 +44,7 @@ dependencies:
   vca_circle: any
   vca_dictation: any
   vca_journal: any
+  vca_messages: any
   vca_ocr: any
   vca_recap: any
   vca_shared: any
