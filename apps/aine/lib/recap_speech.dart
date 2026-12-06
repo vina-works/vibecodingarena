@@ -33,13 +33,18 @@ String buildRecapSpeech(
 /// « Visite de Marie, à 15 heures 30. » : l'heure se dit en toutes lettres, la
 /// voix de synthèse lit mal « 15h30 ».
 String _agendaSentence(AgendaEntry entry) {
+  final hour = entry.startsAt.hour;
   final minutes = entry.startsAt.minute;
+  final hours = hour == 0 || hour == 1 ? '$hour heure' : '$hour heures';
   final time = minutes == 0
-      ? '${entry.startsAt.hour} heures'
-      : '${entry.startsAt.hour} heures ${minutes.toString().padLeft(2, '0')}';
+      ? hours
+      : '$hours ${minutes.toString().padLeft(2, '0')}';
   final location = entry.location?.trim();
   final where = location == null || location.isEmpty ? '' : ', $location';
-  return _sentence('${entry.title}, à $time$where')!;
+  // Le titre vient du personnel ou d'un import : une ponctuation finale
+  // doublerait celle de la phrase (« Loto !, à 15 heures »).
+  final title = entry.title.trim().replaceAll(RegExp(r'\s*[.!?…]+$'), '');
+  return _sentence('$title, à $time$where')!;
 }
 
 String? _sentence(String text) {

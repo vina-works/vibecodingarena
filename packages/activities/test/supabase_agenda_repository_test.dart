@@ -157,8 +157,12 @@ void main() {
     await composeListTodayAgenda(client)(careRecipientId: 'cr-1');
 
     final query = http.requests.last.url.queryParameters;
-    expect(query['activities.ends_at'], startsWith('gte.'));
-    expect(query['activities.starts_at'], startsWith('lt.'));
+    // Le jour civil local : minuit à minuit, converti en UTC pour la base.
+    final now = DateTime.now();
+    final dayStart = DateTime(now.year, now.month, now.day);
+    final dayEnd = DateTime(now.year, now.month, now.day + 1);
+    expect(query['activities.ends_at'], 'gte.${dayStart.toUtc().toIso8601String()}');
+    expect(query['activities.starts_at'], 'lt.${dayEnd.toUtc().toIso8601String()}');
   });
 
   test('une erreur de la base devient une phrase, jamais une trace', () async {

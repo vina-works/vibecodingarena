@@ -142,4 +142,21 @@ void main() {
       "Aujourd'hui, rien de nouveau n'a été publié. Reposez-vous bien.",
     );
   });
+  test('une heure pile se dit « 1 heure », sans s', () {
+    final speech = buildRecapSpeech(
+      _recap(const []),
+      agenda: [_agenda('Visite de Marie', DateTime(2026, 12, 6, 1), isVisit: true)],
+    );
+
+    expect(speech, 'Voici votre journée. Visite de Marie, à 1 heure.');
+  });
+
+  test("la ponctuation finale d'un titre ne double pas celle de la phrase", () {
+    final speech = buildRecapSpeech(
+      _recap(const []),
+      agenda: [_agenda('Loto !', DateTime(2026, 12, 6, 15))],
+    );
+
+    expect(speech, 'Voici votre journée. Loto, à 15 heures.');
+  });
 }
