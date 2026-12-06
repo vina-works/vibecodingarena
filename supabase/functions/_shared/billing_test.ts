@@ -22,6 +22,7 @@ type Spy = {
   checkouts: Record<string, string>[];
   portals: Record<string, string>[];
   principalChecks: string[][];
+  liveChecks: string[];
 };
 
 function setup(
@@ -29,11 +30,15 @@ function setup(
   subscription: Subscription | null = { customerId: null, status: null },
   stripeOver: Partial<StripeApi> = {},
 ) {
-  const spy: Spy = { customers: [], saved: [], checkouts: [], portals: [], principalChecks: [] };
+  const spy: Spy = { customers: [], saved: [], checkouts: [], portals: [], principalChecks: [], liveChecks: [] };
   const stripe: StripeApi = {
     createCustomer: (id) => {
       spy.customers.push(id);
       return Promise.resolve("cus_fake_new");
+    },
+    hasLiveSubscription: (customerId) => {
+      spy.liveChecks.push(customerId);
+      return Promise.resolve(false);
     },
     createCheckoutSession: (p) => {
       spy.checkouts.push(p);
@@ -54,7 +59,7 @@ function setup(
     findSubscription: () => Promise.resolve(subscription),
     saveCustomerId: (cr, customer) => {
       spy.saved.push([cr, customer]);
-      return Promise.resolve();
+      return Promise.resolve(customer);
     },
     stripe,
     priceId,
@@ -72,6 +77,14 @@ function post(body: unknown, token: string | null = "jeton-principal", method = 
     headers,
     body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
   });
+}
+
+/** Capte console.error pour vérifier ce que les journaux contiennent. */
+function captureErrors() {
+  const original = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => void lines.push(args.join(" "));
+  return { lines, restore: () => (console.error = original) };
 }
 
 const ask = { care_recipient_id: careRecipient };
@@ -135,9 +148,12 @@ for (const kind of ["checkout", "portal"] as const) {
       createCheckoutSession: boom,
       createPortalSession: boom,
     });
+    const logs = captureErrors();
     const res = await createBillingHandler(kind, deps)(post(ask));
+    logs.restore();
     assertEquals(res.status, 502);
     assert(!JSON.stringify(await res.json()).includes("secret-de-stripe"));
+    assert(!logs.lines.join(" ").includes("secret-de-stripe"));
   });
 }
 
@@ -164,6 +180,7 @@ Deno.test("checkout : le client Stripe déjà connu est réutilisé", async () =
   const { deps, spy } = setup({}, { customerId: "cus_fake1", status: "canceled" });
   const res = await createBillingHandler("checkout", deps)(post(ask));
   assertEquals(res.status, 200);
+  assertEquals(spy.liveChecks, ["cus_fake1"]);
   assertEquals(spy.customers.length, 0);
   assertEquals(spy.saved.length, 0);
   assertEquals(spy.checkouts[0].customerId, "cus_fake1");
@@ -176,6 +193,52 @@ Deno.test("checkout : un abonnement encore en vie répond 409, sans second Check
     assertEquals(res.status, 409, status);
     assertEquals((await res.json()).error, MESSAGES.alreadySubscribed);
     assertEquals(spy.checkouts.length + spy.customers.length, 0);
+  }
+});
+
+Deno.test("checkout : Stripe connaît un abonnement en vie que la base ignore encore (webhook en retard) : 409", async () => {
+  for (const status of [null, "incomplete", "canceled"]) {
+    const { deps, spy } = setup({ }, { customerId: "cus_fake1", status }, {
+      hasLiveSubscription: () => Promise.resolve(true),
+    });
+    const res = await createBillingHandler("checkout", deps)(post(ask));
+    assertEquals(res.status, 409, String(status));
+    assertEquals(spy.checkouts.length, 0);
+  }
+});
+
+Deno.test("checkout : une demande simultanée a déjà enregistré un autre client Stripe, c'est lui qui sert", async () => {
+  const { deps, spy } = setup({ saveCustomerId: () => Promise.resolve("cus_fake_gagnant") });
+  const res = await createBillingHandler("checkout", deps)(post(ask));
+  assertEquals(res.status, 200);
+  assertEquals(spy.checkouts[0].customerId, "cus_fake_gagnant");
+});
+
+Deno.test("checkout : la création ou l'enregistrement du client Stripe en échec répond 502, sans session", async () => {
+  const boom = () => Promise.reject(new Error("secret-de-stripe"));
+  for (const [over, stripeOver] of [[{}, { createCustomer: boom }], [{ saveCustomerId: boom }, {}]] as const) {
+    const { deps, spy } = setup(over as Partial<Deps>, { customerId: null, status: null }, stripeOver);
+    const res = await createBillingHandler("checkout", deps)(post(ask));
+    assertEquals(res.status, 502);
+    assertEquals(spy.checkouts.length, 0);
+  }
+});
+
+Deno.test("checkout : les journaux disent le statut de Stripe (clé refusée, portail absent), jamais autre chose", async () => {
+  const cases: [Error, string][] = [
+    [new Error("stripe /checkout/sessions : 401"), "(stripe /checkout/sessions : 401)"],
+    [new Error("TypeError: https://api.stripe.com/v1 cus_fake1 refusé"), ""],
+  ];
+  for (const [error, expected] of cases) {
+    const { deps } = setup({}, { customerId: "cus_fake1", status: "canceled" }, {
+      createCheckoutSession: () => Promise.reject(error),
+    });
+    const logs = captureErrors();
+    await createBillingHandler("checkout", deps)(post(ask));
+    logs.restore();
+    const line = logs.lines.join(" ");
+    if (expected) assert(line.includes(expected));
+    assert(!line.includes("cus_fake1") && !line.includes("api.stripe.com"));
   }
 });
 
@@ -230,14 +293,13 @@ function fakeFetch(reply: unknown, status = 200) {
 const form = (c: Call) => new URLSearchParams(String(c.init.body));
 const header = (c: Call, name: string) => new Headers(c.init.headers).get(name);
 
-Deno.test("stripeApi : crée le client Stripe avec une clé d'idempotence liée à la personne aidée", async () => {
+Deno.test("stripeApi : crée le client Stripe rattaché à la personne aidée", async () => {
   const { calls, doFetch } = fakeFetch({ id: "cus_fake9" });
   const id = await stripeApi(secretKey, doFetch).createCustomer(careRecipient);
   assertEquals(id, "cus_fake9");
   assertEquals(calls[0].url, "https://api.stripe.com/v1/customers");
   assertEquals(calls[0].init.method, "POST");
   assertEquals(header(calls[0], "authorization"), `Bearer ${secretKey}`);
-  assertEquals(header(calls[0], "idempotency-key"), `customer-${careRecipient}`);
   assertEquals(form(calls[0]).get("metadata[care_recipient_id]"), careRecipient);
 });
 
@@ -287,6 +349,23 @@ Deno.test("stripeApi : une erreur de Stripe ou une réponse sans adresse lève, 
   );
 });
 
+Deno.test("stripeApi : hasLiveSubscription lit tous les abonnements du client et ne retient que ceux qui facturent", async () => {
+  for (const [list, expected] of [
+    [[{ status: "canceled" }, { status: "incomplete_expired" }], false],
+    [[], false],
+    [[{ status: "canceled" }, { status: "past_due" }], true],
+    [[{ status: "active" }], true],
+  ] as const) {
+    const { calls, doFetch } = fakeFetch({ data: list });
+    assertEquals(await stripeApi(secretKey, doFetch).hasLiveSubscription("cus_fake1"), expected);
+    const url = new URL(calls[0].url);
+    assertEquals(url.origin + url.pathname, "https://api.stripe.com/v1/subscriptions");
+    assertEquals(url.searchParams.get("customer"), "cus_fake1");
+    assertEquals(url.searchParams.get("status"), "all");
+    assertEquals(calls[0].init.method, "GET");
+  }
+});
+
 // --- Base : un faux fetch vers l'Auth et PostgREST. ---
 
 Deno.test("supabaseDeps : l'abonnement se lit avec la clé service, le rôle avec le jeton de l'appelant", async () => {
@@ -306,24 +385,53 @@ Deno.test("supabaseDeps : l'abonnement se lit avec la clé service, le rôle ave
   const q = new URL(calls[1].url).searchParams;
   assertEquals(q.get("role"), "eq.principal");
   assertEquals(q.get("joined_at"), "not.is.null");
+  assertEquals(q.get("profile_id"), `eq.${caller}`);
+  assertEquals(q.get("care_recipient_id"), `eq.${careRecipient}`);
   assertEquals(header(calls[1], "authorization"), "Bearer jeton-x");
   assertEquals(header(calls[1], "apikey"), "anon-test");
 });
 
-Deno.test("supabaseDeps : sans ligne, findSubscription rend null ; le client Stripe ne s'écrit que s'il est vide", async () => {
-  const empty = fakeFetch([]);
-  const d = supabaseDeps({
-    supabaseUrl: "https://api.exemple.test",
-    anonKey: "a",
-    serviceKey: "s",
-    fetch: empty.doFetch,
-  });
-  assertEquals(await d.findSubscription(careRecipient), null);
-  await d.saveCustomerId(careRecipient, "cus_fake1");
-  const patch = empty.calls[1];
-  assertEquals(patch.init.method, "PATCH");
-  const q = new URL(patch.url).searchParams;
+function sequenceFetch(replies: unknown[]) {
+  const calls: Call[] = [];
+  const doFetch = ((url: string | URL, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Promise.resolve(new Response(JSON.stringify(replies.shift() ?? []), { status: 200 }));
+  }) as typeof fetch;
+  return { calls, doFetch };
+}
+const config = (doFetch: typeof fetch) => ({
+  supabaseUrl: "https://api.exemple.test",
+  anonKey: "a",
+  serviceKey: "s",
+  fetch: doFetch,
+});
+
+Deno.test("supabaseDeps : sans ligne, findSubscription rend null", async () => {
+  const { doFetch } = sequenceFetch([[]]);
+  assertEquals(await supabaseDeps(config(doFetch)).findSubscription(careRecipient), null);
+});
+
+Deno.test("supabaseDeps : le client Stripe ne s'écrit que s'il est vide", async () => {
+  const { calls, doFetch } = sequenceFetch([[{ care_recipient_id: careRecipient }]]);
+  const saved = await supabaseDeps(config(doFetch)).saveCustomerId(careRecipient, "cus_fake1");
+  assertEquals(saved, "cus_fake1");
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].init.method, "PATCH");
+  const q = new URL(calls[0].url).searchParams;
   assertEquals(q.get("care_recipient_id"), `eq.${careRecipient}`);
   assertEquals(q.get("stripe_customer_id"), "is.null");
-  assertEquals(JSON.parse(String(patch.init.body)), { stripe_customer_id: "cus_fake1" });
+  assertEquals(JSON.parse(String(calls[0].init.body)), { stripe_customer_id: "cus_fake1" });
+  assertEquals(new Headers(calls[0].init.headers).get("prefer"), "return=representation");
+});
+
+Deno.test("supabaseDeps : si une autre demande a posé son client Stripe, c'est lui qui est rendu", async () => {
+  // PATCH : 0 ligne touchée ; puis relecture : le client posé entre-temps.
+  const { doFetch } = sequenceFetch([[], [{ stripe_customer_id: "cus_fake_gagnant", status: null }]]);
+  assertEquals(
+    await supabaseDeps(config(doFetch)).saveCustomerId(careRecipient, "cus_fake1"),
+    "cus_fake_gagnant",
+  );
+  // Aucun client relu : l'état est incohérent, on échoue plutôt que d'ouvrir Checkout sur un client non enregistré.
+  const none = sequenceFetch([[], []]);
+  await assertRejects(() => supabaseDeps(config(none.doFetch)).saveCustomerId(careRecipient, "cus_fake1"));
 });

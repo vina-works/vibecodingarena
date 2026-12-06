@@ -3,4 +3,8 @@
 // logique vit dans `_shared/billing.ts`.
 import { handlerFromEnv } from "../_shared/billing.ts";
 
-Deno.serve(handlerFromEnv("checkout"));
+/** Le handler de cette fonction, sur un environnement et un `fetch` donnés. */
+export const handler = (env: (key: string) => string | undefined, doFetch?: typeof fetch) =>
+  handlerFromEnv("checkout", env, doFetch);
+
+if (import.meta.main) Deno.serve(handler((key) => Deno.env.get(key)));

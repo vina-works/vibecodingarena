@@ -210,9 +210,9 @@ Vérifier ensuite :
 
 Les deux fonctions ouvrent le paiement de l'abonnement d'une personne aidée (#258). Le paiement se fait sur Stripe Checkout hébergé, dans le navigateur : jamais d'achat dans l'app. Seul l'aidant principal accepté du cercle peut les appeler. La fonction le vérifie avec le jeton de l'appelant, donc par la RLS de `circle_members`.
 
-Contrat commun : `POST { care_recipient_id }` avec le jeton de l'appelant. Elles répondent `200 { url }`, ou `400`, `401`, `403`, `404`, `405`, `409`, `502`, `503` avec `{ error }`, une phrase en français.
+Contrat commun : `POST { care_recipient_id }` avec le jeton de l'appelant. Elles répondent `200 { url }`, ou `400`, `401`, `403`, `404`, `405`, `409`, `500`, `502`, `503` avec `{ error }`, une phrase en français. `500` veut dire que la clé secrète de Supabase manque ou qu'une erreur inattendue est survenue.
 
-- `create-checkout-session` crée ou retrouve le client Stripe de la personne aidée (`subscriptions.stripe_customer_id`), puis ouvre une session d'abonnement au prix `STRIPE_PRICE_ID`. Le prix ne vient jamais de l'appelant. Elle répond `409` si un abonnement `active`, `trialing`, `past_due`, `unpaid` ou `paused` existe déjà : on le gère alors par le portail.
+- `create-checkout-session` crée ou retrouve le client Stripe de la personne aidée (`subscriptions.stripe_customer_id`), puis ouvre une session d'abonnement au prix `STRIPE_PRICE_ID`. Le prix ne vient jamais de l'appelant. Elle répond `409` si un abonnement `active`, `trialing`, `past_due`, `unpaid` ou `paused` existe déjà : on le gère alors par le portail. Elle regarde en base, puis demande à Stripe les abonnements du client : le webhook n'a peut-être pas encore écrit le statut d'un paiement tout juste fait.
 - `create-billing-portal` ouvre le portail client Stripe (changer de carte, annuler). Elle répond `404` tant que la personne aidée n'a aucun client Stripe.
 
 Prérequis : la migration `20261206160000_subscriptions.sql` est appliquée (section 2), et Terence a créé le compte Stripe, le produit et le prix (#256). Le portail client doit aussi être configuré dans le tableau de bord Stripe (Réglages, Facturation, Portail client), sinon Stripe refuse d'ouvrir la session.
@@ -229,7 +229,7 @@ Variables, à poser dans `~/vibecodingarena/supabase/.env` puis à transmettre a
 - `STRIPE_PRICE_ID` : l'identifiant du prix de l'abonnement (`price_...`). Sans lui, Checkout répond `503`.
 - `SITE_URL` : déjà posée pour les invitations (section 7). Stripe y renvoie l'aidant, vers `/abonnement?retour=ok` ou `/abonnement?retour=annule` pour Checkout, `/abonnement` pour le portail.
 
-Les fonctions lisent aussi `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`, déjà transmises au service `functions`. Les journaux ne contiennent jamais de clé, d'identifiant Stripe ni de réponse de Stripe.
+Les fonctions lisent aussi `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`, déjà transmises au service `functions`. Les journaux ne contiennent jamais de clé, d'identifiant Stripe ni de réponse de Stripe. Quand Stripe refuse une demande, ils donnent son chemin et son statut HTTP (`stripe /checkout/sessions : 401` : clé refusée ; `400` : portail client non configuré ou `SITE_URL` sans schéma).
 
 Depuis un poste qui a le dépôt à jour sur `main`. Le dossier `_shared` est importé par les deux fonctions : il part avec elles.
 
@@ -249,7 +249,7 @@ Vérifier ensuite, avec une clé Stripe de test d'abord :
 
 - Sans jeton, chaque fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/create-checkout-session` répond 401, de même pour `create-billing-portal`.
 - Avec le jeton d'un simple membre du cercle, ou d'un compte hors du cercle, elles répondent 403.
-- Avec le jeton de l'aidant principal, Checkout répond 200 et une adresse `https://checkout.stripe.com/...`. Un deuxième appel après un paiement de test répond 409.
+- Avec le jeton de l'aidant principal, Checkout répond 200 et une adresse `https://checkout.stripe.com/...`. Une fois le paiement de test fait, un deuxième appel répond 409 (Stripe connaît l'abonnement, même avant le webhook).
 - Le portail répond 200 une fois le client Stripe créé par Checkout.
 
 ## Contrôles
