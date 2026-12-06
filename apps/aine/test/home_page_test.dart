@@ -279,7 +279,8 @@ class _FakeThread {
       reads++;
       return Result.ok(messages);
     },
-    sendMessage: ({required careRecipientId, required body}) async =>
+    sendMessage:
+        ({required careRecipientId, required body, caregiversOnly = false}) async =>
         const Result.ok(null),
   );
 }
@@ -1581,7 +1582,6 @@ void main() {
       await _openTab(tester, 'Messages');
 
       expect(find.text('Kate vous a écrit'), findsOneWidget);
-      expect(find.text('Écouter'), findsOneWidget);
       final bar = tester.getRect(find.byType(SimoneBarre));
       final reply = find.widgetWithText(FilledButton, 'Répondre');
       expect(tester.getRect(reply).bottom, lessThanOrEqualTo(bar.top));

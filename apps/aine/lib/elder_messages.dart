@@ -194,7 +194,6 @@ class _ElderMessagesTabState extends State<ElderMessagesTab> {
     final name = message.authorName;
     final nameStyle = theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700);
     return Card(
-      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

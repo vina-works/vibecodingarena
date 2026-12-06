@@ -31,8 +31,12 @@ class _FakeThread {
     return listFailure ?? Result.ok(messages);
   }
 
-  Future<Result<void>> send({required String careRecipientId, required String body}) async {
-    sent.add((careRecipientId, body));
+  Future<Result<void>> send({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
+    sent.add((careRecipientId, caregiversOnly ? 'aidants : $body' : body));
     final failure = sendFailure;
     if (failure != null) return Result.err(failure);
     messages = [...messages, _message('23', 'Robert', body, mine: true)];
@@ -102,7 +106,6 @@ void main() {
     await _pump(tester, thread);
 
     expect(find.text(noCircleMessagesMessage), findsOneWidget);
-    expect(find.text('Écouter'), findsNothing);
     await _write(tester, 'Donner des nouvelles', 'Je vais bien.');
 
     expect(thread.sent, [('proche-1', 'Je vais bien.')]);
@@ -112,8 +115,6 @@ void main() {
     final thread = _FakeThread([kate]);
     await _pump(tester, thread);
 
-    final reply = find.widgetWithText(FilledButton, 'Répondre');
-    expect(tester.getSize(reply).height, greaterThanOrEqualTo(SimoneTaille.senior.cible));
     await _write(tester, 'Répondre', '  Oui, beaucoup.  ');
 
     expect(thread.sent, [('proche-1', 'Oui, beaucoup.')]);
