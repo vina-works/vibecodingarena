@@ -1296,6 +1296,8 @@ void main() {
       expect(sos.height, greaterThanOrEqualTo(84));
       final signOut = tester.getSize(find.widgetWithText(OutlinedButton, 'Se déconnecter'));
       expect(signOut.height, greaterThanOrEqualTo(84));
+      final check = tester.getSize(find.widgetWithText(FilledButton, 'Vérifier à nouveau'));
+      expect(check.height, greaterThanOrEqualTo(84));
       final text = tester.widget<Text>(find.text(eldersText));
       final context = tester.element(find.text(eldersText));
       final size = (text.style?.fontSize ?? DefaultTextStyle.of(context).style.fontSize);
@@ -1370,6 +1372,19 @@ void main() {
   });
 
   group("abonnement : avec accès, l'accueil est inchangé", () {
+    testWidgets("sans fiche liée, l'abonnement n'est pas lu", (tester) async {
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      await _launch(
+        tester,
+        subscriptionServer: server,
+        linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+      );
+
+      expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
+      expect(find.textContaining("doit s'abonner"), findsNothing);
+      expect(server.requests, isEmpty);
+    });
+
     testWidgets('abonnement actif : pas de paywall', (tester) async {
       await _launch(tester, subscriptionServer: _FakeSubscriptionServer(row: _activeSubscription));
 
