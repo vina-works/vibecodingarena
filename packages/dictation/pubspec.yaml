@@ -1,5 +1,5 @@
 name: vca_dictation
-description: "Dictée : transcription sur le téléphone, puis propositions de tâches et de dépenses (FAM-09)."
+description: "Dictée et lecture de document : transcription ou photo, puis propositions de tâches et de dépenses (FAM-09, OCR-02)."
 publish_to: none
 resolution: workspace
 
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.3
+  vca_ocr: any
   vca_shared: any
   vca_tasks: any
 
