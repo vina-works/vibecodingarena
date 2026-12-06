@@ -31,10 +31,10 @@ Tout tourne sur le serveur Scaleway `tenkko` (alias SSH `tenkko`), derrière Cad
 
 | Cible | Ce qui se passe |
 |---|---|
-| `famille`, `aine`, `partenaire` | Construit l'image sur le serveur, relance le conteneur, attend qu'il soit sain. S'il ne l'est pas, le script remet l'image `:previous`. |
+| `famille`, `aine`, `partenaire` | Construit l'image sur le serveur, relance le conteneur, attend qu'il soit sain. S'il ne l'est pas, le script relance l'ancienne image, qui reste en `:latest` ; `:previous` sert au retour à la main après un déploiement réussi. |
 | `landing` | Copie `landing/` et rétablit les droits de lecture (section 3 bis). Une page retirée du dépôt reste sur le serveur : la supprimer à la main. |
-| `fonctions` | Copie les Edge Functions, sans les tests, puis relance le service `functions`. Les fonctions Stripe n'y vont qu'avec `-AvecStripe`, une fois les clés `STRIPE_*` posées sur le serveur. |
-| `migrations` | Liste celles que la base n'a pas encore, demande confirmation (`-Oui` pour s'en passer, refusé si l'une est plus ancienne que la dernière appliquée), sauvegarde la base dans `~/backups`, puis applique chaque migration et son inscription dans une même transaction. S'arrête à la première erreur. Refusée si la révision n'est pas dans `origin/main`. |
+| `fonctions` | Copie les Edge Functions, sans les tests, puis recrée le service `functions` (sans cela il garde l'ancien code). Les fonctions Stripe n'y vont qu'avec `-AvecStripe`, une fois les clés `STRIPE_*` posées sur le serveur. |
+| `migrations` | Liste celles que la base n'a pas encore, demande confirmation (`-Oui` pour s'en passer, refusé si l'une est plus ancienne que la dernière appliquée), sauvegarde la base dans `~/backups`, puis applique chaque migration et son inscription dans une même transaction (une migration qui contient elle-même `begin` ou `commit` sort de ce cadre : aucune ne le fait aujourd'hui). S'arrête à la première erreur. Refusée si la révision n'est pas dans `origin/main`. |
 
 Quand tu en cites plusieurs, l'ordre est toujours : migrations, fonctions, apps, landing. Les autres options : `-Ref` (une autre révision que `origin/main`) et `-Serveur` (un autre alias SSH). Le script vérifie ensuite les adresses publiques (`/healthz`, landing, fonctions). Une migration `risk:high` se déploie après la fusion de sa PR et l'accord de Terence, comme le reste.
 

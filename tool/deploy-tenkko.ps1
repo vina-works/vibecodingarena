@@ -90,8 +90,13 @@ function Invoke-Script([string]$Nom, [string]$Contenu, [string]$Arguments = '', 
   Assert-Natif "script distant $Nom"
 }
 
-function Get-CodeHttp([string]$Url, [string]$Methode = 'GET') {
-  $code = & curl.exe -s -o NUL -w '%{http_code}' -X $Methode $Url
+# Quelques essais : juste après une relance, la passerelle peut répondre 502 ou 503 un instant.
+function Get-CodeHttp([string]$Url, [string]$Methode = 'GET', [string]$Attendu = '') {
+  for ($essai = 1; $essai -le 5; $essai++) {
+    $code = & curl.exe -s -o NUL -w '%{http_code}' -X $Methode $Url
+    if ($code -eq $Attendu) { break }
+    Start-Sleep -Seconds 2
+  }
   return $code
 }
 
@@ -223,7 +228,7 @@ v=$1; n=$2
         try {
           Invoke-Script 'migration' $appliquer "$version $nom"
         } catch {
-          throw "La migration $($f.Name) a échoué. Si le SQL est en cause, la base est restée dans l'état d'avant cette migration (transaction annulée) ; si la liaison a été coupée, vérifie avec `select version from supabase_migrations.schema_migrations` avant de relancer. Les migrations précédentes sont appliquées. Sauvegarde dans ~/backups. $_"
+          throw "La migration $($f.Name) a échoué. Si le SQL est en cause, la base est restée dans l'état d'avant cette migration (transaction annulée) ; si la liaison a été coupée, vérifie avec la requête « select version from supabase_migrations.schema_migrations » avant de relancer. Les migrations précédentes sont appliquées. Sauvegarde dans ~/backups. $_"
         }
         Write-Host 'ok' -ForegroundColor Green
       }
@@ -246,14 +251,15 @@ if ($Cible -contains 'fonctions') {
   # et elles ne sont pas sur le serveur sans -AvecStripe.
   foreach ($f in $fonctions) {
     Write-Host "    $f"
-    # Copie à côté puis échange : une coupure pendant le scp ne laisse pas une fonction à moitié copiée.
+    # Copie à côté puis remplacement : une coupure pendant le scp ne laisse plus une fonction à moitié copiée.
     Invoke-Distant "rm -rf $cibleDistante/.$f.new"
     Copy-Vers (Join-Path $racine $f) "$cibleDistante/.$f.new" -Recursif
     # scp crée des dossiers en 700 : le runtime des fonctions doit pouvoir les lire.
     Invoke-Distant "chmod -R a+rX $cibleDistante/.$f.new && rm -rf $cibleDistante/$f && mv $cibleDistante/.$f.new $cibleDistante/$f"
   }
-  # Le runtime garde l'ancien code et les anciennes variables tant qu'il n'est pas relancé.
-  Invoke-Distant 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+  # Le runtime garde l'ancien code tant qu'il n'est pas relancé, et `restart` ignore les nouvelles
+  # variables : on recrée le conteneur dans les deux cas.
+  Invoke-Distant 'cd ~/vibecodingarena/supabase && docker compose up -d --force-recreate --no-deps functions'
   if (-not $AvecStripe) { Write-Host "    Stripe non déployé : $($FonctionsStripe -join ', ') (option -AvecStripe)." }
   $resume += "fonctions : $($fonctions.Count) déployée(s)"
 }
@@ -329,16 +335,16 @@ if ($Cible -contains 'landing') {
 if (-not $DryRun) {
   Write-Etape 'Vérifications'
   foreach ($app in $appsACibler) {
-    $code = Get-CodeHttp "https://$app.tenkko.fr/healthz"
+    $code = Get-CodeHttp "https://$app.tenkko.fr/healthz" 'GET' '200'
     if ($code -eq '200') { Write-Ok "$app.tenkko.fr/healthz : 200" } else { Write-Host "    $app.tenkko.fr/healthz : $code (attendu 200)" -ForegroundColor Red; $erreurs++ }
   }
   if ($Cible -contains 'landing') {
-    $code = Get-CodeHttp 'https://simone.tenkko.fr/'
+    $code = Get-CodeHttp 'https://simone.tenkko.fr/' 'GET' '200'
     if ($code -eq '200') { Write-Ok 'simone.tenkko.fr : 200' } else { Write-Host "    simone.tenkko.fr : $code (attendu 200)" -ForegroundColor Red; $erreurs++ }
   }
   if ($Cible -contains 'fonctions') {
     foreach ($f in @('media-token', 'extract-items')) {
-      $code = Get-CodeHttp "https://famille.tenkko.fr/functions/v1/$f" 'POST'
+      $code = Get-CodeHttp "https://famille.tenkko.fr/functions/v1/$f" 'POST' '401'
       if ($code -eq '401') { Write-Ok "$f sans jeton : 401" } else { Write-Host "    $f sans jeton : $code (attendu 401)" -ForegroundColor Red; $erreurs++ }
     }
   }
