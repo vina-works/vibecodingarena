@@ -3,14 +3,15 @@ import 'package:vca_shared/vca_shared.dart';
 import '../entities/journal_entry.dart';
 import '../repositories/journal_repository.dart';
 
-typedef CreateJournalEntry = Future<Result<JournalEntry>> Function({
-  required String ehpadId,
-  required String careRecipientId,
-  required String content,
-  String? mood,
-  String? meal,
-  DateTime? entryDate,
-});
+typedef CreateJournalEntry =
+    Future<Result<JournalEntry>> Function({
+      required String ehpadId,
+      required String careRecipientId,
+      required String content,
+      String? mood,
+      String? meal,
+      DateTime? entryDate,
+    });
 
 /// Publie une nouvelle dans le journal EHPAD d'un résident.
 CreateJournalEntry makeCreateJournalEntry({
@@ -20,7 +21,7 @@ CreateJournalEntry makeCreateJournalEntry({
     required String ehpadId,
     required String careRecipientId,
     required String content,
-      String? mood,
+    String? mood,
     String? meal,
     DateTime? entryDate,
   }) async {

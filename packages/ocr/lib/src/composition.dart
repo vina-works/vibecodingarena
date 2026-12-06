@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/http_ocr_repository.dart';
+import 'data/repositories/supabase_ocr_token_provider.dart';
 import 'domain/repositories/ocr_repository.dart';
 import 'domain/usecases/extract_text_from_image.dart';
 
@@ -17,12 +19,15 @@ class OcrUseCases {
 
 OcrUseCases composeOcr({
   required String baseUrl,
-  required String apiKey,
+  required SupabaseClient supabaseClient,
+  OcrTokenProvider? tokenProvider,
   http.Client? client,
 }) {
+  final getToken =
+      tokenProvider ?? SupabaseOcrTokenProvider(supabaseClient).fetchToken;
   final repo = HttpOcrRepository(
     baseUrl: baseUrl,
-    apiKey: apiKey,
+    getToken: getToken,
     client: client,
   );
   return OcrUseCases.fromRepository(repo);

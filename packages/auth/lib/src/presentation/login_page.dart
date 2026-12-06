@@ -81,12 +81,9 @@ class _LoginPageState extends State<LoginPage> {
           info: c.info,
           children: [
             if (_mode == _Mode.forgot)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  "Saisis ton adresse e-mail. Tu recevras un lien pour choisir "
-                  'un nouveau mot de passe.',
-                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(c.texts.forgotPrompt),
               ),
             if (_mode == _Mode.signUp) ...[
               TextField(

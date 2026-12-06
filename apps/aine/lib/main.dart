@@ -8,9 +8,11 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 import 'app.dart';
 import 'document_picker.dart';
+import 'elder_auth_texts.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
@@ -30,13 +32,20 @@ Future<void> main() async {
   );
 
   final auth = AuthController(
-    composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
+    composeAuth(
+      Supabase.instance.client,
+      redirectTo: _redirectUrl(),
+      texts: elderAuthTexts,
+    ),
   );
   await auth.init();
   final proposal = composeProposal(Supabase.instance.client);
   // Sans service OCR configuré, l'accueil n'affiche pas « Lire un document ».
   final ocr = Env.isOcrConfigured
-      ? composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey)
+      ? composeOcr(
+          baseUrl: Env.ocrApiUrl,
+          supabaseClient: Supabase.instance.client,
+        )
       : null;
   final recap = composeRecap(Supabase.instance.client);
   runApp(
@@ -58,6 +67,7 @@ Future<void> main() async {
       // à l'Espace partenaire.
       listMonthlyRecaps: recap.listMonthlyRecaps,
       getRecapDownloadUrl: recap.getRecapDownloadUrl,
+      subscription: SubscriptionFeature(Supabase.instance.client),
       extractDocumentText: ocr?.extractText,
       pickDocument: ocr == null ? null : pickDocumentImage,
     ),
@@ -75,7 +85,7 @@ class _MissingConfig extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Configuration manquante : lance avec '
+              'Configuration manquante : lancez avec '
               '--dart-define=SUPABASE_URL=... et --dart-define=SUPABASE_PUBLISHABLE_KEY=...',
               textAlign: TextAlign.center,
             ),

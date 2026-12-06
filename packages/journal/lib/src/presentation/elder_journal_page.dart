@@ -106,7 +106,7 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
   Widget _emptyState(ThemeData theme, ElderJournal journal) {
     final message = journal.organizationName == null
         ? "Aucun établissement n'est relié à votre fiche."
-        : "Ton établissement n'a pas encore publié de nouvelle.";
+        : "Votre établissement n'a pas encore publié de nouvelle.";
 
     return Center(
       child: Padding(

@@ -4,8 +4,8 @@ import 'sos_contact.dart';
 
 const sosButtonLabel = 'Appeler';
 const sosNoSharedNumberMessage =
-    "Ton aidant principal n'a pas partagé son numéro. Demande à ta famille de le "
-    'faire depuis son application.';
+    "Votre aidant principal n'a pas partagé son numéro. Demandez à votre "
+    'famille de le faire depuis son application.';
 
 /// Le grand bouton rouge de l'accueil.
 class SosButton extends StatelessWidget {

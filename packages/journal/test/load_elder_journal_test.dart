@@ -50,7 +50,10 @@ void main() {
         ok: (_) => fail('devrait échouer'),
         err: (e) {
           expect(e.code, AppErrorCode.validation);
-          expect(e.message, "Votre compte n'est pas encore relié à votre fiche.");
+          expect(
+            e.message,
+            "Votre compte n'est pas encore relié à votre fiche.",
+          );
         },
       );
     },
@@ -114,7 +117,7 @@ void main() {
   test('propage l\'erreur du repository', () async {
     const error = AppError(
       AppErrorCode.forbidden,
-      "Tu n'as pas accès aux nouvelles.",
+      "Vous n'avez pas accès aux nouvelles.",
     );
     final repo = _FakeElderJournalRepo(const Result.err(error));
     final load = makeLoadElderJournal(repository: repo);

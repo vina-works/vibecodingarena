@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: any
+  supabase_flutter: any
   vca_shared: any
 
 dev_dependencies:

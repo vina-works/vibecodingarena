@@ -309,7 +309,7 @@ type RegistrationRow = {
     location: string;
     starts_at: string;
     photos?: string[] | null;
-    is_cancelled?: boolean | null;
+    cancelled_at?: string | null;
   } | null;
 };
 
@@ -436,7 +436,7 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
           `registrations?${new URLSearchParams({
             care_recipient_id: `eq.${careRecipientId}`,
             select: "id,status,attendance,attendance_note," +
-              "activity:activities(id,title,theme,location,starts_at,photos,is_cancelled)",
+              "activity:activities(id,title,theme,location,starts_at,photos,cancelled_at)",
           })}`,
         ),
         restGet<JournalRow>(
@@ -461,7 +461,7 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
       const activities: RecapActivity[] = [];
       for (const reg of registrationRows) {
         const act = reg.activity;
-        if (!act || act.is_cancelled) continue;
+        if (!act || act.cancelled_at) continue;
         const startsMs = Date.parse(act.starts_at);
         if (Number.isNaN(startsMs) || startsMs < startMs || startsMs >= endMs) continue;
         activities.push({

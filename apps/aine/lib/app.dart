@@ -6,6 +6,7 @@ import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 import 'document_picker.dart';
 import 'home_page.dart';
@@ -29,6 +30,7 @@ class App extends StatelessWidget {
     required this.placeSosCall,
     required this.listMonthlyRecaps,
     required this.getRecapDownloadUrl,
+    required this.subscription,
     this.openPdf = openRecapUrl,
     this.extractDocumentText,
     this.pickDocument,
@@ -45,6 +47,10 @@ class App extends StatelessWidget {
   final PlaceSosCall placeSosCall;
   final ListMonthlyRecaps listMonthlyRecaps;
   final GetRecapDownloadUrl getRecapDownloadUrl;
+
+  /// L'abonnement de la personne aidée : sans accès actif, l'accueil laisse la
+  /// place à l'écran de l'abonnement, en variante Aîné.
+  final SubscriptionFeature subscription;
 
   /// Ouvre l'adresse signée du PDF du Carnet du mois. Un faux la remplace dans
   /// les tests.
@@ -83,6 +89,7 @@ class App extends StatelessWidget {
           placeSosCall: placeSosCall,
           listMonthlyRecaps: listMonthlyRecaps,
           getRecapDownloadUrl: getRecapDownloadUrl,
+          subscription: subscription,
           openPdf: openPdf,
           extractDocumentText: extractDocumentText,
           pickDocument: pickDocument,

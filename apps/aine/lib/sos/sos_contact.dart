@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
+import '../elder_error_message.dart';
+
 /// L'aidant principal que le bouton SOS appelle.
 class SosContact {
   const SosContact({required this.name, required this.phone});
@@ -38,7 +40,8 @@ SosContact? sosContactFromRows(List<Map<String, dynamic>> rows) {
 
   final nameRaw = first['name'];
   final nameTrimmed = nameRaw == null ? '' : nameRaw.toString().trim();
-  final name = nameTrimmed.isEmpty ? 'Ton aidant' : nameTrimmed;
+  // En minuscules : le nom se lit dans « Vous appelez … ».
+  final name = nameTrimmed.isEmpty ? 'votre aidant' : nameTrimmed;
 
   return SosContact(name: name, phone: phone);
 }
@@ -54,7 +57,7 @@ Future<Result<SosContact?>> fetchSosContact(SupabaseClient client) async {
     return const Result.err(
       AppError(
         AppErrorCode.unauthenticated,
-        'Ta session a expiré. Reconnecte-toi.',
+        sessionExpiredMessage,
       ),
     );
   }
@@ -68,7 +71,7 @@ Future<Result<SosContact?>> fetchSosContact(SupabaseClient client) async {
     return const Result.err(
       AppError(
         AppErrorCode.unexpected,
-        "Le numéro de ta famille n'a pas pu se charger. Réessaie.",
+        "Le numéro de votre famille n'a pas pu se charger. Réessayez.",
       ),
     );
   }
