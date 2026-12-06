@@ -41,3 +41,21 @@ Deno.test("create-checkout-session : sans STRIPE_PRICE_ID, 503", async () => {
   const env: Record<string, string> = { ...FAKE_ENV, STRIPE_PRICE_ID: "" };
   assertEquals((await handler((k) => env[k], doFetch)(fakeRequest())).status, 503);
 });
+
+Deno.test("create-checkout-session : l'essai restant de la base arrive chez Stripe en secondes Unix", async () => {
+  const end = new Date(Date.now() + 10 * 24 * 3_600_000);
+  const { requests, doFetch } = fakeBackend({ trialEndsAt: end.toISOString() });
+  const res = await handler((k) => FAKE_ENV[k], doFetch)(fakeRequest());
+  assertEquals(res.status, 200);
+  const session = requests.find((r) => r.path === "/v1/checkout/sessions")!;
+  assertEquals(session.body.get("subscription_data[trial_end]"), String(Math.floor(end.getTime() / 1000)));
+});
+
+Deno.test("create-checkout-session : sans essai en cours, pas de trial_end", async () => {
+  for (const trialEndsAt of [null, new Date(Date.now() - 3_600_000).toISOString()]) {
+    const { requests, doFetch } = fakeBackend({ trialEndsAt });
+    await handler((k) => FAKE_ENV[k], doFetch)(fakeRequest());
+    const session = requests.find((r) => r.path === "/v1/checkout/sessions")!;
+    assertEquals(session.body.has("subscription_data[trial_end]"), false);
+  }
+});

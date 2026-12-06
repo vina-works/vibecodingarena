@@ -10,7 +10,12 @@
 // `200 { url }`, ou `{ error }` (une phrase en français) avec 400, 401, 403,
 // 404, 405, 409, 500, 502 ou 503.
 
-export type Subscription = { customerId: string | null; status: string | null };
+export type Subscription = {
+  customerId: string | null;
+  status: string | null;
+  /** Fin de l'essai sans carte (`subscriptions.trial_ends_at`) ; absente ou null : pas d'essai. */
+  trialEndsAt?: Date | null;
+};
 
 export type CheckoutParams = {
   customerId: string;
@@ -18,6 +23,11 @@ export type CheckoutParams = {
   careRecipientId: string;
   successUrl: string;
   cancelUrl: string;
+  /**
+   * Fin de l'essai à garder, en secondes Unix. Absent : l'abonnement démarre
+   * tout de suite. Stripe l'exige à 48 h au moins dans le futur.
+   */
+  trialEnd?: number;
 };
 
 export type PortalParams = { customerId: string; returnUrl: string };
@@ -57,6 +67,8 @@ export type Deps = {
   /** `STRIPE_PRICE_ID` : le prix vient d'ici, jamais de l'appelant. Vide si absent. */
   priceId: string;
   siteUrl: string;
+  /** L'heure actuelle ; se remplace dans les tests. */
+  now?: () => Date;
 };
 
 export const DEFAULT_SITE_URL = "https://vca.tenkko.fr";
@@ -65,6 +77,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // ouvre pas un second. `incomplete` (paiement abandonné), `canceled` et
 // `incomplete_expired` laissent rouvrir un Checkout.
 const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+
+// Stripe refuse un `trial_end` à moins de 48 h dans le futur. La marge couvre le
+// temps de la requête : à 48 h pile, la limite serait franchie en route.
+const MIN_TRIAL_MS = 48 * 3_600_000 + 5 * 60_000;
+
+/**
+ * La fin d'essai à passer à Stripe, ou undefined quand il n'y a rien à garder :
+ * essai absent, passé ou trop court pour Stripe (l'abonnement démarre alors tout
+ * de suite).
+ */
+function remainingTrialEnd(trialEndsAt: Date | null | undefined, now: Date): number | undefined {
+  if (!trialEndsAt) return undefined;
+  const end = trialEndsAt.getTime();
+  if (Number.isNaN(end) || end - now.getTime() <= MIN_TRIAL_MS) return undefined;
+  return Math.floor(end / 1000);
+}
 
 export const MESSAGES = {
   method: "Cette adresse n'accepte que les demandes POST.",
@@ -183,12 +211,15 @@ export function createBillingHandler(kind: "checkout" | "portal", deps: Deps) {
           // enregistré, l'autre reste sans abonnement, sans conséquence.
           customerId = await deps.saveCustomerId(careRecipientId, await stripe.createCustomer(careRecipientId));
         }
+        // L'aidant qui s'abonne pendant l'essai garde les jours qui restent.
+        const trialEnd = remainingTrialEnd(subscription.trialEndsAt, (deps.now ?? (() => new Date()))());
         const url = await stripe.createCheckoutSession({
           customerId,
           priceId: deps.priceId,
           careRecipientId,
           successUrl: `${site}/abonnement?retour=ok`,
           cancelUrl: `${site}/abonnement?retour=annule`,
+          ...(trialEnd === undefined ? {} : { trialEnd }),
         });
         return json(200, { url });
       } catch (e) {
@@ -249,6 +280,7 @@ export function stripeApi(secretKey: string, doFetch: typeof fetch = fetch): Str
     },
     async createCheckoutSession(p) {
       const data = await post("/checkout/sessions", {
+        ...(p.trialEnd === undefined ? {} : { "subscription_data[trial_end]": String(p.trialEnd) }),
         mode: "subscription",
         customer: p.customerId,
         "line_items[0][price]": p.priceId,
@@ -288,13 +320,23 @@ export function supabaseDeps(
 
   async function findSubscription(careRecipientId: string): Promise<Subscription | null> {
     const query = new URLSearchParams({
-      select: "stripe_customer_id,status",
+      select: "stripe_customer_id,status,trial_ends_at",
       care_recipient_id: `eq.${careRecipientId}`,
     });
     const res = await doFetch(`${base}/rest/v1/subscriptions?${query}`, { headers: service });
     if (!res.ok) throw new Error(`subscriptions : ${res.status}`);
-    const row = (await res.json() as { stripe_customer_id?: string | null; status?: string | null }[])?.[0];
-    return row ? { customerId: row.stripe_customer_id ?? null, status: row.status ?? null } : null;
+    const row = (await res.json() as {
+      stripe_customer_id?: string | null;
+      status?: string | null;
+      trial_ends_at?: string | null;
+    }[])?.[0];
+    return row
+      ? {
+        customerId: row.stripe_customer_id ?? null,
+        status: row.status ?? null,
+        trialEndsAt: row.trial_ends_at ? new Date(row.trial_ends_at) : null,
+      }
+      : null;
   }
 
 

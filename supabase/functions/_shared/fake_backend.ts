@@ -14,7 +14,7 @@ export const FAKE_ENV: Record<string, string> = {
 };
 
 /** Un aidant principal dont l'abonnement est annulé, avec un client Stripe déjà connu. */
-export function fakeBackend() {
+export function fakeBackend(options: { trialEndsAt?: string | null } = {}) {
   const calls: string[] = [];
   /** Ce que chaque appel a envoyé : pour vérifier les clés, le prix et les adresses. */
   const requests: { path: string; authorization: string | null; apikey: string | null; body: URLSearchParams }[] = [];
@@ -33,7 +33,7 @@ export function fakeBackend() {
     if (url.pathname === "/auth/v1/user") body = { id: FAKE_CALLER };
     else if (url.pathname === "/rest/v1/circle_members") body = [{ id: "membre" }];
     else if (url.pathname === "/rest/v1/subscriptions") {
-      body = [{ stripe_customer_id: "cus_fake1", status: "canceled" }];
+      body = [{ stripe_customer_id: "cus_fake1", status: "canceled", trial_ends_at: options.trialEndsAt ?? null }];
     } else if (url.pathname === "/v1/subscriptions") body = { data: [] };
     else if (url.pathname === "/v1/checkout/sessions") body = { url: "https://checkout.exemple.test/s" };
     else if (url.pathname === "/v1/billing_portal/sessions") body = { url: "https://portail.exemple.test/s" };

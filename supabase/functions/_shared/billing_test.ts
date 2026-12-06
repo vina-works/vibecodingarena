@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1.0.13";
 import {
+  type CheckoutParams,
   createBillingHandler,
   type Deps,
   MESSAGES,
@@ -19,7 +20,7 @@ const secretKey = "cle-stripe-de-test";
 type Spy = {
   customers: string[];
   saved: string[][];
-  checkouts: Record<string, string>[];
+  checkouts: CheckoutParams[];
   portals: Record<string, string>[];
   principalChecks: string[][];
   liveChecks: string[];
@@ -260,6 +261,65 @@ Deno.test("checkout : un abonnement annulé, expiré ou sans carte ouvre un nouv
   }
 });
 
+// --- Essai : l'aidant qui s'abonne pendant l'essai garde ses jours restants. ---
+
+const HOUR = 3_600_000;
+const now = new Date("2026-12-10T12:00:00.000Z");
+
+Deno.test("checkout : plus de 48 h d'essai restantes, la session garde la fin de l'essai (secondes Unix)", async () => {
+  for (const hours of [72, 24 * 13]) {
+    const trialEndsAt = new Date(now.getTime() + hours * HOUR);
+    const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null, trialEndsAt });
+    const res = await createBillingHandler("checkout", deps)(post(ask));
+    assertEquals(res.status, 200, `${hours} h`);
+    assertEquals(spy.checkouts[0].trialEnd, trialEndsAt.getTime() / 1000, `${hours} h`);
+  }
+});
+
+Deno.test("checkout : la fin de l'essai est arrondie à la seconde inférieure", async () => {
+  const trialEndsAt = new Date(now.getTime() + 72 * HOUR + 999);
+  const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null, trialEndsAt });
+  await createBillingHandler("checkout", deps)(post(ask));
+  assertEquals(spy.checkouts[0].trialEnd, (now.getTime() + 72 * HOUR) / 1000);
+});
+
+Deno.test("checkout : 48 h d'essai ou moins, l'abonnement démarre tout de suite (Stripe refuserait trial_end)", async () => {
+  // 48 h pile est refusé aussi : le temps de la requête suffit à passer sous la limite.
+  for (const ms of [48 * HOUR + 60_000, 48 * HOUR, 47 * HOUR, HOUR, 1000]) {
+    const trialEndsAt = new Date(now.getTime() + ms);
+    const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null, trialEndsAt });
+    const res = await createBillingHandler("checkout", deps)(post(ask));
+    assertEquals(res.status, 200, `${ms} ms`);
+    assertEquals(spy.checkouts.length, 1, `${ms} ms`);
+    assert(!("trialEnd" in spy.checkouts[0]), `${ms} ms`);
+  }
+});
+
+Deno.test("checkout : essai passé, absent ou date illisible, comportement inchangé", async () => {
+  const past = new Date(now.getTime() - HOUR);
+  const cases: (Date | null | undefined)[] = [past, now, null, undefined, new Date("n'importe quoi")];
+  for (const trialEndsAt of cases) {
+    const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: "canceled", trialEndsAt });
+    const res = await createBillingHandler("checkout", deps)(post(ask));
+    assertEquals(res.status, 200);
+    assert(!("trialEnd" in spy.checkouts[0]));
+  }
+});
+
+Deno.test("checkout : un client Stripe tout neuf garde aussi les jours d'essai", async () => {
+  const trialEndsAt = new Date(now.getTime() + 100 * HOUR);
+  const { deps, spy } = setup({ now: () => now }, { customerId: null, status: null, trialEndsAt });
+  await createBillingHandler("checkout", deps)(post(ask));
+  assertEquals(spy.checkouts[0].customerId, "cus_fake_new");
+  assertEquals(spy.checkouts[0].trialEnd, trialEndsAt.getTime() / 1000);
+});
+
+Deno.test("checkout : l'essai ne vient jamais de la demande", async () => {
+  const { deps, spy } = setup({ now: () => now }, { customerId: "cus_fake1", status: null });
+  await createBillingHandler("checkout", deps)(post({ ...ask, trial_end: 4102444800, trialEnd: 4102444800 }));
+  assert(!("trialEnd" in spy.checkouts[0]));
+});
+
 Deno.test("checkout et portail : sans prix ou sans clé Stripe configurés, 503", async () => {
   for (const over of [{ priceId: "" }, { stripe: null }]) {
     const { deps, spy } = setup(over as Partial<Deps>);
@@ -336,6 +396,26 @@ Deno.test("stripeApi : la session Checkout est un abonnement au prix donné, rat
   assertEquals(f.get("cancel_url"), "https://a.test/non");
 });
 
+Deno.test("stripeApi : trialEnd devient subscription_data[trial_end], absent sans trialEnd", async () => {
+  const params = {
+    customerId: "cus_fake1",
+    priceId,
+    careRecipientId: careRecipient,
+    successUrl: "https://a.test/ok",
+    cancelUrl: "https://a.test/non",
+  };
+  const withTrial = fakeFetch({ url: "https://checkout.exemple.test/s" });
+  await stripeApi(secretKey, withTrial.doFetch).createCheckoutSession({ ...params, trialEnd: 1_800_000_000 });
+  const f = form(withTrial.calls[0]);
+  assertEquals(f.get("subscription_data[trial_end]"), "1800000000");
+  // Stripe refuse trial_end avec trial_period_days : un seul des deux.
+  assertEquals(f.has("subscription_data[trial_period_days]"), false);
+
+  const without = fakeFetch({ url: "https://checkout.exemple.test/s" });
+  await stripeApi(secretKey, without.doFetch).createCheckoutSession(params);
+  assertEquals(form(without.calls[0]).has("subscription_data[trial_end]"), false);
+});
+
 Deno.test("stripeApi : la session du portail", async () => {
   const { calls, doFetch } = fakeFetch({ url: "https://portail.exemple.test/s" });
   const url = await stripeApi(secretKey, doFetch).createPortalSession({
@@ -385,7 +465,12 @@ Deno.test("supabaseDeps : l'abonnement se lit avec la clé service, le rôle ave
     serviceKey: "service-test",
     fetch: doFetch,
   });
-  assertEquals(await d.findSubscription(careRecipient), { customerId: "cus_fake1", status: "active" });
+  assertEquals(await d.findSubscription(careRecipient), {
+    customerId: "cus_fake1",
+    status: "active",
+    trialEndsAt: null,
+  });
+  assertEquals(new URL(calls[0].url).searchParams.get("select"), "stripe_customer_id,status,trial_ends_at");
   assert(calls[0].url.startsWith("https://api.exemple.test/rest/v1/subscriptions?"));
   assertEquals(new URL(calls[0].url).searchParams.get("care_recipient_id"), `eq.${careRecipient}`);
   assertEquals(header(calls[0], "authorization"), "Bearer service-test");
@@ -413,6 +498,19 @@ const config = (doFetch: typeof fetch) => ({
   anonKey: "a",
   serviceKey: "s",
   fetch: doFetch,
+});
+
+Deno.test("supabaseDeps : findSubscription lit la fin de l'essai", async () => {
+  const { doFetch } = sequenceFetch([[{
+    stripe_customer_id: null,
+    status: null,
+    trial_ends_at: "2026-12-20T10:00:00+00:00",
+  }]]);
+  assertEquals(await supabaseDeps(config(doFetch)).findSubscription(careRecipient), {
+    customerId: null,
+    status: null,
+    trialEndsAt: new Date("2026-12-20T10:00:00Z"),
+  });
 });
 
 Deno.test("supabaseDeps : sans ligne, findSubscription rend null", async () => {
