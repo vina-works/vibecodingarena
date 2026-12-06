@@ -13,7 +13,8 @@ const _unavailableMessage =
     'Réessayez dans un instant.';
 const _openFailedMessage =
     "Votre carnet n'a pas pu s'ouvrir. Réessayez dans un instant.";
-const _noRecapMessage = 'Votre premier carnet arrivera au début du mois prochain.';
+const _noRecapMessage =
+    'Votre premier carnet arrivera au début du mois prochain.';
 
 enum _Phase { loading, ready, empty, failed }
 
