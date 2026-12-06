@@ -237,7 +237,7 @@ p { margin: 0; }
 }
 @media (max-width: 560px) {
   .cadre { width: calc(100% - 32px); }
-  .btn-action { display: none; }
+  .entete-actions .btn-action { display: none; }
   .logo { height: 32px; }
   .hero { min-height: 0; padding: 280px 0 48px; align-items: flex-end; }
   .hero-photo { height: 340px; object-position: 62% 30%; }
