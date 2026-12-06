@@ -159,8 +159,9 @@ select is_empty(
 );
 
 -- 8. Le choix vaut pour un cercle. Oscar, aidant principal de Gaston, invite
---    Paula, puis la passe principale : son choix dans le cercle d'Éliane ne
---    s'étend pas à celui de Gaston.
+--    Paula par un lien (#158 : plus de ligne en attente), puis la passe
+--    principale : son choix dans le cercle d'Éliane ne s'étend pas à celui de
+--    Gaston.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update public.circle_members set phone_shared_with_elder = true
   where care_recipient_id = '46000000-0000-0000-0000-000000000001'
@@ -174,18 +175,25 @@ select throws_ok(
   'Oscar n''invite pas Paula avec le partage déjà coché'
 );
 
-select lives_ok(
+select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000a1', 'membre')$$,
-  'Oscar invite Paula dans le cercle de Gaston'
+  '42501', null,
+  'Oscar ne crée plus de ligne en attente pour Paula'
 );
 
+-- Le lien d'Oscar, posé en superutilisateur avec un jeton connu.
+reset role;
+insert into public.circle_invitations (care_recipient_id, email, token_hash, invited_by) values
+  ('46000000-0000-0000-0000-000000000002', 'paula-sos@example.test',
+   sha256(convert_to('tok-sos-paula', 'UTF8')), '16000000-0000-0000-0000-0000000000c3');
+set local role authenticated;
+
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select lives_ok(
-  $$update public.circle_members set joined_at = now()
-    where care_recipient_id = '46000000-0000-0000-0000-000000000002'
-      and profile_id = '16000000-0000-0000-0000-0000000000a1'$$,
-  'Paula accepte l''invitation'
+select is(
+  (select status from public.accept_circle_invitation('tok-sos-paula')),
+  'joined',
+  'Paula rejoint le cercle de Gaston par le lien'
 );
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
@@ -204,6 +212,8 @@ select throws_ok(
   'Oscar ne coche pas le partage de Paula dans son cercle'
 );
 
+-- Depuis #158, la politique circle_members_insert refuse déjà la ligne proposée
+-- avant le conflit ; le garde du partage tient l'update direct, testé au-dessus.
 select throws_ok(
   $$insert into public.circle_members (care_recipient_id, profile_id, role)
     values ('46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000a1', 'membre')

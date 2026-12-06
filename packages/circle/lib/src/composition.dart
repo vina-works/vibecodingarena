@@ -1,12 +1,16 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_shared/vca_shared.dart';
 
 import 'data/repositories/supabase_care_recipient_repository.dart';
 import 'data/repositories/supabase_circle_invitation_repository.dart';
 import 'data/repositories/supabase_elder_account_repository.dart';
 import 'data/repositories/supabase_invitation_acceptance_repository.dart';
+import 'domain/entities/invitation_link.dart';
 import 'domain/usecases/accept_circle_invitation.dart';
 import 'domain/usecases/create_care_recipient.dart';
+import 'domain/usecases/create_circle_invitation.dart';
 import 'domain/usecases/create_elder_account.dart';
 import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/list_circle_members.dart';
@@ -45,6 +49,7 @@ class CircleFeature {
   late final ListPendingInvitations _listPendingInvitations = makeListPendingInvitations(repository: _invitations);
   late final RevokeCircleInvitation _revokeCircleInvitation = makeRevokeCircleInvitation(repository: _invitations);
   late final SetPhoneShared _setPhoneShared = makeSetPhoneShared(repository: _repository);
+  late final CreateCircleInvitation _createCircleInvitation = makeCreateCircleInvitation(repository: _invitations);
 
   Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
         onCareRecipientSelected: onCareRecipientSelected,
@@ -60,6 +65,8 @@ class CircleFeature {
         setPhoneShared: _setPhoneShared,
         readMyPhone: readMyPhone,
         saveMyPhone: saveMyPhone,
+        createCircleInvitation: _createCircleInvitation,
+        invitationLinkBase: invitationLinkBase(isWeb: kIsWeb, current: Uri.base, siteUrl: Env.siteUrl),
       );
 }
 
