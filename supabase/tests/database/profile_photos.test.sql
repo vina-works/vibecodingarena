@@ -1,4 +1,4 @@
--- Tests pgTAP de la photo de profil (migration 20261206150000_profile_photos.sql) :
+-- Tests pgTAP de la photo de profil (migration 20261206160000_profile_photos.sql) :
 -- colonnes photo_path, bucket privé profile-photos et ses politiques.
 -- Antoine crée la fiche de Robert, Kate a rejoint son cercle, Carol n'en est
 -- pas, et Robert se connecte avec son compte Aîné lié.
