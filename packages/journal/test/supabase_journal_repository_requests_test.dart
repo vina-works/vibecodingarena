@@ -1,0 +1,120 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_journal/src/data/repositories/supabase_elder_journal_repository.dart';
+import 'package:vca_journal/src/data/repositories/supabase_journal_repository.dart';
+
+// Un faux client HTTP : on vérifie ce que les repositories demandent à la base,
+// sans réseau. Une nouvelle n'a plus de colonne `title` : la demander ferait
+// échouer la requête une fois la migration appliquée.
+class _RecordingHttp extends http.BaseClient {
+  _RecordingHttp(this.responses);
+
+  final List<(int, Object?)> responses;
+  final List<http.BaseRequest> requests = [];
+  final List<String> bodies = [];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    bodies.add(await request.finalize().bytesToString());
+    requests.add(request);
+    final (status, body) = responses.removeAt(0);
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(body))),
+      status,
+      request: request,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+const _row = {
+  'id': 'j-1',
+  'care_recipient_id': 'proche-1',
+  'content': 'Promenade au jardin.',
+  'mood': null,
+  'meal': null,
+  'entry_date': '2026-12-06',
+  'created_at': '2026-12-06T10:00:00+00:00',
+};
+
+const _sessionPayload = {
+  'access_token':
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEiLCJleHAiOjE5ODM4MTI5OTZ9.sig',
+  'token_type': 'bearer',
+  'expires_in': 3600,
+  'refresh_token': 'refresh-1',
+  'user': {
+    'id': 'user-1',
+    'aud': 'authenticated',
+    'role': 'authenticated',
+    'email': 'a@b.fr',
+    'app_metadata': <String, dynamic>{},
+    'user_metadata': <String, dynamic>{},
+    'created_at': '2026-12-05T00:00:00Z',
+  },
+};
+
+SupabaseClient _client(_RecordingHttp httpClient) {
+  final client = SupabaseClient(
+    'https://example.test',
+    'cle-publishable-de-test',
+    httpClient: httpClient,
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+  );
+  addTearDown(client.dispose);
+  return client;
+}
+
+void main() {
+  test('la liste du journal ne demande pas de colonne title', () async {
+    final fake = _RecordingHttp([
+      (200, [_row]),
+    ]);
+    final result = await SupabaseJournalRepository(_client(fake))
+        .listJournalEntries(careRecipientId: 'proche-1');
+
+    expect(result.when(ok: (e) => e.length, err: (_) => -1), 1);
+    final columns = fake.requests.single.url.queryParameters['select']!;
+    expect(columns, isNot(contains('title')));
+    expect(columns, contains('content'));
+  });
+
+  test('les nouvelles de l\'aîné ne demandent pas de colonne title', () async {
+    final fake = _RecordingHttp([
+      (200, {'ehpad_id': 'ehpad-1'}),
+      (200, {'name': 'EHPAD des Tilleuls'}),
+      (200, [_row]),
+    ]);
+    final result = await SupabaseElderJournalRepository(_client(fake))
+        .loadElderJournal(careRecipientId: 'proche-1');
+
+    expect(result.when(ok: (j) => j.entries.length, err: (_) => -1), 1);
+    expect(fake.requests, hasLength(3));
+    expect(
+      fake.requests.last.url.queryParameters['select'],
+      isNot(contains('title')),
+    );
+  });
+
+  test('publier une nouvelle n\'envoie ni ne relit de colonne title', () async {
+    final fake = _RecordingHttp([(200, _sessionPayload), (201, _row)]);
+    final client = _client(fake);
+    await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
+
+    final result = await SupabaseJournalRepository(client).createJournalEntry(
+      ehpadId: 'ehpad-1',
+      careRecipientId: 'proche-1',
+      content: 'Promenade au jardin.',
+      entryDate: DateTime(2026, 12, 6),
+    );
+
+    expect(result.when(ok: (e) => e.id, err: (_) => 'err'), 'j-1');
+    final insert = fake.requests.last;
+    expect(insert.url.queryParameters['select'], isNot(contains('title')));
+    expect(jsonDecode(fake.bodies.last) as Map<String, dynamic>,
+        isNot(contains('title')));
+  });
+}
