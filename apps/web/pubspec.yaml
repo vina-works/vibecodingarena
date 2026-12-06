@@ -17,6 +17,7 @@ dependencies:
   vca_notifications: any
   vca_ocr: any
   vca_organizations: any
+  vca_recap: any
   vca_shared: any
 
 dev_dependencies:
