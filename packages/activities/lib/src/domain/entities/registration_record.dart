@@ -47,7 +47,7 @@ class RegistrationRecord {
     required this.activityPhotos,
     required this.careRecipientId,
     required this.careRecipientName,
-    required this.registeredBy,
+    this.registeredBy,
     required this.status,
     required this.createdAt,
     this.taskId,
@@ -64,7 +64,7 @@ class RegistrationRecord {
   final List<String> activityPhotos;
   final String careRecipientId;
   final String careRecipientName;
-  final String registeredBy;
+  final String? registeredBy;
   final String? taskId;
   final RegistrationStatus status;
   final AttendanceStatus? attendance;

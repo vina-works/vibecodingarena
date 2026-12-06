@@ -337,4 +337,22 @@ void main() {
     );
     expect(circleMembersUrl.queryParameters['joined_at'], 'not.is.null');
   });
+
+  test('listRegistrationsForActivity accepte registered_by null (auteur supprimé)', () async {
+    final row = _regRow()..['registered_by'] = null;
+    final client = await signedInClient([
+      (200, [row]),
+      (
+        200,
+        [
+          {'care_recipient_id': 'cr-1', 'full_name': 'Simone Dupuis'},
+        ],
+      ),
+    ]);
+
+    final res = await composeActivities(client).listRegistrationsForActivity('act-1');
+    final record = res.when(ok: (l) => l.single, err: (e) => throw StateError('$e'));
+    expect(record.registeredBy, isNull);
+    expect(record.careRecipientName, 'Simone Dupuis');
+  });
 }
