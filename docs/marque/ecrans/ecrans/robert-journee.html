@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr" data-cible="senior" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Ma journée</title>
+<meta name="description" content="Robert, accueil : la date en grand, la journée, le récap à écouter">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<main class="ecran-corps" id="contenu">
+  <h1 class="sr-only">Ma journée</h1>
+  <section class="s-date" aria-label="Aujourd'hui, samedi 5 décembre">
+    <p class="s-date__jour">Samedi</p>
+    <p class="s-date__num"><b>5</b><span>décembre</span></p>
+  </section>
+  <section class="pile-2" aria-labelledby="t-auj">
+    <h2 class="t-fort" id="t-auj">Aujourd'hui</h2>
+    <ul class="s-moments" role="list">
+      <li class="s-moment"><span class="s-moment__heure">15 h</span><span><button type="button" class="s-prenom" data-personne="massi">Massi</button> passe pour le café</span></li>
+      <li class="s-moment"><span class="s-moment__heure">18 h</span><span><button type="button" class="s-prenom" data-personne="alyah">Alyah</button> vous appelle</span></li>
+    </ul>
+  </section>
+  <p class="s-carte s-carte--sauge" style="flex-direction:row;align-items:flex-start"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg><span><button type="button" class="s-prenom" data-personne="antoine">Antoine</button> a fait vos courses ce matin.</span></p>
+  <button type="button" class="s-ecouter" style="align-self:stretch;justify-content:center;min-height:84px" data-ecouter="#contenu" aria-pressed="false"><span class="s-ecouter__rond"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></span>Écouter ma journée</button>
+  <a class="s-btn s-btn--secondaire s-btn--plein" href="robert-semaine.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg>Voir ma semaine</a>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="robert-journee.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#soleil-plein"/></svg></span>Journée</a><a class="s-nav__item" href="robert-activite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg></span>Activités</a><a class="s-nav__item" href="robert-messages.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Messages</a><a class="s-nav__item" href="robert-appeler.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg></span>Appeler</a></nav>
+</body>
+</html>
