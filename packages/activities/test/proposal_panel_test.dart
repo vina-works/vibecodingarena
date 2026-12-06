@@ -85,6 +85,48 @@ void main() {
   );
 
   testWidgets(
+    'petit téléphone (320x568) et texte à 130 % : aucun débordement, gros boutons',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              height: 568,
+              child: ProposalPanel(
+                careRecipientId: 'cr-1',
+                loadProposal: ({required careRecipientId}) async =>
+                    Result.ok(_testProposal),
+                answerProposal:
+                    ({required registrationId, required accepted}) async =>
+                        Result.ok(_testProposal),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Scrollable), findsNothing);
+      final ouiSize = tester.getSize(find.widgetWithText(FilledButton, 'Oui'));
+      final nonSize = tester.getSize(
+        find.widgetWithText(OutlinedButton, 'Non'),
+      );
+      expect(ouiSize.height, greaterThanOrEqualTo(96));
+      expect(nonSize.height, greaterThanOrEqualTo(96));
+      expect(ouiSize.width, 320);
+      expect(nonSize.width, 320);
+    },
+  );
+
+  testWidgets(
     'les deux boutons font au moins 96 px de haut et toute la largeur disponible',
     (tester) async {
       await tester.pumpWidget(

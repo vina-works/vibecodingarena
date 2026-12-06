@@ -159,7 +159,16 @@ void main() {
     'answerProposal accepté : requête d\'update {"status":"acceptee"} et état acceptee',
     () async {
       final (client, fakeHttp) = await signedInClient([
-        (200, [_proposalRow(id: 'reg-1', status: 'acceptee', title: 'Atelier poterie')]),
+        (
+          200,
+          [
+            _proposalRow(
+              id: 'reg-1',
+              status: 'acceptee',
+              title: 'Atelier poterie',
+            ),
+          ],
+        ),
       ]);
 
       final res = await composeProposal(
@@ -172,6 +181,37 @@ void main() {
 
       final updateBody = fakeHttp.capturedBodies.firstWhere(
         (body) => body.contains('"status":"acceptee"'),
+        orElse: () => '',
+      );
+      expect(updateBody, isNotEmpty);
+
+      // Le filtre protège une réponse déjà donnée : sans lui, l'update
+      // écraserait un statut acceptee ou refusee.
+      final patch = fakeHttp.capturedRequests.lastWhere(
+        (request) => request.method == 'PATCH',
+      );
+      expect(patch.url.queryParameters['status'], 'eq.proposee');
+    },
+  );
+
+  test(
+    'answerProposal refusé : corps {"status":"refusee"} et état refusee',
+    () async {
+      final (client, fakeHttp) = await signedInClient([
+        (200, [_proposalRow(id: 'reg-1', status: 'refusee')]),
+      ]);
+
+      final res = await composeProposal(
+        client,
+      ).answerProposal(registrationId: 'reg-1', accepted: false);
+
+      expect(res.isOk, isTrue);
+      expect(
+        res.when(ok: (p) => p.status, err: (_) => null),
+        RegistrationStatus.refusee,
+      );
+      final updateBody = fakeHttp.capturedBodies.firstWhere(
+        (body) => body.contains('"status":"refusee"'),
         orElse: () => '',
       );
       expect(updateBody, isNotEmpty);
