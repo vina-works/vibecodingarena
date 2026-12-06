@@ -178,7 +178,8 @@ create policy "registrations_insert_ordinary_activity"
 --    visite (décision de Terence, 6 décembre) : ni le visiteur ni le
 --    cercle ne répondent à sa place, et personne ne défait sa réponse. Sans
 --    compte Aîné lié, elle ne peut pas répondre : son cercle le fait pour elle,
---    comme pour une activité. Une activité ordinaire garde ses règles. Les deux
+--    comme pour une activité, sauf le visiteur, qui ne répond pas à sa propre
+--    visite. Une activité ordinaire garde ses règles. Les deux
 --    politiques sont restrictives : elles s'ajoutent à registrations_update,
 --    registrations_update_own_account et registrations_delete, sans les remplacer.
 --    Le visiteur ne retire donc pas sa proposition. L'annulation d'une visite
@@ -204,6 +205,11 @@ as $$
       and not exists (
         select 1 from public.care_recipients
         where id = target_care_recipient and account_id is not null
+      )
+      -- Le visiteur ne répond pas à sa propre visite.
+      and not exists (
+        select 1 from public.activities
+        where id = target_activity and created_by = (select auth.uid())
       )
     );
 $$;

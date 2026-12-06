@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(54);
+select plan(55);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -450,28 +450,44 @@ select is(
   'sans compte Aîné, le cercle répond à la visite proposée à la personne aidée'
 );
 
--- Sans compte Aîné, le cercle peut supprimer l'inscription d'une visite, mais
--- pas la réinsérer à la main : seule propose_visit crée l'inscription d'une visite.
+-- Sans compte Aîné, le cercle répond à la place de la personne aidée, sauf le
+-- visiteur : il ne répond pas à sa propre visite (décision de Terence).
 insert into visit_ids
   select 'dora', public.propose_visit(
     '46000000-0000-0000-0000-000000000002',
     now() + interval '7 days', now() + interval '7 days 1 hour', ''
   );
+update public.registrations r set status = 'acceptee'
+  from visit_ids v
+  where v.label = 'dora' and r.activity_id = v.activity_id;
+delete from public.registrations r using visit_ids v
+  where v.label = 'dora' and r.activity_id = v.activity_id;
+select is(
+  (select r.status::text from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'dora'),
+  'proposee',
+  'le visiteur ne répond pas à sa propre visite, ni ne supprime son inscription'
+);
+
+-- Un autre membre du cercle supprime l'inscription, mais ne la réinsère pas à la
+-- main : seule propose_visit crée l'inscription d'une visite.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 delete from public.registrations r using visit_ids v
   where v.label = 'dora' and r.activity_id = v.activity_id;
 select is(
   (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
     where v.label = 'dora'),
   0,
-  'sans compte Aîné, le cercle supprime l''inscription d''une visite'
+  'sans compte Aîné, un autre membre du cercle supprime l''inscription d''une visite'
 );
 select throws_ok(
   format($$insert into public.registrations (activity_id, care_recipient_id, registered_by)
-    values (%L, '46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000d4')$$,
+    values (%L, '46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000c3')$$,
     (select activity_id from visit_ids where label = 'dora')),
   '42501', null,
   'le cercle ne réinsère pas à la main l''inscription d''une visite'
 );
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 
 -- Deux photos déjà déposées dans le dossier de la visite d'Alice.
 reset role;
