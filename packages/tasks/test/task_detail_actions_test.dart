@@ -243,7 +243,23 @@ void main() {
     repo.gate!.complete();
     await tester.pumpAndSettle();
     expect(find.text("Quelqu'un vient de la prendre."), findsOneWidget);
-    expect(_field(tester, 'Statut'), 'À faire');
-    expect(_enabled(tester, _take), isTrue);
+    expect(find.text(_take), findsNothing);
+  });
+
+  testWidgets("après un conflit, le planning montre le responsable posé par l'autre membre",
+      (tester) async {
+    final repo = await _open(tester, cardiologue());
+    // L'autre membre a pris la tâche entre l'ouverture du détail et mon clic.
+    repo.result = Result.ok([cardiologue(status: TaskStatus.prisEnCharge, assignedTo: 'profil-2')]);
+    repo.updateError = const AppError(AppErrorCode.conflict, "Quelqu'un vient de la prendre.");
+
+    await tester.tap(find.text(_take));
+    await tester.pumpAndSettle();
+    expect(find.text("Quelqu'un vient de la prendre."), findsOneWidget);
+    expect(find.text(_take), findsNothing);
+
+    Navigator.of(tester.element(find.text("Quelqu'un vient de la prendre."))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Pris en charge'), findsOneWidget);
   });
 }
