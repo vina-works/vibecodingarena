@@ -69,6 +69,9 @@ p { margin: 0; }
 :root[data-theme="sombre"] .logo-sombre { display: block; }
 .btn-theme { padding: 0; width: var(--cible); }
 .btn-theme svg { width: 24px; height: 24px; flex: none; }
+/* La lune propose le thème sombre ; en sombre, le soleil propose de revenir au clair. */
+.btn-theme .icone-soleil, :root[data-theme="sombre"] .btn-theme .icone-lune { display: none; }
+:root[data-theme="sombre"] .btn-theme .icone-soleil { display: block; }
 :root[data-theme="sombre"] .btn-theme { background: var(--encre); color: #24543E; }
 .nav { display: flex; gap: 4px; margin-inline: auto; }
 .nav a { font-weight: 700; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 1rem; }
