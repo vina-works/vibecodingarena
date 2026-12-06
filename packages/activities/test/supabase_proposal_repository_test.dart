@@ -355,4 +355,36 @@ void main() {
       expect(get.url.queryParameters['select'], contains('type'));
     },
   );
+
+  test(
+    'answerProposal : une visite répondue reste reconnue (update, puis relecture)',
+    () async {
+      final (client, fakeHttp) = await signedInClient([
+        (
+          200,
+          [_proposalRow(id: 'reg-v', status: 'acceptee', title: 'Visite de Marie', type: 'visite')],
+        ),
+        (200, <Object?>[]),
+        (
+          200,
+          _proposalRow(id: 'reg-v', status: 'refusee', title: 'Visite de Marie', type: 'visite'),
+        ),
+      ]);
+
+      final updated = await composeProposal(
+        client,
+      ).answerProposal(registrationId: 'reg-v', accepted: true);
+      final reread = await composeProposal(
+        client,
+      ).answerProposal(registrationId: 'reg-v', accepted: true);
+
+      expect(updated.when(ok: (p) => p.isVisit, err: (_) => null), isTrue);
+      expect(reread.when(ok: (p) => p.isVisit, err: (_) => null), isTrue);
+      for (final request in fakeHttp.capturedRequests.where(
+        (r) => r.url.path.endsWith('/registrations'),
+      )) {
+        expect(request.url.queryParameters['select'], contains('type'));
+      }
+    },
+  );
 }
