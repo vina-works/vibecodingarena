@@ -326,8 +326,10 @@ async function chooseCareRecipient(name) {
     await fill('Chercher une activité', '');
   });
   await step('activites-passees', async () => {
+    if (noActivity) throw new Skip('aucune activité sur le distant');
+    if (!cfg.E2E_PAST_ACTIVITY) throw new Skip('E2E_PAST_ACTIVITY manque dans config/e2e.json');
     await role('button', 'Passées').or(text('Passées', true)).first().click({ force: true });
-    await page.waitForTimeout(2500);
+    await see(cfg.E2E_PAST_ACTIVITY, 20000);
   });
   await step('activites-proche-sans-criteres', async () => {
     if (noActivity) throw new Skip('aucune activité sur le distant');
@@ -337,8 +339,9 @@ async function chooseCareRecipient(name) {
 
   // ---------- Journal ----------
   await step('journal-proche', async () => {
+    if (!cfg.E2E_JOURNAL_CONTENT) throw new Skip('E2E_JOURNAL_CONTENT manque dans config/e2e.json');
     await chooseCareRecipient(P); await nav('Journal');
-    await page.waitForTimeout(3000); await cleanText();
+    await see(cfg.E2E_JOURNAL_CONTENT, 20000); await cleanText();
   });
 
   // ---------- Déconnexion ----------
