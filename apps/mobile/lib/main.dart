@@ -8,6 +8,7 @@ import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
 import 'app.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
       tasks: tasks,
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
+      subscription: SubscriptionFeature(client),
       dictation: DictationFeature(
         client,
         createTask: tasks.createTask,
