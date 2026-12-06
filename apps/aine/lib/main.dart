@@ -36,7 +36,10 @@ Future<void> main() async {
   final proposal = composeProposal(Supabase.instance.client);
   // Sans service OCR configuré, l'accueil n'affiche pas « Lire un document ».
   final ocr = Env.isOcrConfigured
-      ? composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey)
+      ? composeOcr(
+          baseUrl: Env.ocrApiUrl,
+          supabaseClient: Supabase.instance.client,
+        )
       : null;
   final recap = composeRecap(Supabase.instance.client);
   runApp(

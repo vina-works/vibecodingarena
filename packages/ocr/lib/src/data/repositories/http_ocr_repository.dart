@@ -6,28 +6,39 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../../domain/entities/ocr_document.dart';
 import '../../domain/repositories/ocr_repository.dart';
+import 'supabase_ocr_token_provider.dart';
 
-/// Appelle la route POST /ocr de la passerelle HTTP en multipart/form-data.
+/// Appelle la route POST /ocr de la passerelle HTTP en multipart/form-data
+/// avec un jeton court terme `Authorization: Bearer <token>`.
 class HttpOcrRepository implements OcrRepository {
   HttpOcrRepository({
     required String baseUrl,
-    required this.apiKey,
+    required this.getToken,
     http.Client? client,
     this.timeout = const Duration(seconds: 60),
   })  : _baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
         _client = client ?? http.Client();
 
   final String _baseUrl;
-  final String apiKey;
+  final OcrTokenProvider getToken;
   final http.Client _client;
   final Duration timeout;
 
   @override
   Future<Result<OcrResult>> extractText(OcrImageInput input) async {
+    final tokenResult = await getToken();
+    final String token;
+    switch (tokenResult) {
+      case Err(:final error):
+        return Result.err(error);
+      case Ok(:final value):
+        token = value;
+    }
+
     try {
       final uri = Uri.parse('$_baseUrl/ocr');
       final request = http.MultipartRequest('POST', uri)
-        ..headers['X-API-Key'] = apiKey
+        ..headers['Authorization'] = 'Bearer $token'
         ..files.add(
           http.MultipartFile.fromBytes(
             'file',
@@ -65,7 +76,7 @@ class HttpOcrRepository implements OcrRepository {
         return const Result.err(
           AppError(
             AppErrorCode.unauthenticated,
-            "La clé du service OCR est refusée.",
+            "L'autorisation du service OCR a expiré, réessaie.",
           ),
         );
       }
