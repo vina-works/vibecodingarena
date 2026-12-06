@@ -95,11 +95,11 @@ Sans Docker sur le serveur pour construire (ou pour gagner du temps), construire
 HTML statique, sans build : un nginx sans root sert le dossier `landing/` copié sur le serveur.
 
 ```
-tar -C landing -cf - . | ssh tenkko 'rm -rf ~/landing && mkdir ~/landing && tar -C ~/landing -xf -'
+tar -C landing -cf - . | ssh tenkko 'mkdir -p ~/landing && find ~/landing -mindepth 1 -delete && tar -C ~/landing -xf -'
 ssh tenkko 'docker rm -f vca-landing; docker run -d --name vca-landing --restart unless-stopped -p 127.0.0.1:8087:8080 -v ~/landing:/usr/share/nginx/html:ro nginxinc/nginx-unprivileged:1.27-alpine'
 ```
 
-Pour mettre la page à jour, recopier le dossier : pas de redémarrage. L'enregistrement DNS `simone` se crée comme ceux des apps (section 4).
+Pour mettre la page à jour, relancer la première commande seule, sans redémarrer le conteneur : elle vide le dossier sans le supprimer. Ne jamais supprimer `~/landing` lui-même : le conteneur resterait branché sur l'ancien dossier, qui serait vide. L'enregistrement DNS `simone` se crée comme ceux des apps (section 4).
 
 ## 4. Caddy
 
