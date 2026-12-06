@@ -88,7 +88,8 @@ DailyRecap _recap([List<JournalEntry>? entries, DateTime? day]) {
   return DailyRecap(
     careRecipientId: 'proche-1',
     day: recapDay,
-    entries: entries ?? [_entry(mood: 'Contente', meal: 'Soupe', day: recapDay)],
+    entries:
+        entries ?? [_entry(mood: 'Contente', meal: 'Soupe', day: recapDay)],
   );
 }
 
@@ -140,7 +141,9 @@ void main() {
     expect(getDailyRecap.lastCareRecipientId, 'proche-1');
   });
 
-  testWidgets('Écouter prononce le récap puis propose Réécouter', (tester) async {
+  testWidgets('Écouter prononce le récap puis propose Réécouter', (
+    tester,
+  ) async {
     final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
     final speech = _FakeSpeech();
     await _pump(tester, getDailyRecap, speech);
@@ -164,16 +167,16 @@ void main() {
     expect(find.byIcon(Icons.replay), findsOneWidget);
   });
 
-  testWidgets('un récap de la veille est rechargé avant la lecture',
-      (tester) async {
+  testWidgets('un récap de la veille est rechargé avant la lecture', (
+    tester,
+  ) async {
     final today = _today();
     final yesterday = today.subtract(const Duration(days: 1));
     final getDailyRecap = _FakeGetDailyRecap(
       Result.ok(
-        _recap(
-          [_entry(content: 'Nouvelle de la veille', day: yesterday)],
-          yesterday,
-        ),
+        _recap([
+          _entry(content: 'Nouvelle de la veille', day: yesterday),
+        ], yesterday),
       ),
       nextResult: Result.ok(
         _recap([_entry(content: 'Nouvelle du jour', day: today)], today),
@@ -190,8 +193,9 @@ void main() {
     expect(speech.spokenText, 'Voici votre journée. Nouvelle du jour.');
   });
 
-  testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée',
-      (tester) async {
+  testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée', (
+    tester,
+  ) async {
     final getDailyRecap = _FakeGetDailyRecap(
       Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
     );
@@ -230,8 +234,9 @@ void main() {
     expect(find.text('Écouter'), findsOneWidget);
   });
 
-  testWidgets('une erreur de chargement est en français et Réessayer relance',
-      (tester) async {
+  testWidgets('une erreur de chargement est en français et Réessayer relance', (
+    tester,
+  ) async {
     // Le message du journal est écrit pour les aidants (tutoiement) : le récap
     // affiche sa propre phrase, au vouvoiement.
     const packageMessage = "Le journal n'a pas pu se charger. Réessaie.";
@@ -256,8 +261,9 @@ void main() {
     expect(find.text('Écouter'), findsOneWidget);
   });
 
-  testWidgets("Arrêter puis Réécouter ignore la fin de l'ancienne lecture",
-      (tester) async {
+  testWidgets("Arrêter puis Réécouter ignore la fin de l'ancienne lecture", (
+    tester,
+  ) async {
     final speech = _FakeSpeech();
     await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
 
@@ -297,8 +303,9 @@ void main() {
     expect(speech.stopCalls, 1);
   });
 
-  testWidgets('une erreur de synthèse est expliquée sans perdre le bouton',
-      (tester) async {
+  testWidgets('une erreur de synthèse est expliquée sans perdre le bouton', (
+    tester,
+  ) async {
     const message = "La voix n'est pas disponible. Réessayez.";
     final speech = _FakeSpeech()
       ..speakError = const AppError(AppErrorCode.unexpected, message);
@@ -312,8 +319,9 @@ void main() {
     expect(find.text('Arrêter'), findsNothing);
   });
 
-  testWidgets("un récap vide prononce qu'il n'y a rien de nouveau",
-      (tester) async {
+  testWidgets("un récap vide prononce qu'il n'y a rien de nouveau", (
+    tester,
+  ) async {
     final speech = _FakeSpeech();
     await _pump(
       tester,

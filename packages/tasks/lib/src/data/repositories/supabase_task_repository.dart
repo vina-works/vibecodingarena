@@ -3,6 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../../domain/entities/payer.dart';
 import '../../domain/entities/task.dart';
+import '../../domain/entities/task_week.dart';
 import '../../domain/repositories/task_repository.dart';
 
 class SupabaseTaskRepository implements TaskRepository {
@@ -14,13 +15,20 @@ class SupabaseTaskRepository implements TaskRepository {
   /// l'utilisateur est membre : le filtre ci-dessous choisit la personne aidée,
   /// il ne protège rien.
   @override
-  Future<Result<List<Task>>> listTasks({required String careRecipientId}) async {
+  Future<Result<List<Task>>> listTasks({
+    required String careRecipientId,
+    TaskWeekRange? week,
+  }) async {
     try {
-      final rows = await _client
-          .from('tasks')
-          .select(_columns)
-          .eq('care_recipient_id', careRecipientId)
-          .order('due_at', ascending: true, nullsFirst: false);
+      var query = _client.from('tasks').select(_columns).eq('care_recipient_id', careRecipientId);
+      if (week != null) {
+        // Filtre avant la limite de lignes : les tâches passées ne remplissent pas la réponse.
+        query = query
+            .gte('due_at', week.start.toUtc().toIso8601String())
+            .lt('due_at', week.end.toUtc().toIso8601String())
+            .neq('status', TaskStatus.fait.dbName);
+      }
+      final rows = await query.order('due_at', ascending: true, nullsFirst: false);
       return Result.ok([for (final row in rows) taskFromRow(row)]);
     } on PostgrestException catch (e) {
       if (e.code == '42501') {
