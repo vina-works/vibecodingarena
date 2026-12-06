@@ -21,9 +21,10 @@ alter table public.tasks
   check (ends_at is null or due_at is null or ends_at >= due_at);
 
 -- Les tâches déjà faites n'ont pas de trace du moment : leur échéance, sinon
--- leur création, en tient lieu.
+-- leur création, en tient lieu. Une échéance future est ramenée à maintenant :
+-- une tâche faite ne l'a pas été demain.
 update public.tasks
-   set done_at = coalesce(due_at, created_at)
+   set done_at = least(coalesce(due_at, created_at), now())
  where status = 'fait'
    and done_at is null;
 
