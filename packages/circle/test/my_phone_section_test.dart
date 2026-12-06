@@ -113,6 +113,7 @@ void main() {
     '3. cocher la case appelle setPhoneShared avec true, reste cochée, et confirme ; décocher appelle avec false',
     (tester) async {
       final calls = <bool>[];
+      String? sharedCareRecipientId;
 
       await tester.pumpWidget(
         buildSection(
@@ -120,6 +121,7 @@ void main() {
           readMyPhone: () async => const Result.ok(null),
           saveMyPhone: (_) async => const Result.ok(null),
           setPhoneShared: ({required careRecipientId, required shared}) async {
+            sharedCareRecipientId = careRecipientId;
             calls.add(shared);
             return Result.ok(
               CircleMember(
@@ -143,6 +145,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, [true]);
+      expect(sharedCareRecipientId, 'c1');
       expect(tester.widget<CheckboxListTile>(tileFinder).value, isTrue);
       expect(find.text('Partage enregistré.'), findsOneWidget);
 
@@ -151,6 +154,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, [true, false]);
+      expect(sharedCareRecipientId, 'c1');
       expect(tester.widget<CheckboxListTile>(tileFinder).value, isFalse);
       expect(find.text('Partage retiré.'), findsOneWidget);
     },
@@ -253,4 +257,51 @@ void main() {
     final field = tester.widget<TextField>(find.widgetWithText(TextField, 'Mon téléphone'));
     expect(field.controller?.text, '0611223344');
   });
+
+  testWidgets(
+    '8. cocher le partage sans numéro enregistré affiche le rappel, qui disparaît à l enregistrement et ne revient pas au décochage',
+    (tester) async {
+      await tester.pumpWidget(
+        buildSection(
+          phoneShared: false,
+          readMyPhone: () async => const Result.ok(null),
+          saveMyPhone: (_) async => const Result.ok('0612345678'),
+          setPhoneShared: ({required careRecipientId, required shared}) async => Result.ok(
+            CircleMember(
+              id: 'm1',
+              profileId: 'p1',
+              role: CircleMemberRole.principal,
+              joinedAt: DateTime.utc(2026),
+              phoneSharedWithElder: shared,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const reminder = 'Renseigne ton numéro pour que le bouton SOS fonctionne.';
+      expect(find.text(reminder), findsNothing);
+
+      final tileFinder = find.widgetWithText(CheckboxListTile, "Mon proche peut m'appeler avec le bouton SOS");
+
+      // Cocher la case
+      await tester.tap(tileFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text(reminder), findsOneWidget);
+
+      // Saisir 0612345678 et enregistrer
+      await tester.enterText(find.widgetWithText(TextField, 'Mon téléphone'), '0612345678');
+      await tester.tap(find.widgetWithText(FilledButton, 'Enregistrer mon téléphone'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(reminder), findsNothing);
+
+      // Décocher la case
+      await tester.tap(tileFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text(reminder), findsNothing);
+    },
+  );
 }

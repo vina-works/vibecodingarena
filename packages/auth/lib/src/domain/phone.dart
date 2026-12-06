@@ -6,7 +6,7 @@ const invalidPhone = AppError(
   'Numéro de téléphone invalide. Écris les 10 chiffres, par exemple 06 12 34 56 78.',
 );
 
-final _validFrenchPhonePattern = RegExp(r'^0[1-79]\d{8}$');
+final _validFrenchPhonePattern = RegExp(r'^0(?:[1-7]|9)\d{8}$');
 
 /// Normalise un numéro français saisi librement.
 /// Vide (ou blanc) => Ok(null), ce qui efface le numéro.

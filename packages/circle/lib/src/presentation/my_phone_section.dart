@@ -29,6 +29,8 @@ class MyPhoneSection extends StatefulWidget {
 class _MyPhoneSectionState extends State<MyPhoneSection> {
   final _phoneController = TextEditingController();
   late bool _shared = widget.phoneShared;
+  String? _savedPhone;
+  bool _phoneTouched = false;
   bool _savingPhone = false;
   bool _savingShared = false;
   String? _phoneError;
@@ -54,9 +56,14 @@ class _MyPhoneSectionState extends State<MyPhoneSection> {
     if (!mounted) return;
     res.when(
       ok: (phone) {
-        if (_phoneController.text.isEmpty) {
-          _phoneController.text = phone ?? '';
-        }
+        setState(() {
+          if (!_phoneTouched) {
+            _savedPhone = phone;
+            if (_phoneController.text.isEmpty) {
+              _phoneController.text = phone ?? '';
+            }
+          }
+        });
       },
       err: (error) {
         setState(() => _readError = error.message);
@@ -75,7 +82,11 @@ class _MyPhoneSectionState extends State<MyPhoneSection> {
     setState(() => _savingPhone = false);
     res.when(
       ok: (normalized) {
-        _phoneController.text = normalized ?? '';
+        setState(() {
+          _phoneTouched = true;
+          _savedPhone = normalized;
+          _phoneController.text = normalized ?? '';
+        });
         final messenger = ScaffoldMessenger.maybeOf(context);
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
@@ -169,6 +180,19 @@ class _MyPhoneSectionState extends State<MyPhoneSection> {
           onChanged: _busy ? null : _toggleShared,
           contentPadding: EdgeInsets.zero,
         ),
+        if (_shared && _savedPhone == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                'Renseigne ton numéro pour que le bouton SOS fonctionne.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
         if (_sharedError case final error?)
           Padding(
             padding: const EdgeInsets.only(top: 8),
