@@ -153,4 +153,26 @@ void main() {
     expect(find.text(message), findsNothing);
     expect(tester.widget<TextField>(_phoneField).controller!.text, '0612345678');
   });
+
+  testWidgets("après l'enregistrement, le champ montre le numéro tel qu'il est gardé", (tester) async {
+    final sos = _FakeSos();
+    await _launch(tester, sos);
+
+    await tester.enterText(_phoneField, '06 12 34 56 78');
+    await tester.tap(find.text('Enregistrer mon numéro'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(_phoneField).controller!.text, '0612345678');
+  });
+
+  testWidgets("cocher sans numéro le note et rappelle de l'enregistrer", (tester) async {
+    final sos = _FakeSos();
+    await _launch(tester, sos);
+
+    await tester.tap(_shareSwitch);
+    await tester.pumpAndSettle();
+
+    expect(find.text("C'est noté. Enregistre aussi ton numéro pour que Simone puisse t'appeler."), findsOneWidget);
+    expect(find.text("Simone pourra t'appeler avec le bouton SOS."), findsNothing);
+  });
 }

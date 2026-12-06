@@ -333,4 +333,41 @@ void main() {
     expect(find.text('Bouton SOS de Simone'), findsOneWidget);
     expect(asked, ['proche-1']);
   });
+
+  testWidgets('changer de proche recharge le bouton SOS pour son cercle', (tester) async {
+    final asked = <String>[];
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CirclePage(
+          onCareRecipientSelected: (_) {},
+          listMyCareRecipients: makeListMyCareRecipients(repository: repo),
+          createCareRecipient: makeCreateCareRecipient(repository: repo),
+          listCircleMembers: makeListCircleMembers(repository: repo),
+          sosPhone: SosPhoneAccess(
+            getMyPhone: () async => const Result.ok(null),
+            updateMyPhone: (_) async => const Result.ok(null),
+            getMyPhoneSharing: ({required careRecipientId}) async {
+              asked.add(careRecipientId);
+              return Result.ok(PhoneSharing(isPrincipal: true, shared: careRecipientId == 'proche-1'));
+            },
+            setPhoneSharedWithElder: ({required careRecipientId, required shared}) async => const Result.ok(null),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Simone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Marcel'));
+    await tester.pumpAndSettle();
+    final title = find.text('Bouton SOS de Marcel');
+    await tester.scrollUntilVisible(title, 200, scrollable: find.byType(Scrollable).first);
+
+    expect(asked, ['proche-1', 'proche-2']);
+    expect(find.text('Bouton SOS de Simone'), findsNothing);
+    final toggle = find.widgetWithText(SwitchListTile, "Marcel peut m'appeler avec le bouton SOS");
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+  });
 }

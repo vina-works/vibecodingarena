@@ -128,9 +128,11 @@ class _SosPhoneSectionState extends State<SosPhoneSection> {
     setState(() {
       _savingShare = false;
       res.when(
-        ok: (_) => _shareInfo = shared
-            ? '$name pourra t\'appeler avec le bouton SOS.'
-            : '$name ne pourra plus t\'appeler avec le bouton SOS.',
+        ok: (_) => _shareInfo = !shared
+            ? '$name ne pourra plus t\'appeler avec le bouton SOS.'
+            : _savedPhone == null
+                ? 'C\'est noté. Enregistre aussi ton numéro pour que $name puisse t\'appeler.'
+                : '$name pourra t\'appeler avec le bouton SOS.',
         err: (e) {
           _shared = !shared;
           _shareError = e.message;
@@ -164,7 +166,10 @@ class _SosPhoneSectionState extends State<SosPhoneSection> {
       children: [
         Text('Bouton SOS de $name', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
-        Text('$name peut t\'appeler d\'un seul geste depuis son app. Indique ton numéro, puis choisis de le partager.'),
+        Text(
+          '$name peut t\'appeler d\'un seul geste depuis son app. Indique ton numéro, puis choisis de le '
+          'partager. Ton numéro vaut pour tous tes cercles ; ce choix, pour celui-ci seulement.',
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: _phone,
@@ -190,7 +195,10 @@ class _SosPhoneSectionState extends State<SosPhoneSection> {
           onChanged: _savingShare ? null : _setShared,
         ),
         if (_shared && _savedPhone == null)
-          const Text('Enregistre ton numéro pour que le bouton SOS puisse t\'appeler.'),
+          Semantics(
+            liveRegion: true,
+            child: const Text('Enregistre ton numéro pour que le bouton SOS puisse t\'appeler.'),
+          ),
         _message(_shareInfo, _shareError, theme),
       ],
     );

@@ -95,6 +95,15 @@ void main() {
     });
   });
 
+  test('sans ligne dans ce cercle : ni principal, ni partagé', () async {
+    final (repo, _) = await _signedIn([(200, null)]);
+
+    final sharing =
+        (await repo.myPhoneSharing(careRecipientId: 'proche-1')).when(ok: (v) => v, err: (e) => fail(e.message));
+    expect(sharing.isPrincipal, isFalse);
+    expect(sharing.shared, isFalse);
+  });
+
   group('setPhoneSharedWithElder', () {
     test('écrit son choix sur sa propre ligne du cercle', () async {
       final (repo, server) = await _signedIn([
