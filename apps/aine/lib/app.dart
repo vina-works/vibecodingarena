@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 import 'home_page.dart';
+import 'speech.dart';
 import 'theme.dart';
 
 class App extends StatelessWidget {
@@ -10,10 +12,14 @@ class App extends StatelessWidget {
     super.key,
     required this.auth,
     required this.getLinkedCareRecipient,
+    required this.getDailyRecap,
+    required this.speech,
   });
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetDailyRecap getDailyRecap;
+  final SpeechSynthesizer speech;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +34,8 @@ class App extends StatelessWidget {
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,
+          getDailyRecap: getDailyRecap,
+          speech: speech,
         ),
       ),
     );

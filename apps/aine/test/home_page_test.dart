@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/home_page.dart';
+import 'package:vca_aine/speech.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -79,20 +81,74 @@ class _FakeLinkedCareRecipient {
   }
 }
 
+class _FakeGetDailyRecap {
+  _FakeGetDailyRecap(this.result);
+
+  Result<DailyRecap> result;
+  int calls = 0;
+  String? lastCareRecipientId;
+  DateTime? lastDay;
+
+  Future<Result<DailyRecap>> call({
+    required String careRecipientId,
+    required DateTime day,
+  }) async {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDay = day;
+    return result;
+  }
+}
+
+class _FakeSpeech implements SpeechSynthesizer {
+  @override
+  Future<Result<void>> speak(String text) async => const Result.ok(null);
+
+  @override
+  Future<Result<void>> stop() async => const Result.ok(null);
+}
+
 const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
+
+DailyRecap _recap() {
+  final now = DateTime.now();
+  final day = DateTime(now.year, now.month, now.day);
+  return DailyRecap(
+    careRecipientId: _jeanne.id,
+    day: day,
+    entries: [
+      JournalEntry(
+        id: 'entree-1',
+        careRecipientId: _jeanne.id,
+        content: 'Promenade au jardin',
+        mood: 'Contente',
+        meal: 'Soupe',
+        entryDate: day,
+        createdAt: now,
+      ),
+    ],
+  );
+}
 
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  _FakeGetDailyRecap? recap,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   await tester.pumpWidget(
-    App(auth: controller, getLinkedCareRecipient: loader.call),
+    App(
+      auth: controller,
+      getLinkedCareRecipient: loader.call,
+      getDailyRecap: getDailyRecap.call,
+      speech: _FakeSpeech(),
+    ),
   );
   await tester.pumpAndSettle();
   return backend;
@@ -109,10 +165,14 @@ void main() {
 
   testWidgets('connectée, la personne aidée est saluée par son nom',
       (tester) async {
-    await _launch(tester, displayName: 'Mamie');
+    final recap = _FakeGetDailyRecap(Result.ok(_recap()));
+    await _launch(tester, displayName: 'Mamie', recap: recap);
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text('Bonjour Mamie'), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(recap.lastCareRecipientId, _jeanne.id);
+    expect(recap.lastDay, isNotNull);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -127,6 +187,7 @@ void main() {
     expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
     expect(find.textContaining('example.test'), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -139,6 +200,7 @@ void main() {
     await _launch(tester, linked: linked);
     expect(find.text(message), findsOneWidget);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
 
     linked.result = const Result.ok(_jeanne);
@@ -157,7 +219,12 @@ void main() {
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
     await tester.pumpWidget(
-      App(auth: controller, getLinkedCareRecipient: () => pending.future),
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
+      ),
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);

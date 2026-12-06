@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
+import 'speech.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +31,8 @@ Future<void> main() async {
       auth: auth,
       getLinkedCareRecipient:
           composeGetLinkedCareRecipient(Supabase.instance.client),
+      getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
+      speech: FlutterTtsSpeechSynthesizer(),
     ),
   );
 }

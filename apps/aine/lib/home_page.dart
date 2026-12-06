@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
+
+import 'recap_player.dart';
+import 'speech.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -8,17 +12,21 @@ const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
 
-/// Accueil de la personne aidée : une salutation et de quoi se déconnecter,
-/// rien d'autre à lire ni à faire défiler.
+/// Accueil de la personne aidée : sa salutation, le récap vocal en un geste
+/// et de quoi se déconnecter, sans liste ni formulaire.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.getDailyRecap,
+    required this.speech,
   });
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetDailyRecap getDailyRecap;
+  final SpeechSynthesizer speech;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -69,6 +77,16 @@ class _HomePageState extends State<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ..._greeting(theme),
+                  if (!_loading &&
+                      _loadError == null &&
+                      _careRecipient != null) ...[
+                    const SizedBox(height: 40),
+                    RecapPlayer(
+                      careRecipientId: _careRecipient!.id,
+                      getDailyRecap: widget.getDailyRecap,
+                      speech: widget.speech,
+                    ),
+                  ],
                   const SizedBox(height: 48),
                   OutlinedButton.icon(
                     onPressed: controller.busy ? null : controller.signOut,
