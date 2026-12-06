@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_dsm/vca_dsm.dart';
@@ -18,6 +19,9 @@ class App extends StatelessWidget {
     final features = this.features;
     return MaterialApp(
       title: 'Vibe Coding Arena',
+      locale: const Locale('fr', 'FR'),
+      supportedLocales: const [Locale('fr', 'FR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Gabarit famille du design system ; le soir, le thème sombre suit le
       // réglage du téléphone.
       theme: buildSimoneTheme(taille: SimoneTaille.famille),
