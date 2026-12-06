@@ -42,8 +42,11 @@ class SupabaseNotificationRepository implements NotificationRepository {
           final taskMap =
               task is Map<String, dynamic> ? task : const <String, dynamic>{};
 
-          // Une visite (#36) se reçoit, elle ne s'accompagne pas : pas d'alerte
-          // « sans accompagnateur », ni de photos à publier.
+          // Une visite (#36) se reçoit, elle ne s'accompagne pas. Ces alertes sont
+          // celles des activités : « sans accompagnateur », photos à publier,
+          // réponse attendue, activités à venir. Une visite n'en déclenche
+          // aucune ici ; ses alertes viendront avec l'agenda de la personne
+          // aidée (PR 3 de #36).
           if (actMap['type'] == 'visite') continue;
 
           final photos = actMap['photos'] is List

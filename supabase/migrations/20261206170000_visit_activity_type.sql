@@ -7,8 +7,8 @@
 -- `proposee` à laquelle la personne aidée répond (AIN-04).
 --
 -- Quatre garde-fous, parce qu'une visite n'est pas une activité publique :
---   1. une visite ne se lit que par le cercle, le compte Aîné lié, son auteur et
---      la structure qui l'a proposée (activities_select_authenticated lisait tout) ;
+--   1. une visite ne se lit que par le cercle, le compte Aîné lié et la structure
+--      qui l'a proposée (activities_select_authenticated lisait tout) ;
 --   2. l'API n'écrit jamais une visite en direct (ni insertion, ni modification,
 --      ni suppression, ni photo) : seule propose_visit le fait ;
 --   3. seule la personne aidée répond à une visite (son cercle, quand elle n'a
@@ -73,7 +73,6 @@ create policy "activities_select_authenticated"
   on public.activities for select to authenticated
   using (
     type = 'activite'
-    or created_by = (select auth.uid())
     or public.is_in_circle(care_recipient_id)
     or care_recipient_id = (select public.my_care_recipient_id())
     or (
@@ -191,6 +190,8 @@ create policy "registrations_insert_visit_care_recipient"
 --    comme pour une activité. Une activité ordinaire garde ses règles. Les deux
 --    politiques sont restrictives : elles s'ajoutent à registrations_update,
 --    registrations_update_own_account et registrations_delete, sans les remplacer.
+--    Le visiteur ne retire donc pas sa proposition : l'annulation est l'affaire de
+--    la personne aidée (PR à part, #36).
 create or replace function public.registration_answerable_by_me(
   target_activity uuid,
   target_care_recipient uuid
@@ -227,17 +228,12 @@ create policy "registrations_update_visit_answer"
   using (public.registration_answerable_by_me(activity_id, care_recipient_id))
   with check (public.registration_answerable_by_me(activity_id, care_recipient_id));
 
--- Le visiteur retire sa proposition tant qu'elle attend une réponse. Après, seule
--- la personne aidée (ou son cercle sans compte lié) supprime l'inscription.
 drop policy if exists "registrations_delete_visit_answer" on public.registrations;
 create policy "registrations_delete_visit_answer"
   on public.registrations
   as restrictive
   for delete to authenticated
-  using (
-    public.registration_answerable_by_me(activity_id, care_recipient_id)
-    or (status = 'proposee' and registered_by = (select auth.uid()))
-  );
+  using (public.registration_answerable_by_me(activity_id, care_recipient_id));
 
 -- 6. Pas de tâche d'accompagnement pour une visite. Même corps que la version de
 --    20261206132000, avec une seule sortie de plus : le type de l'activité.
@@ -333,7 +329,12 @@ begin
   end if;
 
   -- Un champ « lieu » laissé vide ou rempli d'espaces n'est pas un lieu.
-  p_location := nullif(btrim(p_location), '');
+  -- btrim avec la liste explicite des espaces, comme #168 : la classe `\s` dépend
+  -- de la collation et laisse passer l'insécable.
+  p_location := nullif(
+    btrim(p_location, U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000'),
+    ''
+  );
 
   if public.is_in_circle(p_care_recipient_id) then
     org_id := null;

@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(43);
+select plan(48);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -77,6 +77,23 @@ select throws_ok(
             'Salon', 'Musique', 'activite')$$,
   '23514', null,
   'une activité ordinaire sans structure est refusée par la base'
+);
+
+select throws_ok(
+  $$insert into public.activities (organization_id, title, starts_at, ends_at, theme, type)
+    values ('26000000-0000-0000-0000-000000000001', 'Atelier sans lieu', now() + interval '1 day',
+            now() + interval '1 day 1 hour', 'Musique', 'activite')$$,
+  '23514', null,
+  'une activité ordinaire sans lieu est refusée par la base'
+);
+
+select throws_ok(
+  $$insert into public.activities (organization_id, title, starts_at, ends_at, location, theme, type, care_recipient_id)
+    values ('26000000-0000-0000-0000-000000000001', 'Atelier visé', now() + interval '1 day',
+            now() + interval '1 day 1 hour', 'Salon', 'Musique', 'activite',
+            '46000000-0000-0000-0000-000000000001')$$,
+  '23514', null,
+  'une activité ordinaire ne vise aucune personne aidée'
 );
 
 select throws_ok(
@@ -237,20 +254,14 @@ select is(
   'Bob n''accepte pas la visite qu''il a proposée à une personne qui a un compte'
 );
 
--- Il retire sa proposition tant qu'elle attend.
-select is(
-  (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
-    where v.label = 'bob-blanc'),
-  1,
-  'la proposition de Bob attend une réponse'
-);
+-- Il ne la retire pas non plus : l'annulation est l'affaire de la personne aidée.
 delete from public.registrations r using visit_ids v
   where v.label = 'bob-blanc' and r.activity_id = v.activity_id;
 select is(
   (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
     where v.label = 'bob-blanc'),
-  0,
-  'Bob retire sa proposition de visite tant qu''elle attend une réponse'
+  1,
+  'Bob ne supprime pas l''inscription de la visite qu''il a proposée'
 );
 
 -- Une visite acceptée ne crée aucune tâche d'accompagnement.
@@ -310,6 +321,25 @@ select throws_ok(
   'un compte sans lien n''inscrit personne à une visite'
 );
 
+-- Un visiteur qui quitte le cercle ne lit plus la visite qu'il avait proposée.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+insert into visit_ids
+  select 'carl', public.propose_visit(
+    '46000000-0000-0000-0000-000000000001',
+    now() + interval '5 days', now() + interval '5 days 1 hour', ''
+  );
+reset role;
+delete from public.circle_members
+  where care_recipient_id = '46000000-0000-0000-0000-000000000001'
+    and profile_id = '16000000-0000-0000-0000-0000000000c3';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'carl'),
+  0,
+  'un visiteur sorti du cercle ne lit plus sa visite'
+);
+
 -- 7. La structure propose une visite à l'une de ses résidentes.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select throws_ok(
@@ -324,6 +354,13 @@ select throws_ok(
       now() + interval '4 days', now() + interval '4 days 1 hour', '', '   ')$$,
   '22023', null,
   'un lieu fait d''espaces ne vaut pas un lieu pour la structure'
+);
+
+select throws_ok(
+  $$select public.propose_visit('46000000-0000-0000-0000-000000000002',
+      now() + interval '4 days', now() + interval '4 days 1 hour', '', U&'\00A0\2003')$$,
+  '22023', null,
+  'un lieu fait d''espaces insécables ne vaut pas un lieu non plus'
 );
 
 insert into visit_ids
@@ -366,6 +403,12 @@ select is(
   'sans compte Aîné, le cercle répond à la visite proposée à la personne aidée'
 );
 
+-- Deux photos déjà déposées dans le dossier de la visite d'Alice.
+reset role;
+insert into storage.objects (bucket_id, name)
+  select 'activity-photos', activity_id::text || '/' || n from visit_ids, (values ('a.png'), ('b.png')) as f(n)
+  where label = 'alice';
+set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
 -- Gina est du personnel de la structure sans être du cercle de Marthe : seule la
 -- branche « structure » de la politique de lecture lui ouvre la visite d'Alice.
@@ -403,6 +446,26 @@ select throws_ok(
     (select activity_id::text from visit_ids where label = 'alice') || '/photo.png'),
   '42501', null,
   'le personnel ne dépose pas de photo dans le dossier d''une visite'
+);
+
+update storage.objects o set name = o.name || '.vole'
+  from visit_ids v where v.label = 'alice' and o.name = v.activity_id::text || '/a.png';
+select is(
+  (select count(*)::int from storage.objects o join visit_ids v on o.name = v.activity_id::text || '/a.png'
+    where v.label = 'alice'),
+  1,
+  'le personnel ne renomme pas une photo du dossier d''une visite'
+);
+
+-- Supabase refuse la suppression directe d'un objet sauf avec ce réglage.
+set local storage.allow_delete_query = 'true';
+delete from storage.objects o using visit_ids v
+  where v.label = 'alice' and o.name = v.activity_id::text || '/b.png';
+select is(
+  (select count(*)::int from storage.objects o join visit_ids v on o.name = v.activity_id::text || '/b.png'
+    where v.label = 'alice'),
+  1,
+  'le personnel ne supprime pas une photo du dossier d''une visite'
 );
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
