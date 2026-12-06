@@ -25,6 +25,8 @@ class CircleMembersSection extends StatefulWidget {
     required this.listCircleMembers,
     this.currentProfileId,
     this.createElderAccount,
+    this.hasElderAccount = false,
+    this.onElderAccountCreated,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
     this.createCircleInvitation,
@@ -38,6 +40,12 @@ class CircleMembersSection extends StatefulWidget {
   /// Le profil connecté : s'il est le `principal` du cercle, il peut créer le compte Aîné.
   final String? currentProfileId;
   final CreateElderAccount? createElderAccount;
+
+  /// Vrai quand la personne aidée a déjà un compte Aîné : le bouton de création disparaît.
+  final bool hasElderAccount;
+
+  /// Appelée une fois le compte Aîné créé, pour que le parent recharge la fiche.
+  final VoidCallback? onElderAccountCreated;
 
   /// Sans elle, l'écran ne montre pas les invitations en attente.
   final ListPendingInvitations? listPendingInvitations;
@@ -63,6 +71,9 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
   /// L'invitation en cours d'annulation : les boutons restent désactivés jusqu'à la réponse.
   String? _revokingId;
   String? _revokeError;
+
+  /// Un compte vient d'être créé ici : la fiche du parent, rechargée, le dira à son tour.
+  bool _elderAccountCreated = false;
 
   @override
   void initState() {
@@ -147,7 +158,9 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
             ),
           ),
         // Caché aux autres membres ; la fonction serveur les refuse de toute façon (403).
-        if ((widget.createElderAccount, _isPrincipal()) case (final create?, true))
+        // Caché aussi une fois le compte créé : le serveur refuserait le second (409).
+        if ((widget.createElderAccount, _isPrincipal(), widget.hasElderAccount || _elderAccountCreated)
+            case (final create?, true, false))
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
@@ -157,7 +170,14 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
                 builder: (_) => ElderAccountPage(
                   careRecipientId: widget.careRecipientId,
                   careRecipientName: widget.careRecipientName,
-                  createElderAccount: create,
+                  createElderAccount: ({required careRecipientId, required email, required password}) async {
+                    final res = await create(careRecipientId: careRecipientId, email: email, password: password);
+                    if (res.isOk && mounted) {
+                      setState(() => _elderAccountCreated = true);
+                      widget.onElderAccountCreated?.call();
+                    }
+                    return res;
+                  },
                 ),
               )),
             ),
