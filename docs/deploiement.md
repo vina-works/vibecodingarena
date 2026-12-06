@@ -78,7 +78,7 @@ docker build -t vca-aine       --build-arg APP_DIR=apps/aine   --build-arg SUPAB
 docker build -t vca-partenaire --build-arg APP_DIR=apps/web    --build-arg SUPABASE_URL=https://partenaire.tenkko.fr --build-arg SUPABASE_PUBLISHABLE_KEY=$KEY .
 ```
 
-`--build-arg OCR_API_URL=...` et `--build-arg STT_API_URL=...` sont facultatifs : sans eux, la lecture de document et la dictée restent désactivées.
+`--build-arg SITE_URL=https://famille.tenkko.fr`, `--build-arg OCR_API_URL=...` et `--build-arg STT_API_URL=...` sont facultatifs, mais figés au build : sans `OCR_API_URL` et `STT_API_URL`, les boutons de lecture de document et de dictée ne s'affichent pas. En production, les trois images reçoivent les trois.
 
 Sur le serveur, un conteneur par image :
 

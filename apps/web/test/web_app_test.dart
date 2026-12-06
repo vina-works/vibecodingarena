@@ -407,6 +407,7 @@ void main() {
     await _pumpWebApp(tester, const Size(1280, 800), login: false);
 
     expect(find.text('Simone - Espace partenaire'), findsOneWidget);
+    expect(tester.getSize(find.byType(AppLogo)).width, lessThanOrEqualTo(64));
     expect(
       tester.getTopLeft(find.byType(AppLogo)).dy,
       lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'E-mail')).dy),

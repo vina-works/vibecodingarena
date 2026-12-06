@@ -44,6 +44,7 @@ void main() {
     }
 
     expectAbove('E-mail');
+    expect(tester.getBottomLeft(find.text('Se connecter')).dy, lessThan(600));
     await tester.tap(find.text("Pas encore de compte ? S'inscrire"));
     await tester.pumpAndSettle();
     expectAbove('Pseudo');
