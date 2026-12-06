@@ -6,6 +6,7 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   final ocr = Env.isOcrConfigured
       ? composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey)
       : null;
+  final recap = composeRecap(Supabase.instance.client);
   runApp(
     App(
       auth: auth,
@@ -52,6 +54,10 @@ Future<void> main() async {
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),
       ),
+      // Seuls la liste et l'adresse du PDF sont branchées : la génération reste
+      // à l'Espace partenaire.
+      listMonthlyRecaps: recap.listMonthlyRecaps,
+      getRecapDownloadUrl: recap.getRecapDownloadUrl,
       extractDocumentText: ocr?.extractText,
       pickDocument: ocr == null ? null : pickDocumentImage,
     ),

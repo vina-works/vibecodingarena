@@ -5,9 +5,12 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
+import 'package:vca_recap/vca_recap.dart';
 
 import 'document_picker.dart';
 import 'home_page.dart';
+import 'latest_monthly_recap_card.dart';
+import 'open_recap_url.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
@@ -24,6 +27,9 @@ class App extends StatelessWidget {
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
+    required this.listMonthlyRecaps,
+    required this.getRecapDownloadUrl,
+    this.openPdf = openRecapUrl,
     this.extractDocumentText,
     this.pickDocument,
   });
@@ -37,6 +43,12 @@ class App extends StatelessWidget {
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
+  final ListMonthlyRecaps listMonthlyRecaps;
+  final GetRecapDownloadUrl getRecapDownloadUrl;
+
+  /// Ouvre l'adresse signée du PDF du Carnet du mois. Un faux la remplace dans
+  /// les tests.
+  final OpenRecapUrl openPdf;
 
   /// Lecture d'un document photographié : absente tant que le service OCR
   /// n'est pas configuré, et alors l'accueil n'en parle pas.
@@ -69,6 +81,9 @@ class App extends StatelessWidget {
           loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,
+          listMonthlyRecaps: listMonthlyRecaps,
+          getRecapDownloadUrl: getRecapDownloadUrl,
+          openPdf: openPdf,
           extractDocumentText: extractDocumentText,
           pickDocument: pickDocument,
         ),
