@@ -45,7 +45,10 @@ class _DictationPageState extends State<DictationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Ajout par dictée')),
-      body: ListenableBuilder(listenable: _controller, builder: (context, _) => _body()),
+      body: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => _body(),
+      ),
     );
   }
 
@@ -53,51 +56,85 @@ class _DictationPageState extends State<DictationPage> {
     final c = _controller;
     return switch (c.step) {
       DictationStep.ready => _centered(
-          const Text('Dicte tes rendez-vous, courses et dépenses en un message.'),
-          _button('Dicter', Icons.mic, c.start)),
+        const Text('Dicte tes rendez-vous, courses et dépenses en un message.'),
+        _button('Dicter', Icons.mic, c.start),
+      ),
       DictationStep.recording => _centered(
-          const Text('Enregistrement en cours'), _button('Arrêter', Icons.stop, c.stop)),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Annonce unique au lecteur d'écran lors du passage à l'enregistrement
+            // pour ne pas couvrir la voix de l'aidant à chaque partiel reçu.
+            Semantics(
+              liveRegion: true,
+              child: const Text('Enregistrement en cours'),
+            ),
+            const SizedBox(height: 8),
+            Text(c.liveTranscript.isEmpty ? "Je t'écoute…" : c.liveTranscript),
+          ],
+        ),
+        _button('Arrêter', Icons.stop, c.stop),
+      ),
       DictationStep.processing => _centered(
-          const Text('Je cherche les tâches et les dépenses de ton message.'),
-          _button('Dicter', Icons.mic, null)),
+        const Text('Je cherche les tâches et les dépenses de ton message.'),
+        _button('Dicter', Icons.mic, null),
+      ),
       DictationStep.failed => _centered(
-          Text(c.error!.message), _button('Réessayer', Icons.refresh, c.retry)),
+        Text(c.error!.message),
+        _button('Réessayer', Icons.refresh, c.retry),
+      ),
       DictationStep.done => _result(c.dictation!),
     };
   }
 
   Widget _button(String label, IconData icon, VoidCallback? onPressed) =>
-      FilledButton.icon(onPressed: onPressed, icon: Icon(icon), label: Text(label));
+      FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+      );
 
   Widget _centered(Widget message, Widget action) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            DefaultTextStyle.merge(textAlign: TextAlign.center, child: message),
-            const SizedBox(height: 16),
-            action,
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DefaultTextStyle.merge(textAlign: TextAlign.center, child: message),
+          const SizedBox(height: 16),
+          action,
+        ],
+      ),
+    ),
+  );
 
   Widget _result(Dictation dictation) {
     final proposals = dictation.proposals;
     final title = Theme.of(context).textTheme.titleMedium;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Ton message', style: title),
-      Text(dictation.text),
-      const SizedBox(height: 16),
-      if (proposals.tasks.isEmpty && proposals.expenses.isEmpty)
-        const Text("Je n'ai trouvé ni tâche ni dépense dans ton message."),
-      if (proposals.tasks.isNotEmpty || proposals.expenses.isNotEmpty)
-        ProposalsForm(
-          key: ObjectKey(dictation),
-          careRecipientId: widget.careRecipientId,
-          proposals: proposals,
-          addProposals: widget.addProposals,
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Ton message', style: title),
+        Text(dictation.text),
+        const SizedBox(height: 16),
+        if (proposals.tasks.isEmpty && proposals.expenses.isEmpty)
+          const Text("Je n'ai trouvé ni tâche ni dépense dans ton message."),
+        if (proposals.tasks.isNotEmpty || proposals.expenses.isNotEmpty)
+          ProposalsForm(
+            key: ObjectKey(dictation),
+            careRecipientId: widget.careRecipientId,
+            proposals: proposals,
+            addProposals: widget.addProposals,
+          ),
+        const SizedBox(height: 16),
+        Center(
+          child: _button(
+            'Dicter un autre message',
+            Icons.mic,
+            _controller.retry,
+          ),
         ),
-      const SizedBox(height: 16),
-      Center(child: _button('Dicter un autre message', Icons.mic, _controller.retry)),
-    ]);
+      ],
+    );
   }
 }

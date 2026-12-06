@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,19 +13,31 @@ import 'package:vca_tasks/vca_tasks.dart';
 // test de bout en bout pour simuler une dictée.
 
 class _FakeRecorder implements AudioRecorder {
+  final _audioController = StreamController<Uint8List>.broadcast();
+
+  @override
+  Stream<Uint8List> get audio => _audioController.stream;
+
   @override
   Future<Result<void>> start() async => const Result.ok(null);
 
   @override
-  Future<Result<String>> stop() async => const Result.ok('/tmp/dictee.m4a');
+  Future<void> stop() async {
+    await _audioController.close();
+  }
 }
 
 class _FakeTranscriber implements Transcriber {
-  final audioPaths = <String>[];
+  int calls = 0;
 
   @override
-  Future<Result<String>> transcribe({required String audioPath}) async {
-    audioPaths.add(audioPath);
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    calls++;
+    onPartial?.call('Dentiste mardi');
     return const Result.ok('Dentiste mardi et taxi 23 euros');
   }
 }
@@ -31,7 +46,10 @@ class _FakeExtractor implements ItemExtractor {
   final calls = <(String, String)>[];
 
   @override
-  Future<Result<Proposals>> extract({required String careRecipientId, required String text}) async {
+  Future<Result<Proposals>> extract({
+    required String careRecipientId,
+    required String text,
+  }) async {
     calls.add((careRecipientId, text));
     return const Result.ok(
       Proposals(
@@ -57,45 +75,56 @@ SupabaseClient _client() => SupabaseClient(
   authOptions: const AuthClientOptions(autoRefreshToken: false),
 );
 
-CreateTask _createTask(SupabaseClient client) => TasksFeature(client).createTask;
+CreateTask _createTask(SupabaseClient client) =>
+    TasksFeature(client).createTask;
 
 const _unavailable = "La dictée n'est pas encore disponible sur ce téléphone.";
 
-Future<void> _startDictation(WidgetTester tester, DictationFeature feature) async {
-  await tester.pumpWidget(MaterialApp(home: feature.page(careRecipientId: 'proche-1')));
+Future<void> _startDictation(
+  WidgetTester tester,
+  DictationFeature feature,
+) async {
+  await tester.pumpWidget(
+    MaterialApp(home: feature.page(careRecipientId: 'proche-1')),
+  );
   await tester.tap(find.widgetWithText(FilledButton, 'Dicter'));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('un micro, une transcription et une extraction injectés font une dictée', (
+  testWidgets(
+    'un micro, une transcription et une extraction injectés font une dictée',
+    (tester) async {
+      final client = _client();
+      final transcriber = _FakeTranscriber();
+      final extractor = _FakeExtractor();
+      final feature = DictationFeature(
+        client,
+        createTask: _createTask(client),
+        recorder: _FakeRecorder(),
+        transcriber: transcriber,
+        extractor: extractor,
+      );
+
+      await _startDictation(tester, feature);
+      expect(find.text(_unavailable), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Arrêter'));
+      await tester.pumpAndSettle();
+
+      expect(transcriber.calls, 1);
+      expect(extractor.calls, [
+        ('proche-1', 'Dentiste mardi et taxi 23 euros'),
+      ]);
+      expect(find.text('Ton message'), findsOneWidget);
+      expect(find.text('Dentiste mardi et taxi 23 euros'), findsOneWidget);
+      expect(find.text('Dentiste'), findsOneWidget);
+      expect(find.text('Taxi'), findsOneWidget);
+    },
+  );
+
+  testWidgets("sans rien d'injecté, la dictée n'est toujours pas disponible", (
     tester,
   ) async {
-    final client = _client();
-    final transcriber = _FakeTranscriber();
-    final extractor = _FakeExtractor();
-    final feature = DictationFeature(
-      client,
-      createTask: _createTask(client),
-      recorder: _FakeRecorder(),
-      transcriber: transcriber,
-      extractor: extractor,
-    );
-
-    await _startDictation(tester, feature);
-    expect(find.text(_unavailable), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'Arrêter'));
-    await tester.pumpAndSettle();
-
-    expect(transcriber.audioPaths, ['/tmp/dictee.m4a']);
-    expect(extractor.calls, [('proche-1', 'Dentiste mardi et taxi 23 euros')]);
-    expect(find.text('Ton message'), findsOneWidget);
-    expect(find.text('Dentiste mardi et taxi 23 euros'), findsOneWidget);
-    expect(find.text('Dentiste'), findsOneWidget);
-    expect(find.text('Taxi'), findsOneWidget);
-  });
-
-  testWidgets("sans rien d'injecté, la dictée n'est toujours pas disponible", (tester) async {
     final client = _client();
     final feature = DictationFeature(client, createTask: _createTask(client));
 
@@ -104,26 +133,35 @@ void main() {
     expect(find.text(_unavailable), findsOneWidget);
   });
 
-  test("sans ocrController ni pickDocument, canScanDocument est faux et documentPage rend null", () {
-    final client = _client();
-    final feature = DictationFeature(client, createTask: _createTask(client));
+  test(
+    "sans ocrController ni pickDocument, canScanDocument est faux et documentPage rend null",
+    () {
+      final client = _client();
+      final feature = DictationFeature(client, createTask: _createTask(client));
 
-    expect(feature.canScanDocument, isFalse);
-    expect(feature.documentPage(careRecipientId: 'proche-1'), isNull);
-  });
+      expect(feature.canScanDocument, isFalse);
+      expect(feature.documentPage(careRecipientId: 'proche-1'), isNull);
+    },
+  );
 
-  test("avec ocrController et un picker, canScanDocument est vrai et documentPage rend un DocumentScanPage", () {
-    final client = _client();
-    final repo = _FakeOcrRepo();
-    final ctrl = OcrController(OcrUseCases.fromRepository(repo));
-    final feature = DictationFeature(
-      client,
-      createTask: _createTask(client),
-      ocrController: ctrl,
-      pickDocument: (source) async => null,
-    );
+  test(
+    "avec ocrController et un picker, canScanDocument est vrai et documentPage rend un DocumentScanPage",
+    () {
+      final client = _client();
+      final repo = _FakeOcrRepo();
+      final ctrl = OcrController(OcrUseCases.fromRepository(repo));
+      final feature = DictationFeature(
+        client,
+        createTask: _createTask(client),
+        ocrController: ctrl,
+        pickDocument: (source) async => null,
+      );
 
-    expect(feature.canScanDocument, isTrue);
-    expect(feature.documentPage(careRecipientId: 'proche-1'), isA<DocumentScanPage>());
-  });
+      expect(feature.canScanDocument, isTrue);
+      expect(
+        feature.documentPage(careRecipientId: 'proche-1'),
+        isA<DocumentScanPage>(),
+      );
+    },
+  );
 }

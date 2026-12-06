@@ -1,10 +1,16 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'data/repositories/pcm_audio_recorder.dart';
 import 'data/repositories/supabase_item_extractor.dart';
+import 'data/repositories/ws_transcriber.dart';
 import 'domain/entities/proposals.dart';
 import 'domain/repositories/audio_recorder.dart';
 import 'domain/repositories/item_extractor.dart';
@@ -28,16 +34,17 @@ import 'presentation/document_scan_page.dart';
 /// [ocrController] et [pickDocument] activent l'écran « Lire un document » ;
 /// sans eux, l'option reste absente de l'app.
 class DictationFeature {
-  DictationFeature(this.client,
-      {required this.createTask,
-      AudioRecorder? recorder,
-      Transcriber? transcriber,
-      ItemExtractor? extractor,
-      this.ocrController,
-      this.pickDocument})
-      : _recorder = recorder ?? const _UnavailableRecorder(),
-        _transcriber = transcriber ?? const _UnavailableTranscriber(),
-        _extractor = extractor ?? SupabaseItemExtractor(client);
+  DictationFeature(
+    this.client, {
+    required this.createTask,
+    AudioRecorder? recorder,
+    Transcriber? transcriber,
+    ItemExtractor? extractor,
+    this.ocrController,
+    this.pickDocument,
+  }) : _recorder = recorder ?? _defaultRecorder(),
+       _transcriber = transcriber ?? _defaultTranscriber(),
+       _extractor = extractor ?? SupabaseItemExtractor(client);
 
   final SupabaseClient client;
   final CreateTask createTask;
@@ -47,11 +54,14 @@ class DictationFeature {
   final OcrController? ocrController;
   final PickDocumentImage? pickDocument;
 
-  late final DictateAndExtract dictateAndExtract =
-      makeDictateAndExtract(transcriber: _transcriber, extractor: _extractor);
+  late final DictateAndExtract dictateAndExtract = makeDictateAndExtract(
+    transcriber: _transcriber,
+    extractor: _extractor,
+  );
 
-  late final AddProposals addProposals =
-      makeAddProposals(adder: _CreateTaskAdder(createTask));
+  late final AddProposals addProposals = makeAddProposals(
+    adder: _CreateTaskAdder(createTask),
+  );
 
   late final ExtractProposalsFromText extractProposalsFromText =
       makeExtractProposalsFromText(extractor: _extractor);
@@ -73,11 +83,42 @@ class DictationFeature {
 
   /// Écran « Ajout par dictée » pour la personne aidée [careRecipientId].
   Widget page({required String careRecipientId}) => DictationPage(
-        careRecipientId: careRecipientId,
-        recorder: _recorder,
-        dictateAndExtract: dictateAndExtract,
-        addProposals: addProposals,
-      );
+    careRecipientId: careRecipientId,
+    recorder: _recorder,
+    dictateAndExtract: dictateAndExtract,
+    addProposals: addProposals,
+  );
+}
+
+AudioRecorder _defaultRecorder() =>
+    sttEnabled(releaseMode: kReleaseMode, configured: Env.isSttConfigured)
+    ? PcmAudioRecorder()
+    : const _UnavailableRecorder();
+
+Transcriber _defaultTranscriber() {
+  if (!sttEnabled(releaseMode: kReleaseMode, configured: Env.isSttConfigured)) {
+    return const _UnavailableTranscriber();
+  }
+  final uri = sttStreamUri(Env.sttApiUrl);
+  return WsTranscriber(
+    connect: () => _connectWebSocket(uri),
+    apiKey: Env.sttApiKey,
+  );
+}
+
+Future<Result<TranscriptionChannel>> _connectWebSocket(Uri uri) async {
+  try {
+    final channel = WebSocketChannel.connect(uri);
+    await channel.ready;
+    return Result.ok(WebSocketTranscriptionChannel(channel));
+  } catch (_) {
+    return const Result.err(
+      AppError(
+        AppErrorCode.unexpected,
+        "Impossible de joindre le serveur de dictée. Réessaie.",
+      ),
+    );
+  }
 }
 
 /// Branche l'ajout des propositions sur `CreateTask` de la feature tasks.
@@ -87,10 +128,22 @@ class _CreateTaskAdder implements TaskAdder {
   final CreateTask createTask;
 
   @override
-  Future<Result<void>> addTask({required String careRecipientId, required String title,
-      required ProposedTaskType type, DateTime? dueAt, String note = '', double? amount}) async {
-    final created = await createTask(careRecipientId: careRecipientId, title: title,
-        type: _taskType(type), dueAt: dueAt, note: note, amount: amount);
+  Future<Result<void>> addTask({
+    required String careRecipientId,
+    required String title,
+    required ProposedTaskType type,
+    DateTime? dueAt,
+    String note = '',
+    double? amount,
+  }) async {
+    final created = await createTask(
+      careRecipientId: careRecipientId,
+      title: title,
+      type: _taskType(type),
+      dueAt: dueAt,
+      note: note,
+      amount: amount,
+    );
     return switch (created) {
       Ok() => const Result.ok(null),
       Err(:final error) => Result.err(error),
@@ -98,27 +151,32 @@ class _CreateTaskAdder implements TaskAdder {
   }
 
   static TaskType _taskType(ProposedTaskType type) => switch (type) {
-        ProposedTaskType.rdv => TaskType.rdv,
-        ProposedTaskType.course => TaskType.course,
-        ProposedTaskType.depense => TaskType.depense,
-        ProposedTaskType.accompagnement => TaskType.accompagnement,
-      };
+    ProposedTaskType.rdv => TaskType.rdv,
+    ProposedTaskType.course => TaskType.course,
+    ProposedTaskType.depense => TaskType.depense,
+    ProposedTaskType.accompagnement => TaskType.accompagnement,
+  };
 }
 
-const _unavailable =
-    AppError(AppErrorCode.unexpected, "La dictée n'est pas encore disponible sur ce téléphone.");
+const _unavailable = AppError(
+  AppErrorCode.unexpected,
+  "La dictée n'est pas encore disponible sur ce téléphone.",
+);
 
-/// En attendant la transcription sur le téléphone (PR 4 du plan de FAM-09),
-/// la dictée répond par une phrase plutôt que de planter.
+/// Quand le serveur STT n'est pas configuré, la dictée répond par une phrase
+/// plutôt que de planter.
 class _UnavailableTranscriber implements Transcriber {
   const _UnavailableTranscriber();
 
   @override
-  Future<Result<String>> transcribe({required String audioPath}) async =>
-      const Result.err(_unavailable);
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async => const Result.err(_unavailable);
 }
 
-/// Même attente pour le micro (PR 4 du plan de FAM-09).
+/// Même attente pour le micro quand STT n'est pas configuré.
 class _UnavailableRecorder implements AudioRecorder {
   const _UnavailableRecorder();
 
@@ -126,5 +184,8 @@ class _UnavailableRecorder implements AudioRecorder {
   Future<Result<void>> start() async => const Result.err(_unavailable);
 
   @override
-  Future<Result<String>> stop() async => const Result.err(_unavailable);
+  Stream<Uint8List> get audio => const Stream.empty();
+
+  @override
+  Future<void> stop() async {}
 }

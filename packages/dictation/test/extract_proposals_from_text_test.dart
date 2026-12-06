@@ -30,52 +30,67 @@ const _knownProposals = Proposals(
 const _failure = AppError(AppErrorCode.unexpected, "Erreur d'extraction.");
 
 void main() {
-  test('refuse un careRecipientId vide ou blanc, sans appeler l\'extracteur', () async {
-    final extractor = _FakeExtractor();
-    final extract = makeExtractProposalsFromText(extractor: extractor);
+  test(
+    'refuse un careRecipientId vide ou blanc, sans appeler l\'extracteur',
+    () async {
+      final extractor = _FakeExtractor();
+      final extract = makeExtractProposalsFromText(extractor: extractor);
 
-    final result = await extract(careRecipientId: '   ', text: 'Ordonnance Dr Martin');
+      final result = await extract(
+        careRecipientId: '   ',
+        text: 'Ordonnance Dr Martin',
+      );
 
-    expect(result, isA<Err<Proposals>>());
-    expect((result as Err<Proposals>).error.code, AppErrorCode.validation);
-    expect(extractor.calls, isEmpty);
-  });
+      expect(result, isA<Err<Proposals>>());
+      expect((result as Err<Proposals>).error.code, AppErrorCode.validation);
+      expect(extractor.calls, isEmpty);
+    },
+  );
 
-  test('refuse un texte vide ou blanc avec emptyDocumentTextError, sans appel', () async {
-    final extractor = _FakeExtractor();
-    final extract = makeExtractProposalsFromText(extractor: extractor);
+  test(
+    'refuse un texte vide ou blanc avec emptyDocumentTextError, sans appel',
+    () async {
+      final extractor = _FakeExtractor();
+      final extract = makeExtractProposalsFromText(extractor: extractor);
 
-    final result = await extract(careRecipientId: 'proche-1', text: '  \n  ');
+      final result = await extract(careRecipientId: 'proche-1', text: '  \n  ');
 
-    expect((result as Err<Proposals>).error, emptyDocumentTextError);
-    expect(extractor.calls, isEmpty);
-  });
+      expect((result as Err<Proposals>).error, emptyDocumentTextError);
+      expect(extractor.calls, isEmpty);
+    },
+  );
 
-  test('refuse un texte de maxDictationLength + 1 caractères avec documentTextTooLongError, sans appel', () async {
-    final extractor = _FakeExtractor();
-    final extract = makeExtractProposalsFromText(extractor: extractor);
+  test(
+    'refuse un texte de maxDictationLength + 1 caractères avec documentTextTooLongError, sans appel',
+    () async {
+      final extractor = _FakeExtractor();
+      final extract = makeExtractProposalsFromText(extractor: extractor);
 
-    final result = await extract(
-      careRecipientId: 'proche-1',
-      text: 'a' * (maxDictationLength + 1),
-    );
+      final result = await extract(
+        careRecipientId: 'proche-1',
+        text: 'a' * (maxDictationLength + 1),
+      );
 
-    expect((result as Err<Proposals>).error, documentTextTooLongError);
-    expect(extractor.calls, isEmpty);
-  });
+      expect((result as Err<Proposals>).error, documentTextTooLongError);
+      expect(extractor.calls, isEmpty);
+    },
+  );
 
-  test('envoie le texte élagué et rend les propositions de l\'extracteur', () async {
-    final extractor = _FakeExtractor();
-    final extract = makeExtractProposalsFromText(extractor: extractor);
+  test(
+    'envoie le texte élagué et rend les propositions de l\'extracteur',
+    () async {
+      final extractor = _FakeExtractor();
+      final extract = makeExtractProposalsFromText(extractor: extractor);
 
-    final result = await extract(
-      careRecipientId: 'proche-1',
-      text: '  Ordonnance Dr Martin  ',
-    );
+      final result = await extract(
+        careRecipientId: 'proche-1',
+        text: '  Ordonnance Dr Martin  ',
+      );
 
-    expect(extractor.calls, [('proche-1', 'Ordonnance Dr Martin')]);
-    expect((result as Ok<Proposals>).value, _knownProposals);
-  });
+      expect(extractor.calls, [('proche-1', 'Ordonnance Dr Martin')]);
+      expect((result as Ok<Proposals>).value, _knownProposals);
+    },
+  );
 
   test('propage l\'erreur de l\'extracteur telle quelle', () async {
     final extractor = _FakeExtractor(const Result.err(_failure));
