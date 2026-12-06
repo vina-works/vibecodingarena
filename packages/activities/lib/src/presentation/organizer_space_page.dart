@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
 import '../domain/entities/managed_activity.dart';
+import '../domain/usecases/ocr_activity_parser.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 import 'import_csv_activities_dialog.dart';
 import 'organizer_activity_detail_dialog.dart';
+import 'photo_picker.dart';
 import 'publish_activity_dialog.dart';
 
 /// Espace association / mairie : inscription de structure, publication et suivi.
@@ -14,10 +17,14 @@ class OrganizerSpacePage extends StatefulWidget {
     super.key,
     required this.organizationController,
     required this.activitiesController,
+    this.ocrController,
+    this.pickOcrImage,
   });
 
   final OrganizationController organizationController;
   final ActivitiesController activitiesController;
+  final OcrController? ocrController;
+  final Future<OcrImageInput?> Function()? pickOcrImage;
 
   @override
   State<OrganizerSpacePage> createState() => _OrganizerSpacePageState();
@@ -64,6 +71,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
   Future<void> _openPublishDialog(
     Organization org, {
     ManagedActivity? initialActivity,
+    OcrActivityDraft? initialDraft,
   }) async {
     widget.activitiesController.error = null;
     widget.activitiesController.info = null;
@@ -73,8 +81,34 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
         controller: widget.activitiesController,
         organizationId: org.id,
         initialActivity: initialActivity,
+        initialDraft: initialDraft,
       ),
     );
+  }
+
+  Future<OcrImageInput?> _defaultPickOcrImage() async {
+    final photo = await pickPhotoFromDevice();
+    if (photo == null) return null;
+    return OcrImageInput(
+      bytes: photo.bytes,
+      fileName: photo.fileName,
+      contentType: photo.contentType,
+    );
+  }
+
+  Future<void> _openOcrImportDialog(Organization org) async {
+    final ocrCtrl = widget.ocrController;
+    if (ocrCtrl == null) return;
+    final extracted = await showDialog<String>(
+      context: context,
+      builder: (_) => OcrScanDialog(
+        controller: ocrCtrl,
+        pickImage: widget.pickOcrImage ?? _defaultPickOcrImage,
+      ),
+    );
+    if (extracted == null || !mounted) return;
+    final draft = parseActivityFromOcrText(extracted);
+    await _openPublishDialog(org, initialDraft: draft);
   }
 
   Future<void> _openActivityDetail(ManagedActivity activity) async {
@@ -225,6 +259,16 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                                 icon: const Icon(Icons.table_view_outlined),
                                 label: const Text('Importer CSV'),
                               ),
+                              if (widget.ocrController != null)
+                                OutlinedButton.icon(
+                                  onPressed: () => _openOcrImportDialog(org),
+                                  icon: const Icon(
+                                    Icons.document_scanner_outlined,
+                                  ),
+                                  label: const Text(
+                                    'Importer une affiche (OCR)',
+                                  ),
+                                ),
                               FilledButton.icon(
                                 onPressed: () => _openPublishDialog(org),
                                 icon: const Icon(Icons.add),

@@ -1,0 +1,7 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.20
+pillow>=11.0
+transformers==5.26.0
+accelerate>=1.0
+huggingface_hub>=0.26

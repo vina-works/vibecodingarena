@@ -1,0 +1,75 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+/// L'aidant principal que le bouton SOS appelle.
+class SosContact {
+  const SosContact({required this.name, required this.phone});
+
+  final String name;
+  final String phone;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SosContact &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          phone == other.phone;
+
+  @override
+  int get hashCode => name.hashCode ^ phone.hashCode;
+
+  @override
+  String toString() => 'SosContact(name: $name, phone: $phone)';
+}
+
+/// Lit le numéro SOS du compte connecté.
+typedef GetSosContact = Future<Result<SosContact?>> Function();
+
+/// Transforme les lignes rendues par `my_sos_contact()` en contact, ou null
+/// si la fonction n'a rien rendu (aucun numéro partagé).
+SosContact? sosContactFromRows(List<Map<String, dynamic>> rows) {
+  if (rows.isEmpty) return null;
+  final first = rows.first;
+  final phoneRaw = first['phone'];
+  if (phoneRaw == null) return null;
+  final phone = phoneRaw.toString().trim();
+  if (phone.isEmpty) return null;
+
+  final nameRaw = first['name'];
+  final nameTrimmed = nameRaw == null ? '' : nameRaw.toString().trim();
+  final name = nameTrimmed.isEmpty ? 'Ton aidant' : nameTrimmed;
+
+  return SosContact(name: name, phone: phone);
+}
+
+/// Le numéro tel qu'on le passe au composeur : sans espaces, points, tirets ni
+/// parenthèses, en gardant le `+` initial.
+String dialableSosNumber(String raw) =>
+    raw.replaceAll(RegExp(r'[^0-9+]'), '');
+
+/// Appelle `my_sos_contact()` et rend le contact, ou null.
+Future<Result<SosContact?>> fetchSosContact(SupabaseClient client) async {
+  if (client.auth.currentUser == null) {
+    return const Result.err(
+      AppError(
+        AppErrorCode.unauthenticated,
+        'Ta session a expiré. Reconnecte-toi.',
+      ),
+    );
+  }
+  try {
+    final data = await client.rpc('my_sos_contact');
+    final rows = data is List
+        ? data.map((row) => (row as Map).cast<String, dynamic>()).toList()
+        : <Map<String, dynamic>>[];
+    return Result.ok(sosContactFromRows(rows));
+  } catch (_) {
+    return const Result.err(
+      AppError(
+        AppErrorCode.unexpected,
+        "Le numéro de ta famille n'a pas pu se charger. Réessaie.",
+      ),
+    );
+  }
+}
