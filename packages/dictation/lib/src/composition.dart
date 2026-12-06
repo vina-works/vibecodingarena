@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
@@ -11,7 +12,9 @@ import 'domain/repositories/task_adder.dart';
 import 'domain/repositories/transcriber.dart';
 import 'domain/usecases/add_proposals.dart';
 import 'domain/usecases/dictate_and_extract.dart';
+import 'domain/usecases/extract_proposals_from_text.dart';
 import 'presentation/dictation_page.dart';
+import 'presentation/document_scan_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 ///
@@ -21,12 +24,17 @@ import 'presentation/dictation_page.dart';
 /// [recorder], [transcriber] et [extractor] remplacent le micro, la
 /// transcription et l'extraction, pour que les tests de bout en bout simulent
 /// une dictée. Sans eux, l'app garde son câblage habituel.
+///
+/// [ocrController] et [pickDocument] activent l'écran « Lire un document » ;
+/// sans eux, l'option reste absente de l'app.
 class DictationFeature {
   DictationFeature(this.client,
       {required this.createTask,
       AudioRecorder? recorder,
       Transcriber? transcriber,
-      ItemExtractor? extractor})
+      ItemExtractor? extractor,
+      this.ocrController,
+      this.pickDocument})
       : _recorder = recorder ?? const _UnavailableRecorder(),
         _transcriber = transcriber ?? const _UnavailableTranscriber(),
         _extractor = extractor ?? SupabaseItemExtractor(client);
@@ -36,12 +44,32 @@ class DictationFeature {
   final AudioRecorder _recorder;
   final Transcriber _transcriber;
   final ItemExtractor _extractor;
+  final OcrController? ocrController;
+  final PickDocumentImage? pickDocument;
 
   late final DictateAndExtract dictateAndExtract =
       makeDictateAndExtract(transcriber: _transcriber, extractor: _extractor);
 
   late final AddProposals addProposals =
       makeAddProposals(adder: _CreateTaskAdder(createTask));
+
+  late final ExtractProposalsFromText extractProposalsFromText =
+      makeExtractProposalsFromText(extractor: _extractor);
+
+  bool get canScanDocument => ocrController != null && pickDocument != null;
+
+  /// Écran « Lire un document » pour la personne aidée [careRecipientId].
+  /// Null quand la lecture OCR n'est pas configurée : l'app cache l'option.
+  Widget? documentPage({required String careRecipientId}) {
+    if (ocrController == null || pickDocument == null) return null;
+    return DocumentScanPage(
+      careRecipientId: careRecipientId,
+      ocrController: ocrController!,
+      pickDocument: pickDocument!,
+      extractProposals: extractProposalsFromText,
+      addProposals: addProposals,
+    );
+  }
 
   /// Écran « Ajout par dictée » pour la personne aidée [careRecipientId].
   Widget page({required String careRecipientId}) => DictationPage(
