@@ -97,7 +97,13 @@ class _CirclePageState extends State<CirclePage> {
   Future<void> _load() async {
     final request = ++_request;
     final list = await widget.listMyCareRecipients();
-    if (mounted && request == _request) setState(() => _list = list);
+    if (!mounted || request != _request) return;
+    setState(() => _list = list);
+    // Un seul proche : inutile de le faire choisir, surtout après un rechargement
+    // de la page, qui oublie le choix d'avant.
+    if (_selectedId != null) return;
+    final careRecipients = list.when(ok: (l) => l, err: (_) => const <CareRecipient>[]);
+    if (careRecipients.length == 1) _select(careRecipients.single.id);
   }
 
   void _retry() {
@@ -108,6 +114,11 @@ class _CirclePageState extends State<CirclePage> {
   void _select(String id) {
     setState(() => _selectedId = id);
     widget.onCareRecipientSelected(id);
+  }
+
+  /// L'erreur parlait de la saisie d'avant : on la retire dès qu'on retape.
+  void _clearFormError() {
+    if (_formError != null) setState(() => _formError = null);
   }
 
   void _addInterest() {
@@ -210,6 +221,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _name,
           enabled: !_submitting,
           textInputAction: TextInputAction.next,
+          onChanged: (_) => _clearFormError(),
           decoration: const InputDecoration(labelText: 'Nom de ton proche'),
         ),
         const SizedBox(height: 8),
@@ -217,6 +229,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _city,
           enabled: !_submitting,
           textInputAction: TextInputAction.done,
+          onChanged: (_) => _clearFormError(),
           onSubmitted: (_) => _submitting ? null : _create(),
           decoration: const InputDecoration(labelText: 'Ville de ton proche (facultatif)'),
         ),

@@ -50,11 +50,21 @@ Widget _app(FakeCareRecipientRepository repo, List<String?> selected) => Materia
 void main() {
   testWidgets('affiche mes proches, et choisir un proche prévient l\'app', (tester) async {
     final selected = <String?>[];
-    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone]), selected));
+    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone, _marcel]), selected));
     await tester.pumpAndSettle();
+    expect(selected, isEmpty);
 
     await tester.tap(find.text('Simone'));
     await tester.pump();
+
+    expect(selected, ['proche-1']);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
+  });
+
+  testWidgets("avec un seul proche, il est choisi tout de suite", (tester) async {
+    final selected = <String?>[];
+    await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_simone]), selected));
+    await tester.pumpAndSettle();
 
     expect(selected, ['proche-1']);
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Simone')).selected, isTrue);
@@ -126,7 +136,28 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  testWidgets("le message « Écris le nom » disparaît dès qu'on écrit le nom", (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_nameField, '   ');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Écris le nom de ton proche.'), findsOneWidget);
+
+    await tester.enterText(_nameField, 'Simone');
+    await tester.pump();
+
+    expect(find.text('Écris le nom de ton proche.'), findsNothing);
+  });
+
   testWidgets('erreur de création : la phrase, le nom gardé, et la liste rechargée', (tester) async {
+    // Assez haut pour que toute la page soit construite, y compris les sections
+    // du proche que la liste rechargée choisit toute seule.
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final repo = FakeCareRecipientRepository();
     await tester.pumpWidget(_app(repo, []));
     await tester.pumpAndSettle();
@@ -147,7 +178,7 @@ void main() {
 
   group('ville du proche choisi', () {
     testWidgets('pas de champ de ville tant qu\'aucun proche n\'est choisi', (tester) async {
-      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel]), []));
+      await tester.pumpWidget(_app(FakeCareRecipientRepository(careRecipients: [_marcel, _simone]), []));
       await tester.pumpAndSettle();
 
       expect(_cityField, findsNothing);

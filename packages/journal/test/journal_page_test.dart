@@ -44,7 +44,7 @@ void main() {
   testWidgets('le dit en une phrase quand le journal est vide', (tester) async {
     await tester.pumpWidget(_app(_listing(const Result.ok([]))));
     await tester.pumpAndSettle();
-    expect(find.text("L'EHPAD n'a encore rien publié sur ce proche."), findsOneWidget);
+    expect(find.text("Pas de nouvelle pour l'instant. Si ton proche est dans un EHPAD, ses nouvelles apparaîtront ici."), findsOneWidget);
     expect(find.byType(ListTile), findsNothing);
   });
 
