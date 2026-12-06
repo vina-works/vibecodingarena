@@ -125,7 +125,9 @@ class FamilyShell extends StatefulWidget {
 
   final Widget Function(ValueChanged<String?> onCareRecipientSelected) circlePage;
 
-  /// Le fil du cercle du proche choisi, en second onglet de Cercle. Null : Cercle reste seul.
+  /// Le fil du cercle du proche choisi, écran principal de Cercle (maquette aidant-cercle).
+  /// Le cercle (choix du proche, membres, réglages) passe derrière une action de l'en-tête.
+  /// Null : Cercle reste le cercle seul.
   final Widget Function(String careRecipientId)? messagesPage;
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
@@ -186,6 +188,9 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
 
   /// La personne aidée choisie dans l'onglet Cercle. Tous les autres onglets en dépendent.
   String? _careRecipientId;
+
+  /// Vrai quand l'aidant a ouvert le cercle par l'en-tête, au lieu du fil.
+  bool _circleOpened = false;
 
   /// Null tant que la première lecture de [_careRecipientId] n'est pas revenue : rien de protégé ne s'affiche.
   _Access? _access;
@@ -306,16 +311,25 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
           ),
       };
 
-  /// Cercle : le cercle seul, ou le cercle puis le fil du proche choisi, gardé par l'accès actif.
+  /// Cercle : le fil du proche choisi, gardé par l'accès actif, ou le cercle. Sans proche choisi,
+  /// le cercle s'affiche : c'est là qu'on le choisit ou le crée. Les deux restent montés, pour ne
+  /// perdre ni une saisie ni le choix en passant de l'un à l'autre.
   Widget _circleTab(String? id) {
     final circle = widget.circlePage(_selectCareRecipient);
     final messages = widget.messagesPage;
     if (messages == null) return circle;
-    return _CircleTabs(
-      circle: circle,
-      messages: id == null ? const _NoCareRecipient() : _gated(id, _cercleTab, messages),
+    return IndexedStack(
+      index: _showsMessages ? 1 : 0,
+      children: [circle, id == null ? const SizedBox.shrink() : _gated(id, _cercleTab, messages)],
     );
   }
+
+  bool get _showsMessages =>
+      widget.messagesPage != null && _careRecipientId != null && !_circleOpened;
+
+  /// Quand le fil est branché, le cercle se distingue du fil par son surtitre.
+  String? get _circleSurtitre =>
+      widget.messagesPage == null || _showsMessages ? null : 'Proches et réglages';
 
   /// L'écran d'abonnement vient de lire l'abonnement (« Actualiser », « Réessayer ») : si l'accès est
   /// actif, les onglets s'ouvrent sans autre geste. Il ne referme jamais rien : l'écran d'abonnement
@@ -359,7 +373,7 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
         ),
       _activitiesTab => (titre: 'Sorties et ateliers', surtitre: 'À faire ensemble', foret: true),
       _equityTab => (titre: mois, surtitre: 'Équité, ce mois-ci', foret: false),
-      _ => (titre: 'Le cercle', surtitre: null, foret: false),
+      _ => (titre: 'Le cercle', surtitre: _circleSurtitre, foret: false),
     };
   }
 
@@ -408,6 +422,18 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
                     onPressed: () => _openDictation(id),
                     icon: const Icon(Icons.mic),
                   ),
+                if (_tab == _cercleTab && id != null && widget.messagesPage != null)
+                  _circleOpened
+                      ? IconButton(
+                          tooltip: 'Revenir au fil',
+                          onPressed: () => setState(() => _circleOpened = false),
+                          icon: const Icon(Icons.forum_outlined),
+                        )
+                      : IconButton(
+                          tooltip: 'Proches, membres et réglages',
+                          onPressed: () => setState(() => _circleOpened = true),
+                          icon: const Icon(Icons.manage_accounts_outlined),
+                        ),
                 IconButton(
                   tooltip: 'Se déconnecter',
                   onPressed: widget.onSignOut,
@@ -462,27 +488,6 @@ class _ActivitiesTabs extends StatelessWidget {
             ],
           ),
           Expanded(child: TabBarView(children: [upcoming, journal])),
-        ],
-      ),
-    );
-  }
-}
-
-/// Cercle en deux onglets : le cercle (choix du proche, membres), puis le fil de ses messages.
-class _CircleTabs extends StatelessWidget {
-  const _CircleTabs({required this.circle, required this.messages});
-
-  final Widget circle;
-  final Widget messages;
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          const TabBar(tabs: [Tab(text: 'Le cercle'), Tab(text: 'Messages')]),
-          Expanded(child: TabBarView(children: [circle, messages])),
         ],
       ),
     );
