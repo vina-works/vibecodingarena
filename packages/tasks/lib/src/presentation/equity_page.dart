@@ -170,6 +170,7 @@ class _Gauge extends StatelessWidget {
                   child: SizedBox(
                     height: 24,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final (_, (_, value, color)) in ranked)
                           if (value > 0)

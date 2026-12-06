@@ -88,6 +88,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Visible : une barre de 24 px, pas un segment vide.
+    expect(tester.getSize(find.byKey(const ValueKey('jauge-segment')).first).height, 24);
     final couleurs = theme.extension<SimoneCouleurs>()!;
     final segments = tester
         .widgetList<ColoredBox>(find.byKey(const ValueKey('jauge-segment')))
