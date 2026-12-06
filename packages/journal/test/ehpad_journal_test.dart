@@ -223,4 +223,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saisie manuelle possible'), findsOneWidget);
   });
+
+  testWidgets('EhpadJournalPage affiche les portraits ou initiales des résidents',
+      (tester) async {
+    final repo = FakeJournalRepository(
+      const Result.ok([]),
+      residents: const [
+        EhpadResident(
+          id: 'cr-1',
+          fullName: 'Robert',
+          photoPath: 'cr-1/photo.jpg',
+          photoUrl: 'https://storage.test/robert.jpg',
+        ),
+        EhpadResident(id: 'cr-2', fullName: 'Simone'),
+      ],
+    );
+    final controller =
+        EhpadJournalController(JournalUseCases.fromRepository(repo));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EhpadJournalPage(
+            ehpadId: 'ehpad-1',
+            ehpadName: 'EHPAD des Ormes',
+            controller: controller,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CircleAvatar), findsWidgets);
+    expect(find.byType(Image), findsOneWidget);
+
+    await controller.selectResident('cr-2');
+    await tester.pumpAndSettle();
+    expect(find.text('S'), findsWidgets);
+  });
 }

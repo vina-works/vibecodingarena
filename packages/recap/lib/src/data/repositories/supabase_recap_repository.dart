@@ -33,20 +33,42 @@ class SupabaseRecapRepository implements RecapRepository {
     try {
       final rows = await _client
           .from('care_recipients')
-          .select('id, full_name')
+          .select('id, full_name, photo_path')
           .eq('ehpad_id', ehpadId)
           .order('full_name', ascending: true);
-      return Result.ok([
-        for (final row in rows)
+      final residents = <RecapResident>[];
+      for (final row in rows) {
+        final photoPath = row['photo_path'] as String?;
+        final photoUrl = await _signProfilePhoto(photoPath);
+        residents.add(
           RecapResident(
             id: row['id'] as String,
             fullName: row['full_name'] as String,
+            photoPath: photoPath,
+            photoUrl: photoUrl,
           ),
-      ]);
+        );
+      }
+      return Result.ok(residents);
     } on PostgrestException catch (e) {
       return Result.err(e.code == '42501' ? _forbidden : _unexpected);
     } catch (_) {
       return const Result.err(_unexpected);
+    }
+  }
+
+  Future<String?> _signProfilePhoto(String? path) async {
+    final clean = path?.trim() ?? '';
+    if (clean.isEmpty) return null;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    try {
+      return await _client.storage
+          .from('profile-photos')
+          .createSignedUrl(clean, 3600);
+    } catch (_) {
+      return null;
     }
   }
 

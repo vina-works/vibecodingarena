@@ -117,4 +117,34 @@ void main() {
     expect(jsonDecode(fake.bodies.last) as Map<String, dynamic>,
         isNot(contains('title')));
   });
+
+  test('listEhpadResidents lit photo_path, signe l URL et retombe sur null en erreur',
+      () async {
+    final fake = _RecordingHttp([
+      (
+        200,
+        [
+          {'id': 'cr-1', 'full_name': 'Robert', 'photo_path': 'cr-1/photo.jpg'},
+          {'id': 'cr-2', 'full_name': 'Simone', 'photo_path': 'cr-2/photo.jpg'},
+          {'id': 'cr-3', 'full_name': 'Jean', 'photo_path': null},
+        ],
+      ),
+      (200, {'signedURL': '/object/sign/profile-photos/cr-1/photo.jpg?token=abc'}),
+      (400, {'error': 'not found'}),
+    ]);
+    final res = await SupabaseJournalRepository(_client(fake))
+        .listEhpadResidents(ehpadId: 'ehpad-1');
+
+    final residents = res.when(ok: (l) => l, err: (_) => throw StateError(''));
+    expect(
+      fake.requests.first.url.queryParameters['select'],
+      contains('photo_path'),
+    );
+    expect(residents[0].photoPath, 'cr-1/photo.jpg');
+    expect(residents[0].photoUrl, contains('/object/sign/profile-photos/cr-1/photo.jpg?token=abc'));
+    expect(residents[1].photoPath, 'cr-2/photo.jpg');
+    expect(residents[1].photoUrl, isNull);
+    expect(residents[2].photoPath, isNull);
+    expect(residents[2].photoUrl, isNull);
+  });
 }

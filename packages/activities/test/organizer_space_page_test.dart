@@ -952,6 +952,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dicter un mot'), findsNothing);
   });
+
+  testWidgets(
+      'affiche les avatars ou initiales des inscrits dans le détail d activité',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    await actRepo.createActivity(
+      organizationId: 'org-1',
+      title: 'Belote du mardi',
+      description: 'Partie conviviale',
+      startsAt: DateTime.utc(2026, 12, 10, 14),
+      endsAt: DateTime.utc(2026, 12, 10, 16),
+      location: 'Salle A',
+      capacity: 10,
+      theme: 'Jeux',
+    );
+    actRepo.registrations.addAll([
+      RegistrationRecord(
+        id: 'reg-1',
+        activityId: 'act-1',
+        activityTitle: 'Belote du mardi',
+        activityStartsAt: DateTime.utc(2026, 12, 10, 14),
+        activityEndsAt: DateTime.utc(2026, 12, 10, 16),
+        activityLocation: 'Salle A',
+        activityPhotos: const [],
+        careRecipientId: 'cr-1',
+        careRecipientName: 'Robert',
+        careRecipientPhotoUrl: 'https://storage.test/robert.jpg',
+        status: RegistrationStatus.acceptee,
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+      RegistrationRecord(
+        id: 'reg-2',
+        activityId: 'act-1',
+        activityTitle: 'Belote du mardi',
+        activityStartsAt: DateTime.utc(2026, 12, 10, 14),
+        activityEndsAt: DateTime.utc(2026, 12, 10, 16),
+        activityLocation: 'Salle A',
+        activityPhotos: const [],
+        careRecipientId: 'cr-2',
+        careRecipientName: 'Simone Martin',
+        status: RegistrationStatus.proposee,
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+    ]);
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Inscrits et photos'));
+    await tester.tap(find.text('Inscrits et photos'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CircleAvatar), findsNWidgets(2));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('SM'), findsOneWidget);
+  });
 }
 
 class _FakeDictationRecorder implements AudioRecorder {

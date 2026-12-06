@@ -443,4 +443,34 @@ void main() {
       expect(decoded.containsKey('source_url'), isFalse);
     }
   });
+
+  test('listRegistrationsForActivity signe photo_path si renvoyé et retombe sur null', () async {
+    final row1 = _regRow()..['id'] = 'reg-1'..['care_recipient_id'] = 'cr-1';
+    final row2 = _regRow()..['id'] = 'reg-2'..['care_recipient_id'] = 'cr-2';
+    final client = await signedInClient([
+      (200, [row1, row2]),
+      (
+        200,
+        [
+          {
+            'care_recipient_id': 'cr-1',
+            'full_name': 'Robert',
+            'photo_path': 'cr-1/photo.jpg',
+          },
+          {
+            'care_recipient_id': 'cr-2',
+            'full_name': 'Simone',
+            'photo_path': 'cr-2/photo.jpg',
+          },
+        ],
+      ),
+      (200, {'signedURL': '/object/sign/profile-photos/cr-1/photo.jpg?token=abc'}),
+      (403, {'error': 'forbidden'}),
+    ]);
+
+    final res = await composeActivities(client).listRegistrationsForActivity('act-1');
+    final list = res.when(ok: (l) => l, err: (e) => throw StateError('$e'));
+    expect(list[0].careRecipientPhotoUrl, contains('/object/sign/profile-photos/cr-1/photo.jpg?token=abc'));
+    expect(list[1].careRecipientPhotoUrl, isNull);
+  });
 }

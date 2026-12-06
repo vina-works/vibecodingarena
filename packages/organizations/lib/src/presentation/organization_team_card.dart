@@ -110,7 +110,11 @@ class _OrganizationTeamCardState extends State<OrganizationTeamCard> {
                 (member) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.person_outline),
+                  leading: _PersonAvatar(
+                    name: member.label,
+                    photoUrl: member.photoUrl,
+                    radius: 18,
+                  ),
                   title: Text(member.label),
                   subtitle: member.displayName != null ? Text(member.email) : null,
                 ),
@@ -118,6 +122,57 @@ class _OrganizationTeamCardState extends State<OrganizationTeamCard> {
           ],
         );
       },
+    );
+  }
+}
+
+class _PersonAvatar extends StatelessWidget {
+  const _PersonAvatar({
+    required this.name,
+    this.photoUrl,
+    this.radius = 18,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final double radius;
+
+  static String _initials(String raw) {
+    final parts = raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = _initials(name);
+    final url = photoUrl?.trim();
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: radius,
+        child: (url != null && url.isNotEmpty)
+            ? ClipOval(
+                child: Image.network(
+                  url,
+                  width: radius * 2,
+                  height: radius * 2,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Text(
+                    initials,
+                    style: TextStyle(fontSize: radius * 0.78),
+                  ),
+                ),
+              )
+            : Text(
+                initials,
+                style: TextStyle(fontSize: radius * 0.78),
+              ),
+      ),
     );
   }
 }
