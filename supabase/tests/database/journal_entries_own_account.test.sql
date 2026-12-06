@@ -1,6 +1,11 @@
 -- Tests pgTAP du journal lu par le compte Aîné lié (AIN-02, #32).
 -- Le compte lié lit seulement les nouvelles de sa propre fiche. Le cercle garde
 -- ses lectures et aucune écriture n'est ouverte au compte Aîné.
+--
+-- La politique de #32 (20261206120500) est volontairement plus large que celle
+-- de #35 (#217, 20261206121000) : cette dernière s'applique après sur une base
+-- neuve et ajoute la restriction à l'EHPAD courant. Les données de ce test
+-- restent dans un seul EHPAD, donc il passe avec l'une comme avec l'autre.
 begin;
 select plan(10);
 
