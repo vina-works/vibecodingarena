@@ -50,6 +50,31 @@ class _FakeOrgRepository implements OrganizationRepository {
 }
 
 void main() {
+  testWidgets('le titre de la carte prend le titre du thème, comme les autres cartes', (
+    tester,
+  ) async {
+    final ctrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(_FakeOrgRepository()),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: OrganizationFormCard(controller: ctrl),
+          ),
+        ),
+      ),
+    );
+
+    final title = find.byType(Text).first;
+    expect(tester.widget<Text>(title).data, 'Inscrire ma structure');
+    expect(
+      tester.widget<Text>(title).style?.fontSize,
+      Theme.of(tester.element(title)).textTheme.titleLarge!.fontSize,
+    );
+  });
+
   testWidgets('affiche une erreur et conserve les champs saisis', (tester) async {
     final repo = _FakeOrgRepository();
     final ctrl = OrganizationController(
