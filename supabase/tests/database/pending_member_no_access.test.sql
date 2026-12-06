@@ -231,5 +231,5 @@ select is((select count(*)::int from public.circle_members
               and profile_id = '15800000-0000-0000-0000-0000000000c3'),
   0, 'un invité retire encore sa propre ligne en attente');
 
-select * from finish();
+select finish();
 rollback;

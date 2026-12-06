@@ -194,5 +194,5 @@ select is(
   'connecté comme Gina, la personne aidée reste accessible au cercle'
 );
 
-select * from finish();
+select finish();
 rollback;

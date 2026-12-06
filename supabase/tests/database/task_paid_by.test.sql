@@ -167,5 +167,5 @@ select is(
   'le payeur s''efface avec son profil'
 );
 
-select * from finish();
+select finish();
 rollback;

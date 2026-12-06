@@ -1,3 +1,4 @@
+---
 name: vca_subscription
 description: "Abonnement par personne aidée : état de l'essai, paiement sur Stripe Checkout et écran paywall (#259)."
 publish_to: none

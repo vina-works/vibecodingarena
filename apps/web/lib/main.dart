@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -46,6 +47,9 @@ Future<void> main() async {
           ),
         )
       : null;
+  final dictation = Env.isSttConfigured
+      ? composeTextDictation(supabaseClient)
+      : null;
   final myPhone = composeMyPhone(supabaseClient);
 
   await auth.init();
@@ -58,6 +62,7 @@ Future<void> main() async {
       journal: journal,
       recap: recap,
       ocr: ocr,
+      dictation: dictation,
       myPhone: myPhone,
     ),
   );
