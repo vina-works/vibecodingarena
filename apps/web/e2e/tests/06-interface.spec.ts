@@ -22,6 +22,9 @@ test.describe('Interface', () => {
       const { width, height } = page.viewportSize()!;
       return (await page.screenshot({ clip: { x: 0, y: 64, width, height: height - 64 } })).toString('base64');
     };
+    // Page chargée avant la référence, sinon un indicateur de chargement la fausserait.
+    await expect(text(page, s.association.orgName)).toBeVisible();
+    await expect(card(page, s.activities.upcoming.title)).toBeVisible();
     const renders = [await renderBody()];
     for (const [label, file] of [['Thème sombre', '27-theme-sombre'], ['Contraste élevé', '27-theme-contraste']]) {
       await page.getByRole('button', { name: 'Changer le thème' }).click();
@@ -34,6 +37,7 @@ test.describe('Interface', () => {
 
     await page.getByRole('button', { name: 'Changer le thème' }).click();
     await page.getByRole('menuitem', { name: 'Thème clair' }).click();
+    await expect(page.getByRole('menuitem')).toHaveCount(0);
     expect(await renderBody(), 'retour au thème clair').toBe(renders[0]);
 
     await button(page, 'Actualiser les données').click();
