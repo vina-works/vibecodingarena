@@ -3,7 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 const speechError = AppError(
   AppErrorCode.unexpected,
-  "Je n'ai pas pu lire le récap. Réessaie.",
+  "Je n'ai pas pu lire le récap. Réessayez.",
 );
 
 abstract interface class SpeechSynthesizer {

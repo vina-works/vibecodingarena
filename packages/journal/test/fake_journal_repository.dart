@@ -5,10 +5,8 @@ import 'package:vca_shared/vca_shared.dart';
 
 /// Faux repository en mémoire : les tests ne touchent jamais le réseau.
 class FakeJournalRepository implements JournalRepository {
-  FakeJournalRepository(
-    this.result, {
-    List<EhpadResident>? residents,
-  }) : residents = residents ?? [];
+  FakeJournalRepository(this.result, {List<EhpadResident>? residents})
+    : residents = residents ?? [];
 
   final Result<List<JournalEntry>> result;
   final List<EhpadResident> residents;
@@ -34,8 +32,7 @@ class FakeJournalRepository implements JournalRepository {
   @override
   Future<Result<List<EhpadResident>>> listEhpadResidents({
     required String ehpadId,
-  }) async =>
-      Result.ok(List.of(residents));
+  }) async => Result.ok(List.of(residents));
 
   @override
   Future<Result<JournalEntry>> createJournalEntry({

@@ -33,10 +33,10 @@ class EhpadJournalController extends ChangeNotifier {
           selectedResidentId = null;
           entries = const [];
         } else {
-          final stillPresent =
-              items.any((r) => r.id == selectedResidentId);
-          selectedResidentId =
-              stillPresent ? selectedResidentId : items.first.id;
+          final stillPresent = items.any((r) => r.id == selectedResidentId);
+          selectedResidentId = stillPresent
+              ? selectedResidentId
+              : items.first.id;
           await _fetchEntries(selectedResidentId!);
         }
       },
@@ -61,10 +61,7 @@ class EhpadJournalController extends ChangeNotifier {
     notifyListeners();
 
     final res = await _useCases.listEntries(careRecipientId: residentId);
-    res.when(
-      ok: (items) => entries = items,
-      err: (e) => error = e.message,
-    );
+    res.when(ok: (items) => entries = items, err: (e) => error = e.message);
 
     loadingEntries = false;
     notifyListeners();
