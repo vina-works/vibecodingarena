@@ -39,7 +39,12 @@ Future<void> main() async {
   final journal = EhpadJournalController(composeJournal(supabaseClient));
   final recap = RecapController(composeRecap(supabaseClient));
   final ocr = Env.isOcrConfigured
-      ? OcrController(composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey))
+      ? OcrController(
+          composeOcr(
+            baseUrl: Env.ocrApiUrl,
+            supabaseClient: supabaseClient,
+          ),
+        )
       : null;
   final myPhone = composeMyPhone(supabaseClient);
 

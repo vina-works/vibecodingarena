@@ -15,6 +15,7 @@ from websockets.exceptions import ConnectionClosed
 
 from common.config import GatewaySettings
 from gateway.guard import ApiGuardMiddleware, is_valid_api_key_str
+from gateway.tokens import MediaTokenVerifier, parse_bearer_value
 
 logger = logging.getLogger("stt_ocr.gateway")
 
@@ -34,6 +35,11 @@ def create_gateway_app(
 ) -> tuple[FastAPI, ApiGuardMiddleware]:
     """Construit l'application FastAPI enveloppée par la garde ASGI."""
     cfg = settings or GatewaySettings.from_env()
+    token_verifier = (
+        MediaTokenVerifier(cfg.media_token_secret_bytes)
+        if cfg.media_token_secret_bytes is not None
+        else None
+    )
     fastapi_app = FastAPI(title="Passerelle API STT et OCR", docs_url=None, redoc_url=None)
 
     owns_client = http_client is None
@@ -109,15 +115,22 @@ def create_gateway_app(
 
     @fastapi_app.websocket("/stt/stream")
     async def stt_stream(websocket: WebSocket) -> None:
-        # Refus explicite si la clé est passée dans l'URL (risque de fuite dans les logs).
-        if "api_key" in websocket.query_params or "key" in websocket.query_params:
-            await websocket.close(code=4401, reason="La clé API ne doit pas passer dans l'URL.")
+        # Refus explicite si un secret est passé dans l'URL (risque de fuite dans les logs).
+        if (
+            "api_key" in websocket.query_params
+            or "key" in websocket.query_params
+            or "token" in websocket.query_params
+        ):
+            await websocket.close(code=4401, reason="Aucun jeton ni clé ne doit passer dans l'URL.")
             return
 
         await websocket.accept()
 
         header_key = websocket.headers.get("x-api-key")
+        header_bearer = parse_bearer_value(websocket.headers.get("authorization"))
         authenticated = is_valid_api_key_str(header_key, cfg.api_key_bytes)
+        if not authenticated and token_verifier is not None and header_bearer is not None:
+            authenticated, _ = token_verifier.verify(header_bearer, expected_scope="stt")
         pending_first_message: dict[str, Any] | None = None
 
         if not authenticated:
@@ -135,8 +148,15 @@ def create_gateway_app(
                 await websocket.close(code=4401, reason="Premier message auth attendu.")
                 return
 
-            if not is_valid_api_key_str(payload.get("api_key"), cfg.api_key_bytes):
-                await websocket.close(code=4401, reason="Clé API invalide.")
+            key_ok = is_valid_api_key_str(payload.get("api_key"), cfg.api_key_bytes)
+            token_ok = False
+            if not key_ok and token_verifier is not None:
+                raw_token = payload.get("token")
+                if isinstance(raw_token, str):
+                    token_ok, _ = token_verifier.verify(raw_token, expected_scope="stt")
+
+            if not key_ok and not token_ok:
+                await websocket.close(code=4401, reason="Authentification invalide.")
                 return
 
             await websocket.send_text(json.dumps({"type": "auth_ok"}))
@@ -205,6 +225,7 @@ def create_gateway_app(
     guarded = ApiGuardMiddleware(
         fastapi_app,
         api_key_bytes=cfg.api_key_bytes,
+        token_verifier=token_verifier,
         max_upload_bytes=cfg.max_upload_bytes,
         max_pending=cfg.max_pending,
         cors_allow_origins=cfg.cors_allow_origins,
@@ -221,5 +242,5 @@ def _build_default_app() -> ApiGuardMiddleware:
 if __name__ != "__main__":
     import os
 
-    if os.environ.get("API_KEY"):
+    if os.environ.get("API_KEY") or os.environ.get("MEDIA_TOKEN_SECRET"):
         app = _build_default_app()

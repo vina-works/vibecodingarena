@@ -14,17 +14,21 @@ const _sampleInput = OcrImageInput(
   contentType: 'image/png',
 );
 
+Future<Result<String>> _okToken() async => const Result.ok('jeton-court-terme');
+
 void main() {
-  test('envoie POST /ocr en multipart avec X-API-Key et lit le texte extrait',
+  test('envoie POST /ocr en multipart avec Bearer et sans X-API-Key',
       () async {
     late String method;
     late Uri url;
+    late String? authorization;
     late String? apiKey;
     late String? contentType;
 
     final client = MockClient((request) async {
       method = request.method;
       url = request.url;
+      authorization = request.headers['Authorization'];
       apiKey = request.headers['X-API-Key'];
       contentType = request.headers['content-type'];
       return http.Response(
@@ -35,19 +39,43 @@ void main() {
     });
 
     final repo = HttpOcrRepository(
-      baseUrl: 'http://100.117.32.27:8010/',
-      apiKey: 'secret-test-key',
+      baseUrl: 'https://api.sunshyne.cc/',
+      getToken: _okToken,
       client: client,
     );
 
     final res = await repo.extractText(_sampleInput);
     expect(method, 'POST');
-    expect(url.toString(), 'http://100.117.32.27:8010/ocr');
-    expect(apiKey, 'secret-test-key');
+    expect(url.toString(), 'https://api.sunshyne.cc/ocr');
+    expect(authorization, 'Bearer jeton-court-terme');
+    expect(apiKey, isNull);
     expect(contentType, contains('multipart/form-data'));
     expect(
       res.when(ok: (r) => r.text, err: (_) => null),
       'Thé dansant dimanche 15h',
+    );
+  });
+
+  test("propage l'erreur du fournisseur de jeton sans appeler le serveur OCR",
+      () async {
+    var httpCalls = 0;
+    final client = MockClient((_) async {
+      httpCalls++;
+      return http.Response('ok', 200);
+    });
+    final repo = HttpOcrRepository(
+      baseUrl: 'https://api.sunshyne.cc',
+      getToken: () async => const Result.err(
+        AppError(AppErrorCode.unauthenticated, 'Reconnecte-toi.'),
+      ),
+      client: client,
+    );
+
+    final res = await repo.extractText(_sampleInput);
+    expect(httpCalls, 0);
+    expect(
+      res.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unauthenticated,
     );
   });
 
@@ -65,8 +93,8 @@ void main() {
         return http.Response(jsonEncode({'detail': 'err'}), status);
       });
       final repo = HttpOcrRepository(
-        baseUrl: 'http://100.117.32.27:8010',
-        apiKey: 'k',
+        baseUrl: 'https://api.sunshyne.cc',
+        getToken: _okToken,
         client: client,
       );
       final res = await repo.extractText(_sampleInput);
@@ -78,8 +106,8 @@ void main() {
   test('gère un JSON invalide, un texte absent, un timeout ou une erreur réseau',
       () async {
     final badJson = HttpOcrRepository(
-      baseUrl: 'http://100.117.32.27:8010',
-      apiKey: 'k',
+      baseUrl: 'https://api.sunshyne.cc',
+      getToken: _okToken,
       client: MockClient((_) async => http.Response('not-json', 200)),
     );
     expect(
@@ -89,8 +117,8 @@ void main() {
     );
 
     final emptyText = HttpOcrRepository(
-      baseUrl: 'http://100.117.32.27:8010',
-      apiKey: 'k',
+      baseUrl: 'https://api.sunshyne.cc',
+      getToken: _okToken,
       client: MockClient(
         (_) async => http.Response(jsonEncode({'text': '   '}), 200),
       ),
@@ -102,8 +130,8 @@ void main() {
     );
 
     final timeoutRepo = HttpOcrRepository(
-      baseUrl: 'http://100.117.32.27:8010',
-      apiKey: 'k',
+      baseUrl: 'https://api.sunshyne.cc',
+      getToken: _okToken,
       client: MockClient((_) => throw TimeoutException('trop long')),
     );
     expect(
@@ -113,8 +141,8 @@ void main() {
     );
 
     final networkRepo = HttpOcrRepository(
-      baseUrl: 'http://100.117.32.27:8010',
-      apiKey: 'k',
+      baseUrl: 'https://api.sunshyne.cc',
+      getToken: _okToken,
       client: MockClient((_) => throw http.ClientException('unreachable')),
     );
     expect(
