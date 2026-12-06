@@ -66,6 +66,9 @@ revoke all on function public.can_read_profile_photo(text) from public, anon;
 grant execute on function public.can_read_profile_photo(text) to authenticated;
 
 -- 2. Equipe d'une structure : expose aussi photo_path (exception #264).
+-- PostgreSQL refuse create or replace quand les colonnes de retour changent :
+-- la fonction est recreee aussitot dans la meme transaction.
+-- squawk-ignore ban-drop-function
 drop function if exists public.list_organization_staff();
 create function public.list_organization_staff()
 returns table (
@@ -91,6 +94,8 @@ revoke all on function public.list_organization_staff() from public, anon;
 grant execute on function public.list_organization_staff() to authenticated;
 
 -- 3. Inscrits aux activites d'une structure : expose aussi photo_path.
+-- Meme contrainte PostgreSQL sur le type de retour : recreee aussitot.
+-- squawk-ignore ban-drop-function
 drop function if exists public.registered_care_recipient_names(uuid);
 create function public.registered_care_recipient_names(p_activity_id uuid default null)
 returns table (
