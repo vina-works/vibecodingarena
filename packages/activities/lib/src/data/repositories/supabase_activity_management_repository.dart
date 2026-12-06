@@ -281,10 +281,12 @@ class SupabaseActivityManagementRepository
       final user = _requireUser();
       final byId = <String, CareRecipientSummary>{};
 
+      // Une invitation en attente ne donne pas accès au cercle en base.
       final memberRows = await _client
           .from('circle_members')
           .select('care_recipients(id, full_name, interests)')
-          .eq('profile_id', user.id);
+          .eq('profile_id', user.id)
+          .not('joined_at', 'is', null);
 
       for (final row in memberRows) {
         final cr = row['care_recipients'];
@@ -431,10 +433,12 @@ class SupabaseActivityManagementRepository
 
   Future<List<String>> _myCareRecipientIds(String userId) async {
     final ids = <String>{};
+    // Une invitation en attente ne donne pas accès au cercle en base.
     final memberRows = await _client
         .from('circle_members')
         .select('care_recipient_id')
-        .eq('profile_id', userId);
+        .eq('profile_id', userId)
+        .not('joined_at', 'is', null);
     for (final r in memberRows) {
       final id = r['care_recipient_id'] as String?;
       if (id != null) ids.add(id);

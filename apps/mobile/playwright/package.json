@@ -1,0 +1,14 @@
+{
+  "name": "vca-recette-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Recette Playwright de l'app mobile (build web)",
+  "type": "commonjs",
+  "scripts": {
+    "recette": "node recette.js",
+    "planches": "node planches.js"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  }
+}
