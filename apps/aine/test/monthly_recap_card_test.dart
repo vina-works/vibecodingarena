@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/monthly_recap_card.dart';
@@ -11,7 +13,10 @@ class _FakeRecapRepository implements RecapRepository {
     this.recapsResult = const Result.ok([]),
   });
 
-  Result<List<MonthlyRecap>> recapsResult;
+  _FakeRecapRepository.pending(this.pendingRecaps);
+
+  Completer<Result<List<MonthlyRecap>>>? pendingRecaps;
+  Result<List<MonthlyRecap>> recapsResult = const Result.ok([]);
   Result<String> downloadUrlResult =
       const Result.ok('https://exemple.test/pdf-signe');
 
@@ -30,6 +35,10 @@ class _FakeRecapRepository implements RecapRepository {
   }) async {
     listCalls++;
     lastCareRecipientId = careRecipientId;
+    final pending = pendingRecaps;
+    if (pending != null) {
+      return pending.future;
+    }
     return recapsResult;
   }
 
@@ -151,7 +160,7 @@ void main() {
 
       expect(repo.lastCareRecipientId, 'proche-1');
       expect(find.text('Carnet de décembre 2026'), findsOneWidget);
-      expect(find.textContaining('décembre 2026'), findsWidgets);
+      expect(find.text('Période : décembre 2026'), findsOneWidget);
       expect(find.text('Carnet de novembre 2026'), findsNothing);
     },
   );
@@ -275,6 +284,37 @@ void main() {
 
       expect(find.textContaining('Générer'), findsNothing);
       expect(repo.generateCalls, 0);
+    },
+  );
+
+  testWidgets(
+    'démontée pendant le chargement : aucun contrôleur libéré trop tôt',
+    (tester) async {
+      _tallScreen(tester);
+      final pending = Completer<Result<List<MonthlyRecap>>>();
+      final repo = _FakeRecapRepository.pending(pending);
+      final opener = _FakeRecapOpener();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: readableTheme(),
+          builder: (context, child) => ReadableTextScale(child: child!),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(24),
+              child: MonthlyRecapCard(
+                careRecipientId: 'proche-1',
+                recap: _buildUseCases(repo),
+                openRecapUrl: opener.open,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      pending.complete(Result.ok([_recapDec]));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     },
   );
 }

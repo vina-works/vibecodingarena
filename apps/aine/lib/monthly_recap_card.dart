@@ -25,6 +25,7 @@ class MonthlyRecapCard extends StatefulWidget {
 
 class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
   late final RecapController _controller;
+  Future<void>? _pendingLoad;
   bool _loading = true;
   bool _loadFailed = false;
   bool _opening = false;
@@ -38,7 +39,12 @@ class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    if (_pendingLoad == null) {
+      _controller.dispose();
+    } else {
+      // Un chargement en vol notifiera à sa fin.
+      _pendingLoad!.whenComplete(_controller.dispose);
+    }
     super.dispose();
   }
 
@@ -47,7 +53,8 @@ class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
       _loading = true;
       _loadFailed = false;
     });
-    await _controller.loadRecaps(widget.careRecipientId);
+    _pendingLoad = _controller.loadRecaps(widget.careRecipientId);
+    await _pendingLoad;
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -116,10 +123,13 @@ class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Votre Carnet du mois',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Votre Carnet du mois',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

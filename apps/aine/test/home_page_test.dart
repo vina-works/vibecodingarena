@@ -1133,11 +1133,16 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      final openButton = find.text('Ouvrir mon Carnet du mois');
+      final openButton = find.widgetWithText(
+        FilledButton,
+        'Ouvrir mon Carnet du mois',
+      );
       await tester.ensureVisible(openButton);
       await tester.pump();
-      final size = tester.getSize(openButton);
-      expect(size.height, greaterThanOrEqualTo(minTapTarget));
+      expect(
+        tester.getSize(openButton).height,
+        greaterThanOrEqualTo(minTapTarget),
+      );
     },
   );
 }
