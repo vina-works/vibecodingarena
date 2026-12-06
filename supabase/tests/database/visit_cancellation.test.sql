@@ -2,7 +2,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(23);
+select plan(26);
 
 -- Bob, aidant principal de Lucien, et auteur de la visite ; Carl, membre du
 -- cercle de Lucien ; Fred, un compte sans lien ; Lucien, le compte Aîné de Lucien.
@@ -10,11 +10,14 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('17000000-0000-0000-0000-0000000000b2', 'bob-annul@example.test', '{"display_name":"Bob"}'),
   ('17000000-0000-0000-0000-0000000000c3', 'carl-annul@example.test', '{"display_name":"Carl"}'),
   ('17000000-0000-0000-0000-0000000000f6', 'fred-annul@example.test', '{"display_name":"Fred"}'),
-  ('17000000-0000-0000-0000-0000000000a7', 'lucien-annul@example.test', '{"display_name":"Lucien"}');
+  ('17000000-0000-0000-0000-0000000000a7', 'lucien-annul@example.test', '{"display_name":"Lucien"}'),
+  ('17000000-0000-0000-0000-0000000000a8', 'mireille-annul@example.test', '{"display_name":"Mireille"}');
 
 insert into public.care_recipients (id, full_name, created_by, ehpad_id, account_id) values
   ('47000000-0000-0000-0000-000000000001', 'Lucien', '17000000-0000-0000-0000-0000000000b2', null,
-   '17000000-0000-0000-0000-0000000000a7');
+   '17000000-0000-0000-0000-0000000000a7'),
+  ('47000000-0000-0000-0000-000000000002', 'Mireille', '17000000-0000-0000-0000-0000000000b2', null,
+   '17000000-0000-0000-0000-0000000000a8');
 
 insert into public.circle_members (care_recipient_id, profile_id, role, joined_at) values
   ('47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000b2', 'principal', now()),
@@ -136,6 +139,16 @@ select throws_ok(
   'un compte sans lien n''annule rien'
 );
 
+-- Un autre compte Aîné, lié à une autre fiche, n'annule pas non plus : le refus
+-- ne tient pas seulement à l'absence de fiche liée.
+set local request.jwt.claims = '{"sub":"17000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
+select throws_ok(
+  format($$select public.cancel_visit(%L)$$,
+    (select r.id from public.registrations r join visit_ids v on v.activity_id = r.activity_id where v.label = 'une')),
+  'P0002', null,
+  'Mireille, aînée d''une autre fiche, n''annule pas la visite de Lucien'
+);
+
 reset role;
 select is(
   (select r.status::text from public.registrations r join visit_ids v on v.activity_id = r.activity_id
@@ -151,7 +164,37 @@ select throws_ok(
   'un visiteur anonyme n''annule rien'
 );
 
--- 8. Lucien annule sa visite : la ligne reste, avec qui et quand.
+-- 8. Sans accès actif (essai fini, abonnement annulé : #260), Lucien n'annule
+--    rien non plus : la fonction contourne la RLS, elle vérifie l'accès elle-même.
+reset role;
+create temp table closed_access as
+  select r.id as registration_id, s.trial_ends_at, s.status
+    from public.registrations r
+    join visit_ids v on v.activity_id = r.activity_id and v.label = 'une'
+    join public.subscriptions s on s.care_recipient_id = r.care_recipient_id;
+grant all on closed_access to authenticated;
+update public.subscriptions set trial_ends_at = now() - interval '1 day', status = 'canceled'
+  where care_recipient_id = '47000000-0000-0000-0000-000000000001';
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"17000000-0000-0000-0000-0000000000a7","role":"authenticated"}';
+select throws_ok(
+  format($$select public.cancel_visit(%L)$$, (select registration_id from closed_access)),
+  '42501', 'Votre accès est suspendu.',
+  'sans accès actif, Lucien n''annule pas sa visite'
+);
+
+reset role;
+select is(
+  (select r.status::text from public.registrations r where r.id = (select registration_id from closed_access)),
+  'acceptee',
+  'le refus faute d''accès laisse la visite acceptée'
+);
+update public.subscriptions set trial_ends_at = (select trial_ends_at from closed_access limit 1),
+  status = (select status from closed_access limit 1)
+  where care_recipient_id = '47000000-0000-0000-0000-000000000001';
+
+-- 9. Lucien annule sa visite : la ligne reste, avec qui et quand.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"17000000-0000-0000-0000-0000000000a7","role":"authenticated"}';
 select lives_ok(
@@ -175,7 +218,7 @@ select is(
 );
 
 select is(
-  (select r.cancelled_at is not null and r.cancelled_at <= now() from public.registrations r
+  (select r.cancelled_at = now() from public.registrations r
     join visit_ids v on v.activity_id = r.activity_id where v.label = 'une'),
   true,
   'la trace garde quand'
@@ -188,12 +231,18 @@ select is(
   'l''annulation ne supprime ni ne ferme l''activité : elle ne touche que l''inscription'
 );
 
--- 9. Un second appel ne change rien et ne rend pas d'erreur.
+-- 10. Un second appel ne change rien et ne rend pas d'erreur.
 create temp table first_cancel as
   select r.cancelled_at from public.registrations r join visit_ids v on v.activity_id = r.activity_id
     where v.label = 'une';
 grant all on first_cancel to authenticated;
 
+reset role;
+update public.registrations set cancelled_at = now() - interval '1 hour'
+  where id = (select registration_id from closed_access);
+update first_cancel set cancelled_at = now() - interval '1 hour';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"17000000-0000-0000-0000-0000000000a7","role":"authenticated"}';
 select lives_ok(
   format($$select public.cancel_visit(%L)$$,
     (select r.id from public.registrations r join visit_ids v on v.activity_id = r.activity_id where v.label = 'une')),
@@ -206,7 +255,7 @@ select is(
   'le second appel ne réécrit pas la trace'
 );
 
--- 10. La visite annulée disparaît de la lecture « à venir » du cercle comme de
+-- 11. La visite annulée disparaît de la lecture « à venir » du cercle comme de
 --     l'agenda : l'inscription est refusee.
 select is(
   (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
@@ -215,7 +264,7 @@ select is(
   'plus aucune inscription acceptée pour la visite annulée'
 );
 
--- 11. La forme : une trace n'existe que sur une inscription refusee, et un
+-- 12. La forme : une trace n'existe que sur une inscription refusee, et un
 --     auteur d'annulation n'existe pas sans date.
 reset role;
 select throws_ok(

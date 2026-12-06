@@ -52,6 +52,13 @@ begin
     raise exception 'Cette visite n''existe plus.' using errcode = 'P0002';
   end if;
 
+  -- Sans accès actif (essai fini, abonnement annulé, #260), la personne aidée
+  -- n'écrit plus rien. La fonction contourne la RLS : elle vérifie l'accès
+  -- elle-même, comme propose_visit et mark_registration_attendance.
+  if not public.has_active_access(reg.care_recipient_id) then
+    raise exception 'Votre accès est suspendu.' using errcode = '42501';
+  end if;
+
   select * into act from public.activities where id = reg.activity_id;
 
   if act.type is distinct from 'visite' then
@@ -67,7 +74,10 @@ begin
     raise exception 'Cette visite n''a pas été acceptée.' using errcode = '22023';
   end if;
 
-  if act.cancelled_at is not null or act.ends_at <= now() then
+  if act.cancelled_at is not null then
+    raise exception 'Cette visite n''existe plus.' using errcode = 'P0002';
+  end if;
+  if act.ends_at <= now() then
     raise exception 'Cette visite est déjà passée.' using errcode = '22023';
   end if;
 
