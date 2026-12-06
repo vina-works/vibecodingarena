@@ -29,6 +29,27 @@ Future<ThemeData> _themeOf(WidgetTester tester, Brightness platform) async {
 }
 
 void main() {
+  testWidgets("le calendrier de l'app Famille s'affiche en français", (tester) async {
+    await _themeOf(tester, Brightness.light);
+    final context = tester.element(find.byType(Scaffold).first);
+    final date = DateTime(2026, 12, 10);
+    final selected = showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(2026),
+      lastDate: DateTime(2027),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('décembre 2026', findRichText: true), findsOneWidget);
+    expect(find.text('Annuler'), findsOneWidget);
+    final dialog = tester.element(find.byType(DatePickerDialog));
+    expect(MaterialLocalizations.of(dialog).firstDayOfWeekIndex, 1);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+    expect(await selected, isNull);
+  });
+
   testWidgets('thème Simone famille : couleurs du design system, boutons de 56 px',
       (tester) async {
     final theme = await _themeOf(tester, Brightness.light);
