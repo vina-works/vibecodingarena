@@ -327,4 +327,43 @@ void main() {
     expect(find.text('paywall de mamie pour principal'), findsOneWidget);
     expect(find.text('Coupure.'), findsNothing);
   });
+
+  testWidgets("changer de personne ferme les écrans de la précédente avant la réponse", (tester) async {
+    backend
+      ..put('mamie', status: 'active')
+      ..put('papi', status: 'canceled')
+      ..hold('papi');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    await _openTab(tester, 'Cercle');
+    await tester.tap(find.text('Choisir Papi'));
+    await tester.pump();
+    await tester.tap(find.text('Planning'));
+    await tester.pump();
+
+    expect(find.textContaining('planning de'), findsNothing);
+    expect(find.byTooltip('Dicter'), findsNothing);
+  });
+
+  testWidgets("une lecture en erreur pour la nouvelle personne ne garde pas l'accès de la précédente", (tester) async {
+    backend.put('mamie', status: 'active'); // aucun abonnement connu pour papi
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Cercle');
+    await _choose(tester, 'Papi');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('planning de papi'), findsNothing);
+    expect(find.text('paywall de papi pour member'), findsOneWidget);
+  });
+
+  testWidgets("un abonnement illisible n'empêche pas de reconnaître l'aidant principal", (tester) async {
+    backend.principalOf.add('mamie'); // aucun abonnement connu pour mamie
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+  });
 }
