@@ -138,10 +138,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
           const SizedBox(
             width: double.infinity,
             height: 180,
-            child: FilledButton(
-              onPressed: null,
-              child: Text('Préparation'),
-            ),
+            child: FilledButton(onPressed: null, child: Text('Préparation')),
           ),
         ],
       );
@@ -173,13 +170,13 @@ class _RecapPlayerState extends State<RecapPlayer> {
     final label = _playing
         ? 'Arrêter'
         : _hasPlayed
-            ? 'Réécouter'
-            : 'Écouter';
+        ? 'Réécouter'
+        : 'Écouter';
     final icon = _playing
         ? Icons.stop
         : _hasPlayed
-            ? Icons.replay
-            : Icons.volume_up;
+        ? Icons.replay
+        : Icons.volume_up;
     final button = SizedBox(
       width: double.infinity,
       height: 180,

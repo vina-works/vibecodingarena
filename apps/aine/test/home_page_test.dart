@@ -142,10 +142,7 @@ class _FakeProposalRepository implements ProposalRepository {
     final failure = answerFailure;
     if (failure != null) return Result.err(failure);
 
-    final proposal = pendingResult.when(
-      ok: (p) => p,
-      err: (_) => null,
-    );
+    final proposal = pendingResult.when(ok: (p) => p, err: (_) => null);
     return Result.ok(
       ActivityProposal(
         registrationId: registrationId,
@@ -222,8 +219,10 @@ class _FakeSosContactLoader {
 }
 
 const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
-const _defaultSosContact =
-    SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
+const _defaultSosContact = SosContact(
+  name: 'Jeanne Martin',
+  phone: '06 12 34 56 78',
+);
 
 DailyRecap _recap() {
   final now = DateTime.now();
@@ -292,6 +291,7 @@ Future<_FakeBackend> _launch(
   SosContact? contact = _defaultSosContact,
   _FakeCallPlatform? platform,
   GetSosContact? getSosContact,
+  WidgetBuilder? documentPage,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -312,6 +312,7 @@ Future<_FakeBackend> _launch(
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
+      documentPage: documentPage,
     ),
   );
   await tester.pumpAndSettle();
@@ -470,40 +471,43 @@ void main() {
   });
 
   testWidgets(
-      'une proposition en attente affiche titre, créneau et deux boutons Oui / Non',
-      (tester) async {
-    final repo =
-        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
-    await _launch(tester, proposalRepo: repo);
+    'une proposition en attente affiche titre, créneau et deux boutons Oui / Non',
+    (tester) async {
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      await _launch(tester, proposalRepo: repo);
 
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
-    expect(find.text('Gym douce'), findsOneWidget);
-    expect(find.textContaining('10/12/2026'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Non'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.byType(ListView), findsNothing);
-  });
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.text('Gym douce'), findsOneWidget);
+      expect(find.textContaining('10/12/2026'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Non'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(ListView), findsNothing);
+    },
+  );
 
   testWidgets(
-      'Oui enregistre accepted: true une seule fois et confirme la participation',
-      (tester) async {
-    final repo =
-        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
-    await _launch(tester, proposalRepo: repo);
+    'Oui enregistre accepted: true une seule fois et confirme la participation',
+    (tester) async {
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      await _launch(tester, proposalRepo: repo);
 
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
 
-    expect(repo.answerCalls, 1);
-    expect(repo.lastAccepted, isTrue);
-    expect(
-      find.text("C'est noté. Vous participerez à Gym douce."),
-      findsOneWidget,
-    );
-  });
-
+      expect(repo.answerCalls, 1);
+      expect(repo.lastAccepted, isTrue);
+      expect(
+        find.text("C'est noté. Vous participerez à Gym douce."),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('fiche liée : bouton des nouvelles visible et ouvre l\'écran', (
     tester,
@@ -534,88 +538,96 @@ void main() {
   });
 
   testWidgets(
-      'Non enregistre accepted: false et confirme le refus de participation',
-      (tester) async {
-    final repo =
-        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
-    await _launch(tester, proposalRepo: repo);
-
-    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
-    await tester.pumpAndSettle();
-
-    expect(repo.answerCalls, 1);
-    expect(repo.lastAccepted, isFalse);
-    expect(
-      find.text("C'est noté. Vous ne participerez pas à Gym douce."),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets(
-      'un échec d\'enregistrement affiche le message et laisse les deux boutons actifs',
-      (tester) async {
-    _tallScreen(tester);
-    final repo = _FakeProposalRepository(
-      pendingResult: Result.ok(_sampleProposal),
-    )..answerFailure = const AppError(
-        AppErrorCode.unexpected,
-        "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+    'Non enregistre accepted: false et confirme le refus de participation',
+    (tester) async {
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
       );
-    await _launch(tester, proposalRepo: repo);
+      await _launch(tester, proposalRepo: repo);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.pumpAndSettle();
 
-    expect(
-      find.text("Votre réponse n'a pas pu être enregistrée. Réessayez."),
-      findsOneWidget,
-    );
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Oui'))
-          .onPressed,
-      isNotNull,
-    );
-    expect(
-      tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Non'))
-          .onPressed,
-      isNotNull,
-    );
-  });
+      expect(repo.answerCalls, 1);
+      expect(repo.lastAccepted, isFalse);
+      expect(
+        find.text("C'est noté. Vous ne participerez pas à Gym douce."),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
-      'sans proposition, phrase d\'attente affichée et salutation visible',
-      (tester) async {
-    final repo = _FakeProposalRepository(pendingResult: const Result.ok(null));
-    await _launch(tester, proposalRepo: repo);
+    'un échec d\'enregistrement affiche le message et laisse les deux boutons actifs',
+    (tester) async {
+      _tallScreen(tester);
+      final repo =
+          _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal))
+            ..answerFailure = const AppError(
+              AppErrorCode.unexpected,
+              "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+            );
+      await _launch(tester, proposalRepo: repo);
 
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
-    expect(
-      find.text('Aucune activité proposée pour le moment.'),
-      findsOneWidget,
-    );
-    expect(find.widgetWithText(FilledButton, 'Oui'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, 'Non'), findsNothing);
-  });
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Votre réponse n'a pas pu être enregistrée. Réessayez."),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Oui'))
+            .onPressed,
+        isNotNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Non'))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
 
   testWidgets(
-      'le bouton Se déconnecter reste présent et fonctionne quand une proposition est affichée',
-      (tester) async {
-    final repo =
-        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
-    final backend = await _launch(tester, proposalRepo: repo);
+    'sans proposition, phrase d\'attente affichée et salutation visible',
+    (tester) async {
+      final repo = _FakeProposalRepository(
+        pendingResult: const Result.ok(null),
+      );
+      await _launch(tester, proposalRepo: repo);
 
-    expect(find.text('Gym douce'), findsOneWidget);
-    expect(find.text('Se déconnecter'), findsOneWidget);
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(
+        find.text('Aucune activité proposée pour le moment.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Non'), findsNothing);
+    },
+  );
 
-    await tester.tap(find.text('Se déconnecter'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'le bouton Se déconnecter reste présent et fonctionne quand une proposition est affichée',
+    (tester) async {
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      final backend = await _launch(tester, proposalRepo: repo);
 
-    expect(backend.signedIn, isFalse);
-    expect(find.text('Connexion'), findsOneWidget);
-  });
+      expect(find.text('Gym douce'), findsOneWidget);
+      expect(find.text('Se déconnecter'), findsOneWidget);
+
+      await tester.tap(find.text('Se déconnecter'));
+      await tester.pumpAndSettle();
+
+      expect(backend.signedIn, isFalse);
+      expect(find.text('Connexion'), findsOneWidget);
+    },
+  );
 
   testWidgets('sans fiche liée : bouton des nouvelles absent', (tester) async {
     await _launch(
@@ -657,8 +669,9 @@ void main() {
     expect(find.text('Les nouvelles'), findsOneWidget);
   });
 
-  testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil',
-      (tester) async {
+  testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil', (
+    tester,
+  ) async {
     await _launch(tester);
     expect(find.text('Appeler'), findsOneWidget);
     expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
@@ -672,15 +685,14 @@ void main() {
       button.style?.backgroundColor?.resolve({}),
       Theme.of(context).colorScheme.error,
     );
-    final size = tester.getSize(
-      find.widgetWithText(FilledButton, 'Appeler'),
-    );
+    final size = tester.getSize(find.widgetWithText(FilledButton, 'Appeler'));
     expect(size.height, greaterThanOrEqualTo(96));
     expect(size.width, greaterThanOrEqualTo(300));
   });
 
-  testWidgets('autorisation accordée, un appui appelle directement',
-      (tester) async {
+  testWidgets('autorisation accordée, un appui appelle directement', (
+    tester,
+  ) async {
     final fake = _FakeCallPlatform(hasPermission: true);
     await _launch(tester, platform: fake);
     await tester.tap(find.text('Appeler'));
@@ -690,8 +702,9 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('autorisation refusée, un appui ouvre le clavier prérempli',
-      (tester) async {
+  testWidgets('autorisation refusée, un appui ouvre le clavier prérempli', (
+    tester,
+  ) async {
     final fake = _FakeCallPlatform(
       hasPermission: false,
       permissionGrantedOnRequest: false,
@@ -704,7 +717,8 @@ void main() {
   });
 
   testWidgets('un appel impossible est expliqué', (tester) async {
-    const message = "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.";
+    const message =
+        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.";
     final fake = _FakeCallPlatform(
       hasPermission: true,
       shouldFailWith: const SosCallException("L'appel a échoué."),
@@ -714,27 +728,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(message), findsOneWidget);
     expect(find.text('Appeler'), findsOneWidget);
-    final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Appeler'),
+    );
     expect(button.onPressed, isNotNull);
   });
 
-  testWidgets('sans numéro partagé, une phrase invite à demander à sa famille',
-      (tester) async {
-    _tallScreen(tester);
-    final fake = _FakeCallPlatform();
-    await _launch(tester, contact: null, platform: fake);
-    expect(find.text(sosNoSharedNumberMessage), findsOneWidget);
-    expect(find.text('Appeler'), findsOneWidget);
-    final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
-    expect(button.onPressed, isNull);
-    await tester.tap(find.text('Appeler'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(fake.directCalls, isEmpty);
-    expect(fake.dialerCalls, isEmpty);
-  });
+  testWidgets(
+    'sans numéro partagé, une phrase invite à demander à sa famille',
+    (tester) async {
+      _tallScreen(tester);
+      final fake = _FakeCallPlatform();
+      await _launch(tester, contact: null, platform: fake);
+      expect(find.text(sosNoSharedNumberMessage), findsOneWidget);
+      expect(find.text('Appeler'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(button.onPressed, isNull);
+      await tester.tap(find.text('Appeler'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(fake.directCalls, isEmpty);
+      expect(fake.dialerCalls, isEmpty);
+    },
+  );
 
-  testWidgets('sans fiche liée, la phrase du bouton SOS ne s\'affiche pas',
-      (tester) async {
+  testWidgets('sans fiche liée, la phrase du bouton SOS ne s\'affiche pas', (
+    tester,
+  ) async {
     await _launch(
       tester,
       linked: _FakeLinkedCareRecipient(const Result.ok(null)),
@@ -745,43 +766,44 @@ void main() {
     expect(find.text('Appeler'), findsOneWidget);
   });
 
-  testWidgets('le contact SOS qui ne se charge pas est expliqué et se recharge',
-      (tester) async {
-    const errorMessage =
-        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
-    final fake = _FakeCallPlatform(hasPermission: true);
-    final sosLoader = _FakeSosContactLoader(
-      const Result.err(AppError(AppErrorCode.unexpected, errorMessage)),
-    );
-    await _launch(
-      tester,
-      getSosContact: sosLoader.call,
-      platform: fake,
-    );
+  testWidgets(
+    'le contact SOS qui ne se charge pas est expliqué et se recharge',
+    (tester) async {
+      const errorMessage =
+          "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+      final fake = _FakeCallPlatform(hasPermission: true);
+      final sosLoader = _FakeSosContactLoader(
+        const Result.err(AppError(AppErrorCode.unexpected, errorMessage)),
+      );
+      await _launch(tester, getSosContact: sosLoader.call, platform: fake);
 
-    expect(find.text(errorMessage), findsOneWidget);
-    var button =
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
-    expect(button.onPressed, isNull);
+      expect(find.text(errorMessage), findsOneWidget);
+      var button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(button.onPressed, isNull);
 
-    sosLoader.result = const Result.ok(_defaultSosContact);
-    await tester.ensureVisible(find.text('Réessayer'));
-    await tester.tap(find.text('Réessayer'));
-    await tester.pumpAndSettle();
+      sosLoader.result = const Result.ok(_defaultSosContact);
+      await tester.ensureVisible(find.text('Réessayer'));
+      await tester.tap(find.text('Réessayer'));
+      await tester.pumpAndSettle();
 
-    button =
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
-    expect(button.onPressed, isNotNull);
-    expect(find.text(errorMessage), findsNothing);
-    expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
+      button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(button.onPressed, isNotNull);
+      expect(find.text(errorMessage), findsNothing);
+      expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
 
-    await tester.tap(find.text('Appeler'));
-    await tester.pumpAndSettle();
-    expect(fake.directCalls, ['0612345678']);
-  });
+      await tester.tap(find.text('Appeler'));
+      await tester.pumpAndSettle();
+      expect(fake.directCalls, ['0612345678']);
+    },
+  );
 
-  testWidgets('le bouton est déjà là pendant le chargement du contact',
-      (tester) async {
+  testWidgets('le bouton est déjà là pendant le chargement du contact', (
+    tester,
+  ) async {
     final pending = Completer<Result<SosContact?>>();
     final backend = _FakeBackend();
     final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -805,7 +827,9 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Appeler'), findsOneWidget);
-    final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Appeler'),
+    );
     expect(button.onPressed, isNull);
 
     pending.complete(const Result.ok(_defaultSosContact));
@@ -813,87 +837,85 @@ void main() {
   });
 
   testWidgets(
-      'au retour au premier plan, le contact SOS est relu sans masquer l\'existant',
-      (tester) async {
-    const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
-    const contactB = SosContact(name: 'Bernard', phone: '06 22 22 22 22');
-    final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
+    'au retour au premier plan, le contact SOS est relu sans masquer l\'existant',
+    (tester) async {
+      const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
+      const contactB = SosContact(name: 'Bernard', phone: '06 22 22 22 22');
+      final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
 
-    await _launch(
-      tester,
-      getSosContact: sosLoader.call,
-    );
+      await _launch(tester, getSosContact: sosLoader.call);
 
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
-    expect(sosLoader.calls, 1);
+      expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+      expect(sosLoader.calls, 1);
 
-    sosLoader.result = const Result.ok(contactB);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
+      sosLoader.result = const Result.ok(contactB);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
 
-    expect(sosLoader.calls, 2);
-    expect(find.text('Tu appelles Bernard'), findsOneWidget);
-  });
+      expect(sosLoader.calls, 2);
+      expect(find.text('Tu appelles Bernard'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-      'si la relecture au retour au premier plan échoue, l\'ancien contact reste affiché avec l\'erreur',
-      (tester) async {
-    _tallScreen(tester);
-    const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
-    const errorMessage =
-        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
-    final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
+    'si la relecture au retour au premier plan échoue, l\'ancien contact reste affiché avec l\'erreur',
+    (tester) async {
+      _tallScreen(tester);
+      const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
+      const errorMessage =
+          "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+      final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
 
-    await _launch(
-      tester,
-      getSosContact: sosLoader.call,
-    );
+      await _launch(tester, getSosContact: sosLoader.call);
 
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+      expect(find.text('Tu appelles Jeanne'), findsOneWidget);
 
-    sosLoader.result = const Result.err(
-      AppError(AppErrorCode.unexpected, errorMessage),
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
+      sosLoader.result = const Result.err(
+        AppError(AppErrorCode.unexpected, errorMessage),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
 
-    expect(sosLoader.calls, 2);
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
-    expect(find.text(errorMessage), findsOneWidget);
-    final button =
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
-    expect(button.onPressed, isNotNull);
-  });
+      expect(sosLoader.calls, 2);
+      expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+      expect(find.text(errorMessage), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(button.onPressed, isNotNull);
+    },
+  );
 
   testWidgets(
-      'libellé long avec grand agrandissement : maxLines 2, ellipse et pas de débordement',
-      (tester) async {
-    final longName = 'A' * 80;
-    final longContact = SosContact(name: longName, phone: '06 12 34 56 78');
+    'libellé long avec grand agrandissement : maxLines 2, ellipse et pas de débordement',
+    (tester) async {
+      final longName = 'A' * 80;
+      final longContact = SosContact(name: longName, phone: '06 12 34 56 78');
 
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await _launch(tester, contact: longContact);
+      await _launch(tester, contact: longContact);
 
-    expect(tester.takeException(), isNull);
-    final textFinder = find.textContaining('Tu appelles');
-    expect(textFinder, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final textFinder = find.textContaining('Tu appelles');
+      expect(textFinder, findsOneWidget);
 
-    final textWidget = tester.widget<Text>(textFinder);
-    expect(textWidget.maxLines, 2);
-    expect(textWidget.overflow, TextOverflow.ellipsis);
-  });
+      final textWidget = tester.widget<Text>(textFinder);
+      expect(textWidget.maxLines, 2);
+      expect(textWidget.overflow, TextOverflow.ellipsis);
+    },
+  );
 
   testWidgets('deux appuis rapides ne lancent qu\'un appel', (tester) async {
     final gate = Completer<void>();
@@ -907,6 +929,88 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(fake.directCalls, ['0612345678']);
+  });
 
+  testWidgets(
+    'sans documentPage : bouton Lire un document absent même avec fiche liée',
+    (tester) async {
+      await _launch(tester);
+      expect(find.text('Lire un document'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'fiche liée et documentPage fournie : bouton Lire un document visible sous Les nouvelles et ouvre la page',
+    (tester) async {
+      await _launch(
+        tester,
+        documentPage: (_) =>
+            const Scaffold(body: Center(child: Text('Écran lecture document'))),
+      );
+
+      final nouvelles = find.text('Les nouvelles');
+      final ocrButton = find.text('Lire un document');
+
+      expect(nouvelles, findsOneWidget);
+      expect(ocrButton, findsOneWidget);
+
+      // Vérifie que Lire un document est sous Les nouvelles
+      final nouvellesBottom = tester.getBottomLeft(nouvelles).dy;
+      final ocrTop = tester.getTopLeft(ocrButton).dy;
+      expect(ocrTop, greaterThan(nouvellesBottom));
+
+      await tester.ensureVisible(ocrButton);
+      await tester.tap(ocrButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Écran lecture document'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sans fiche liée : bouton Lire un document absent même avec documentPage',
+    (tester) async {
+      await _launch(
+        tester,
+        linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+        documentPage: (_) =>
+            const Scaffold(body: Center(child: Text('Écran lecture document'))),
+      );
+      expect(find.text('Lire un document'), findsNothing);
+    },
+  );
+
+  testWidgets('pendant le chargement : bouton Lire un document absent', (
+    tester,
+  ) async {
+    final pending = Completer<Result<CareRecipient?>>();
+    final backend = _FakeBackend();
+    final controller = AuthController(AuthUseCases.fromRepository(backend));
+    await controller.init();
+    await tester.pumpWidget(
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
+        loadProposal: ProposalUseCases.fromRepository(
+          _FakeProposalRepository(),
+        ).loadProposal,
+        answerProposal: ProposalUseCases.fromRepository(
+          _FakeProposalRepository(),
+        ).answerProposal,
+        loadElderJournal: _defaultElderJournalLoader,
+        getSosContact: () async => const Result.ok(_defaultSosContact),
+        placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        documentPage: (_) =>
+            const Scaffold(body: Center(child: Text('Écran lecture document'))),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Lire un document'), findsNothing);
+
+    pending.complete(const Result.ok(_jeanne));
+    await tester.pumpAndSettle();
+    expect(find.text('Lire un document'), findsOneWidget);
   });
 }

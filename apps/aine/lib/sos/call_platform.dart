@@ -35,9 +35,7 @@ class MethodChannelCallPlatform implements CallPlatform {
         e.message ?? "L'appel n'a pas pu se lancer. Réessaie.",
       );
     } on MissingPluginException {
-      throw const SosCallException(
-        "L'appel n'a pas pu se lancer. Réessaie.",
-      );
+      throw const SosCallException("L'appel n'a pas pu se lancer. Réessaie.");
     }
   }
 

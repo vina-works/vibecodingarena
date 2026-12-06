@@ -22,6 +22,7 @@ class App extends StatelessWidget {
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
+    this.documentPage,
   });
 
   final AuthController auth;
@@ -33,6 +34,7 @@ class App extends StatelessWidget {
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
+  final WidgetBuilder? documentPage;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +56,7 @@ class App extends StatelessWidget {
           loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,
+          documentPage: documentPage,
         ),
       ),
     );
