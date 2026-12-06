@@ -3,11 +3,13 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/circle_invitation.dart';
 import '../domain/entities/circle_member.dart';
+import '../domain/usecases/create_circle_invitation.dart';
 import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_pending_invitations.dart';
 import '../domain/usecases/revoke_circle_invitation.dart';
 import 'elder_account_page.dart';
+import 'invite_member_page.dart';
 
 /// Libellé montré quand la base ne laisse pas lire le nom d'un membre.
 const circleMemberFallbackName = 'Membre du cercle';
@@ -25,6 +27,8 @@ class CircleMembersSection extends StatefulWidget {
     this.createElderAccount,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
+    this.createCircleInvitation,
+    this.invitationLinkBase,
   });
 
   final String careRecipientId;
@@ -40,6 +44,10 @@ class CircleMembersSection extends StatefulWidget {
 
   /// Sans elle, personne ne voit le bouton « Annuler l'invitation ».
   final RevokeCircleInvitation? revokeCircleInvitation;
+
+  /// Sans elles deux, personne ne voit le bouton « Inviter un membre ».
+  final CreateCircleInvitation? createCircleInvitation;
+  final Uri? invitationLinkBase;
 
   @override
   State<CircleMembersSection> createState() => _CircleMembersSectionState();
@@ -110,6 +118,28 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
         const SizedBox(height: 8),
         ..._content(),
         ..._invitationRows(),
+        // Caché aux autres membres ; `create_circle_invitation` les refuse de toute façon (42501).
+        if ((widget.createCircleInvitation, widget.invitationLinkBase, _isPrincipal())
+            case (final create?, final base?, true))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.mail_outline),
+              label: const Text('Inviter un membre'),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => InviteMemberPage(
+                    careRecipientId: widget.careRecipientId,
+                    careRecipientName: widget.careRecipientName,
+                    createCircleInvitation: create,
+                    linkBase: base,
+                  ),
+                ));
+                // L'invitation créée sur la page doit apparaître dans la liste.
+                if (mounted) _loadInvitations();
+              },
+            ),
+          ),
         // Caché aux autres membres ; la fonction serveur les refuse de toute façon (403).
         if ((widget.createElderAccount, _isPrincipal()) case (final create?, true))
           Align(
