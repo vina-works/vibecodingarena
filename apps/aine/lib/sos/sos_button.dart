@@ -30,6 +30,7 @@ class SosButton extends StatelessWidget {
           if (contact case final contact?)
             Text(
               readableSosNumber(contact.phone),
+              textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
             ),
         ],

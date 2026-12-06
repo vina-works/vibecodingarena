@@ -1609,7 +1609,14 @@ void main() {
     await _launch(tester, getSosContact: () async => const Result.ok(null));
 
     expect(find.textContaining('Vous appelez'), findsNothing);
-    expect(find.textContaining(RegExp(r'\d{2} \d{2} \d{2}')), findsNothing);
+    // Le bouton ne porte que « Appeler » : aucun numéro, quel que soit son format.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, sosButtonLabel),
+        matching: find.byType(Text),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('le bouton est déjà là pendant le chargement du contact', (
