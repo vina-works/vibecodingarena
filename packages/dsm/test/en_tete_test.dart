@@ -16,10 +16,13 @@ BoxDecoration _decoration(WidgetTester tester) {
 
 void main() {
   group('polices', () {
-    test('le texte courant est en Atkinson Hyperlegible Next', () {
+    test('le texte courant est en Atkinson Hyperlegible Next, les titres en Garet', () {
       final texte = buildSimoneTheme().textTheme;
       for (final style in [texte.bodyLarge, texte.bodyMedium, texte.labelLarge]) {
         expect(style!.fontFamily, 'packages/vca_dsm/Atkinson Hyperlegible Next');
+      }
+      for (final style in [texte.headlineMedium, texte.titleLarge]) {
+        expect(style!.fontFamily, 'packages/vca_dsm/Garet');
       }
     });
 
@@ -32,13 +35,6 @@ void main() {
       ];
       for (final style in styles) {
         expect(style!.height, isNotNull);
-      }
-    });
-
-    test('les titres sont en Garet', () {
-      final texte = buildSimoneTheme().textTheme;
-      for (final style in [texte.headlineMedium, texte.titleLarge]) {
-        expect(style!.fontFamily, 'packages/vca_dsm/Garet');
       }
     });
   });
