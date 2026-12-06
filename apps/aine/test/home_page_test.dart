@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/home_page.dart';
+import 'package:vca_aine/sos/call_platform.dart';
+import 'package:vca_aine/sos/place_sos_call.dart';
+import 'package:vca_aine/sos/sos_button.dart';
+import 'package:vca_aine/sos/sos_contact.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
@@ -79,20 +83,86 @@ class _FakeLinkedCareRecipient {
   }
 }
 
+class _FakeCallPlatform implements CallPlatform {
+  _FakeCallPlatform({
+    this.hasPermission = false,
+    this.permissionGrantedOnRequest = false,
+    this.shouldFailWith,
+  });
+
+  bool hasPermission;
+  bool permissionGrantedOnRequest;
+  SosCallException? shouldFailWith;
+
+  int hasPermissionCalls = 0;
+  int requestPermissionCalls = 0;
+  final directCalls = <String>[];
+  final dialerCalls = <String>[];
+
+  @override
+  Future<bool> hasCallPermission() async {
+    hasPermissionCalls++;
+    if (shouldFailWith != null) throw shouldFailWith!;
+    return hasPermission;
+  }
+
+  @override
+  Future<bool> requestCallPermission() async {
+    requestPermissionCalls++;
+    if (shouldFailWith != null) throw shouldFailWith!;
+    return permissionGrantedOnRequest;
+  }
+
+  @override
+  Future<void> placeDirectCall(String number) async {
+    if (shouldFailWith != null) throw shouldFailWith!;
+    directCalls.add(number);
+  }
+
+  @override
+  Future<void> openDialer(String number) async {
+    if (shouldFailWith != null) throw shouldFailWith!;
+    dialerCalls.add(number);
+  }
+}
+
+class _FakeSosContactLoader {
+  _FakeSosContactLoader(this.result);
+
+  Result<SosContact?> result;
+  int calls = 0;
+
+  Future<Result<SosContact?>> call() async {
+    calls++;
+    return result;
+  }
+}
+
 const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
+const _defaultSosContact =
+    SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
 
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  SosContact? contact = _defaultSosContact,
+  _FakeCallPlatform? platform,
+  GetSosContact? getSosContact,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  final fake = platform ?? _FakeCallPlatform();
   await tester.pumpWidget(
-    App(auth: controller, getLinkedCareRecipient: loader.call),
+    App(
+      auth: controller,
+      getLinkedCareRecipient: loader.call,
+      getSosContact: getSosContact ?? () async => Result.ok(contact),
+      placeSosCall: makePlaceSosCall(platform: fake),
+    ),
   );
   await tester.pumpAndSettle();
   return backend;
@@ -157,7 +227,12 @@ void main() {
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
     await tester.pumpWidget(
-      App(auth: controller, getLinkedCareRecipient: () => pending.future),
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        getSosContact: () async => const Result.ok(_defaultSosContact),
+        placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+      ),
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -216,5 +291,144 @@ void main() {
     await _launch(tester);
     final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
+  });
+
+  testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil',
+      (tester) async {
+    await _launch(tester);
+    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    final context = tester.element(find.byType(FilledButton));
+    expect(
+      button.style?.backgroundColor?.resolve({}),
+      Theme.of(context).colorScheme.error,
+    );
+    final size = tester.getSize(find.byType(FilledButton));
+    expect(size.height, greaterThanOrEqualTo(96));
+    expect(size.width, greaterThanOrEqualTo(300));
+  });
+
+  testWidgets('autorisation accordée, un appui appelle directement',
+      (tester) async {
+    final fake = _FakeCallPlatform(hasPermission: true);
+    await _launch(tester, platform: fake);
+    await tester.tap(find.text('Appeler'));
+    await tester.pumpAndSettle();
+    expect(fake.directCalls, ['0612345678']);
+    expect(fake.dialerCalls, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('autorisation refusée, un appui ouvre le clavier prérempli',
+      (tester) async {
+    final fake = _FakeCallPlatform(
+      hasPermission: false,
+      permissionGrantedOnRequest: false,
+    );
+    await _launch(tester, platform: fake);
+    await tester.tap(find.text('Appeler'));
+    await tester.pumpAndSettle();
+    expect(fake.directCalls, isEmpty);
+    expect(fake.dialerCalls, ['0612345678']);
+  });
+
+  testWidgets('un appel impossible est expliqué', (tester) async {
+    const message = "L'appel a échoué.";
+    final fake = _FakeCallPlatform(
+      hasPermission: true,
+      shouldFailWith: const SosCallException(message),
+    );
+    await _launch(tester, platform: fake);
+    await tester.tap(find.text('Appeler'));
+    await tester.pumpAndSettle();
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Appeler'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('sans numéro partagé, une phrase invite à demander à sa famille',
+      (tester) async {
+    final fake = _FakeCallPlatform();
+    await _launch(tester, contact: null, platform: fake);
+    expect(find.text(sosNoSharedNumberMessage), findsOneWidget);
+    expect(find.text('Appeler'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNull);
+    await tester.tap(find.text('Appeler'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(fake.directCalls, isEmpty);
+    expect(fake.dialerCalls, isEmpty);
+  });
+
+  testWidgets('sans fiche liée, la phrase du bouton SOS ne s\'affiche pas',
+      (tester) async {
+    await _launch(
+      tester,
+      linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+      contact: null,
+    );
+    expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
+    expect(find.text(sosNoSharedNumberMessage), findsNothing);
+    expect(find.text('Appeler'), findsOneWidget);
+  });
+
+  testWidgets('le contact SOS qui ne se charge pas est expliqué et se recharge',
+      (tester) async {
+    const errorMessage =
+        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+    final fake = _FakeCallPlatform(hasPermission: true);
+    final sosLoader = _FakeSosContactLoader(
+      const Result.err(AppError(AppErrorCode.unexpected, errorMessage)),
+    );
+    await _launch(
+      tester,
+      getSosContact: sosLoader.call,
+      platform: fake,
+    );
+
+    expect(find.text(errorMessage), findsOneWidget);
+    var button =
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
+    expect(button.onPressed, isNull);
+
+    sosLoader.result = const Result.ok(_defaultSosContact);
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+
+    button =
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
+    expect(button.onPressed, isNotNull);
+    expect(find.text(errorMessage), findsNothing);
+    expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
+
+    await tester.tap(find.text('Appeler'));
+    await tester.pumpAndSettle();
+    expect(fake.directCalls, ['0612345678']);
+  });
+
+  testWidgets('le bouton est déjà là pendant le chargement du contact',
+      (tester) async {
+    final pending = Completer<Result<SosContact?>>();
+    final backend = _FakeBackend();
+    final controller = AuthController(AuthUseCases.fromRepository(backend));
+    await controller.init();
+    final fake = _FakeCallPlatform();
+    await tester.pumpWidget(
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        getSosContact: () => pending.future,
+        placeSosCall: makePlaceSosCall(platform: fake),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Appeler'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(button.onPressed, isNull);
+
+    pending.complete(const Result.ok(_defaultSosContact));
+    await tester.pumpAndSettle();
   });
 }

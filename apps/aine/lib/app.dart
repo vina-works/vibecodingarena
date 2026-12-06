@@ -3,6 +3,8 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 
 import 'home_page.dart';
+import 'sos/place_sos_call.dart';
+import 'sos/sos_contact.dart';
 import 'theme.dart';
 
 class App extends StatelessWidget {
@@ -10,10 +12,14 @@ class App extends StatelessWidget {
     super.key,
     required this.auth,
     required this.getLinkedCareRecipient,
+    required this.getSosContact,
+    required this.placeSosCall,
   });
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetSosContact getSosContact;
+  final PlaceSosCall placeSosCall;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +34,8 @@ class App extends StatelessWidget {
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,
+          getSosContact: getSosContact,
+          placeSosCall: placeSosCall,
         ),
       ),
     );
