@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_journal/vca_journal.dart';
@@ -42,6 +43,11 @@ class _WebAppState extends State<WebApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Simone - Espace partenaire',
+      // Sans ces délégués, les sélecteurs de date et d'heure s'affichent en
+      // anglais et au format 12 h (AM/PM).
+      locale: const Locale('fr', 'FR'),
+      supportedLocales: const [Locale('fr', 'FR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildSimoneTheme(
         mode: _themeMode,
         taille: SimoneTaille.partenaire,

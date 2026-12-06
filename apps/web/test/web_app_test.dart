@@ -398,6 +398,35 @@ Future<void> _pumpWebApp(
 }
 
 void main() {
+  testWidgets("les sélecteurs de date et d'heure parlent français, en 24 h", (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800));
+    final context = tester.element(find.byType(Scaffold).last);
+
+    showDatePicker(
+      context: context,
+      initialDate: DateTime(2026, 12, 10),
+      firstDate: DateTime(2026),
+      lastDate: DateTime(2027),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une date'), findsOneWidget);
+    expect(find.text('Annuler'), findsOneWidget);
+    expect(find.text('Select date'), findsNothing);
+    await tester.tap(find.text('Annuler'));
+    await tester.pumpAndSettle();
+
+    showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 15, minute: 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner une heure'), findsOneWidget);
+    expect(find.text('15'), findsOneWidget);
+    expect(find.text('PM'), findsNothing);
+  });
+
   testWidgets(
     'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
     (tester) async {
