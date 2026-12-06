@@ -5,12 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../composition.dart';
+import '../domain/auth_texts.dart';
 import '../domain/entities/profile.dart';
 
 class AuthController extends ChangeNotifier {
   AuthController(this._useCases);
 
   final AuthUseCases _useCases;
+
+  /// Les phrases de l'app (tutoiement par défaut) : les écrans les lisent ici.
+  AuthTexts get texts => _useCases.texts;
   StreamSubscription<void>? _recoverySub;
   StreamSubscription<AppError>? _linkFailedSub;
 
@@ -65,7 +69,7 @@ class AuthController extends ChangeNotifier {
           ok: (p) {
             profile = p;
             if (p == null) {
-              info = 'Compte créé. Confirme ton adresse e-mail pour te connecter.';
+              info = texts.accountCreated;
             }
           },
           err: (e) => error = e.message,

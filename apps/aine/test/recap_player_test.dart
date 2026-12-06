@@ -151,8 +151,8 @@ void main() {
     expect(speech.speakCalls, 1);
     expect(
       speech.spokenText,
-      'Voici ta journée. Promenade au jardin. Ton humeur : Contente. '
-      'Ton repas : Soupe.',
+      'Voici votre journée. Promenade au jardin. Votre humeur : Contente. '
+      'Votre repas : Soupe.',
     );
     expect(find.text('Arrêter'), findsOneWidget);
     expect(find.byIcon(Icons.stop), findsOneWidget);
@@ -186,7 +186,7 @@ void main() {
 
     expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
-    expect(speech.spokenText, 'Voici ta journée. Nouvelle du jour.');
+    expect(speech.spokenText, 'Voici votre journée. Nouvelle du jour.');
   });
 
   testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée',
@@ -231,13 +231,17 @@ void main() {
 
   testWidgets('une erreur de chargement est en français et Réessayer relance',
       (tester) async {
-    const message = "Le récap n'a pas pu se charger. Réessaie.";
+    // Le message du journal est écrit pour les aidants (tutoiement) : le récap
+    // affiche sa propre phrase, au vouvoiement.
+    const packageMessage = "Le journal n'a pas pu se charger. Réessaie.";
+    const message = "Votre récap n'a pas pu se charger. Réessayez.";
     final getDailyRecap = _FakeGetDailyRecap(
-      const Result.err(AppError(AppErrorCode.unexpected, message)),
+      const Result.err(AppError(AppErrorCode.unexpected, packageMessage)),
     );
     await _pump(tester, getDailyRecap, _FakeSpeech());
 
     expect(find.text(message), findsOneWidget);
+    expect(find.text(packageMessage), findsNothing);
     expect(find.text('Réessayer'), findsOneWidget);
     expect(find.text('Écouter'), findsNothing);
 
@@ -294,7 +298,7 @@ void main() {
 
   testWidgets('une erreur de synthèse est expliquée sans perdre le bouton',
       (tester) async {
-    const message = "La voix n'est pas disponible. Réessaie.";
+    const message = "La voix n'est pas disponible. Réessayez.";
     final speech = _FakeSpeech()
       ..speakError = const AppError(AppErrorCode.unexpected, message);
     await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
@@ -321,7 +325,7 @@ void main() {
 
     expect(
       speech.spokenText,
-      "Aujourd'hui, rien de nouveau n'a été publié. Repose-toi bien.",
+      "Aujourd'hui, rien de nouveau n'a été publié. Reposez-vous bien.",
     );
   });
 }

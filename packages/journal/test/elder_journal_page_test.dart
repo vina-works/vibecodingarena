@@ -56,7 +56,9 @@ void main() {
     expect(find.text('1 sur 1'), findsOneWidget);
   });
 
-  testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (tester) async {
+  testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (
+    tester,
+  ) async {
     final entry = _entry(
       id: 'e1',
       content: 'Promenade au parc ensoleillé.',
@@ -108,7 +110,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text("Ton établissement n'a pas encore publié de nouvelle."),
+        find.text("Votre établissement n'a pas encore publié de nouvelle."),
         findsOneWidget,
       );
       expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
@@ -144,7 +146,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text("Ton établissement n'a pas encore publié de nouvelle."),
+      find.text("Votre établissement n'a pas encore publié de nouvelle."),
       findsNothing,
     );
   });
@@ -161,7 +163,7 @@ void main() {
         return const Result.err(
           AppError(
             AppErrorCode.unexpected,
-            "Les nouvelles n'ont pas pu se charger. Réessaie.",
+            "Les nouvelles n'ont pas pu se charger. Réessayez.",
           ),
         );
       }
@@ -191,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text("Les nouvelles n'ont pas pu se charger. Réessaie."),
+      find.text("Les nouvelles n'ont pas pu se charger. Réessayez."),
       findsOneWidget,
     );
     expect(find.text('Réessayer'), findsOneWidget);

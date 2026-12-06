@@ -36,6 +36,10 @@ class _FakeTts extends FlutterTts {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test("l'erreur de lecture s'adresse à la personne aidée au vouvoiement", () {
+    expect(speechError.message, "Je n'ai pas pu lire le récap. Réessayez.");
+  });
+
   test('une langue indisponible rend une erreur sans rien prononcer', () async {
     final tts = _FakeTts(languageResult: 0);
     final synthesizer = FlutterTtsSpeechSynthesizer(tts: tts);

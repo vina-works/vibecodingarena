@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   supabase_flutter: ^2.18.3
+  vca_dsm: any
   vca_shared: any
 
 dev_dependencies:
