@@ -253,6 +253,51 @@ Vérifier ensuite, avec une clé Stripe de test d'abord :
 - Le portail répond 200 une fois le client Stripe créé par Checkout.
 - Les clients Stripe créés avec la clé de test restent dans `subscriptions.stripe_customer_id` : avec la clé live, Stripe répond « No such customer » et Checkout comme le portail répondent 502. Avant de passer en live, vider ces colonnes sur le serveur, avec un `WHERE` : `update public.subscriptions set stripe_customer_id = null where stripe_customer_id is not null and stripe_subscription_id is null;`.
 
+## 9. Edge Function `stripe-webhook`
+
+Le webhook reçoit les événements de Stripe et écrit l'état de l'abonnement dans `subscriptions` avec la clé secrète : c'est la seule voie qui écrit dans cette table (#258). Il traite `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.payment_failed`. Tout autre événement est acquitté sans effet.
+
+Il ne prend pas l'état dans le corps de l'événement : l'événement dit quel abonnement a bougé, le webhook relit cet abonnement chez Stripe et écrit des valeurs absolues (`status`, `current_period_end`, identifiants Stripe). Un événement rejoué, ou reçu dans le désordre, relit le même état et ne change rien. Seule limite : deux livraisons qui se chevauchent à la milliseconde peuvent écrire l'état relu le plus ancien en dernier ; l'événement suivant le corrige. Un second abonnement ne remplace jamais un abonnement encore en vie (`active`, `trialing`, `past_due`, `unpaid`, `paused`) : avant de l'ignorer, le webhook demande à Stripe si l'ancien est vraiment en vie (la base peut retarder sur un `deleted`), puis l'écrit dans les logs, sans identifiant.
+
+Réponses : `200 { received: true }` quand l'événement est traité ou sans effet (y compris un abonnement que Stripe ne connaît pas, `404`), `400` si la signature est absente ou fausse, ou si le corps signé n'est pas du JSON (aucune écriture), `405` hors POST, `503` si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque, `500` si Stripe ou la base ne répond pas, ou si la clé secrète de Supabase manque : Stripe réessaie alors tout seul. Quand Stripe refuse une relecture, les logs donnent son statut (`stripe subscriptions : 401`), jamais l'identifiant.
+
+Route : `https://vca.tenkko.fr/functions/v1/stripe-webhook`. Le `Caddyfile` envoie déjà tout `/functions/v1/*` vers la passerelle : rien à ajouter côté Caddy.
+
+**Jeton Supabase.** Stripe n'envoie ni jeton ni clé `apikey` : la fonction doit être joignable sans eux, et c'est la signature qui l'authentifie. Dans ce dépôt, aucune fonction ne pose `verify_jwt` : les trois autres exigent un jeton dans leur propre code, et le webhook ne le fait pas. Sur un Supabase auto-hébergé, le contrôle du jeton et de `apikey` dépend de la passerelle et du fichier `main/index.ts` du service `functions` sur tenkko, hors dépôt. À vérifier sur le serveur avant de brancher Stripe :
+
+```
+curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/stripe-webhook
+```
+
+Une fois les variables ci-dessous posées, la fonction doit répondre `400` à cette demande sans en-tête (signature absente) ; avant, elle répond `503` (ou `500` sans clé secrète de Supabase), ce qui prouve déjà que la passerelle la laisse passer. Un `401` vient de la passerelle ou du runtime : désactiver la vérification du jeton pour cette seule fonction (ou ouvrir la route sans `apikey` dans la passerelle), sans toucher aux autres. Le dépôt n'y peut rien : c'est un réglage du serveur.
+
+Variables, à poser dans `~/vibecodingarena/supabase/.env` et à transmettre au service `functions` dans son `docker-compose.yml` (jamais dans le dépôt) :
+
+```
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID}
+```
+
+- `STRIPE_WEBHOOK_SECRET` : le secret de signature du point de terminaison (`whsec_...`), affiché par Stripe quand Terence crée le point de terminaison sur l'adresse ci-dessus, pour les quatre événements listés plus haut.
+- `STRIPE_SECRET_KEY` : la clé secrète de l'API, pour relire l'abonnement. Le webhook ne s'en sert qu'en lecture.
+- `STRIPE_PRICE_ID` : lu par `create-checkout-session`, pas par le webhook. Il est rappelé ici pour tenir les trois variables au même endroit.
+
+Depuis un poste qui a le dépôt à jour sur `main` :
+
+```
+scp -r supabase/functions/stripe-webhook tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+Vérifier ensuite, avec le mode test de Stripe d'abord :
+
+- Une demande sans signature répond `400`, et `subscriptions` ne change pas.
+- Un paiement de test sur Checkout fait passer `status` à `active` pour la personne aidée, avec `stripe_subscription_id` et `current_period_end` remplis. Renvoyer le même événement depuis le tableau de bord Stripe ne change rien.
+- Annuler l'abonnement dans le portail fait passer `status` à `canceled`.
+- Les logs du service `functions` ne contiennent ni clé, ni secret de signature, ni identifiant Stripe : `docker compose logs functions | grep -cE "whsec_|sk_|cus_|sub_"` répond 0.
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.
