@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/recap_player.dart';
 import 'package:vca_aine/speech.dart';
 import 'package:vca_journal/vca_journal.dart';
@@ -59,6 +60,27 @@ class _FakeSpeech implements SpeechSynthesizer {
   }
 }
 
+class _FakeListTodayAgenda {
+  _FakeListTodayAgenda(this.result);
+
+  Result<List<AgendaEntry>> result;
+  int calls = 0;
+
+  Future<Result<List<AgendaEntry>>> call({required String careRecipientId}) {
+    calls++;
+    return Future.value(result);
+  }
+}
+
+AgendaEntry _visit() => AgendaEntry(
+  registrationId: 'inscription-1',
+  title: 'Visite de Marie',
+  startsAt: DateTime(2026, 12, 6, 15, 30),
+  endsAt: DateTime(2026, 12, 6, 16, 30),
+  location: null,
+  isVisit: true,
+);
+
 DateTime _today() {
   final now = DateTime.now();
   return DateTime(now.year, now.month, now.day);
@@ -97,6 +119,7 @@ Future<void> _pump(
   _FakeGetDailyRecap getDailyRecap,
   _FakeSpeech speech, {
   bool settle = true,
+  _FakeListTodayAgenda? agenda,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -107,6 +130,7 @@ Future<void> _pump(
             careRecipientId: 'proche-1',
             getDailyRecap: getDailyRecap.call,
             speech: speech,
+            listTodayAgenda: agenda?.call,
           ),
         ),
       ),
@@ -335,5 +359,90 @@ void main() {
       speech.spokenText,
       "Aujourd'hui, rien de nouveau n'a été publié. Reposez-vous bien.",
     );
+  });
+
+  testWidgets("une visite du jour est lue avec les nouvelles", (tester) async {
+    final speech = _FakeSpeech();
+    final agenda = _FakeListTodayAgenda(Result.ok([_visit()]));
+    await _pump(
+      tester,
+      _FakeGetDailyRecap(Result.ok(_recap(const []))),
+      speech,
+      agenda: agenda,
+    );
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+
+    expect(agenda.calls, 2);
+    expect(
+      speech.spokenText,
+      'Voici votre journée. Visite de Marie, à 15 heures 30.',
+    );
+  });
+
+  testWidgets(
+    "si les nouvelles ne se chargent pas, l'agenda est quand même lu",
+    (tester) async {
+      final speech = _FakeSpeech();
+      final agenda = _FakeListTodayAgenda(Result.ok([_visit()]));
+      await _pump(
+        tester,
+        _FakeGetDailyRecap(
+          const Result.err(AppError(AppErrorCode.unexpected, 'Panne.')),
+        ),
+        speech,
+        agenda: agenda,
+      );
+
+      expect(find.text('Réessayer'), findsNothing);
+      await tester.tap(find.text('Écouter'));
+      await tester.pump();
+
+      expect(
+        speech.spokenText,
+        'Voici votre journée. Visite de Marie, à 15 heures 30.',
+      );
+    },
+  );
+
+  testWidgets(
+    "si l'agenda ne se charge pas, les nouvelles sont quand même lues",
+    (tester) async {
+      final speech = _FakeSpeech();
+      final agenda = _FakeListTodayAgenda(
+        const Result.err(AppError(AppErrorCode.unexpected, 'Panne.')),
+      );
+      await _pump(
+        tester,
+        _FakeGetDailyRecap(Result.ok(_recap())),
+        speech,
+        agenda: agenda,
+      );
+
+      await tester.tap(find.text('Écouter'));
+      await tester.pump();
+
+      expect(
+        speech.spokenText,
+        'Voici votre journée. Promenade au jardin. Votre humeur : Contente. Votre repas : Soupe.',
+      );
+    },
+  );
+
+  testWidgets('si rien ne se charge, on propose de réessayer', (tester) async {
+    final agenda = _FakeListTodayAgenda(
+      const Result.err(AppError(AppErrorCode.unexpected, 'Panne.')),
+    );
+    await _pump(
+      tester,
+      _FakeGetDailyRecap(
+        const Result.err(AppError(AppErrorCode.unexpected, 'Panne.')),
+      ),
+      _FakeSpeech(),
+      agenda: agenda,
+    );
+
+    expect(find.text('Réessayer'), findsOneWidget);
   });
 }

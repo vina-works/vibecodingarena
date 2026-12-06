@@ -43,6 +43,7 @@ class HomePage extends StatefulWidget {
     required this.loadProposal,
     required this.answerProposal,
     required this.listUpcomingVisits,
+    this.listTodayAgenda,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -61,6 +62,7 @@ class HomePage extends StatefulWidget {
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
   final ListUpcomingVisits listUpcomingVisits;
+  final ListTodayAgenda? listTodayAgenda;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -465,6 +467,7 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         getDailyRecap: widget.getDailyRecap,
         speech: widget.speech,
+        listTodayAgenda: widget.listTodayAgenda,
       ),
       const SizedBox(height: 16),
       FilledButton.icon(

@@ -160,8 +160,13 @@ class _FakeGetDailyRecap {
 }
 
 class _FakeSpeech implements SpeechSynthesizer {
+  String? spoken;
+
   @override
-  Future<Result<void>> speak(String text) async => const Result.ok(null);
+  Future<Result<void>> speak(String text) async {
+    spoken = text;
+    return const Result.ok(null);
+  }
 
   @override
   Future<Result<void>> stop() async => const Result.ok(null);
@@ -421,6 +426,8 @@ Future<_FakeBackend> _launch(
   _FakeSubscriptionServer? subscriptionServer,
   _FakeOpener? opener,
   ListUpcomingVisits? upcomingVisits,
+  ListTodayAgenda? todayAgenda,
+  _FakeSpeech? speech,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(
@@ -440,10 +447,11 @@ Future<_FakeBackend> _launch(
       auth: controller,
       getLinkedCareRecipient: loader.call,
       getDailyRecap: getDailyRecap.call,
-      speech: _FakeSpeech(),
+      speech: speech ?? _FakeSpeech(),
       loadProposal: proposalUseCases.loadProposal,
       answerProposal: proposalUseCases.answerProposal,
       listUpcomingVisits: upcomingVisits ?? _noVisits,
+      listTodayAgenda: todayAgenda,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -1044,6 +1052,46 @@ void main() {
       expect(sosAfter, sos);
     },
   );
+
+  testWidgets("l'accueil : le récap vocal lit aussi la visite du jour", (
+    tester,
+  ) async {
+    _tallScreen(tester);
+    final speech = _FakeSpeech();
+    await _launch(
+      tester,
+      speech: speech,
+      recap: _FakeGetDailyRecap(
+        Result.ok(
+          DailyRecap(
+            careRecipientId: _jeanne.id,
+            day: DateTime.now(),
+            entries: const [],
+          ),
+        ),
+      ),
+      todayAgenda: ({required String careRecipientId}) async => Result.ok([
+        AgendaEntry(
+          registrationId: 'inscription-1',
+          title: 'Visite de Marie',
+          startsAt: DateTime(2026, 12, 6, 15, 30),
+          endsAt: DateTime(2026, 12, 6, 16, 30),
+          location: null,
+          isVisit: true,
+        ),
+      ]),
+    );
+
+    await tester.ensureVisible(find.text('Écouter'));
+    await tester.pump();
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(
+      speech.spoken,
+      'Voici votre journée. Visite de Marie, à 15 heures 30.',
+    );
+  });
 
   testWidgets("fiche liée : le dernier Carnet du mois s'ouvre en un appui", (
     tester,
