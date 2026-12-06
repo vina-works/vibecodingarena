@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_dictation/src/data/repositories/ws_transcriber.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+class _FakeTranscriptionChannel implements TranscriptionChannel {
+  final sent = <Object?>[];
+  final _controller = StreamController<Object?>();
+  bool closed = false;
+
+  @override
+  Stream<Object?> get messages => _controller.stream;
+
+  @override
+  void send(Object? message) {
+    sent.add(message);
+  }
+
+  @override
+  Future<void> close() async {
+    closed = true;
+    if (!_controller.isClosed) {
+      await _controller.close();
+    }
+  }
+
+  void receive(String message) {
+    _controller.add(message);
+  }
+
+  void simulateClose() {
+    _controller.close();
+  }
+}
+
+void main() {
+  test(
+      "ordre auth/start/trames binaires/end, cumul du texte, taille des trames et tampon des octets impairs",
+      () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+    );
+
+    final partials = <String>[];
+    final audioController = StreamController<Uint8List>();
+
+    // Chunk 1 : 10241 octets (1 trame de 10240 + 1 octet impair dans le tampon)
+    // Chunk 2 : 10242 octets (1 octet tamponné + 10242 = 10243 -> 1 trame de 10240 + 3 octets)
+    // Fin du flux : 3 octets dans le tampon -> tronqué à 2 octets (nombre pair)
+    final chunk1 = Uint8List(10241)..fillRange(0, 10241, 1);
+    final chunk2 = Uint8List(10242)..fillRange(0, 10242, 2);
+
+    final future = transcriber.transcribeStream(
+      audio: audioController.stream,
+      onPartial: partials.add,
+    );
+
+    // 1. Auth envoyé
+    await pumpEventQueue();
+    expect(channel.sent.length, 1);
+    final authMsg = jsonDecode(channel.sent[0] as String);
+    expect(authMsg, {'type': 'auth', 'api_key': 'secret-key'});
+
+    // 2. Réponse auth_ok -> doit envoyer start
+    channel.receive(jsonEncode({'type': 'auth_ok'}));
+    await pumpEventQueue();
+    expect(channel.sent.length, 2);
+    final startMsg = jsonDecode(channel.sent[1] as String);
+    expect(startMsg, {
+      'type': 'start',
+      'language': 'fr-FR',
+      'sample_rate': 16000,
+      'encoding': 'pcm_s16le',
+    });
+
+    // 3. Réponse ready -> prêt pour l'audio
+    channel.receive(jsonEncode({'type': 'ready'}));
+    await pumpEventQueue();
+
+    // 4. Envoi du premier chunk (10241 octets)
+    audioController.add(chunk1);
+    await pumpEventQueue();
+    // Doit avoir envoyé exactement 1 trame de 10240 octets
+    expect(channel.sent.length, 3);
+    expect(channel.sent[2], isA<Uint8List>());
+    expect((channel.sent[2] as Uint8List).length, 10240);
+
+    // Partiel reçu pendant l'enregistrement
+    channel.receive(jsonEncode({'type': 'partial', 'text': 'Bonjour', 'seq': 1}));
+    await pumpEventQueue();
+    expect(partials, ['Bonjour']);
+
+    // 5. Envoi du deuxième chunk (10242 octets)
+    audioController.add(chunk2);
+    await pumpEventQueue();
+    // 1 octet restant + 10242 = 10243 -> 1 trame de 10240 envoyée, 3 octets restants
+    expect(channel.sent.length, 4);
+    expect(channel.sent[3], isA<Uint8List>());
+    expect((channel.sent[3] as Uint8List).length, 10240);
+
+    // Deuxième partiel cumulé
+    channel.receive(
+        jsonEncode({'type': 'partial', 'text': 'Bonjour tout le monde', 'seq': 2}));
+    await pumpEventQueue();
+    expect(partials, ['Bonjour', 'Bonjour tout le monde']);
+
+    // 6. Fin de l'audio
+    await audioController.close();
+    await pumpEventQueue();
+
+    // 3 octets dans le tampon -> tronqué à 2 octets pairs, puis message 'end'
+    expect(channel.sent.length, 6);
+    expect(channel.sent[4], isA<Uint8List>());
+    expect((channel.sent[4] as Uint8List).length, 2);
+    expect(jsonDecode(channel.sent[5] as String), {'type': 'end'});
+
+    // 7. Message final reçu du serveur
+    channel.receive(jsonEncode({'type': 'final', 'text': 'Bonjour tout le monde.'}));
+    final result = await future;
+
+    expect((result as Ok<String>).value, 'Bonjour tout le monde.');
+    expect(channel.closed, isTrue);
+  });
+
+  test('erreur busy renvoie le message du serveur et ferme le canal', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({
+      'type': 'error',
+      'code': 'busy',
+      'message': 'Le serveur est occupé, réessaie dans un instant.',
+    }));
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, 'Le serveur est occupé, réessaie dans un instant.');
+    expect(channel.closed, isTrue);
+  });
+
+  test('fermeture de la socket sans final donne une phrase claire et ferme le canal', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({'type': 'auth_ok'}));
+    await pumpEventQueue();
+    channel.simulateClose();
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, "La dictée s'est arrêtée avant la fin. Réessaie.");
+    expect(channel.closed, isTrue);
+  });
+
+  test('erreur invalid_config renvoie un code validation', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'bad-key',
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({
+      'type': 'error',
+      'code': 'invalid_config',
+      'message': 'Configuration invalide.',
+    }));
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.validation);
+    expect(error.message, 'Configuration invalide.');
+  });
+
+  test('une authentification sans réponse échoue après le délai', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+      handshakeTimeout: const Duration(milliseconds: 50),
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, 'Le serveur de dictée ne répond pas. Réessaie.');
+    expect(channel.closed, isTrue);
+  });
+
+  test('un final sans réponse échoue après le délai', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+      finalTimeout: const Duration(milliseconds: 50),
+    );
+
+    final audioController = StreamController<Uint8List>();
+    final future = transcriber.transcribeStream(
+      audio: audioController.stream,
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({'type': 'auth_ok'}));
+    await pumpEventQueue();
+    channel.receive(jsonEncode({'type': 'ready'}));
+    await pumpEventQueue();
+
+    await audioController.close();
+    await pumpEventQueue();
+    expect(jsonDecode(channel.sent.last as String), {'type': 'end'});
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, 'Le serveur de dictée ne répond pas. Réessaie.');
+    expect(channel.closed, isTrue);
+  });
+}

@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'data/repositories/pcm_audio_recorder.dart';
 import 'data/repositories/supabase_item_extractor.dart';
+import 'data/repositories/ws_transcriber.dart';
 import 'domain/entities/proposals.dart';
 import 'domain/repositories/audio_recorder.dart';
 import 'domain/repositories/item_extractor.dart';
@@ -27,8 +32,8 @@ class DictationFeature {
       AudioRecorder? recorder,
       Transcriber? transcriber,
       ItemExtractor? extractor})
-      : _recorder = recorder ?? const _UnavailableRecorder(),
-        _transcriber = transcriber ?? const _UnavailableTranscriber(),
+      : _recorder = recorder ?? _defaultRecorder(),
+        _transcriber = transcriber ?? _defaultTranscriber(),
         _extractor = extractor ?? SupabaseItemExtractor(client);
 
   final SupabaseClient client;
@@ -50,6 +55,44 @@ class DictationFeature {
         dictateAndExtract: dictateAndExtract,
         addProposals: addProposals,
       );
+}
+
+AudioRecorder _defaultRecorder() =>
+    Env.isSttConfigured ? PcmAudioRecorder() : const _UnavailableRecorder();
+
+Transcriber _defaultTranscriber() {
+  if (!Env.isSttConfigured) return const _UnavailableTranscriber();
+  final uri = _sttStreamUri(Env.sttApiUrl);
+  return WsTranscriber(
+    connect: () => _connectWebSocket(uri),
+    apiKey: Env.sttApiKey,
+  );
+}
+
+Uri _sttStreamUri(String rawUrl) {
+  var url = rawUrl.trim();
+  if (url.startsWith('http://')) {
+    url = 'ws://${url.substring(7)}';
+  } else if (url.startsWith('https://')) {
+    url = 'wss://${url.substring(8)}';
+  }
+  if (!url.endsWith('/stt/stream')) {
+    url = '${url.replaceAll(RegExp(r'/+$'), '')}/stt/stream';
+  }
+  return Uri.parse(url);
+}
+
+Future<Result<TranscriptionChannel>> _connectWebSocket(Uri uri) async {
+  try {
+    final channel = WebSocketChannel.connect(uri);
+    await channel.ready;
+    return Result.ok(WebSocketTranscriptionChannel(channel));
+  } catch (_) {
+    return const Result.err(AppError(
+      AppErrorCode.unexpected,
+      "Impossible de joindre le serveur de dictée. Réessaie.",
+    ));
+  }
 }
 
 /// Branche l'ajout des propositions sur `CreateTask` de la feature tasks.
@@ -80,17 +123,20 @@ class _CreateTaskAdder implements TaskAdder {
 const _unavailable =
     AppError(AppErrorCode.unexpected, "La dictée n'est pas encore disponible sur ce téléphone.");
 
-/// En attendant la transcription sur le téléphone (PR 4 du plan de FAM-09),
-/// la dictée répond par une phrase plutôt que de planter.
+/// Quand le serveur STT n'est pas configuré, la dictée répond par une phrase
+/// plutôt que de planter.
 class _UnavailableTranscriber implements Transcriber {
   const _UnavailableTranscriber();
 
   @override
-  Future<Result<String>> transcribe({required String audioPath}) async =>
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+  }) async =>
       const Result.err(_unavailable);
 }
 
-/// Même attente pour le micro (PR 4 du plan de FAM-09).
+/// Même attente pour le micro quand STT n'est pas configuré.
 class _UnavailableRecorder implements AudioRecorder {
   const _UnavailableRecorder();
 
@@ -98,5 +144,8 @@ class _UnavailableRecorder implements AudioRecorder {
   Future<Result<void>> start() async => const Result.err(_unavailable);
 
   @override
-  Future<Result<String>> stop() async => const Result.err(_unavailable);
+  Stream<Uint8List> get audio => const Stream.empty();
+
+  @override
+  Future<void> stop() async {}
 }

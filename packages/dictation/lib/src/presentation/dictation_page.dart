@@ -56,7 +56,11 @@ class _DictationPageState extends State<DictationPage> {
           const Text('Dicte tes rendez-vous, courses et dépenses en un message.'),
           _button('Dicter', Icons.mic, c.start)),
       DictationStep.recording => _centered(
-          const Text('Enregistrement en cours'), _button('Arrêter', Icons.stop, c.stop)),
+          Semantics(
+            liveRegion: true,
+            child: Text(c.liveTranscript.isEmpty ? "Je t'écoute…" : c.liveTranscript),
+          ),
+          _button('Arrêter', Icons.stop, c.stop)),
       DictationStep.processing => _centered(
           const Text('Je cherche les tâches et les dépenses de ton message.'),
           _button('Dicter', Icons.mic, null)),

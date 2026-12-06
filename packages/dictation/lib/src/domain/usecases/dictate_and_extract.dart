@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:vca_shared/vca_shared.dart';
 
 import '../entities/proposals.dart';
@@ -14,20 +16,30 @@ const emptyDictationError = AppError(
 const dictationTooLongError = AppError(AppErrorCode.validation,
     'Ta dictée est trop longue. Coupe-la en plusieurs messages plus courts.');
 
-typedef DictateAndExtract = Future<Result<Dictation>> Function(
-    {required String careRecipientId, required String audioPath});
+typedef DictateAndExtract = Future<Result<Dictation>> Function({
+  required String careRecipientId,
+  required Stream<Uint8List> audio,
+  void Function(String partial)? onPartial,
+});
 
-/// « Dicter puis extraire » : transcrit l'enregistrement sur le téléphone, puis
+/// « Dicter puis extraire » : transcrit l'enregistrement en streaming, puis
 /// envoie le texte seul à l'extraction. Les propositions ne sont pas enregistrées.
 DictateAndExtract makeDictateAndExtract({
   required Transcriber transcriber,
   required ItemExtractor extractor,
 }) =>
-    ({required String careRecipientId, required String audioPath}) async {
+    ({
+      required String careRecipientId,
+      required Stream<Uint8List> audio,
+      void Function(String partial)? onPartial,
+    }) async {
       if (careRecipientId.trim().isEmpty) {
         return const Result.err(noCareRecipientToDictateError);
       }
-      final transcribed = await transcriber.transcribe(audioPath: audioPath);
+      final transcribed = await transcriber.transcribeStream(
+        audio: audio,
+        onPartial: onPartial,
+      );
       final String text;
       switch (transcribed) {
         case Err(:final error):
