@@ -18,15 +18,18 @@
     return '<svg class="icone ' + (cls || "") + '" aria-hidden="true"><use href="' + ICONES + id + '"/></svg>';
   }
 
-  /* Le cercle de Robert. « pourAine » est écrit du point de vue de l'aîné (règle du DS). */
+  /* Le cercle de Robert. « pourAine » et « desc » sont écrits du point de vue de
+     l'aîné, au « vous » (règle du DS). « pourFamille » et « descFamille » sont
+     lus par les aidants : à la troisième personne. Sans « descFamille », la
+     description ne s'adresse à personne et sert aux deux. */
   var CERCLE = {
-    robert:  { nom: "Robert",  pourAine: "c'est vous", pourFamille: "84 ans, Lyon 3e", desc: "Il habite seul à Lyon, dans le 3e. Il aime le jardin et la belote.", tel: "04 78 00 00 00" },
-    antoine: { nom: "Antoine", pourAine: "votre fils", pourFamille: "le fils de Robert", desc: "Il a 52 ans. Il habite à Lyon, à dix minutes. Il fait vos courses le mardi." },
-    kate:    { nom: "Kate",    pourAine: "votre fille", pourFamille: "la fille de Robert", desc: "Elle a 49 ans. Elle habite à Paris. Elle vous appelle le dimanche." },
-    maxime:  { nom: "Maxime",  pourAine: "votre petit-fils, le fils d'Antoine", pourFamille: "le petit-fils de Robert", desc: "Il a 26 ans. C'est lui qui vous emmène à l'atelier jardin, jeudi." },
-    alyah:   { nom: "Alyah",   pourAine: "votre petite-fille, la fille de Kate", pourFamille: "la petite-fille de Robert", desc: "Elle a 19 ans. Elle est étudiante. Elle vous appelle le mercredi soir." },
+    robert:  { nom: "Robert",  pourAine: "c'est vous", pourFamille: "84 ans, Lyon 3e", desc: "Il habite seul à Lyon, dans le 3e. Il aime le jardin et la belote." },
+    antoine: { nom: "Antoine", pourAine: "votre fils", pourFamille: "le fils de Robert", desc: "Il a 52 ans. Il habite à Lyon, à dix minutes. Il fait vos courses le mardi.", descFamille: "Il a 52 ans. Il habite à Lyon, à dix minutes. Il fait les courses de Robert le mardi." },
+    kate:    { nom: "Kate",    pourAine: "votre fille", pourFamille: "la fille de Robert", desc: "Elle a 49 ans. Elle habite à Paris. Elle vous appelle le dimanche.", descFamille: "Elle a 49 ans. Elle habite à Paris. Elle appelle Robert le dimanche." },
+    maxime:  { nom: "Maxime",  pourAine: "votre petit-fils, le fils d'Antoine", pourFamille: "le petit-fils de Robert", desc: "Il a 26 ans. C'est lui qui vous emmène à l'atelier jardin, jeudi.", descFamille: "Il a 26 ans. C'est lui qui emmène Robert à l'atelier jardin, jeudi." },
+    alyah:   { nom: "Alyah",   pourAine: "votre petite-fille, la fille de Kate", pourFamille: "la petite-fille de Robert", desc: "Elle a 19 ans. Elle est étudiante. Elle vous appelle le mercredi soir.", descFamille: "Elle a 19 ans. Elle est étudiante. Elle appelle Robert le mercredi soir." },
     camille: { nom: "Camille", pourAine: "votre belle-fille, la femme d'Antoine", pourFamille: "la belle-fille de Robert", desc: "Elle a 50 ans. Elle est infirmière. Elle passe le jeudi soir." },
-    pierre:  { nom: "Pierre",  pourAine: "votre frère", pourFamille: "le frère de Robert", desc: "Il a 81 ans. Il habite à Villeurbanne. Vous jouez à la belote ensemble le mardi." },
+    pierre:  { nom: "Pierre",  pourAine: "votre frère", pourFamille: "le frère de Robert", desc: "Il a 81 ans. Il habite à Villeurbanne. Vous jouez à la belote ensemble le mardi.", descFamille: "Il a 81 ans. Il habite à Villeurbanne. Il joue à la belote avec Robert le mardi." },
     massi:   { nom: "Massi",   pourAine: "votre voisin du 2e étage", pourFamille: "le voisin de Robert", desc: "Il a 61 ans. Il passe prendre le café le samedi après-midi." },
     terence: { nom: "Terence", pourAine: "du CCAS de la mairie", pourFamille: "agent du CCAS de Lyon 3e", desc: "Il organise les sorties des aînés du quartier. Il connaît le thé dansant." },
     jeanne:  { nom: "Jeanne",  pourAine: "", pourFamille: "la mère de Camille", desc: "Elle a 79 ans. Elle habite à Villeurbanne." }
@@ -39,6 +42,7 @@
     if (!p) return;
     var senior = html.dataset.cible !== "famille";
     var lien = senior ? p.pourAine : p.pourFamille;
+    var desc = senior ? p.desc : (p.descFamille || p.desc);
     if (!feuille) {
       feuille = document.createElement("dialog");
       feuille.className = "s-feuille";
@@ -56,9 +60,9 @@
         '<div class="pile-2"><h2 class="s-fiche__nom" id="fiche-nom">' + p.nom + '</h2>' +
         (lien ? '<p class="s-fiche__lien">' + lien + '</p>' : '') + '</div>' +
       '</div>' +
-      '<p class="t-corps">' + p.desc + '</p>' +
+      '<p class="t-corps">' + desc + '</p>' +
       '<button type="button" class="s-ecouter" data-ecouter="#fiche-texte" aria-pressed="false"><span class="s-ecouter__rond">' + icone("lecture") + '</span>Écouter</button>' +
-      '<span id="fiche-texte" hidden>' + p.nom + ", " + lien + ". " + p.desc + '</span>' +
+      '<span id="fiche-texte" hidden>' + p.nom + ", " + lien + ". " + desc + '</span>' +
       '<div class="pile">' +
         '<a class="s-btn s-btn--principal s-btn--plein" href="tel:">' + icone("telephone") + appeler + '</a>' +
         '<button type="button" class="s-btn s-btn--secondaire s-btn--plein" data-fermer>' + icone("croix") + 'Fermer</button>' +

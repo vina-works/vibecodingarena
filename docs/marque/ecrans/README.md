@@ -8,16 +8,15 @@ Ouvrir `index.html` dans un navigateur (par un petit serveur local, voir plus ba
 
 | Dossier | Contenu |
 | --- | --- |
-| `index.html` | La galerie : les 19 vues et 3 variantes de thème, dans un cadre de téléphone, avec un sélecteur de thème. |
+| `index.html` | La galerie : 20 vues des 18 écrans (deux écrans montrés avec un paramètre) et 3 variantes de thème, dans un cadre de téléphone, avec un sélecteur de thème. |
 | `ecrans/` | Un fichier HTML par écran. Pages statiques, sans framework, lisibles telles quelles. |
-| `styles/tokens.css` | Les tokens du design system en variables CSS : couleurs (3 thèmes), typo, espacements, rayons, bordures, et les 3 tailles (famille, senior, grand texte). |
+| `styles/tokens.css` | Les tokens du design system, recopiés en variables CSS (le DS, `docs/marque/simone-design-system.md`, fait foi ; en cas d'écart, c'est ce fichier qui a tort) : couleurs (3 thèmes), typo, espacements, rayons, bordures, et les 3 tailles (famille, senior, grand texte). |
 | `styles/composants.css` | Un bloc par composant, avec en tête le widget Flutter qui le porte. Aucune valeur en dur. |
 | `scripts/simone.js` | Les comportements de la maquette : fiche « Qui est-ce ? », Écouter (synthèse vocale), jauges d'équité, choix. Sans dépendance. |
 | `icones/icones.svg` | Les icônes Material Symbols arrondies (licence Apache 2.0), renommées en français, en sprite SVG, chacune en contour et en plein (`-plein`). |
-| `flutter/simone_couleurs.dart` | Généré depuis `tokens.css` : les 3 `ColorScheme` M3 et la `ThemeExtension<SimoneCouleurs>` (aidants, statuts). |
-| `outils/` | `construire.py` reconstruit `ecrans/` ; `tokens_vers_dart.py` régénère le fichier Dart. |
-| `captures/` | Une capture PNG de chaque écran, en 2x. |
-| `img/`, `fonts/`, `logo/` | Portraits et photos d'activités des planches, polices Garet et Atkinson Hyperlegible Next, logotype A6 et symbole. |
+| `outils/` | `construire.py` reconstruit `ecrans/`. |
+| `apercu-ecrans-leger.jpg` | Un montage de tous les écrans, pour un coup d'oeil sans lancer la galerie. |
+| `img/`, `fonts/` | Portraits et photos d'activités des planches, polices Garet et Atkinson Hyperlegible Next. Le logo n'est pas recopié ici : les écrans lisent `docs/marque/logo/`. |
 
 ## Les écrans
 
@@ -90,8 +89,8 @@ Aussi dans les maquettes : `lang="fr"`, titres et zones balisés (`header`, `mai
 
 Les maquettes ne sont pas du code à embarquer : c'est la référence visuelle et la nomenclature. Côté Flutter, on thématise Material 3 (DS, page « Flutter et Material 3 ») :
 
-1. Copier `flutter/simone_couleurs.dart` dans `lib/theme/`, et les polices de `fonts/` dans `assets/fonts/` (Garet Heavy en poids 800, Garet Book en 400, Atkinson Hyperlegible Next variable).
-2. Reprendre `simoneTheme(ColorScheme, SimoneTaille)` du DS : un `ThemeData` par taille (famille 56 / 20, senior 84 / 26, grand 96 / 32), chacun en clair, sombre et contraste élevé. Ajouter `extensions: [SimoneCouleurs.clair]` (ou `.sombre`, `.contraste`).
+1. Le thème est dans `packages/dsm` (`vca_dsm`, #272) : `buildSimoneTheme(mode:, taille:)` pour les 3 modes et les tailles famille (56 / 20), senior (84 / 26), grand (96 / 32) et partenaire, avec `SimoneCouleurs` en extension. Les couleurs y sont reprises du DS.
+2. Les polices de `fonts/` restent à ajouter au package (Garet Heavy en poids 800, Garet Book en 400, Atkinson Hyperlegible Next variable), une fois la licence de Garet tranchée.
 
 | Classe CSS | Widget Flutter |
 | --- | --- |
@@ -120,13 +119,13 @@ Les maquettes ne sont pas du code à embarquer : c'est la référence visuelle e
 
 ## Lancer en local
 
-Les icônes sont dans un sprite SVG externe, que les navigateurs refusent d'ouvrir en `file://`. Depuis ce dossier :
+Les icônes sont dans un sprite SVG externe, que les navigateurs refusent d'ouvrir en `file://`, et les écrans lisent le logo dans `docs/marque/logo/`. Depuis `docs/marque` (et non depuis ce dossier) :
 
 ```
 python3 -m http.server 8000
 ```
 
-puis ouvrir http://localhost:8000/.
+puis ouvrir http://localhost:8000/ecrans/.
 
 ## Ce qui reste à faire
 

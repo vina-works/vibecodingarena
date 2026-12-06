@@ -5,10 +5,14 @@ Les fichiers produits sont du HTML statique lisible, sans dépendance :
 c'est eux qu'on importe ou qu'on lit pour coder l'app Flutter.
 Relancer après une modification : python3 outils/construire.py
 """
+import os
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 SORTIE = RACINE / "ecrans"
+# Le logo vit une seule fois dans le dépôt, dans docs/marque/logo/. Pour une
+# copie autonome de ce dossier (galerie en ligne), SIMONE_LOGO=../logo/.
+LOGO = os.environ.get("SIMONE_LOGO", "../../logo/")
 
 
 def I(nom, cls=""):
@@ -251,8 +255,8 @@ page("robert-jour-grand.html", "Jeudi 10 décembre", "grand", theme="contraste",
 page("aidant-pour-qui.html", "Pour qui ?", "famille", description="Aidant : choisir le proche avant le tableau de bord", corps=f"""
 <header class="s-tete s-tete--colonne" style="border-bottom:0">
   <div class="s-tete__marque">
-    <span><img class="logo logo--clair" src="../logo/simone-logotype-A6-nom-foret.svg" alt="Simone">
-    <img class="logo logo--sombre" src="../logo/simone-logotype-mono-papier-transparent.svg" alt="Simone"></span>
+    <span><img class="logo logo--clair" src="{LOGO}simone-logotype-A6-nom-foret.svg" alt="Simone">
+    <img class="logo logo--sombre" src="{LOGO}simone-logotype-mono-papier-transparent.svg" alt="Simone"></span>
     <a class="s-compte" href="aidant-compte.html">{I("reglages")}Compte</a>
   </div>
   <div class="s-tete__ligne">
@@ -273,7 +277,7 @@ page("aidant-pour-qui.html", "Pour qui ?", "famille", description="Aidant : choi
       <span class="s-statut s-statut--ok">{I("coche-pleine")}Tout est prévu</span></span>
     {I("droite", "icone-fleche")}
   </a>
-  <p class="t-doux">Chaque proche a son cercle, son agenda et ses comptes. On ne mélange jamais deux parents.</p>
+  <p class="t-doux">Chaque proche a son cercle, son planning et ses comptes. On ne mélange jamais deux parents.</p>
 </main>
 <div class="ecran-pied" style="border-top:0">
   <a class="s-btn s-btn--secondaire s-btn--plein" href="#">{I("plus")}Ajouter un proche</a>
@@ -288,7 +292,7 @@ page("aidant-compte.html", "Mon compte", "famille", description="Aidant : le com
 <main class="ecran-corps">
   <section class="s-carte s-profil" aria-label="Mon profil">
     <span class="s-profil__photo"><img src="../img/portraits/antoine.jpg" alt="Ta photo de profil"></span>
-    <span class="pile-2"><span class="s-profil__nom">Antoine Martin</span><span class="t-doux">antoine@exemple.fr</span>
+    <span class="pile-2"><span class="s-profil__nom">Antoine Martin</span><span class="t-doux">antoine@example.test</span>
       <a class="s-btn s-btn--secondaire" href="#" style="min-height:48px;padding:0 var(--espace-3)">{I("photo")}Changer ma photo</a></span>
   </section>
 
@@ -359,7 +363,7 @@ page("aidant-accueil.html", "Chez Robert", "famille", barre="foret", description
     <h3 class="s-tache__titre">Déjeuner chez {P("antoine")}</h3>
     <p class="t-doux">{P("robert")} n'a pas encore répondu.</p>
   </article>
-  <h2 class="t-fort">C'est pris</h2>
+  <h2 class="t-fort">Pris en charge</h2>
   <ul class="s-carte" role="list" style="gap:0;padding-block:var(--espace-2)">
     <li class="s-pris">{I("coche-pleine")}<span><b>Mardi</b>, courses, {P("antoine")}</span></li>
     <li class="s-pris">{I("coche-pleine")}<span><b>Mercredi</b>, appel du soir, {P("alyah")}</span></li>
@@ -385,7 +389,7 @@ for d in range(1, 32):
     if d in MANQUE:
         mark = '<span class="s-jour__manque" aria-hidden="true">!</span>'; lab += ", il manque quelqu'un"
     elif d in PRIS:
-        mark = '<span class="s-jour__marque" aria-hidden="true"></span>'; lab += ", tout est pris"
+        mark = '<span class="s-jour__marque" aria-hidden="true"></span>'; lab += ", tout est pris en charge"
     cur = ' aria-pressed="true"' if d == 10 else ' aria-pressed="false"'
     cases.append(f'<button type="button" class="{cls}" aria-label="{lab}"{cur}>{d}{mark}</button>')
 grille = "\n      ".join(cases)
@@ -403,7 +407,7 @@ page("aidant-planning.html", "Planning", "famille", description="Aidant : le moi
       <span class="s-mois__jsem" aria-hidden="true">L</span><span class="s-mois__jsem" aria-hidden="true">M</span><span class="s-mois__jsem" aria-hidden="true">M</span><span class="s-mois__jsem" aria-hidden="true">J</span><span class="s-mois__jsem" aria-hidden="true">V</span><span class="s-mois__jsem" aria-hidden="true">S</span><span class="s-mois__jsem" aria-hidden="true">D</span>
       {grille}
   </div>
-  <p class="s-legende"><span><span class="s-jour__marque" aria-hidden="true"></span>Tout est pris</span><span><span class="s-jour__manque" aria-hidden="true" style="display:inline-block;text-align:center">!</span>Il manque quelqu'un</span></p>
+  <p class="s-legende"><span><span class="s-jour__marque" aria-hidden="true"></span>Tout est pris en charge</span><span><span class="s-jour__manque" aria-hidden="true" style="display:inline-block;text-align:center">!</span>Il manque quelqu'un</span></p>
   <section class="s-carte" aria-labelledby="t-jour">
     <h2 class="t-titre-2" id="t-jour">Jeudi 10 décembre</h2>
     <ul class="pile-2" role="list">
@@ -656,10 +660,10 @@ page("aidant-carnet.html", "Le carnet de novembre", "famille", barre="foret", de
 </header>
 <main class="ecran-corps">
   <figure class="s-carte" aria-label="Aperçu du carnet">
-    <div class="rangee rangee--entre"><p class="t-titre-2">Le novembre<br>de Robert</p><img src="../logo/simone-symbole-seul.svg" alt="" width="40" height="40"></div>
+    <div class="rangee rangee--entre"><p class="t-titre-2">Le novembre<br>de Robert</p><img src="{LOGO}simone-symbole-seul.svg" alt="" width="40" height="40"></div>
     <div class="s-journal__mosaique">
       <img src="../img/activites/atelier-jardin.jpg" alt="Atelier jardin">
-      <div><img src="../img/activites/belote.jpg" alt="Partie de cartes au parc"><img src="../img/activites/peche.jpg" alt="Robert et son arrière-petit-fils à la pêche"></div>
+      <div><img src="../img/activites/belote.jpg" alt="Partie de cartes au parc"><img src="../img/activites/peche.jpg" alt="Robert à la pêche, l’été dernier"></div>
     </div>
     <figcaption class="t-note" style="color:var(--c-encre)"><b>6 activités, 14 visites, 23 messages.</b> « Le jardin, c'était le meilleur moment du mois. » {P("robert")}</figcaption>
   </figure>

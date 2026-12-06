@@ -1,6 +1,8 @@
 /* ==========================================================================
    Simone, tokens
-   Source : design system v4 (marque/simone-design-system.md, section Tokens).
+   Recopié du design system v4 (docs/marque/simone-design-system.md, section
+   Tokens), qui fait foi : en cas d'écart, c'est ce fichier qui a tort. Le
+   thème Flutter (packages/dsm) reprend lui aussi les valeurs du DS.
    Chaque variable porte le nom du token du DS et, en commentaire, le rôle
    Material 3 qui le reçoit côté Flutter (ColorScheme ou ThemeExtension).
    Trois thèmes : clair (défaut), sombre, contraste élevé.
