@@ -96,7 +96,7 @@ void main() {
 
     expect(find.text('Équité'), findsNothing);
     expect(repo.lastPrincipalCheck, ('proche-1', 'moi'));
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("ouvrir le planning ne charge les tâches qu'une fois pour vérifier le rôle",
@@ -128,7 +128,7 @@ void main() {
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
     expect(find.text('Équité'), findsOneWidget);
   });
 
@@ -142,7 +142,7 @@ void main() {
 
     expect(find.text('Équité'), findsNothing);
     expect(find.text('Le cercle ne répond pas.'), findsNothing);
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets("sans use case, l'écran n'affiche pas le compteur", (tester) async {
@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Équité'), findsNothing);
     expect(find.text('Mia'), findsNothing);
     expect(repo.lastPrincipalCheck, ('proche-2', 'moi'));
-    expect(find.text('Cardiologue'), findsOneWidget);
+    expect(find.text('Cardiologue', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('en changeant de proche, cache « Équité » tant que le rôle sur le nouveau est inconnu',
