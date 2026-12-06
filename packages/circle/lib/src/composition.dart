@@ -49,6 +49,7 @@ class CircleFeature {
   /// montrent ou cachent une action réservée à l'aidant principal (l'abonnement, #261) ; la base reste la barrière.
   late final IsPrincipal isPrincipal =
       makeIsPrincipal(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
+
   late final CreateElderAccount _createElderAccount =
       makeCreateElderAccount(repository: SupabaseElderAccountRepository(client));
 

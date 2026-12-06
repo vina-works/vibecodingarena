@@ -10,9 +10,9 @@ typedef IsPrincipal = Future<Result<bool>> Function(String careRecipientId);
 /// que `TaskRepository.isPrincipal` : l'écran s'en sert pour montrer ou cacher une action
 /// réservée à l'aidant principal, la base reste la barrière (RLS).
 ///
-/// Une erreur de lecture du cercle est rendue telle quelle, jamais prise pour « non » :
-/// l'appelant ne doit pas deviner le rôle. [currentUserId] vient de la composition :
-/// le domain ne connaît pas la session.
+/// Sans session, la réponse est « non » (comme `CanSeeEquityCounter`). Une erreur de lecture du
+/// cercle est rendue telle quelle, jamais prise pour « non » : l'appelant ne doit pas deviner
+/// le rôle. [currentUserId] vient de la composition : le domain ne connaît pas la session.
 IsPrincipal makeIsPrincipal({
   required CareRecipientRepository repository,
   required String? Function() currentUserId,
