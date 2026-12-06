@@ -524,6 +524,10 @@ void main() {
         await tester.pump();
 
         expect(find.text('Annulation en cours…'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Annulation en cours…')),
+        matchesSemantics(label: 'Annulation en cours…', isLiveRegion: true),
+      );
         pending.complete(const Result.ok(null));
         await tester.pumpAndSettle();
         expect(find.text('Annulation en cours…'), findsNothing);
@@ -642,5 +646,52 @@ void main() {
       expect(find.text('La visite est annulée.'), findsNothing);
       expect(find.text("L'annulation n'a pas pu se faire."), findsOneWidget);
     });
+
+    testWidgets(
+      'une relecture silencieuse arrivée après un changement de personne se '
+      'perd : la liste de la nouvelle personne reste',
+      (tester) async {
+        final reread = Completer<Result<List<UpcomingVisit>>>();
+        final alice = _visit('r2', 'Visite de Alice', DateTime(2026, 12, 11, 9));
+        final id = ValueNotifier('cr-1');
+        addTearDown(id.dispose);
+        var calls = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ValueListenableBuilder<String>(
+                  valueListenable: id,
+                  builder: (context, value, _) => UpcomingVisitsCard(
+                    careRecipientId: value,
+                    listUpcomingVisits: ({required careRecipientId}) {
+                      calls++;
+                      if (calls == 1) return Future.value(Result.ok([bob]));
+                      if (calls == 2) return reread.future;
+                      return Future.value(Result.ok([alice]));
+                    },
+                    cancelVisit: ({required registrationId}) async =>
+                        const Result.ok(null),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Annuler la visite'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Oui, annuler'));
+        await tester.pump();
+
+        id.value = 'cr-2';
+        await tester.pumpAndSettle();
+        reread.complete(const Result.ok([]));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Visite de Alice'), findsOneWidget);
+        expect(find.text('La visite est annulée.'), findsNothing);
+      },
+    );
   });
 }

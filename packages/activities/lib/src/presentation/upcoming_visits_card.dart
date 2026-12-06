@@ -215,6 +215,16 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     }
   }
 
+  /// La phrase de confirmation, annoncée par le lecteur d'écran.
+  Widget _noticeText(String notice, TextStyle? body) => Semantics(
+    liveRegion: true,
+    child: Text(
+      notice,
+      textAlign: TextAlign.center,
+      style: body?.copyWith(fontWeight: FontWeight.bold),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -257,17 +267,7 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
         if (_visits.isEmpty) {
           final notice = _notice;
           if (notice == null) return const SizedBox.shrink();
-          return Padding(
-            padding: _gap,
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                notice,
-                textAlign: TextAlign.center,
-                style: body?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-          );
+          return Padding(padding: _gap, child: _noticeText(notice, body));
         }
         return Padding(
           padding: _gap,
@@ -343,14 +343,7 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
               if (_notice != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _notice!,
-                      textAlign: TextAlign.center,
-                      style: body?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  child: _noticeText(_notice!, body),
                 ),
               if (_cancelError != null)
                 Padding(
