@@ -93,10 +93,7 @@ p { margin: 0; }
 .appli-clair { margin-top: 28px; background: var(--carte); border-color: var(--encre); color: var(--encre); }
 .appli-clair img { border-color: var(--encre); }
 .appli-clair strong { color: var(--foret-profond); }
-.hero .appli { margin-top: 8px; }
-.hero .appli + .badges { margin-top: 20px; }
 .final-actions { display: grid; gap: 16px; justify-items: start; }
-.btn-contour { background: transparent; color: #F6F1E7; border-color: #F6F1E7; }
 
 /* Hero : grande photo, texte posé sur un dégradé encre */
 .hero { position: relative; isolation: isolate; min-height: min(86vh, 820px); display: flex; align-items: center; padding: 96px 0; color: #fff; background: #1F2A2E; border-bottom: var(--trait); overflow: hidden; }
