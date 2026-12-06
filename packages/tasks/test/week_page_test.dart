@@ -47,8 +47,12 @@ FakeTaskRepository _repo() => FakeTaskRepository(
   ]),
 );
 
-Widget _app(FakeTaskRepository repo, {String careRecipientId = 'proche-1'}) => MaterialApp(
-  theme: buildSimoneTheme(),
+Widget _app(
+  FakeTaskRepository repo, {
+  String careRecipientId = 'proche-1',
+  SimoneThemeMode mode = SimoneThemeMode.clair,
+}) => MaterialApp(
+  theme: buildSimoneTheme(mode: mode),
   home: Scaffold(
     body: WeekPage(
       careRecipientId: careRecipientId,
@@ -76,14 +80,50 @@ void main() {
     await tester.pumpWidget(_app(_repo()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Cette semaine'), findsOneWidget);
+    // Le cadre pose l'en-tête : la page n'a plus son propre titre.
+    expect(find.text('Cette semaine'), findsNothing);
     expect(find.text("Personne n'a encore pris (2)"), findsOneWidget);
     expect(find.text('En attente (1)'), findsOneWidget);
-    expect(find.text('Pris en charge (1)'), findsOneWidget);
-    expect(find.text('jeu. 10, 10 h 00'), findsOneWidget);
+    expect(find.text('Pris en charge'), findsOneWidget);
+    expect(find.text('Jeu. 10, 10 h'), findsOneWidget);
+    expect(find.text('Ven. 11, 9 h 30'), findsOneWidget);
     expect(find.text('Pharmacie'), findsOneWidget);
-    expect(find.text('Courses, Kate'), findsOneWidget);
+    expect(find.text('Une réponse est attendue.'), findsOneWidget);
+    expect(find.text('Mardi, Courses, Kate', findRichText: true), findsOneWidget);
     expect(find.text("Je m'en occupe"), findsNWidgets(2));
+  });
+
+  testWidgets("comme la maquette : un seul bouton d'engagement, couleur action", (tester) async {
+    await tester.pumpWidget(_app(_repo()));
+    await tester.pumpAndSettle();
+
+    final scheme = simoneClair;
+    final colors = SimoneCouleurs.clair;
+    // Le premier « Je m'en occupe » est plein, couleur action ; les suivants restent secondaires.
+    final engagement = find.widgetWithText(FilledButton, "Je m'en occupe");
+    expect(engagement, findsOneWidget);
+    final style = tester.widget<FilledButton>(engagement).style!;
+    expect(style.backgroundColor!.resolve({}), scheme.tertiary);
+    expect(style.foregroundColor!.resolve({}), scheme.onTertiary);
+    expect(find.widgetWithText(OutlinedButton, "Je m'en occupe"), findsOneWidget);
+    // Les boutons prennent toute la largeur de leur carte.
+    expect(
+      tester.getSize(engagement).width,
+      tester.getSize(find.ancestor(of: engagement, matching: find.byType(Card))).width - 2 * 16,
+    );
+
+    // La puce de statut reprend les couleurs de Simone, pas des teintes en dur.
+    final chip = tester.widget<Text>(find.text('Personne').first);
+    expect(chip.style!.color, colors.statutPersonne);
+    expect(tester.widget<Text>(find.text('En attente')).style!.color, colors.statutAttente);
+
+    // Ce qui est pris tient dans une seule carte, et « J'ai payé » ferme la page.
+    final taken = find.text('Mardi, Courses, Kate', findRichText: true);
+    expect(find.ancestor(of: taken, matching: find.byType(Card)), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text("J'ai payé")).dy,
+      greaterThan(tester.getTopLeft(taken).dy),
+    );
   });
 
   testWidgets("« Je m'en occupe » prend la tâche et la passe dans « Pris en charge »", (
@@ -98,7 +138,7 @@ void main() {
 
     expect(repo.updates, 1);
     expect(find.text("Personne n'a encore pris (1)"), findsOneWidget);
-    expect(find.text('Pharmacie, Toi'), findsOneWidget);
+    expect(find.text('Jeudi, Pharmacie, Toi', findRichText: true), findsOneWidget);
   });
 
   testWidgets('un refus de la prise en charge se lit sans casser la semaine', (tester) async {
@@ -164,16 +204,18 @@ void main() {
     expect(find.text('Pharmacie'), findsOneWidget);
   });
 
-  testWidgets("respecte les règles d'accessibilité de Flutter", (tester) async {
-    final handle = tester.ensureSemantics();
-    await tester.pumpWidget(_app(_repo()));
-    await tester.pumpAndSettle();
+  for (final mode in [SimoneThemeMode.clair, SimoneThemeMode.sombre]) {
+    testWidgets("respecte les règles d'accessibilité de Flutter (${mode.name})", (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_app(_repo(), mode: mode));
+      await tester.pumpAndSettle();
 
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    handle.dispose();
-  });
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      handle.dispose();
+    });
+  }
 
   testWidgets("« J'ai payé » ouvre l'ajout réglé sur Dépense, puis enregistre la dépense faite", (
     tester,

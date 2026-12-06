@@ -26,10 +26,20 @@ void main() {
 
     final counter = res.when(ok: (c) => c, err: (e) => fail('erreur inattendue : $e'))!;
     expect(counter.shares, const [
-      EquityShare(profileId: 'profil-mia', displayName: 'Mia', paidCents: 2300),
       EquityShare(profileId: 'moi', displayName: 'Moi', doneTasks: 1),
+      EquityShare(profileId: 'profil-mia', displayName: 'Mia', paidCents: 2300),
     ]);
+    expect(repo.lastDoneRange, (null, null));
     expect(repo.lastPrincipalCheck, isNull);
+  });
+
+  test('ne lit que les tâches faites dans la période demandée', () async {
+    final repo = FakeTaskRepository(Result.ok(_tasks));
+    final period = EquityPeriod.month(DateTime(2026, 12, 6));
+    await makeGetEquityCounter(repository: repo, currentUserId: () => 'moi')('proche-1',
+        period: period);
+
+    expect(repo.lastDoneRange, (DateTime(2026, 12), DateTime(2027)));
   });
 
   test('ne rend aucun compteur hors connexion, sans lire les tâches', () async {
@@ -38,6 +48,7 @@ void main() {
 
     expect(res.when(ok: (c) => c, err: (e) => e), isNull);
     expect(repo.calls, 0);
+    expect(repo.lastDoneRange, isNull);
   });
 
   test('rend telle quelle une erreur du chargement des membres ou des tâches', () async {
