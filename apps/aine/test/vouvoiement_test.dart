@@ -62,9 +62,9 @@ List<String> stringLiterals(String source) {
 }
 
 List<String> tutoiementIn(String source) => [
-      for (final literal in stringLiterals(source))
-        if (_tutoiement.hasMatch(literal)) literal,
-    ];
+  for (final literal in stringLiterals(source))
+    if (_tutoiement.hasMatch(literal)) literal,
+];
 
 void main() {
   group('le détecteur', () {
@@ -72,16 +72,31 @@ void main() {
       expect(tutoiementIn("const a = 'Ton compte est prêt.';"), hasLength(1));
       expect(tutoiementIn('const a = "Tu appelles Jeanne";'), hasLength(1));
       expect(tutoiementIn("const a = 'Repose-toi bien.';"), hasLength(1));
-      expect(tutoiementIn("const a = 'Réessaie dans un instant.';"), hasLength(1));
+      expect(
+        tutoiementIn("const a = 'Réessaie dans un instant.';"),
+        hasLength(1),
+      );
       expect(tutoiementIn(r"const a = 'Pour t\'appeler';"), hasLength(1));
     });
 
-    test('laisse passer le vouvoiement, les commentaires et les mots voisins', () {
-      expect(tutoiementIn("const a = 'Votre compte est prêt. Réessayez.';"), isEmpty);
-      expect(tutoiementIn('// Ton commentaire reste au tutoiement\nconst a = 1;'), isEmpty);
-      expect(tutoiementIn("/// Ta docstring\nconst a = 'Texte';"), isEmpty);
-      expect(tutoiementIn("const a = 'Atelier de peinture, test, état';"), isEmpty);
-    });
+    test(
+      'laisse passer le vouvoiement, les commentaires et les mots voisins',
+      () {
+        expect(
+          tutoiementIn("const a = 'Votre compte est prêt. Réessayez.';"),
+          isEmpty,
+        );
+        expect(
+          tutoiementIn('// Ton commentaire reste au tutoiement\nconst a = 1;'),
+          isEmpty,
+        );
+        expect(tutoiementIn("/// Ta docstring\nconst a = 'Texte';"), isEmpty);
+        expect(
+          tutoiementIn("const a = 'Atelier de peinture, test, état';"),
+          isEmpty,
+        );
+      },
+    );
   });
 
   test("aucun texte de l'app Aîné ne tutoie", () {
@@ -99,15 +114,22 @@ void main() {
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 
-  test("aucun texte des écrans de packages que seule l'app Aîné affiche ne tutoie", () {
-    final offenders = <String>[];
-    for (final path in _elderOnlyPackageFiles) {
-      final file = File(path);
-      expect(file.existsSync(), isTrue, reason: '$path a été déplacé : mettre la liste à jour');
-      for (final text in tutoiementIn(file.readAsStringSync())) {
-        offenders.add('$path : $text');
+  test(
+    "aucun texte des écrans de packages que seule l'app Aîné affiche ne tutoie",
+    () {
+      final offenders = <String>[];
+      for (final path in _elderOnlyPackageFiles) {
+        final file = File(path);
+        expect(
+          file.existsSync(),
+          isTrue,
+          reason: '$path a été déplacé : mettre la liste à jour',
+        );
+        for (final text in tutoiementIn(file.readAsStringSync())) {
+          offenders.add('$path : $text');
+        }
       }
-    }
-    expect(offenders, isEmpty, reason: offenders.join('\n'));
-  });
+      expect(offenders, isEmpty, reason: offenders.join('\n'));
+    },
+  );
 }

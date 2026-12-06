@@ -86,9 +86,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _lifecycleListener = AppLifecycleListener(
-      onResume: _reloadSosOnResume,
-    );
+    _lifecycleListener = AppLifecycleListener(onResume: _reloadSosOnResume);
     _load();
     _loadSos();
   }
@@ -231,7 +229,11 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [...stack, const SizedBox(height: 16), ...bottom],
+                        children: [
+                          ...stack,
+                          const SizedBox(height: 16),
+                          ...bottom,
+                        ],
                       ),
                     ),
             ),
@@ -327,7 +329,8 @@ class _HomePageState extends State<HomePage> {
         getRecapDownloadUrl: widget.getRecapDownloadUrl,
         openUrl: widget.openPdf,
       ),
-      if (widget.extractDocumentText != null && widget.pickDocument != null) ...[
+      if (widget.extractDocumentText != null &&
+          widget.pickDocument != null) ...[
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: () {
@@ -350,113 +353,113 @@ class _HomePageState extends State<HomePage> {
 
   /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
   List<Widget> _bottom(ThemeData theme, AuthController controller) => [
-        ..._sos(theme),
-        // L'appel reste joignable même si la proposition ne se charge pas ;
-        // seul le numéro est relu ici.
-        if (_sosError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: FilledButton.icon(
-              onPressed: _loadSos,
-              icon: const Icon(Icons.refresh, size: 32),
-              label: const Text('Réessayer'),
-            ),
-          ),
-        const SizedBox(height: 16),
-        ..._signOut(theme, controller),
-      ];
+    ..._sos(theme),
+    // L'appel reste joignable même si la proposition ne se charge pas ;
+    // seul le numéro est relu ici.
+    if (_sosError != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: FilledButton.icon(
+          onPressed: _loadSos,
+          icon: const Icon(Icons.refresh, size: 32),
+          label: const Text('Réessayer'),
+        ),
+      ),
+    const SizedBox(height: 16),
+    ..._signOut(theme, controller),
+  ];
 
   /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,
   /// l'absence de numéro partagé, les deux erreurs possibles.
   List<Widget> _sos(ThemeData theme) => [
-        SosButton(
-          contact: _sosContact,
-          onPressed: (!_loadingSos && _sosContact != null && !_calling)
-              ? _callSos
-              : null,
+    SosButton(
+      contact: _sosContact,
+      onPressed: (!_loadingSos && _sosContact != null && !_calling)
+          ? _callSos
+          : null,
+    ),
+    if (_sosContact != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(
+          'Vous appelez ${_sosContact!.name}',
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium,
         ),
-        if (_sosContact != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Vous appelez ${_sosContact!.name}',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium,
+      ),
+    if (_careRecipient != null &&
+        !_loadingSos &&
+        _sosContact == null &&
+        _sosError == null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            sosNoSharedNumberMessage,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+      ),
+    if (_sosError case final error?)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-        if (_careRecipient != null &&
-            !_loadingSos &&
-            _sosContact == null &&
-            _sosError == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                sosNoSharedNumberMessage,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
+        ),
+      ),
+    if (_callError case final error?)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-        if (_sosError case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          ),
-        if (_callError case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          ),
-      ];
+        ),
+      ),
+  ];
 
   /// Le bouton de déconnexion et son message d'échec. Les deux écrans de
   /// l'accueil le portent : sans lui, la personne aidée resterait bloquée.
   List<Widget> _signOut(ThemeData theme, AuthController controller) => [
-        OutlinedButton.icon(
-          onPressed: controller.busy ? null : controller.signOut,
-          icon: const Icon(Icons.logout, size: 32),
-          label: const Text('Se déconnecter'),
-        ),
-        // Sans réseau, la déconnexion échoue : sans ce message, le bouton
-        // semblerait ne rien faire.
-        if (controller.error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                // Le message d'auth est écrit pour les aidants (tutoiement).
-                "La déconnexion n'a pas abouti. Réessayez.",
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
+    OutlinedButton.icon(
+      onPressed: controller.busy ? null : controller.signOut,
+      icon: const Icon(Icons.logout, size: 32),
+      label: const Text('Se déconnecter'),
+    ),
+    // Sans réseau, la déconnexion échoue : sans ce message, le bouton
+    // semblerait ne rien faire.
+    if (controller.error != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            // Le message d'auth est écrit pour les aidants (tutoiement).
+            "La déconnexion n'a pas abouti. Réessayez.",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-      ];
+        ),
+      ),
+  ];
 
   List<Widget> _greeting(ThemeData theme) {
     if (_loading) {
@@ -468,7 +471,9 @@ class _HomePageState extends State<HomePage> {
       ];
     }
     final name = _careRecipient?.fullName.trim() ?? '';
-    final message = _loadError ?? (_careRecipient == null ? noLinkedCareRecipientMessage : null);
+    final message =
+        _loadError ??
+        (_careRecipient == null ? noLinkedCareRecipientMessage : null);
     return [
       Semantics(
         header: true,
@@ -489,7 +494,9 @@ class _HomePageState extends State<HomePage> {
             message,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge?.copyWith(
-              color: _loadError == null ? theme.colorScheme.onSurface : theme.colorScheme.error,
+              color: _loadError == null
+                  ? theme.colorScheme.onSurface
+                  : theme.colorScheme.error,
             ),
           ),
         ),
