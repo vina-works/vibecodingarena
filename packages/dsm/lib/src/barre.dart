@@ -137,8 +137,7 @@ class _SimoneBarreState extends State<SimoneBarre>
 
     final Widget haut;
     if (estCentre) {
-      // Le symbole se centre dans le dôme. Choisi, rien ne passe derrière lui :
-      // seul le libellé passe en gras.
+      // Choisi, rien ne passe derrière le symbole : seul le libellé passe en gras.
       haut = RotationTransition(
         turns: CurvedAnimation(parent: _tour, curve: const Cubic(.3, 0, .2, 1)),
         child: const SimoneSymbole(taille: SimoneBarre.tailleSymbole),
