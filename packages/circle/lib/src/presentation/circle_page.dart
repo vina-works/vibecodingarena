@@ -213,6 +213,8 @@ class _CirclePageState extends State<CirclePage> {
             listCircleMembers: widget.listCircleMembers,
             currentProfileId: widget.currentProfileId,
             createElderAccount: widget.createElderAccount,
+            hasElderAccount: selected.hasElderAccount,
+            onElderAccountCreated: _load,
             listPendingInvitations: widget.listPendingInvitations,
             revokeCircleInvitation: widget.revokeCircleInvitation,
             createCircleInvitation: widget.createCircleInvitation,
