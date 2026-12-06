@@ -4,9 +4,12 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_subscription/vca_subscription.dart';
 import 'package:vca_tasks/vca_tasks.dart';
+
+import 'family_recaps_page.dart';
 
 /// Ce dont le cadre a besoin pour vérifier l'abonnement de la personne aidée choisie.
 /// Des fonctions plutôt que la feature, pour se tester sans client Supabase.
@@ -46,6 +49,8 @@ class FamilyFeatures {
     required this.journal,
     required this.dictation,
     required this.subscription,
+    this.recap,
+    this.openRecapUrl,
   });
 
   final CircleFeature circle;
@@ -54,6 +59,8 @@ class FamilyFeatures {
   final JournalFeature journal;
   final DictationFeature dictation;
   final SubscriptionFeature subscription;
+  final RecapUseCases? recap;
+  final RecapUrlOpener? openRecapUrl;
 }
 
 /// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
@@ -69,6 +76,7 @@ class FamilyShell extends StatefulWidget {
     required this.journalPage,
     required this.dictationPage,
     this.documentPage,
+    this.recapsPage,
     required this.subscriptionGate,
     required this.onSignOut,
   });
@@ -84,6 +92,13 @@ class FamilyShell extends StatefulWidget {
           documentPage: features.dictation.canScanDocument
               ? (id) => features.dictation.documentPage(careRecipientId: id)!
               : null,
+          recapsPage: features.recap == null
+              ? null
+              : (id) => FamilyRecapsPage(
+                    careRecipientId: id,
+                    useCases: features.recap!,
+                    onOpenUrl: features.openRecapUrl,
+                  ),
           subscriptionGate: SubscriptionGate(
             getSubscription: features.subscription.getSubscription,
             isPrincipal: features.circle.isPrincipal,
@@ -106,6 +121,9 @@ class FamilyShell extends StatefulWidget {
 
   /// Écran plein, ouvert depuis Planning par le bouton « Lire un document ». Null quand la lecture OCR n'est pas configurée.
   final Widget Function(String careRecipientId)? documentPage;
+
+  /// Écran plein affichant les Carnets du mois du proche choisi.
+  final Widget Function(String careRecipientId)? recapsPage;
 
   final SubscriptionGate subscriptionGate;
 
@@ -230,6 +248,14 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
 
   Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
 
+  void _openRecaps(String id) {
+    final page = widget.recapsPage;
+    if (page == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page(id)),
+    );
+  }
+
   Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
     if (page == null) return;
     await Navigator.of(context)
@@ -305,6 +331,12 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('Vibe Coding Arena'),
         actions: [
+          if (id != null && hasAccess && widget.recapsPage != null)
+            IconButton(
+              tooltip: 'Carnets du mois',
+              onPressed: () => _openRecaps(id),
+              icon: const Icon(Icons.auto_stories_outlined),
+            ),
           if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
             IconButton(
               tooltip: 'Lire un document',
