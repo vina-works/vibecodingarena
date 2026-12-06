@@ -67,6 +67,7 @@ class App extends StatelessWidget {
     required this.answerProposal,
     required this.listUpcomingVisits,
     this.listTodayAgenda,
+    this.cancelVisit,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -89,6 +90,9 @@ class App extends StatelessWidget {
   /// Ce qui est prévu aujourd'hui, lu par le récap vocal. Absent : le récap ne
   /// lit que les nouvelles.
   final ListTodayAgenda? listTodayAgenda;
+
+  /// Absent : les visites restent en lecture seule.
+  final CancelVisit? cancelVisit;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -131,6 +135,7 @@ class App extends StatelessWidget {
           answerProposal: answerProposal,
           listUpcomingVisits: listUpcomingVisits,
           listTodayAgenda: listTodayAgenda,
+          cancelVisit: cancelVisit,
           loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,

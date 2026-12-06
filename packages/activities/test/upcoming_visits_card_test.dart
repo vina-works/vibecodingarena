@@ -18,7 +18,11 @@ UpcomingVisit _visit(
   location: location,
 );
 
-Widget _harness(ListUpcomingVisits list, {double width = 400}) => MaterialApp(
+Widget _harness(
+  ListUpcomingVisits list, {
+  double width = 400,
+  CancelVisit? cancelVisit,
+}) => MaterialApp(
   home: Scaffold(
     body: SingleChildScrollView(
       child: SizedBox(
@@ -26,6 +30,7 @@ Widget _harness(ListUpcomingVisits list, {double width = 400}) => MaterialApp(
         child: UpcomingVisitsCard(
           careRecipientId: 'cr-1',
           listUpcomingVisits: list,
+          cancelVisit: cancelVisit,
         ),
       ),
     ),
@@ -195,5 +200,140 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Visite de Marie-Madeleine'), findsOneWidget);
+  });
+
+  group("annuler une visite", () {
+    final bob = _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15));
+
+    testWidgets(
+      "sans use case d'annulation, aucun bouton n'est proposé",
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(({required careRecipientId}) async => Result.ok([bob])),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Annuler la visite'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'un bouton, une confirmation : la visite part puis la liste se relit',
+      (tester) async {
+        final cancelled = <String>[];
+        var listed = 0;
+        await tester.pumpWidget(
+          _harness(
+            ({required careRecipientId}) async {
+              listed++;
+              return Result.ok(listed == 1 ? [bob] : const []);
+            },
+            cancelVisit: ({required registrationId}) async {
+              cancelled.add(registrationId);
+              return const Result.ok(null);
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Annuler la visite'));
+        await tester.pumpAndSettle();
+
+        // La confirmation nomme la visite et le jour, en phrase entière.
+        expect(
+          find.text(
+            'Voulez-vous annuler Visite de Bob, jeudi 10 décembre à 15 h ?',
+          ),
+          findsOneWidget,
+        );
+        expect(cancelled, isEmpty);
+
+        await tester.tap(find.text('Oui, annuler'));
+        await tester.pumpAndSettle();
+
+        expect(cancelled, ['r1']);
+        expect(listed, 2);
+        expect(find.text('Visite de Bob'), findsNothing);
+      },
+    );
+
+    testWidgets("« Garder la visite » ne l'annule pas", (tester) async {
+      var cancelCalls = 0;
+      await tester.pumpWidget(
+        _harness(
+          ({required careRecipientId}) async => Result.ok([bob]),
+          cancelVisit: ({required registrationId}) async {
+            cancelCalls++;
+            return const Result.ok(null);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Garder la visite'));
+      await tester.pumpAndSettle();
+
+      expect(cancelCalls, 0);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets(
+      "un refus de la base : sa phrase s'affiche et la visite reste",
+      (tester) async {
+        await tester.pumpWidget(
+          _harness(
+            ({required careRecipientId}) async => Result.ok([bob]),
+            cancelVisit: ({required registrationId}) async => const Result.err(
+              AppError(
+                AppErrorCode.validation,
+                'Cette visite est déjà passée.',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Annuler la visite'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Oui, annuler'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cette visite est déjà passée.'), findsOneWidget);
+        expect(find.text('Visite de Bob'), findsOneWidget);
+      },
+    );
+
+    testWidgets("pendant l'envoi, le bouton ne part pas deux fois", (
+      tester,
+    ) async {
+      final pending = Completer<Result<void>>();
+      var cancelCalls = 0;
+      await tester.pumpWidget(
+        _harness(
+          ({required careRecipientId}) async => Result.ok([bob]),
+          cancelVisit: ({required registrationId}) {
+            cancelCalls++;
+            return pending.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oui, annuler'));
+      await tester.pump();
+
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Annuler la visite'),
+      );
+      expect(button.onPressed, isNull);
+      expect(cancelCalls, 1);
+      pending.complete(const Result.ok(null));
+      await tester.pumpAndSettle();
+    });
   });
 }

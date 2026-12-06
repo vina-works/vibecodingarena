@@ -60,6 +60,7 @@ Future<void> main() async {
       answerProposal: proposal.answerProposal,
       listUpcomingVisits: composeListUpcomingVisits(Supabase.instance.client),
       listTodayAgenda: composeListTodayAgenda(Supabase.instance.client),
+      cancelVisit: composeCancelVisit(Supabase.instance.client),
       loadElderJournal: composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(

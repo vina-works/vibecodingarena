@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/upcoming_visit.dart';
+import '../domain/usecases/cancel_visit.dart';
 import '../domain/usecases/list_upcoming_visits.dart';
 
 const _weekdays = [
@@ -47,18 +48,23 @@ enum _Phase { loading, ready, failed }
 /// pour que l'accueil tienne sur l'écran sans rien de prévu.
 const _gap = EdgeInsets.only(top: 24);
 
-/// Les prochaines visites acceptées de la personne aidée (AIN-06, #36), en
-/// lecture seule : le jour, l'heure et le prénom du visiteur. La réponse à une
-/// proposition se fait dans le panneau des propositions, pas ici.
+/// Les prochaines visites acceptées de la personne aidée (AIN-06, #36) : le
+/// jour, l'heure et le prénom du visiteur. La réponse à une proposition se fait
+/// dans le panneau des propositions, pas ici. Avec [cancelVisit], chaque visite
+/// a un bouton « Annuler la visite » : un geste, puis une confirmation.
 class UpcomingVisitsCard extends StatefulWidget {
   const UpcomingVisitsCard({
     super.key,
     required this.careRecipientId,
     required this.listUpcomingVisits,
+    this.cancelVisit,
   });
 
   final String careRecipientId;
   final ListUpcomingVisits listUpcomingVisits;
+
+  /// Absent : la carte reste en lecture seule.
+  final CancelVisit? cancelVisit;
 
   @override
   State<UpcomingVisitsCard> createState() => _UpcomingVisitsCardState();
@@ -68,6 +74,12 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
   _Phase _phase = _Phase.loading;
   List<UpcomingVisit> _visits = const [];
   String _error = '';
+
+  /// Le refus de la base à la dernière annulation, montré sous la carte.
+  String? _cancelError;
+
+  /// Pendant l'envoi, aucun second bouton ne part.
+  bool _cancelling = false;
 
   /// Une réponse arrivée après un changement de personne liée se perd.
   int _generation = 0;
@@ -107,6 +119,49 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
           _phase = _Phase.failed;
       }
     });
+  }
+
+  Future<void> _cancel(UpcomingVisit visit) async {
+    final cancelVisit = widget.cancelVisit;
+    if (cancelVisit == null || _cancelling) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Voulez-vous annuler ${visit.title}, '
+          '${formatVisitSlot(visit.startsAt)} ?',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Garder la visite'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Oui, annuler'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final generation = _generation;
+    setState(() {
+      _cancelling = true;
+      _cancelError = null;
+    });
+    final res = await cancelVisit(registrationId: visit.registrationId);
+    if (!mounted || generation != _generation) return;
+    switch (res) {
+      case Ok():
+        setState(() => _cancelling = false);
+        await _load();
+      case Err(:final error):
+        setState(() {
+          _cancelling = false;
+          _cancelError = error.message;
+        });
+    }
   }
 
   @override
@@ -185,7 +240,29 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
                             textAlign: TextAlign.center,
                             style: body,
                           ),
+                        if (widget.cancelVisit != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: FilledButton(
+                              onPressed: _cancelling
+                                  ? null
+                                  : () => _cancel(visit),
+                              child: const Text('Annuler la visite'),
+                            ),
+                          ),
                       ],
+                    ),
+                  ),
+                ),
+              if (_cancelError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _cancelError!,
+                      textAlign: TextAlign.center,
+                      style: body?.copyWith(color: theme.colorScheme.error),
                     ),
                   ),
                 ),
