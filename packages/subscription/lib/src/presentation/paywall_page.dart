@@ -42,12 +42,22 @@ class PaywallPage extends StatefulWidget {
   State<PaywallPage> createState() => _PaywallPageState();
 }
 
+const _checkoutOpened =
+    "La page de paiement s'est ouverte dans ton navigateur. Une fois fini, reviens ici : l'écran se met à jour.";
+const _portalOpened =
+    "Le portail de l'abonnement s'est ouvert dans ton navigateur. Une fois fini, reviens ici : l'écran se met à jour.";
+
 class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
   /// Null pendant le premier chargement.
   Result<Subscription>? _subscription;
   bool _busy = false;
   String? _error;
-  bool _browserOpened = false;
+
+  /// Ce que dit l'écran une fois la page Stripe ouverte, jusqu'à la prochaine lecture réussie.
+  String? _info;
+
+  /// Numéro de la dernière lecture lancée : une réponse plus ancienne que lui est ignorée.
+  int _loadId = 0;
 
   bool get _isPrincipal => widget.audience == PaywallAudience.principal;
 
@@ -71,8 +81,18 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
   }
 
   Future<void> _load() async {
+    final id = ++_loadId;
     final result = await widget.getSubscription(careRecipientId: widget.careRecipientId);
-    if (mounted) setState(() => _subscription = result);
+    // Deux lectures peuvent se croiser (retour du navigateur, puis « Actualiser ») : seule la
+    // dernière lancée compte, sinon une vieille réponse réafficherait « S'abonner » après le paiement.
+    if (!mounted || id != _loadId) return;
+    setState(() {
+      _subscription = result;
+      if (result.isOk) {
+        _error = null;
+        _info = null;
+      }
+    });
   }
 
   void _retry() {
@@ -80,16 +100,17 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     _load();
   }
 
-  Future<void> _open(Future<Result<void>> Function({required String careRecipientId}) action) async {
+  Future<void> _open(Future<Result<void>> Function({required String careRecipientId}) action, String info) async {
     setState(() {
       _busy = true;
       _error = null;
+      _info = null;
     });
     final result = await action(careRecipientId: widget.careRecipientId);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      result.when(ok: (_) => _browserOpened = true, err: (e) => _error = e.message);
+      result.when(ok: (_) => _info = info, err: (e) => _error = e.message);
     });
   }
 
@@ -109,7 +130,14 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     return subscription.when(
       ok: (s) => _stateContent(context, s.stateAt(widget.now())),
       err: (error) => [
-        _live(context, error.message, isError: true),
+        // Le message de la data tutoie : le compte Aîné lit sa propre phrase, au vouvoiement.
+        _live(
+          context,
+          widget.audience == PaywallAudience.elder
+              ? "L'abonnement n'a pas pu être lu. Réessayez dans un instant."
+              : error.message,
+          isError: true,
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(onPressed: _retry, child: const Text('Réessayer')),
@@ -122,6 +150,7 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     final theme = Theme.of(context);
     final name = widget.careRecipientName ?? (_isPrincipal ? 'ton proche' : 'la personne aidée');
     final elder = widget.audience == PaywallAudience.elder;
+    final toSettle = state is SubscriptionExpired && state.hasLiveSubscription;
     return [
       switch (state) {
         TrialInProgress(:final daysLeft) => TrialBanner(daysLeft: daysLeft, elder: elder),
@@ -129,39 +158,48 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
           _isPrincipal ? 'Ton abonnement est actif.' : "L'abonnement est actif.",
           style: theme.textTheme.titleLarge,
         ),
-        SubscriptionExpired() => Text("L'essai est terminé", style: theme.textTheme.titleLarge),
+        SubscriptionExpired() => Text(
+          toSettle ? "L'abonnement n'est plus actif" : "L'essai est terminé",
+          style: theme.textTheme.titleLarge,
+        ),
       },
       const SizedBox(height: 12),
-      if (state is SubscriptionExpired) Text(_expiredText(name)),
+      if (state is SubscriptionExpired) Text(_expiredText(name, toSettle: toSettle)),
       if (state is TrialInProgress && _isPrincipal)
-        const Text("Abonne-toi dès maintenant pour garder l'accès sans interruption après l'essai."),
+        Text("Abonne-toi dès maintenant pour continuer à utiliser le cercle de $name après l'essai."),
       if (_error case final error?) _live(context, error, isError: true),
-      if (_browserOpened && _isPrincipal)
-        _live(
-          context,
-          "La page de paiement s'est ouverte dans ton navigateur. Une fois fini, reviens ici : l'écran se met à jour.",
-        ),
+      if (_info case final info?) _live(context, info),
       if (_isPrincipal) ..._principalActions(state),
     ];
   }
 
-  String _expiredText(String name) => switch (widget.audience) {
+  String _expiredText(String name, {required bool toSettle}) => switch (widget.audience) {
+    PaywallAudience.principal when toSettle =>
+      "Le dernier paiement n'a pas abouti. Pour continuer à utiliser le cercle de $name, mets à jour ton paiement.",
     PaywallAudience.principal =>
       "Pour continuer à utiliser le cercle de $name, abonne-toi. Le paiement se fait en ligne.",
-    PaywallAudience.member => "Demande à l'aidant principal de s'abonner pour continuer à utiliser le cercle de $name.",
+    PaywallAudience.member =>
+      "Demande à l'aidant principal de ${toSettle ? 'régler' : "s'abonner pour continuer"} l'abonnement"
+          "${toSettle ? ' pour continuer' : ''} à utiliser le cercle de $name.",
     PaywallAudience.elder =>
-      "Vous n'avez rien à faire pour l'instant. La personne de votre famille qui s'occupe de vous doit s'abonner.",
+      "Vous n'avez rien à faire pour l'instant. La personne de votre famille qui s'occupe de vous doit "
+          "${toSettle ? "régler l'abonnement" : "s'abonner"}.",
   };
 
   List<Widget> _principalActions(SubscriptionState state) => [
     const SizedBox(height: 16),
-    if (state is SubscriptionActive)
+    // Checkout refuse un second abonnement (409) tant qu'un abonnement Stripe est en vie,
+    // même impayé : l'aidant le règle dans le portail.
+    if (state is SubscriptionActive || (state is SubscriptionExpired && state.hasLiveSubscription))
       FilledButton(
-        onPressed: _busy ? null : () => _open(widget.openBillingPortal),
+        onPressed: _busy ? null : () => _open(widget.openBillingPortal, _portalOpened),
         child: const Text("Gérer l'abonnement"),
       )
     else
-      FilledButton(onPressed: _busy ? null : () => _open(widget.startCheckout), child: const Text("S'abonner")),
+      FilledButton(
+        onPressed: _busy ? null : () => _open(widget.startCheckout, _checkoutOpened),
+        child: const Text("S'abonner"),
+      ),
     Align(
       alignment: Alignment.centerLeft,
       child: TextButton(onPressed: _retry, child: const Text('Actualiser')),

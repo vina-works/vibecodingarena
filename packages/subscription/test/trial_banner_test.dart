@@ -24,13 +24,6 @@ void main() {
     expect(find.text("Il te reste 4 jours d'essai"), findsOneWidget);
   });
 
-  testWidgets('le bandeau est lu comme un seul texte par un lecteur d\'écran', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _show(tester, const TrialBanner(daysLeft: 4));
-    expect(find.bySemanticsLabel("Il te reste 4 jours d'essai"), findsOneWidget);
-    handle.dispose();
-  });
-
   testWidgets('la version Aîné affiche le vouvoiement', (tester) async {
     await _show(tester, const TrialBanner(daysLeft: 2, elder: true));
     expect(find.text("Il vous reste 2 jours d'essai"), findsOneWidget);

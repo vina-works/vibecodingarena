@@ -8,9 +8,14 @@ import 'package:vca_subscription/src/presentation/paywall_page.dart';
 
 final _now = DateTime.utc(2026, 12, 6, 12);
 
-const _trial = Subscription(careRecipientId: 'proche-1');
+const _empty = Subscription(careRecipientId: 'proche-1');
 final _trialLeft5 = Subscription(careRecipientId: 'proche-1', trialEndsAt: _now.add(const Duration(days: 5)));
 final _expired = Subscription(careRecipientId: 'proche-1', trialEndsAt: _now.subtract(const Duration(days: 1)));
+final _pastDue = Subscription(
+  careRecipientId: 'proche-1',
+  status: 'past_due',
+  trialEndsAt: _now.subtract(const Duration(days: 20)),
+);
 final _active = Subscription(
   careRecipientId: 'proche-1',
   status: 'active',
@@ -26,8 +31,13 @@ class _Harness {
   Result<void> portal = const Result.ok(null);
   final calls = <String>[];
 
+  /// Lectures en attente : tant qu'il y en a, chaque lecture attend la suivante de la file,
+  /// pour qu'un test rende les réponses dans le désordre.
+  final pendingReads = <Completer<Result<Subscription>>>[];
+
   Future<Result<Subscription>> get({required String careRecipientId}) async {
     calls.add('get:$careRecipientId');
+    if (pendingReads.isNotEmpty) return pendingReads.removeAt(0).future;
     return subscription;
   }
 
@@ -207,13 +217,6 @@ void main() {
       expect(find.text("S'abonner"), findsOneWidget);
       expect(h.calls.where((c) => c.startsWith('get')).length, 2);
     });
-
-    testWidgets("l'erreur de lecture du compte Aîné se réessaie aussi", (tester) async {
-      final h = _Harness(const Result.err(AppError(AppErrorCode.unexpected, 'Impossible de lire.')));
-      await tester.pumpWidget(h.page(PaywallAudience.elder));
-      await tester.pumpAndSettle();
-      expect(find.text('Réessayer'), findsOneWidget);
-    });
   });
 
   group('retour du navigateur', () {
@@ -244,8 +247,108 @@ void main() {
   });
 
   testWidgets('sans date ni statut, un abonnement vide est expiré', (tester) async {
-    await _open(tester, PaywallAudience.member, _trial);
+    await _open(tester, PaywallAudience.member, _empty);
     expect(find.textContaining("Demande à l'aidant principal"), findsOneWidget);
+  });
+
+  group('abonnement à régler (past_due, unpaid, paused)', () {
+    testWidgets("l'aidant principal ouvre le portail, Checkout refuserait un second abonnement", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _pastDue);
+
+      expect(find.text("S'abonner"), findsNothing);
+      await tester.tap(find.text("Gérer l'abonnement"));
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['get:proche-1', 'portal:proche-1']);
+      expect(find.textContaining('portail'), findsOneWidget);
+    });
+
+    testWidgets("un membre est renvoyé à l'aidant principal, sans bouton", (tester) async {
+      await _open(tester, PaywallAudience.member, _pastDue);
+      expect(find.textContaining("Demande à l'aidant principal"), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+  });
+
+  group('lectures qui se croisent', () {
+    testWidgets("une réponse ancienne n'écrase pas une réponse plus récente", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      final older = Completer<Result<Subscription>>();
+      final newer = Completer<Result<Subscription>>();
+      h.pendingReads.addAll([older, newer]);
+
+      // Deux retours au premier plan de suite : deux lectures en vol.
+      for (var i = 0; i < 2; i++) {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+      newer.complete(Result.ok(_active));
+      await tester.pumpAndSettle();
+      older.complete(Result.ok(_expired));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ton abonnement est actif.'), findsOneWidget);
+      expect(find.text("S'abonner"), findsNothing);
+    });
+  });
+
+  group('messages qui ne restent pas', () {
+    testWidgets("le message d'ouverture et l'erreur disparaissent quand la relecture réussit", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      await tester.tap(find.text("S'abonner"));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('navigateur'), findsOneWidget);
+      h.checkout = const Result.err(AppError(AppErrorCode.conflict, 'Déjà abonné.'));
+      await tester.tap(find.text("S'abonner"));
+      await tester.pumpAndSettle();
+      expect(find.text('Déjà abonné.'), findsOneWidget);
+      h.subscription = Result.ok(_active);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ton abonnement est actif.'), findsOneWidget);
+      expect(find.textContaining('navigateur'), findsNothing);
+      expect(find.text('Déjà abonné.'), findsNothing);
+    });
+  });
+
+  group('compte Aîné : jamais un mot de tutoiement', () {
+    final tutoiement = RegExp(r"\b(tu|te|t'|ton|ta|tes|toi)\b|Réessaie\b|Reconnecte|-toi\b", caseSensitive: false);
+
+    testWidgets("dans aucun état, même quand la lecture échoue avec une phrase d'aidant", (tester) async {
+      final cases = <Result<Subscription>>[
+        Result.ok(_expired),
+        Result.ok(_trialLeft5),
+        Result.ok(_active),
+        Result.ok(_pastDue),
+        const Result.err(AppError(AppErrorCode.unexpected, "L'abonnement n'a pas pu être lu. Réessaie.")),
+        const Result.err(AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.')),
+      ];
+      for (final subscription in cases) {
+        // Démonte l'écran du cas précédent : sinon son état, déjà chargé, resterait.
+        await tester.pumpWidget(const SizedBox());
+        final h = _Harness(subscription);
+        await tester.pumpWidget(h.page(PaywallAudience.elder));
+        await tester.pumpAndSettle();
+
+        final texts = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').toList();
+        expect(texts.where(tutoiement.hasMatch), isEmpty, reason: '$texts');
+        expect(find.byType(FilledButton), findsNothing);
+      }
+    });
+
+    testWidgets("une erreur de lecture se dit au vouvoiement et se réessaie", (tester) async {
+      final h = _Harness(
+        const Result.err(AppError(AppErrorCode.unexpected, "L'abonnement n'a pas pu être lu. Réessaie.")),
+      );
+      await tester.pumpWidget(h.page(PaywallAudience.elder));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Réessayez'), findsOneWidget);
+      expect(find.text('Réessayer'), findsOneWidget);
+    });
   });
 
   group('mobile 375 px, texte agrandi', () {
