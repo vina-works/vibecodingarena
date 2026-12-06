@@ -9,7 +9,10 @@ typedef PlaceSosCall = Future<Result<SosCallOutcome>> Function(SosContact contac
 
 /// Un appui : appel direct si l'autorisation est là (ou accordée maintenant),
 /// clavier d'appel prérempli sinon.
-PlaceSosCall makePlaceSosCall({required CallPlatform platform}) =>
+PlaceSosCall makePlaceSosCall({
+  required CallPlatform platform,
+  Duration timeout = const Duration(seconds: 10),
+}) =>
     (SosContact contact) async {
       final dialable = dialableSosNumber(contact.phone);
       if (dialable.isEmpty) {
@@ -21,28 +24,49 @@ PlaceSosCall makePlaceSosCall({required CallPlatform platform}) =>
         );
       }
 
+      final failureMessage =
+          "L'appel n'a pas pu se lancer. Compose le $dialable à la main.";
+
       try {
-        var permitted = await platform.hasCallPermission();
-        if (!permitted) {
-          permitted = await platform.requestCallPermission();
+        var permitted = false;
+        try {
+          permitted = await platform.hasCallPermission().timeout(timeout);
+          if (!permitted) {
+            permitted = await platform.requestCallPermission().timeout(timeout);
+          }
+        } catch (_) {
+          // Canal absent (web, tablette) ou permission qui ne répond pas :
+          // on ne renonce pas, on passe au composeur d'appel.
+          permitted = false;
         }
 
         if (permitted) {
-          await platform.placeDirectCall(dialable);
-          return const Result.ok(SosCallOutcome.called);
-        } else {
-          await platform.openDialer(dialable);
+          try {
+            await platform.placeDirectCall(dialable).timeout(timeout);
+            return const Result.ok(SosCallOutcome.called);
+          } catch (_) {
+            // L'appel direct ne répond pas dans le délai ou échoue :
+            // repli vers le composeur d'appel.
+          }
+        }
+
+        try {
+          await platform.openDialer(dialable).timeout(timeout);
           return const Result.ok(SosCallOutcome.dialerOpened);
+        } catch (_) {
+          return Result.err(
+            AppError(AppErrorCode.unexpected, failureMessage),
+          );
         }
       } on SosCallException catch (e) {
         return Result.err(
           AppError(AppErrorCode.unexpected, e.message),
         );
       } catch (_) {
-        return const Result.err(
+        return Result.err(
           AppError(
             AppErrorCode.unexpected,
-            "L'appel n'a pas pu se lancer. Réessaie.",
+            failureMessage,
           ),
         );
       }
