@@ -69,6 +69,48 @@ void main() {
     expect(find.text('Voir les photos (1)'), findsOneWidget);
   });
 
+  testWidgets('catalogue : une activité sans places reste proposable', (tester) async {
+    final repo = FakeActivityRepository();
+    repo.activities.add(
+      ManagedActivity(
+        id: 'act-sans-places',
+        organizationId: 'org-1',
+        organizationName: 'Office de tourisme',
+        organizationType: 'office_tourisme',
+        title: 'Marché de Noël',
+        description: '',
+        startsAt: DateTime.utc(2026, 12, 19, 9),
+        endsAt: DateTime.utc(2026, 12, 19, 18),
+        location: 'Place du marché',
+        capacity: null,
+        registeredCount: 0,
+        theme: 'Sortie',
+        photos: const [],
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+    );
+    await repo.createQuickCareRecipient(fullName: 'Simone');
+
+    final ctrl = ActivitiesController(ActivitiesUseCases.fromRepository(repo));
+    await ctrl.loadCatalog();
+    await ctrl.loadFamilyData();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ActivitiesCatalogPage(controller: ctrl)),
+      ),
+    );
+
+    expect(find.text('Marché de Noël'), findsOneWidget);
+    expect(find.text('Places non communiquées'), findsOneWidget);
+    expect(find.textContaining('null'), findsNothing);
+    await tester.ensureVisible(find.text('Proposer à mon proche'));
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Proposer à mon proche'),
+    );
+    expect(button.onPressed, isNotNull);
+  });
+
   testWidgets('catalogue sans débordement en largeur mobile 375 px',
       (tester) async {
     tester.view.physicalSize = const Size(375, 812);
