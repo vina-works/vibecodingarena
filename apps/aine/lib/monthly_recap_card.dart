@@ -60,10 +60,7 @@ class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
     setState(() {
       _opening = true;
     });
-    await _controller.openRecap(
-      recap,
-      onOpenUrl: widget.openRecapUrl,
-    );
+    await _controller.openRecap(recap, onOpenUrl: widget.openRecapUrl);
     if (!mounted) return;
     setState(() {
       _opening = false;
@@ -126,10 +123,7 @@ class _MonthlyRecapCardState extends State<MonthlyRecapCard> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  latest.title,
-                  style: theme.textTheme.titleMedium,
-                ),
+                Text(latest.title, style: theme.textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(
                   'Période : ${latest.periodLabel}',
