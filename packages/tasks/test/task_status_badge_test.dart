@@ -37,6 +37,10 @@ Color _dotColor(WidgetTester tester, Finder badge) {
 void main() {
   testWidgets('chaque ligne du planning montre sa pastille, libellé écrit et lu', (tester) async {
     final semantics = tester.ensureSemantics();
+    // Un écran haut : les tâches sans échéance passent sous le calendrier.
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final tasks = [
       _task('Sans personne', TaskStatus.aFaire),
       _task('Proposée', TaskStatus.aFaire, assignedTo: 'profil-1'),
@@ -96,9 +100,14 @@ void main() {
           careRecipientId: 'proche-1',
           listTasks: makeListTasks(repository: FakeTaskRepository(Result.ok([task]))),
           listTasksOfType: _noExpenses,
+          now: () => DateTime(2026, 12, 9),
         ),
       ),
     ));
+    await tester.pumpAndSettle();
+
+    // La ligne du jour passe sous le calendrier : on la fait venir à l'écran.
+    await tester.scrollUntilVisible(find.text('Pris en charge'), 300);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
