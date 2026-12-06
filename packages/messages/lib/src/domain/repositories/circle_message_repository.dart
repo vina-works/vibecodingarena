@@ -8,5 +8,10 @@ abstract interface class CircleMessageRepository {
   Future<Result<List<CircleMessage>>> listMessages({required String careRecipientId});
 
   /// Écrit un message au cercle d'une personne aidée, au nom du compte connecté.
-  Future<Result<void>> sendMessage({required String careRecipientId, required String body});
+  /// [caregiversOnly] en fait un Message entre aidants, que le compte Aîné ne lit pas.
+  Future<Result<void>> sendMessage({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  });
 }
