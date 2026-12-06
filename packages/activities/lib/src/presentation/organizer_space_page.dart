@@ -230,12 +230,14 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                             children: [
                               Text(
                                 org.name,
-                                style: theme.textTheme.headlineSmall,
+                                style: theme.textTheme.titleLarge,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '${org.type.label} | ${org.address}',
-                                style: theme.textTheme.bodyMedium,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -316,22 +318,15 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                   if (actCtrl.loadingOrganizer)
                     const Center(child: CircularProgressIndicator())
                   else if (actCtrl.organizationActivities.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            const Text(
-                              'Aucune activité publiée pour le moment.',
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: () => _openPublishDialog(org),
-                              child: const Text('Publier ma première activité'),
-                            ),
-                          ],
-                        ),
+                    _EmptyState(
+                      icon: Icons.event_available_outlined,
+                      title: 'Aucune activité publiée pour le moment.',
+                      message:
+                          "Publie ta première activité : les familles la retrouvent dans leur catalogue d'activités.",
+                      action: FilledButton.icon(
+                        onPressed: () => _openPublishDialog(org),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Publier ma première activité'),
                       ),
                     )
                   else
@@ -467,14 +462,10 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
 
     if (filtered.isEmpty) {
       return const [
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Text(
-              'Aucune activité dans ce filtre.',
-              textAlign: TextAlign.center,
-            ),
-          ),
+        _EmptyState(
+          icon: Icons.filter_alt_off_outlined,
+          title: 'Aucune activité dans ce filtre.',
+          message: 'Choisis un autre filtre pour revoir tes activités.',
         ),
       ];
     }
@@ -602,14 +593,62 @@ class _KpiPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
+        color: theme.colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.outline, width: 1.5),
       ),
       child: Text(
         '$label : $value',
         style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onPrimaryContainer,
-          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Carte d'un état vide : une icône, ce qui se passe, et quoi faire ensuite.
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(
+          children: [
+            Icon(icon, size: 40, color: theme.colorScheme.primary),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            if (action != null) ...[const SizedBox(height: 16), action!],
+          ],
         ),
       ),
     );
