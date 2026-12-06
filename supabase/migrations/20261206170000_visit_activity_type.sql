@@ -365,13 +365,12 @@ begin
     raise exception 'Indique le lieu de la visite.' using errcode = '22023';
   end if;
 
-  -- Un profil a toujours de quoi se nommer : le pseudo, sinon le prénom du nom
-  -- complet, sinon ce qui précède l'arobase de l'adresse. Le titre n'est jamais
-  -- « Visite » tout court : le visiteur est toujours nommé (décision de Terence).
+  -- Le visiteur est nommé par son pseudo, sinon par le prénom de son nom complet.
+  -- On ne se rabat jamais sur l'adresse e-mail : la personne aidée la verrait
+  -- (décision de Terence). Sans nom, le titre reste « Visite ».
   select coalesce(
       nullif(btrim(display_name), ''),
-      nullif(split_part(btrim(full_name), ' ', 1), ''),
-      nullif(split_part(email, '@', 1), '')
+      nullif(split_part(btrim(full_name), ' ', 1), '')
     )
     into visitor_name
     from public.profiles

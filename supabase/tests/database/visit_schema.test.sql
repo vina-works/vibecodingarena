@@ -184,8 +184,8 @@ insert into visit_ids
   );
 select is(
   (select title from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'hugo'),
-  'Visite de hugo.durand-visite',
-  'sans pseudo ni nom complet, le titre prend le début de l''adresse'
+  'Visite',
+  'sans pseudo ni nom complet, le titre reste « Visite » : l''adresse n''est jamais montrée'
 );
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
