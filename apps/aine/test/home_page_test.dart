@@ -16,6 +16,7 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -256,6 +257,81 @@ DailyRecap _recap() {
   );
 }
 
+class _FakeRecapRepository implements RecapRepository {
+  _FakeRecapRepository({
+    this.recapsResult = const Result.ok([]),
+  });
+
+  Result<List<MonthlyRecap>> recapsResult;
+  Result<String> downloadUrlResult =
+      const Result.ok('https://exemple.test/pdf-signe');
+
+  int listCalls = 0;
+  String? lastCareRecipientId;
+  int downloadUrlCalls = 0;
+  String? lastStoragePath;
+
+  @override
+  Future<Result<List<MonthlyRecap>>> listMonthlyRecaps({
+    required String careRecipientId,
+  }) async {
+    listCalls++;
+    lastCareRecipientId = careRecipientId;
+    return recapsResult;
+  }
+
+  @override
+  Future<Result<String>> getRecapDownloadUrl({
+    required String storagePath,
+  }) async {
+    downloadUrlCalls++;
+    lastStoragePath = storagePath;
+    return downloadUrlResult;
+  }
+
+  @override
+  Future<Result<List<RecapResident>>> listEhpadResidents({
+    required String ehpadId,
+  }) async =>
+      const Result.ok([]);
+
+  @override
+  Future<Result<MonthlyRecap>> generateMonthlyRecap({
+    required String careRecipientId,
+    required String periodMonth,
+  }) async =>
+      const Result.err(AppError(AppErrorCode.unexpected, 'Inutile ici.'));
+}
+
+class _FakeRecapOpener {
+  bool response = true;
+  final openedUrls = <String>[];
+
+  Future<bool> open(String url) async {
+    openedUrls.add(url);
+    return response;
+  }
+}
+
+RecapUseCases _buildRecapUseCases(RecapRepository repository) {
+  return RecapUseCases(
+    listMonthlyRecaps: makeListMonthlyRecaps(repository: repository),
+    getRecapDownloadUrl: makeGetRecapDownloadUrl(repository: repository),
+    listEhpadResidents: makeListEhpadRecapResidents(repository: repository),
+    generateMonthlyRecap: makeGenerateMonthlyRecap(repository: repository),
+  );
+}
+
+final _sampleRecap = MonthlyRecap(
+  id: 'recap-1',
+  careRecipientId: 'proche-1',
+  periodMonth: '2026-12',
+  storagePath: 'recaps/proche-1/2026-12.pdf',
+  title: 'Carnet de décembre 2026',
+  summaryStats: const RecapSummaryStats(),
+  generatedAt: DateTime.utc(2027, 1, 1),
+);
+
 Future<Result<ElderJournal>> _defaultElderJournalLoader({
   required String careRecipientId,
 }) async => Result.ok(
@@ -295,6 +371,8 @@ Future<_FakeBackend> _launch(
   GetSosContact? getSosContact,
   ExtractTextFromImage? extractDocumentText,
   PickDocumentImage? pickDocument,
+  RecapUseCases? recapUseCases,
+  RecapUrlOpener? openRecapUrl,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -304,6 +382,9 @@ Future<_FakeBackend> _launch(
   final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
+  final defaultRecapRepo = _FakeRecapRepository();
+  final defaultRecapUseCases = _buildRecapUseCases(defaultRecapRepo);
+  final defaultOpener = _FakeRecapOpener();
   await tester.pumpWidget(
     App(
       auth: controller,
@@ -315,6 +396,8 @@ Future<_FakeBackend> _launch(
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
+      recap: recapUseCases ?? defaultRecapUseCases,
+      openRecapUrl: openRecapUrl ?? defaultOpener.open,
       extractDocumentText: extractDocumentText,
       pickDocument: pickDocument,
     ),
@@ -403,6 +486,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        recap: _buildRecapUseCases(_FakeRecapRepository()),
+        openRecapUrl: _FakeRecapOpener().open,
       ),
     );
     await tester.pump();
@@ -649,6 +734,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        recap: _buildRecapUseCases(_FakeRecapRepository()),
+        openRecapUrl: _FakeRecapOpener().open,
       ),
     );
     await tester.pump();
@@ -876,6 +963,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () => pending.future,
         placeSosCall: makePlaceSosCall(platform: fake),
+        recap: _buildRecapUseCases(_FakeRecapRepository()),
+        openRecapUrl: _FakeRecapOpener().open,
       ),
     );
     await tester.pump();
@@ -982,6 +1071,73 @@ void main() {
     gate.complete();
     await tester.pumpAndSettle();
     expect(fake.directCalls, ['0612345678']);
-
   });
+
+  testWidgets(
+    'fiche liée : l\'accueil montre le dernier carnet et son bouton l\'ouvre',
+    (tester) async {
+      _tallScreen(tester);
+      final recapRepo = _FakeRecapRepository(
+        recapsResult: Result.ok([_sampleRecap]),
+      );
+      final opener = _FakeRecapOpener();
+      await _launch(
+        tester,
+        recapUseCases: _buildRecapUseCases(recapRepo),
+        openRecapUrl: opener.open,
+      );
+
+      expect(find.text('Carnet de décembre 2026'), findsOneWidget);
+      final openButton = find.text('Ouvrir mon Carnet du mois');
+      expect(openButton, findsOneWidget);
+
+      await tester.ensureVisible(openButton);
+      await tester.tap(openButton);
+      await tester.pumpAndSettle();
+
+      expect(opener.openedUrls, ['https://exemple.test/pdf-signe']);
+    },
+  );
+
+  testWidgets(
+    'sans fiche liée : le bouton Ouvrir mon Carnet du mois est absent',
+    (tester) async {
+      final recapRepo = _FakeRecapRepository(
+        recapsResult: Result.ok([_sampleRecap]),
+      );
+      await _launch(
+        tester,
+        linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+        recapUseCases: _buildRecapUseCases(recapRepo),
+      );
+
+      expect(find.text('Ouvrir mon Carnet du mois'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'petit écran avec carnet lié : aucun débordement et cible >= 64 px',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final recapRepo = _FakeRecapRepository(
+        recapsResult: Result.ok([_sampleRecap]),
+      );
+      final opener = _FakeRecapOpener();
+      await _launch(
+        tester,
+        recapUseCases: _buildRecapUseCases(recapRepo),
+        openRecapUrl: opener.open,
+      );
+
+      expect(tester.takeException(), isNull);
+      final openButton = find.text('Ouvrir mon Carnet du mois');
+      await tester.ensureVisible(openButton);
+      await tester.pump();
+      final size = tester.getSize(openButton);
+      expect(size.height, greaterThanOrEqualTo(minTapTarget));
+    },
+  );
 }

@@ -4,9 +4,11 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
+import 'package:vca_recap/vca_recap.dart';
 
 import 'document_picker.dart';
 import 'document_reader_page.dart';
+import 'monthly_recap_card.dart';
 import 'recap_player.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
@@ -20,9 +22,9 @@ const noLinkedCareRecipientMessage =
     'son application.';
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles et à la lecture d'un document (si
-/// le service OCR est configuré), le bouton d'appel de l'aidant toujours en
-/// bas, puis de quoi se déconnecter.
+/// d'activité en cours, le récap vocal, le dernier Carnet du mois, l'accès aux
+/// nouvelles et à la lecture d'un document (si le service OCR est configuré),
+/// le bouton d'appel de l'aidant toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -35,6 +37,8 @@ class HomePage extends StatefulWidget {
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
+    required this.recap,
+    required this.openRecapUrl,
     this.extractDocumentText,
     this.pickDocument,
   });
@@ -48,6 +52,8 @@ class HomePage extends StatefulWidget {
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
+  final RecapUseCases recap;
+  final RecapUrlOpener openRecapUrl;
 
   /// Les deux ensemble, ou aucun : sans eux, pas de bouton « Lire un document ».
   final ExtractTextFromImage? extractDocumentText;
@@ -263,7 +269,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
-  /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
+  /// la proposition d'activité, le récap vocal, le dernier Carnet du mois puis
+  /// l'accès aux nouvelles.
   List<Widget> _stack(ThemeData theme, String name) {
     return [
       Semantics(
@@ -292,6 +299,12 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         getDailyRecap: widget.getDailyRecap,
         speech: widget.speech,
+      ),
+      const SizedBox(height: 16),
+      MonthlyRecapCard(
+        careRecipientId: _careRecipient!.id,
+        recap: widget.recap,
+        openRecapUrl: widget.openRecapUrl,
       ),
       const SizedBox(height: 16),
       FilledButton.icon(
