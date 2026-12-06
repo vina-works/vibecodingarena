@@ -49,3 +49,7 @@ app.*.map.json
 !.env.example
 supabase/.temp/
 supabase/.branches/
+
+# Données réelles d'import : jamais dans le dépôt
+*.xlsx
+import.sql
