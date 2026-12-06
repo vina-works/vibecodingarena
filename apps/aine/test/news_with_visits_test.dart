@@ -105,6 +105,33 @@ void main() {
     expect(journalResult.entries.map((e) => e.id), ['n6', 'visite-r1', 'n3']);
   });
 
+  test(
+    'le même jour, une visite finie après la publication passe devant',
+    () async {
+      final load = build(
+        journalResult: Result.ok(
+          ElderJournal(
+            organizationName: null,
+            entries: [
+              // Publiée à 9 h, avant la fin de la visite (16 h).
+              _news('n5', DateTime(2026, 12, 5), DateTime(2026, 12, 5, 9)),
+              // Publiée à 18 h, après la fin de la visite.
+              _news('n5-soir', DateTime(2026, 12, 5), DateTime(2026, 12, 5, 18)),
+            ],
+          ),
+        ),
+        visits: Result.ok([_visit('r1', DateTime(2026, 12, 5, 15))]),
+      );
+
+      final res = await load(careRecipientId: 'cr-1');
+
+      expect(
+        res.when(ok: (j) => j.entries.map((e) => e.id).toList(), err: (_) => []),
+        ['n5-soir', 'visite-r1', 'n5'],
+      );
+    },
+  );
+
   test('hors EHPAD : les visites seules, sans établissement', () async {
     final load = build(
       visits: Result.ok([_visit('r1', DateTime(2026, 12, 5, 15))]),

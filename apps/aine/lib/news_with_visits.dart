@@ -13,8 +13,12 @@ LoadElderJournal makeLoadNewsWithVisits({
   required LoadElderJournal loadJournal,
   required ListRecentVisits listRecentVisits,
 }) => ({required String careRecipientId}) async {
-  final journal = await loadJournal(careRecipientId: careRecipientId);
-  final visits = await listRecentVisits(careRecipientId: careRecipientId);
+  // Les deux lectures partent ensemble : l'écran n'attend pas leurs latences
+  // l'une après l'autre.
+  final (journal, visits) = await (
+    loadJournal(careRecipientId: careRecipientId),
+    listRecentVisits(careRecipientId: careRecipientId),
+  ).wait;
   return journal.when(
     ok: (value) => visits.when(
       ok: (list) => Result.ok(_merge(value, list, careRecipientId)),
