@@ -16,6 +16,7 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -227,6 +228,48 @@ const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 const _defaultSosContact =
     SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
 
+/// Faux Carnets du mois : une liste, des adresses signées, l'ouverture du PDF.
+class _FakeRecaps {
+  _FakeRecaps({this.items = const []});
+
+  List<MonthlyRecap> items;
+  final listedIds = <String>[];
+  final openedUrls = <String>[];
+
+  Future<Result<List<MonthlyRecap>>> list({
+    required String careRecipientId,
+  }) async {
+    listedIds.add(careRecipientId);
+    return Result.ok(items);
+  }
+
+  Future<Result<String>> url({required String storagePath}) async =>
+      Result.ok('https://signed.example.test/$storagePath');
+
+  Future<bool> open(String url) async {
+    openedUrls.add(url);
+    return true;
+  }
+}
+
+Future<Result<List<MonthlyRecap>>> _noRecaps({
+  required String careRecipientId,
+}) async => const Result.ok([]);
+
+Future<Result<String>> _noDownloadUrl({required String storagePath}) async =>
+    const Result.err(AppError(AppErrorCode.unexpected, 'Inutile ici.'));
+
+MonthlyRecap _monthlyRecap(String periodMonth, {String? careRecipientId}) =>
+    MonthlyRecap(
+      id: 'recap-$periodMonth',
+      careRecipientId: careRecipientId ?? _jeanne.id,
+      periodMonth: periodMonth,
+      storagePath: '${careRecipientId ?? _jeanne.id}/$periodMonth.pdf',
+      title: 'Carnet $periodMonth',
+      summaryStats: const RecapSummaryStats(),
+      generatedAt: DateTime.utc(2026, 12, 1),
+    );
+
 final _sampleProposal = ActivityProposal(
   registrationId: 'reg-42',
   activityTitle: 'Gym douce',
@@ -295,6 +338,7 @@ Future<_FakeBackend> _launch(
   GetSosContact? getSosContact,
   ExtractTextFromImage? extractDocumentText,
   PickDocumentImage? pickDocument,
+  _FakeRecaps? recaps,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -304,6 +348,7 @@ Future<_FakeBackend> _launch(
   final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
+  final fakeRecaps = recaps ?? _FakeRecaps();
   await tester.pumpWidget(
     App(
       auth: controller,
@@ -315,6 +360,9 @@ Future<_FakeBackend> _launch(
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
+      listMonthlyRecaps: fakeRecaps.list,
+      getRecapDownloadUrl: fakeRecaps.url,
+      openPdf: fakeRecaps.open,
       extractDocumentText: extractDocumentText,
       pickDocument: pickDocument,
     ),
@@ -403,6 +451,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listMonthlyRecaps: _noRecaps,
+        getRecapDownloadUrl: _noDownloadUrl,
       ),
     );
     await tester.pump();
@@ -662,6 +712,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listMonthlyRecaps: _noRecaps,
+        getRecapDownloadUrl: _noDownloadUrl,
       ),
     );
     await tester.pump();
@@ -691,6 +743,77 @@ void main() {
         find.widgetWithText(FilledButton, 'Appeler'),
       );
       expect(sosAfter, sos);
+    },
+  );
+
+  testWidgets("fiche liée : le dernier Carnet du mois s'ouvre en un appui", (
+    tester,
+  ) async {
+    final recaps = _FakeRecaps(
+      items: [_monthlyRecap('2026-10'), _monthlyRecap('2026-11')],
+    );
+    await _launch(tester, recaps: recaps);
+
+    expect(recaps.listedIds, [_jeanne.id]);
+    expect(find.text('Votre carnet du mois'), findsOneWidget);
+    expect(find.text('novembre 2026'), findsOneWidget);
+    final button = find.widgetWithText(FilledButton, 'Ouvrir mon carnet');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(recaps.openedUrls, [
+      'https://signed.example.test/proche-1/2026-11.pdf',
+    ]);
+  });
+
+  testWidgets("sans fiche liée : aucun Carnet du mois n'est demandé", (
+    tester,
+  ) async {
+    final recaps = _FakeRecaps(items: [_monthlyRecap('2026-11')]);
+    await _launch(
+      tester,
+      linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+      recaps: recaps,
+    );
+
+    expect(recaps.listedIds, isEmpty);
+    expect(find.text('Votre carnet du mois'), findsNothing);
+  });
+
+  testWidgets("sans carnet encore, l'accueil l'annonce en une phrase", (
+    tester,
+  ) async {
+    await _launch(tester);
+
+    expect(
+      find.text('Votre premier carnet arrivera au début du mois prochain.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'petit écran avec un carnet : le SOS reste en bas et visible, le carnet se rejoint',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(
+        tester,
+        recaps: _FakeRecaps(items: [_monthlyRecap('2026-11')]),
+      );
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      final open = find.widgetWithText(FilledButton, 'Ouvrir mon carnet');
+      await tester.ensureVisible(open);
+      await tester.pump();
+      expect(tester.getRect(open).bottom, lessThanOrEqualTo(sos.top));
+      expect(
+        tester.getRect(find.widgetWithText(FilledButton, 'Appeler')),
+        sos,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -889,6 +1012,8 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () => pending.future,
         placeSosCall: makePlaceSosCall(platform: fake),
+        listMonthlyRecaps: _noRecaps,
+        getRecapDownloadUrl: _noDownloadUrl,
       ),
     );
     await tester.pump();

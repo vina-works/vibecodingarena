@@ -46,6 +46,7 @@ Future<void> main() async {
           ),
         )
       : null;
+  final myPhone = composeMyPhone(supabaseClient);
 
   await auth.init();
   runApp(
@@ -57,6 +58,7 @@ Future<void> main() async {
       journal: journal,
       recap: recap,
       ocr: ocr,
+      myPhone: myPhone,
     ),
   );
 }
