@@ -78,6 +78,13 @@ export const MESSAGES = {
   failed: "L'événement n'a pas pu être traité. Stripe réessaiera.",
 } as const;
 
+/** Erreur de l'API Stripe : seulement le statut HTTP, jamais le corps de la réponse. */
+export class StripeHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`stripe subscriptions : ${status}`);
+  }
+}
+
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -194,7 +201,14 @@ export function createHandler(deps: Deps) {
         await apply(deps, stripe, subscriptionId, hint, now());
       } catch (e) {
         if (e instanceof HttpError) throw e;
-        console.error("stripe-webhook : traitement impossible");
+        if (e instanceof StripeHttpError && e.status === 404) {
+          // Un abonnement que Stripe ne connaît pas : un réessai n'y changerait rien.
+          console.error("stripe-webhook : abonnement inconnu de Stripe, ignoré (404)");
+          return json(200, { received: true });
+        }
+        // Le statut seulement : l'erreur brute d'un `fetch` cite l'adresse, donc l'identifiant.
+        const detail = e instanceof StripeHttpError ? ` (${e.message})` : "";
+        console.error(`stripe-webhook : traitement impossible${detail}`);
         throw new HttpError(500, MESSAGES.failed);
       }
       return json(200, { received: true });
@@ -234,30 +248,49 @@ async function apply(
   }
 
   // Un second abonnement ne prend pas la place d'un abonnement encore en vie : il
-  // l'orphelinerait alors qu'il facture toujours. On le signale, sans l'écrire.
+  // l'orphelinerait alors qu'il facture toujours. Mais la base peut retarder (le
+  // `deleted` de l'ancien n'est pas encore passé) : on demande à Stripe si
+  // l'ancien est vraiment en vie avant d'ignorer le nouveau.
   if (
     row.subscriptionId && row.subscriptionId !== state.id && row.status &&
-    LIVE_STATUSES.has(row.status)
+    LIVE_STATUSES.has(row.status) && await isLiveAtStripe(stripe, row.subscriptionId)
   ) {
     console.error("stripe-webhook : un autre abonnement est déjà actif, événement ignoré");
     return;
   }
 
-  const saved = await deps.saveSubscription(
-    row.careRecipientId,
-    row.subscriptionId,
-    {
-      customerId: state.customerId,
-      subscriptionId: state.id,
-      status: state.status,
-      currentPeriodEnd: state.currentPeriodEnd === null
-        ? null
-        : new Date(state.currentPeriodEnd * 1000).toISOString(),
-    },
-    now,
-  );
-  // La ligne a changé entre la lecture et l'écriture : Stripe réessaiera et relira.
-  if (!saved) throw new Error("subscriptions : la ligne a changé");
+  const values: Values = {
+    customerId: state.customerId,
+    subscriptionId: state.id,
+    status: state.status,
+    currentPeriodEnd: state.currentPeriodEnd === null
+      ? null
+      : new Date(state.currentPeriodEnd * 1000).toISOString(),
+  };
+  if (await deps.saveSubscription(row.careRecipientId, row.subscriptionId, values, now)) return;
+
+  // La ligne a changé entre la lecture et l'écriture. Si c'est le même abonnement (un
+  // autre événement l'a écrit juste avant), on réécrit par-dessus : mêmes valeurs
+  // absolues. Sinon Stripe réessaiera et le webhook relira.
+  const current = await deps.findRow({ careRecipientId: row.careRecipientId });
+  if (
+    current?.subscriptionId === state.id &&
+    await deps.saveSubscription(row.careRecipientId, state.id, values, now)
+  ) return;
+  throw new Error("subscriptions : la ligne a changé");
+}
+
+/** Vrai si Stripe tient l'abonnement pour vivant ; un abonnement qu'il ne connaît plus ne l'est pas. */
+async function isLiveAtStripe(
+  stripe: NonNullable<Deps["stripe"]>,
+  subscriptionId: string,
+): Promise<boolean> {
+  try {
+    return LIVE_STATUSES.has((await stripe.retrieveSubscription(subscriptionId)).status);
+  } catch (e) {
+    if (e instanceof StripeHttpError && e.status === 404) return false;
+    throw e;
+  }
 }
 
 const STRIPE_API = "https://api.stripe.com/v1";
@@ -271,7 +304,7 @@ export function stripeSubscriptions(secretKey: string, doFetch: typeof fetch = f
         signal: AbortSignal.timeout(15_000),
       });
       // Jamais le corps de la réponse : Stripe y cite parfois des données du client.
-      if (!res.ok) throw new Error(`stripe subscriptions : ${res.status}`);
+      if (!res.ok) throw new StripeHttpError(res.status);
       const data = await res.json() as {
         id?: unknown;
         customer?: unknown;

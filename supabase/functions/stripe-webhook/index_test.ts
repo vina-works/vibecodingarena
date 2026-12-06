@@ -4,6 +4,7 @@ import {
   type Deps,
   MESSAGES,
   type Row,
+  StripeHttpError,
   stripeSubscriptions,
   type SubscriptionState,
   supabaseDeps,
@@ -46,6 +47,8 @@ function setup(
   state: SubscriptionState | Error = sub(),
   rows: Row[] = [{ careRecipientId: careRecipient, customerId: null, subscriptionId: null, status: null }],
   over: Partial<Deps> = {},
+  /** États (ou erreurs) que Stripe rend pour d'autres abonnements que celui de l'événement. */
+  others: Record<string, SubscriptionState | Error> = {},
 ) {
   const store = new Map(rows.map((r) => [r.careRecipientId, { ...r }]));
   const spy = { retrieved: [] as string[], saves: [] as [string, string | null, Values][] };
@@ -54,7 +57,8 @@ function setup(
     stripe: {
       retrieveSubscription: (id) => {
         spy.retrieved.push(id);
-        return state instanceof Error ? Promise.reject(state) : Promise.resolve(state);
+        const answer = others[id] ?? state;
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
       },
     },
     findRow: (by) => {
@@ -233,13 +237,41 @@ Deno.test("un événement rejoué deux fois donne le même état que reçu une f
   assertEquals(twice.spy.saves[1][2], twice.spy.saves[0][2]);
 });
 
-Deno.test("des événements dans le désordre aboutissent à l'état réel de Stripe", async () => {
-  // Stripe a annulé : le `updated` en retard relit « canceled », il ne ressuscite rien.
+Deno.test("des événements dans le désordre aboutissent à l'état réel de Stripe, pas à celui de leur corps", async () => {
+  // Stripe a annulé. Les corps des événements en retard disent encore « active » : ils sont ignorés.
+  const stale = (type: string) => ({
+    id: "evt_stale",
+    type,
+    data: { object: { id: "sub_fake1", object: "subscription", status: "active" } },
+  });
   const { deps, store } = setup(sub({ status: "canceled" }));
-  await deliver(deps, subscriptionEvent("customer.subscription.deleted"));
-  await deliver(deps, subscriptionEvent("customer.subscription.updated"));
+  await deliver(deps, stale("customer.subscription.deleted"));
+  await deliver(deps, stale("customer.subscription.updated"));
   await deliver(deps, checkoutEvent);
   assertEquals(store.get(careRecipient)?.status, "canceled");
+});
+
+Deno.test("le `deleted` en retard de l'ancien abonnement n'écrase pas le nouveau", async () => {
+  const rows: Row[] = [{ careRecipientId: careRecipient, customerId: "cus_fake1", subscriptionId: "sub_nouveau", status: "active" }];
+  const { deps, spy, store } = setup(
+    sub({ id: "sub_ancien", status: "canceled" }),
+    rows,
+    {},
+    { sub_nouveau: sub({ id: "sub_nouveau", status: "active" }) },
+  );
+  assertEquals((await deliver(deps, subscriptionEvent("customer.subscription.deleted", "sub_ancien"))).status, 200);
+  assertEquals(spy.saves.length, 0);
+  assertEquals(store.get(careRecipient)?.subscriptionId, "sub_nouveau");
+});
+
+Deno.test("l'ancien abonnement est annulé chez Stripe mais pas encore en base : le nouveau est écrit", async () => {
+  const rows: Row[] = [{ careRecipientId: careRecipient, customerId: "cus_fake1", subscriptionId: "sub_ancien", status: "active" }];
+  for (const old of [sub({ id: "sub_ancien", status: "canceled" }), new StripeHttpError(404)]) {
+    const { deps, store } = setup(sub({ id: "sub_nouveau" }), rows, {}, { sub_ancien: old });
+    assertEquals((await deliver(deps, subscriptionEvent("customer.subscription.updated", "sub_nouveau"))).status, 200);
+    assertEquals(store.get(careRecipient)?.subscriptionId, "sub_nouveau");
+    assertEquals(store.get(careRecipient)?.status, "active");
+  }
 });
 
 Deno.test("la personne aidée se retrouve par le client Stripe quand la métadonnée manque", async () => {
@@ -264,7 +296,8 @@ Deno.test("un statut que la table ne connaît pas n'est pas écrit", async () =>
 Deno.test("un second abonnement ne remplace pas un abonnement encore en vie", async () => {
   for (const status of ["active", "trialing", "past_due", "unpaid", "paused"]) {
     const rows: Row[] = [{ careRecipientId: careRecipient, customerId: "cus_fake1", subscriptionId: "sub_vivant", status }];
-    const { deps, spy, store } = setup(sub({ id: "sub_second" }), rows);
+    const stripeLive = { sub_vivant: sub({ id: "sub_vivant", status }) };
+    const { deps, spy, store } = setup(sub({ id: "sub_second" }), rows, {}, stripeLive);
     assertEquals((await deliver(deps, subscriptionEvent("customer.subscription.updated", "sub_second"))).status, 200);
     assertEquals(spy.saves.length, 0, status);
     assertEquals(store.get(careRecipient)?.subscriptionId, "sub_vivant");
@@ -294,6 +327,53 @@ Deno.test("Stripe ou la base en panne : 500 pour que Stripe réessaie, sans cite
     assert(!JSON.stringify(await res.json()).includes("cle-secrete"));
   }
 });
+
+Deno.test("sans métadonnée utilisable ni client connu, l'indice de la session retrouve la personne aidée", async () => {
+  for (const careRecipientId of [null, other]) { // `other` : un identifiant sans ligne en base
+    const { deps, store } = setup(sub({ careRecipientId, customerId: "cus_inconnu" }));
+    assertEquals((await deliver(deps, checkoutEvent)).status, 200);
+    assertEquals(store.get(careRecipient)?.subscriptionId, "sub_fake1");
+  }
+});
+
+Deno.test("un abonnement inconnu de Stripe (404) est acquitté ; une autre erreur de Stripe répond 500 avec son statut dans le journal", async () => {
+  const unknown = setup(new StripeHttpError(404));
+  assertEquals((await deliver(unknown.deps, subscriptionEvent("customer.subscription.updated"))).status, 200);
+  assertEquals(unknown.spy.saves.length, 0);
+
+  const denied = setup(new StripeHttpError(401));
+  const logs = captureErrors();
+  const res = await deliver(denied.deps, subscriptionEvent("customer.subscription.updated"));
+  logs.restore();
+  assertEquals(res.status, 500);
+  const line = logs.lines.join(" ");
+  assert(line.includes("stripe subscriptions : 401"));
+  assert(!line.includes("sub_fake1"));
+});
+
+Deno.test("deux événements du même abonnement qui se croisent : le perdant du compare-and-swap réécrit, sans 500", async () => {
+  const { deps, store } = setup();
+  let first = true;
+  const save = deps.saveSubscription;
+  deps.saveSubscription = (id, previous, values, at) => {
+    if (first) {
+      // L'autre événement a écrit entre notre lecture et notre écriture.
+      first = false;
+      store.set(id, { careRecipientId: id, customerId: values.customerId, subscriptionId: values.subscriptionId, status: values.status });
+      return Promise.resolve(false);
+    }
+    return save(id, previous, values, at);
+  };
+  assertEquals((await deliver(deps, checkoutEvent)).status, 200);
+  assertEquals(store.get(careRecipient)?.status, "active");
+});
+
+function captureErrors() {
+  const original = console.error;
+  const lines: string[] = [];
+  console.error = (...args: unknown[]) => void lines.push(args.join(" "));
+  return { lines, restore: () => (console.error = original) };
+}
 
 // --- Client Stripe et base : faux fetch, aucun réseau ---
 
@@ -373,4 +453,14 @@ Deno.test("supabaseDeps : la lecture et l'écriture conditionnelle de la ligne d
 
   await d.saveSubscription(careRecipient, null, { customerId: "c", subscriptionId: "s", status: "active", currentPeriodEnd: null }, now);
   assertEquals(new URL(calls[2].url).searchParams.get("stripe_subscription_id"), "is.null");
+});
+
+Deno.test("supabaseDeps : une écriture qui ne touche aucune ligne rend false, et findRow sait chercher par personne aidée", async () => {
+  const { calls, doFetch } = fakeFetch([]);
+  const d = supabaseDeps({ supabaseUrl: "https://api.exemple.test", serviceKey: "s", fetch: doFetch });
+  const values = { customerId: "c", subscriptionId: "s", status: "active", currentPeriodEnd: null };
+  assertEquals(await d.saveSubscription(careRecipient, "sub_fake1", values, now), false);
+  assertEquals(new Headers(calls[0].init.headers).get("prefer"), "return=representation");
+  assertEquals(await d.findRow({ careRecipientId: careRecipient }), null);
+  assertEquals(new URL(calls[1].url).searchParams.get("care_recipient_id"), `eq.${careRecipient}`);
 });

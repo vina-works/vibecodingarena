@@ -210,9 +210,9 @@ Vérifier ensuite :
 
 Le webhook reçoit les événements de Stripe et écrit l'état de l'abonnement dans `subscriptions` avec la clé secrète : c'est la seule voie qui écrit dans cette table (#258). Il traite `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.payment_failed`. Tout autre événement est acquitté sans effet.
 
-Il ne prend pas l'état dans le corps de l'événement : l'événement dit quel abonnement a bougé, le webhook relit cet abonnement chez Stripe et écrit des valeurs absolues (`status`, `current_period_end`, identifiants Stripe). Un événement rejoué, ou reçu dans le désordre, relit le même état et ne change rien. Un second abonnement ne remplace jamais un abonnement encore en vie (`active`, `trialing`, `past_due`, `unpaid`, `paused`) : le webhook l'ignore et l'écrit dans les logs, sans identifiant.
+Il ne prend pas l'état dans le corps de l'événement : l'événement dit quel abonnement a bougé, le webhook relit cet abonnement chez Stripe et écrit des valeurs absolues (`status`, `current_period_end`, identifiants Stripe). Un événement rejoué, ou reçu dans le désordre, relit le même état et ne change rien. Seule limite : deux livraisons qui se chevauchent à la milliseconde peuvent écrire l'état relu le plus ancien en dernier ; l'événement suivant le corrige. Un second abonnement ne remplace jamais un abonnement encore en vie (`active`, `trialing`, `past_due`, `unpaid`, `paused`) : avant de l'ignorer, le webhook demande à Stripe si l'ancien est vraiment en vie (la base peut retarder sur un `deleted`), puis l'écrit dans les logs, sans identifiant.
 
-Réponses : `200 { received: true }` quand l'événement est traité ou sans effet, `400` si la signature est absente ou fausse (aucune écriture), `503` si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque, `500` si Stripe ou la base ne répond pas : Stripe réessaie alors tout seul.
+Réponses : `200 { received: true }` quand l'événement est traité ou sans effet (y compris un abonnement que Stripe ne connaît pas, `404`), `400` si la signature est absente ou fausse, ou si le corps signé n'est pas du JSON (aucune écriture), `405` hors POST, `503` si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque, `500` si Stripe ou la base ne répond pas, ou si la clé secrète de Supabase manque : Stripe réessaie alors tout seul. Quand Stripe refuse une relecture, les logs donnent son statut (`stripe subscriptions : 401`), jamais l'identifiant.
 
 Route : `https://vca.tenkko.fr/functions/v1/stripe-webhook`. Le `Caddyfile` envoie déjà tout `/functions/v1/*` vers la passerelle : rien à ajouter côté Caddy.
 
@@ -222,7 +222,7 @@ Route : `https://vca.tenkko.fr/functions/v1/stripe-webhook`. Le `Caddyfile` envo
 curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/stripe-webhook
 ```
 
-Sans en-tête, la fonction doit répondre `400` (signature absente). Un `401` vient de la passerelle ou du runtime : désactiver la vérification du jeton pour cette seule fonction (ou ouvrir la route sans `apikey` dans la passerelle), sans toucher aux autres. Le dépôt n'y peut rien : c'est un réglage du serveur.
+Une fois les variables ci-dessous posées, la fonction doit répondre `400` à cette demande sans en-tête (signature absente) ; avant, elle répond `503` (ou `500` sans clé secrète de Supabase), ce qui prouve déjà que la passerelle la laisse passer. Un `401` vient de la passerelle ou du runtime : désactiver la vérification du jeton pour cette seule fonction (ou ouvrir la route sans `apikey` dans la passerelle), sans toucher aux autres. Le dépôt n'y peut rien : c'est un réglage du serveur.
 
 Variables, à poser dans `~/vibecodingarena/supabase/.env` et à transmettre au service `functions` dans son `docker-compose.yml` (jamais dans le dépôt) :
 
