@@ -22,12 +22,12 @@ insert into public.organization_staff (profile_id, organization_id) values
 -- 1. Anonyme refusé.
 set local role anon;
 select throws_ok(
-  $$select * from public.list_organization_staff()$$,
+  $$select 1 from public.list_organization_staff()$$,
   '42501', null,
   'anon ne liste pas le personnel'
 );
 select throws_ok(
-  $$select * from public.add_organization_staff_by_email('carol-team@example.test')$$,
+  $$select 1 from public.add_organization_staff_by_email('carol-team@example.test')$$,
   '42501', null,
   'anon n''ajoute personne'
 );
@@ -43,7 +43,7 @@ select is(
 );
 
 select throws_ok(
-  $$select * from public.add_organization_staff_by_email('carol-team@example.test')$$,
+  $$select 1 from public.add_organization_staff_by_email('carol-team@example.test')$$,
   '42501', null,
   'un compte sans structure ne peut pas rattacher quelqu''un'
 );
@@ -59,7 +59,7 @@ select throws_ok(
 set local request.jwt.claims = '{"sub":"17000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 select lives_ok(
-  $$select * from public.add_organization_staff_by_email('  CAROL-TEAM@example.test  ')$$,
+  $$select 1 from public.add_organization_staff_by_email('  CAROL-TEAM@example.test  ')$$,
   'Alice rattache Carol à sa structure'
 );
 
@@ -71,19 +71,19 @@ select is(
 );
 
 select throws_ok(
-  $$select * from public.add_organization_staff_by_email('carol-team@example.test')$$,
+  $$select 1 from public.add_organization_staff_by_email('carol-team@example.test')$$,
   '23505', null,
   'un compte déjà membre de la même structure est refusé'
 );
 
 select throws_ok(
-  $$select * from public.add_organization_staff_by_email('dave-team@example.test')$$,
+  $$select 1 from public.add_organization_staff_by_email('dave-team@example.test')$$,
   '42501', null,
   'impossible de rattacher un compte déjà dans une autre structure'
 );
 
 select throws_ok(
-  $$select * from public.add_organization_staff_by_email('inconnu@example.test')$$,
+  $$select 1 from public.add_organization_staff_by_email('inconnu@example.test')$$,
   'P0002', null,
   'un e-mail inconnu est refusé'
 );
@@ -103,5 +103,5 @@ select is(
   'Carol voit les 2 membres de CCAS Lille'
 );
 
-select * from finish();
+select finish();
 rollback;

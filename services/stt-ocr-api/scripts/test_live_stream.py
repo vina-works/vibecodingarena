@@ -45,7 +45,6 @@ async def run_stt_stream(
 
     print(f"[WS] Connexion à {ws_url} ({len(pcm_bytes)} octets PCM, blocs de {chunk_ms} ms)...")
     t0 = time.perf_counter()
-    first_partial_ms: float | None = None
     partial_times: list[float] = []
 
     async with websockets.connect(ws_url, additional_headers={"X-API-Key": api_key}) as ws:
@@ -62,20 +61,21 @@ async def run_stt_stream(
         ready = json.loads(await ws.recv())
         print(f"[WS] Ready: {ready}")
 
-        async def receiver() -> None:
-            nonlocal first_partial_ms
+        async def receiver() -> float | None:
+            first_ms: float | None = None
             async for frame in ws:
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 msg = json.loads(frame)
                 if msg.get("type") == "partial":
-                    if first_partial_ms is None:
-                        first_partial_ms = elapsed_ms
+                    if first_ms is None:
+                        first_ms = elapsed_ms
                     partial_times.append(elapsed_ms)
                     print(f"  [partial #{msg.get('seq')} @ {elapsed_ms:6.0f} ms] {msg.get('text')}")
                 elif msg.get("type") == "final":
                     print(f"  [final @ {elapsed_ms:6.0f} ms] {msg.get('text')}")
                 else:
                     print(f"  [msg @ {elapsed_ms:6.0f} ms] {msg}")
+            return first_ms
 
         recv_task = asyncio.create_task(receiver())
         for offset in range(0, len(pcm_bytes), bytes_per_chunk):
@@ -84,7 +84,7 @@ async def run_stt_stream(
                 await asyncio.sleep(chunk_ms / 1000.0)
 
         await ws.send(json.dumps({"type": "end"}))
-        await recv_task
+        first_partial_ms = await recv_task
 
     print(
         f"[WS] Terminé : {len(partial_times)} partiels, "

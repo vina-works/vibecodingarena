@@ -37,7 +37,7 @@ select table_privs_are(
 -- 2. Un visiteur anonyme ne lit rien.
 set local role anon;
 select throws_ok(
-  $$select * from public.organization_staff$$,
+  $$select 1 from public.organization_staff$$,
   '42501', null,
   'anon ne lit pas organization_staff'
 );
@@ -145,5 +145,5 @@ select is(
   'Bob n''a aucun rattachement'
 );
 
-select * from finish();
+select finish();
 rollback;

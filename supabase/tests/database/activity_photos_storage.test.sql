@@ -119,5 +119,5 @@ select ok(
   'La politique DELETE du bucket activity-photos filtre sur la structure propriétaire'
 );
 
-select * from finish();
+select finish();
 rollback;

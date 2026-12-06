@@ -340,10 +340,16 @@ type DbRow = {
   status: string | null;
 };
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 /** Lecture et écriture de `subscriptions` par PostgREST, avec la clé secrète. */
 export function supabaseDeps(config: Config): Pick<Deps, "findRow" | "saveSubscription"> {
   const doFetch = config.fetch ?? fetch;
-  const base = config.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(config.supabaseUrl);
   const service = { apikey: config.serviceKey, authorization: `Bearer ${config.serviceKey}` };
 
   return {

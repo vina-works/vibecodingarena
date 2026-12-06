@@ -61,4 +61,7 @@ function readPngBase64(file) {
     console.log(file);
   }
   await b.close();
-})();
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

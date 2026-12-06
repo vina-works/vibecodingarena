@@ -131,7 +131,10 @@ function record(value: unknown): Record<string, unknown> {
 /** Valide le contenu renvoyé par le modèle. Une entrée mal formée rejette tout. */
 export function parseModelContent(content: unknown): Proposals {
   if (typeof content !== "string") throw badModel();
-  const stripped = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  let stripped = content.trim().replace(/^```(?:json)?\s*/i, "");
+  if (stripped.endsWith("```")) {
+    stripped = stripped.slice(0, -3).trimEnd();
+  }
   let data: unknown;
   try {
     data = JSON.parse(stripped);

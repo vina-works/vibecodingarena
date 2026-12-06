@@ -421,4 +421,7 @@ async function chooseCareRecipient(name) {
   fs.writeFileSync(path.join(__dirname, 'results.json'), JSON.stringify({ prefix, results, consoleErrors, before, after }, null, 2));
   console.log(`\n${results.filter((r) => r.status === 'OK').length}/${results.length} OK, erreurs JS : ${consoleErrors.length}`);
   await browser.close();
-})();
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

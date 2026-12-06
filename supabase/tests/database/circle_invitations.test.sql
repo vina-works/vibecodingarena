@@ -49,7 +49,7 @@ select ok(not has_table_privilege('authenticated', 'public.circle_invitations', 
 -- Visiteur non connecté.
 set local role anon;
 
-select throws_ok($$select * from public.circle_invitations$$, '42501', null,
+select throws_ok($$select 1 from public.circle_invitations$$, '42501', null,
   'un visiteur non connecté ne lit aucune invitation');
 select throws_ok(
   $$select public.create_circle_invitation('49000000-0000-0000-0000-000000000001', 'a@example.test')$$,
@@ -81,7 +81,7 @@ select throws_ok($$select token_hash from public.circle_invitations$$, '42501', 
 
 select lives_ok(
   $$insert into created_invitations (label, id, token, expires_at)
-    select 'alice-1', * from public.create_circle_invitation(
+    select 'alice-1', id, token, expires_at from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', '  Alice@Example.TEST ')$$,
   'le principal crée une invitation');
 select matches((select token from created_invitations where label = 'alice-1'),
@@ -112,7 +112,7 @@ select throws_ok(
 
 select lives_ok(
   $$insert into created_invitations (label, id, token, expires_at)
-    select 'alice-2', * from public.create_circle_invitation(
+    select 'alice-2', id, token, expires_at from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', 'alice@example.test')$$,
   'le principal invite de nouveau la même adresse');
 select ok(
@@ -158,14 +158,14 @@ select is(
 set local request.jwt.claims = '{"sub":"19000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 select lives_ok(
   $$insert into created_invitations (label, id, token, expires_at)
-    select 'bob', * from public.create_circle_invitation(
+    select 'bob', id, token, expires_at from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000001', 'bob@example.test')$$,
   'un principal qui a accepté crée une invitation');
 
 -- Léa a créé Marc sans s'inscrire dans son cercle : le créateur suffit.
 select lives_ok(
   $$insert into created_invitations (label, id, token, expires_at)
-    select 'marc', * from public.create_circle_invitation(
+    select 'marc', id, token, expires_at from public.create_circle_invitation(
       '49000000-0000-0000-0000-000000000003', 'nina@example.test')$$,
   'le créateur sans ligne dans le cercle crée une invitation');
 select is(
@@ -265,5 +265,5 @@ select is(
       and profile_id = '19000000-0000-0000-0000-0000000000f6'),
   0, 'le membre a bien quitté le cercle');
 
-select * from finish();
+select finish();
 rollback;

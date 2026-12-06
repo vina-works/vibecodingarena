@@ -69,7 +69,10 @@ function base64UrlEncode(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const encoded = btoa(binary).replaceAll("+", "-").replaceAll("/", "_");
+  let end = encoded.length;
+  while (end > 0 && encoded[end - 1] === "=") end--;
+  return encoded.slice(0, end);
 }
 
 function validateSecret(secret: string | undefined): Uint8Array<ArrayBuffer> {

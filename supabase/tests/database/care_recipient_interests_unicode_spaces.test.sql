@@ -47,5 +47,5 @@ select throws_ok(
   '23514', null, 'la contrainte refuse une insécable à l''insertion'
 );
 
-select * from finish();
+select finish();
 rollback;

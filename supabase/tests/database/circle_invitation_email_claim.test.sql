@@ -68,5 +68,5 @@ select ok(
   'un envoi confirmé garde sa réservation, et ne repart pas'
 );
 
-select * from finish();
+select finish();
 rollback;

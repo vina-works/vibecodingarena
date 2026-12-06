@@ -616,5 +616,5 @@ select throws_ok(
   'un visiteur anonyme ne propose rien'
 );
 
-select * from finish();
+select finish();
 rollback;

@@ -64,7 +64,7 @@ select ok(
 -- 2. Un visiteur anonyme n'appelle pas la fonction.
 set local role anon;
 select throws_ok(
-  $$select * from public.my_sos_contact()$$,
+  $$select 1 from public.my_sos_contact()$$,
   '42501', null,
   'anon n''appelle pas my_sos_contact()'
 );
@@ -74,7 +74,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Sans partage, Éliane n''obtient aucun numéro'
 );
 
@@ -105,7 +105,7 @@ select throws_ok(
 );
 
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Paula, qui n''est pas un compte Aîné, n''obtient aucun numéro'
 );
 
@@ -121,13 +121,13 @@ select results_eq(
 -- 6. Les autres comptes n'obtiennent rien.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Marc, membre du cercle, n''obtient aucun numéro'
 );
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Gaston n''obtient pas le numéro de l''aidante d''Éliane'
 );
 
@@ -154,7 +154,7 @@ update public.circle_members set phone_shared_with_elder = false
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Paula retire son partage : Éliane n''obtient plus rien, pas même Marc'
 );
 
@@ -237,7 +237,7 @@ select throws_ok(
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000e5","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Gaston n''obtient pas le numéro de Paula, partagé pour Éliane seulement'
 );
 
@@ -249,7 +249,7 @@ update public.profiles set phone = '   ' where id = '16000000-0000-0000-0000-000
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Un numéro vide n''est pas rendu'
 );
 
@@ -310,7 +310,7 @@ update public.circle_members set phone_shared_with_elder = false
 
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
 select is_empty(
-  $$select * from public.my_sos_contact()$$,
+  $$select name, phone from public.my_sos_contact()$$,
   'Nina, qui partage mais n''est pas encore entrée, n''est pas rendue'
 );
 
@@ -342,5 +342,5 @@ select ok(
   'public n''a pas le droit d''appeler my_sos_contact()'
 );
 
-select * from finish();
+select finish();
 rollback;

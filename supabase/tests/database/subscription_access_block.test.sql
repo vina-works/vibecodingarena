@@ -300,5 +300,5 @@ select throws_ok(
 set local role anon;
 select throws_ok($$select count(*) from public.tasks$$, '42501', null, 'anon ne lit pas les tâches');
 
-select * from finish();
+select finish();
 rollback;

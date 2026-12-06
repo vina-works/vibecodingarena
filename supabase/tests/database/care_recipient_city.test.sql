@@ -237,5 +237,5 @@ select is(
   'Ni Marc ni Oscar n''ont créé de fiche'
 );
 
-select * from finish();
+select finish();
 rollback;
