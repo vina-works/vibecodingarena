@@ -13,7 +13,7 @@ Ouvrir `index.html` dans un navigateur (par un petit serveur local, voir plus ba
 | `styles/tokens.css` | Les tokens du design system en variables CSS : couleurs (3 thèmes), typo, espacements, rayons, bordures, et les 3 tailles (famille, senior, grand texte). |
 | `styles/composants.css` | Un bloc par composant, avec en tête le widget Flutter qui le porte. Aucune valeur en dur. |
 | `scripts/simone.js` | Les comportements de la maquette : fiche « Qui est-ce ? », Écouter (synthèse vocale), jauges d'équité, choix. Sans dépendance. |
-| `icones/icones.svg` | Les icônes (Lucide, licence ISC), renommées en français, en sprite SVG. |
+| `icones/icones.svg` | Les icônes Material Symbols arrondies (licence Apache 2.0), renommées en français, en sprite SVG, chacune en contour et en plein (`-plein`). |
 | `flutter/simone_couleurs.dart` | Généré depuis `tokens.css` : les 3 `ColorScheme` M3 et la `ThemeExtension<SimoneCouleurs>` (aidants, statuts). |
 | `outils/` | `construire.py` reconstruit `ecrans/` ; `tokens_vers_dart.py` régénère le fichier Dart. |
 | `captures/` | Une capture PNG de chaque écran, en 2x. |
@@ -24,8 +24,8 @@ Ouvrir `index.html` dans un navigateur (par un petit serveur local, voir plus ba
 Robert, l'aîné (thème senior : texte 26 px, boutons de 84 px) :
 
 1. `robert-journee.html` : Ma journée. La date en grand, les moments du jour, Écouter ma journée.
-2. `robert-sortie.html` : Une sortie pour vous. Une question, deux réponses, pas de menu.
-3. `robert-sortie.html?fiche=maxime` : la fiche « Qui est-ce ? » ouverte sur un prénom.
+2. `robert-activite.html` : Une activité pour vous. Une question, deux réponses, pas de menu.
+3. `robert-activite.html?fiche=maxime` : la fiche « Qui est-ce ? » ouverte sur un prénom.
 4. `robert-appeler.html` : Appeler. Le prénom ouvre la fiche, le bouton appelle.
 5. `robert-semaine.html` : Ma semaine, en liste, aujourd'hui encadré.
 6. `robert-messages.html` : Kate vous a écrit. Écouter, répondre en parlant, envoyer une photo.
@@ -35,17 +35,17 @@ Les aidants (thème famille : texte 20 px, cibles de 56 px) :
 
 8. `aidant-pour-qui.html` : Pour qui, aujourd'hui ? Le choix du parent avant le tableau de bord.
 9. `aidant-accueil.html` : Chez Robert. Ce qui reste à prendre, en attente, c'est pris.
-10. `aidant-agenda.html` : le mois, un point quand tout est pris, « ! » quand il manque quelqu'un.
-11. `aidant-sorties.html` : sorties à venir près de Robert. On propose, Robert choisit.
+10. `aidant-planning.html` : le mois, un point quand tout est pris, « ! » quand il manque quelqu'un.
+11. `aidant-activites.html` : activités à venir près de Robert. On propose, Robert choisit.
 12. `aidant-depense.html` : J'ai payé pour Robert.
 13. `aidant-equite.html` : Équité ce mois-ci, deux jauges. `?aidant=kate` montre la part d'une personne.
 14. `aidant-equite-annee.html` : Équité sur 1 an.
 
 Vie sociale :
 
-15. `aidant-nouvelles.html` : Nouvelles de Robert. Les activités envoient la photo et disent s'il est venu.
+15. `aidant-journal.html` : Journal de Robert. Les activités envoient la photo et disent s'il est venu.
 16. `aidant-cercle.html` : Le cercle de Robert, le fil « Tout le cercle » où Robert est invité.
-17. `aidant-journal.html` : le journal du mois, PDF ou impression.
+17. `aidant-carnet.html` : le carnet du mois, PDF ou impression.
 18. `aidant-formules.html` : Simone ou Famille+.
 
 Chaque écran accepte `?theme=clair|sombre|contraste`. `?cadre=1` ajoute la barre d'état du téléphone (galerie seulement).
@@ -54,10 +54,12 @@ Chaque écran accepte `?theme=clair|sombre|contraste`. `?cadre=1` ajoute la barr
 
 Ces choix sont des propositions : à valider par Antoine avant de coder.
 
-- **Menu des aidants à 5 entrées** : Accueil, Agenda, Sorties, Cercle, Équité. Les planches en avaient deux versions à 4 entrées (avec Sorties, ou avec Nouvelles et Cercle). Les Nouvelles des activités passent dans Sorties (onglets « À venir » et « Nouvelles ») : c'est la même activité, avant et après. Le journal du mois s'ouvre depuis les Nouvelles.
-- **Menu de Robert à 4 entrées** : Journée, Sorties, Messages, Appeler (la planche Vie sociale avait ajouté Messages ; le DS en disait 3). Pour tenir sur 390 px, les libellés du menu sont en 20 px gras au lieu de 26 px. Le reste de l'interface senior reste à 26 px.
+- **Vocabulaire du code** (choix d'Antoine, 6 décembre) : Planning, Activités, Journal et Carnet du mois, comme dans `docs/glossary.md`. Les planches disaient Agenda, Sorties, Nouvelles et Journal du mois.
+- **Icônes Material Symbols arrondies** (choix d'Antoine, 6 décembre) : déjà dans l'esprit de Material 3, version pleine pour l'onglet choisi. Dans Flutter : `Icons.xxx_rounded`, ou le package des Material Symbols pour les icônes absentes de `Icons`.
+- **Menu des aidants à 5 entrées** : Accueil, Planning, Activités, Cercle, Équité. Les planches en avaient deux versions à 4 entrées (avec Sorties, ou avec Nouvelles et Cercle). Le Journal (photos et présence envoyées par les activités) passe dans Activités (onglets « À venir » et « Journal ») : c'est la même activité, avant et après. Le carnet du mois s'ouvre depuis le Journal.
+- **Menu de Robert à 4 entrées** : Journée, Activités, Messages, Appeler (la planche Vie sociale avait ajouté Messages ; le DS en disait 3). Pour tenir sur 390 px, les libellés du menu sont en 20 px gras au lieu de 26 px. Le reste de l'interface senior reste à 26 px.
 - **Un seul bouton « Je m'en occupe » plein par écran** (règle du DS) : sur l'accueil, la tâche la plus proche l'a en terracotta, les suivantes en bouton secondaire.
-- **Le récit est remis d'aplomb** : on est le samedi 5 décembre. L'atelier jardin du jeudi 10 est pris par Maxime partout ; les tâches sans personne sont la pharmacie (jeudi 10) et le coiffeur (samedi 12). Les nouvelles parlent de sorties passées (jeudi 3, dimanche 29 novembre), et le journal est celui de novembre.
+- **Le récit est remis d'aplomb** : on est le samedi 5 décembre. L'atelier jardin du jeudi 10 est pris par Maxime partout ; les tâches sans personne sont la pharmacie (jeudi 10) et le coiffeur (samedi 12). Le Journal parle d'activités passées (jeudi 3, dimanche 29 novembre), et le carnet est celui de novembre.
 - **Retour en toutes lettres** (« ‹ Retour », « ‹ Nov. ») : le DS interdit l'icône seule. Seule exception, permise par le DS : le bouton lecture rond des aidants, avec son `aria-label`.
 - **Rayons 12 et 16 px** (M3 medium et large) au lieu des 14 px des planches, comme le veut le DS v4.
 - **Menu du bas M3** : indicateur en pilule `foret-profond` autour de l'icône, libellé toujours visible, au lieu de la case pleine des planches.

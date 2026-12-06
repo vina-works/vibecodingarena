@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Simone : Sorties près de Robert</title>
-<meta name="description" content="Aidant : on propose une sortie, Robert choisit">
+<title>Simone : Activités près de Robert</title>
+<meta name="description" content="Aidant : on propose une activité, Robert choisit">
 <link rel="stylesheet" href="../styles/tokens.css">
 <link rel="stylesheet" href="../styles/composants.css">
 <script src="../scripts/simone.js" defer></script>
@@ -12,13 +12,13 @@
 <body class="ecran" style="--fond-barre: var(--c-foret-profond); --texte-barre: var(--c-sur-foret)">
 <div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
 <header class="s-tete s-tete--foret">
-  <div class="s-tete__textes"><p class="t-surtitre">Lyon 3e, cette semaine</p><h1 class="s-tete__titre">Sorties près de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Lyon 3e, cette semaine</p><h1 class="s-tete__titre">Activités près de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
   <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
 </header>
 <main class="ecran-corps">
-  <nav class="s-segments" aria-label="Sorties">
-    <a class="s-segment" href="aidant-sorties.html" aria-current="page">À venir</a>
-    <a class="s-segment" href="aidant-nouvelles.html">Nouvelles</a>
+  <nav class="s-segments" aria-label="Activités">
+    <a class="s-segment" href="aidant-activites.html" aria-current="page">À venir</a>
+    <a class="s-segment" href="aidant-journal.html">Journal</a>
   </nav>
   <article class="s-carte s-carte--media">
     <img class="s-carte__photo" src="../img/activites/the-dansant.jpg" alt="Deux femmes dansent au bal du quartier">
@@ -39,6 +39,6 @@
     <button type="button" class="s-btn s-btn--secondaire s-btn--plein">Proposer à Robert</button>
   </article>
 </main>
-<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-agenda.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span>Agenda</a><a class="s-nav__item" href="aidant-sorties.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lieu"/></svg></span>Sorties</a><a class="s-nav__item" href="aidant-cercle.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Cercle</a><a class="s-nav__item" href="aidant-equite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-planning.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span>Planning</a><a class="s-nav__item" href="aidant-activites.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie-plein"/></svg></span>Activités</a><a class="s-nav__item" href="aidant-cercle.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#groupe"/></svg></span>Cercle</a><a class="s-nav__item" href="aidant-equite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
 </body>
 </html>

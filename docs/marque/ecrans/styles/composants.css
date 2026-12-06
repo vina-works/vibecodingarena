@@ -152,7 +152,7 @@ html, body { height: 100%; }
   width: 56px; height: 56px; border-radius: 50%;
   border: var(--bordure) solid currentColor; background: transparent; color: inherit;
 }
-.s-lecture .icone { width: 24px; height: 24px; margin-left: 3px; }
+.s-lecture .icone { width: 24px; height: 24px; }
 .s-lecture[aria-pressed="true"] { background: var(--c-sauge-fond); color: var(--c-encre); }
 
 /* Retour : bouton texte, jamais une flèche seule */

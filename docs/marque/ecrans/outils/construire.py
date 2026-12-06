@@ -37,13 +37,13 @@ BARRE = ('<div class="barre-etat" aria-hidden="true"><span>9:41</span><span clas
          '<i style="width:27px;height:13px;border-radius:4px"></i></span></div>')
 
 NAV_SENIOR = [("journee", "Journée", "soleil", "robert-journee.html"),
-              ("sorties", "Sorties", "lieu", "robert-sortie.html"),
+              ("activites", "Activités", "sortie", "robert-activite.html"),
               ("messages", "Messages", "message", "robert-messages.html"),
               ("appeler", "Appeler", "telephone", "robert-appeler.html")]
 NAV_FAMILLE = [("accueil", "Accueil", "accueil", "aidant-accueil.html"),
-               ("agenda", "Agenda", "calendrier", "aidant-agenda.html"),
-               ("sorties", "Sorties", "lieu", "aidant-sorties.html"),
-               ("cercle", "Cercle", "message", "aidant-cercle.html"),
+               ("planning", "Planning", "calendrier", "aidant-planning.html"),
+               ("activites", "Activités", "sortie", "aidant-activites.html"),
+               ("cercle", "Cercle", "groupe", "aidant-cercle.html"),
                ("equite", "Équité", "equite", "aidant-equite.html")]
 
 
@@ -51,7 +51,7 @@ def nav(items, actif):
     h = ['<nav class="s-nav" aria-label="Menu principal">']
     for cle, lib, ico, href in items:
         cur = ' aria-current="page"' if cle == actif else ""
-        h.append(f'<a class="s-nav__item" href="{href}"{cur}><span class="s-nav__pilule">{I(ico)}</span>{lib}</a>')
+        h.append(f'<a class="s-nav__item" href="{href}"{cur}><span class="s-nav__pilule">{I(ico + "-plein" if cle == actif else ico)}</span>{lib}</a>')
     h.append("</nav>")
     return "".join(h)
 
@@ -111,12 +111,12 @@ page("robert-journee.html", "Ma journée", "senior", description="Robert, accuei
 {nav(NAV_SENIOR, "journee")}
 """)
 
-page("robert-sortie.html", "Une sortie pour vous", "senior", description="Robert : une proposition de sortie, une question, deux réponses", corps=f"""
+page("robert-activite.html", "Une activité pour vous", "senior", description="Robert : une proposition d'activité, une question, deux réponses", corps=f"""
 <main class="ecran-corps" id="contenu" style="padding-top:0;padding-inline:0">
   <img class="s-carte__photo" src="../img/activites/atelier-jardin.jpg" alt="Une animatrice montre un geste à deux dames, à l'atelier">
   <div class="pile-4" style="padding-inline:var(--marge-ecran)">
     <div class="rangee rangee--entre">
-      <p class="t-surtitre">Une sortie pour vous</p>
+      <p class="t-surtitre">Une activité pour vous</p>
       {ecouter_senior("#contenu")}
     </div>
     <h1 class="t-titre-1" style="font-size:2.5rem;line-height:2.875rem">Atelier jardin</h1>
@@ -300,9 +300,9 @@ for d in range(1, 32):
     cur = ' aria-pressed="true"' if d == 10 else ' aria-pressed="false"'
     cases.append(f'<button type="button" class="{cls}" aria-label="{lab}"{cur}>{d}{mark}</button>')
 grille = "\n      ".join(cases)
-page("aidant-agenda.html", "Agenda", "famille", description="Aidant : le mois, et les jours où il manque quelqu'un", corps=f"""
+page("aidant-planning.html", "Planning", "famille", description="Aidant : le mois, et les jours où il manque quelqu'un", corps=f"""
 <header class="s-tete">
-  <div class="s-tete__textes"><p class="t-surtitre">Agenda de Robert</p><h1 class="s-tete__titre">Décembre 2026</h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Planning de Robert</p><h1 class="s-tete__titre">Décembre 2026</h1></div>
   {lecture_famille()}
 </header>
 <main class="ecran-corps">
@@ -325,17 +325,17 @@ page("aidant-agenda.html", "Agenda", "famille", description="Aidant : le mois, e
     <button type="button" class="s-btn s-btn--engagement s-btn--plein">Pharmacie : je m'en occupe</button>
   </section>
 </main>
-{nav(NAV_FAMILLE, "agenda")}
+{nav(NAV_FAMILLE, "planning")}
 """)
 
-SEG_SORTIES = lambda actif: f"""<nav class="s-segments" aria-label="Sorties">
-    <a class="s-segment" href="aidant-sorties.html"{' aria-current="page"' if actif == 'avenir' else ''}>À venir</a>
-    <a class="s-segment" href="aidant-nouvelles.html"{' aria-current="page"' if actif == 'nouvelles' else ''}>Nouvelles</a>
+SEG_SORTIES = lambda actif: f"""<nav class="s-segments" aria-label="Activités">
+    <a class="s-segment" href="aidant-activites.html"{' aria-current="page"' if actif == 'avenir' else ''}>À venir</a>
+    <a class="s-segment" href="aidant-journal.html"{' aria-current="page"' if actif == 'nouvelles' else ''}>Journal</a>
   </nav>"""
 
-page("aidant-sorties.html", "Sorties près de Robert", "famille", barre="foret", description="Aidant : on propose une sortie, Robert choisit", corps=f"""
+page("aidant-activites.html", "Activités près de Robert", "famille", barre="foret", description="Aidant : on propose une activité, Robert choisit", corps=f"""
 <header class="s-tete s-tete--foret">
-  <div class="s-tete__textes"><p class="t-surtitre">Lyon 3e, cette semaine</p><h1 class="s-tete__titre">Sorties près de {P("robert")}</h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Lyon 3e, cette semaine</p><h1 class="s-tete__titre">Activités près de {P("robert")}</h1></div>
   {lecture_famille()}
 </header>
 <main class="ecran-corps">
@@ -359,17 +359,17 @@ page("aidant-sorties.html", "Sorties près de Robert", "famille", barre="foret",
     <button type="button" class="s-btn s-btn--secondaire s-btn--plein">Proposer à Robert</button>
   </article>
 </main>
-{nav(NAV_FAMILLE, "sorties")}
+{nav(NAV_FAMILLE, "activites")}
 """)
 
-page("aidant-nouvelles.html", "Nouvelles de Robert", "famille", barre="foret", description="Aidant : les activités envoient les photos et disent si Robert est venu", corps=f"""
+page("aidant-journal.html", "Journal de Robert", "famille", barre="foret", description="Aidant : les activités envoient les photos et disent si Robert est venu", corps=f"""
 <header class="s-tete s-tete--foret">
-  <div class="s-tete__textes"><p class="t-surtitre">Envoyé par les activités</p><h1 class="s-tete__titre">Nouvelles de {P("robert")}</h1></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Envoyé par les activités</p><h1 class="s-tete__titre">Journal de {P("robert")}</h1></div>
   {lecture_famille()}
 </header>
 <main class="ecran-corps">
   {SEG_SORTIES("nouvelles")}
-  <a class="s-carte s-carte--sauge s-carte--lien" href="aidant-journal.html">{I("journal")}<span style="flex:1"><b>Le journal de novembre est prêt</b><br><span class="t-doux">Photos, nouvelles et messages du mois</span></span>{I("droite")}</a>
+  <a class="s-carte s-carte--sauge s-carte--lien" href="aidant-carnet.html">{I("journal")}<span style="flex:1"><b>Le carnet de novembre est prêt</b><br><span class="t-doux">Photos, nouvelles et messages du mois</span></span>{I("droite")}</a>
   <article class="s-carte s-carte--media">
     <img class="s-carte__photo" src="../img/activites/atelier-jardin.jpg" alt="À l'atelier jardin, l'animatrice montre un geste à deux participantes">
     <div class="s-carte__corps s-presence">
@@ -386,7 +386,7 @@ page("aidant-nouvelles.html", "Nouvelles de Robert", "famille", barre="foret", d
     <p>On lui garde une place dimanche prochain.</p>
   </article>
 </main>
-{nav(NAV_FAMILLE, "sorties")}
+{nav(NAV_FAMILLE, "activites")}
 """)
 
 page("aidant-cercle.html", "Le cercle de Robert", "famille", description="Aidant : un fil avec Robert, des fils privés au choix", corps=f"""
@@ -407,7 +407,7 @@ page("aidant-cercle.html", "Le cercle de Robert", "famille", description="Aidant
       <div class="s-bulle"><span class="s-bulle__auteur">{P("kate")}</span>Papa, tu as aimé le jardin ?<span class="s-bulle__heure">10 h 02</span></div></li>
     <li class="s-msg"><img class="s-avatar s-avatar--s" src="../img/portraits/robert.jpg" alt="">
       <div class="s-bulle"><span class="s-bulle__auteur">{P("robert")}</span>
-        <span class="s-vocal"><button type="button" class="s-vocal__lire" aria-label="Écouter le message vocal de Robert, 24 secondes">{I("lecture")}</button><span class="s-vocal__onde" aria-hidden="true"></span><b>0:24</b></span>
+        <span class="s-vocal"><button type="button" class="s-vocal__lire" aria-label="Écouter le message vocal de Robert, 24 secondes">{I("lire-plein")}</button><span class="s-vocal__onde" aria-hidden="true"></span><b>0:24</b></span>
         <span class="t-note">Message vocal</span></div></li>
     <li class="s-msg"><img class="s-avatar s-avatar--s" src="../img/portraits/maxime.jpg" alt="">
       <div class="s-bulle"><span class="s-bulle__auteur">{P("maxime")}</span>Je l'emmène jeudi prochain aussi !<span class="s-bulle__heure">10 h 40</span></div></li>
@@ -520,7 +520,7 @@ page("aidant-depense.html", "J'ai payé pour Robert", "famille", description="Ai
       <button type="button" aria-pressed="true">{I("pharmacie")}Pharmacie</button>
       <button type="button" aria-pressed="false">{I("courses")}Courses</button>
       <button type="button" aria-pressed="false">{I("transport")}Transport</button>
-      <button type="button" aria-pressed="false">{I("sortie")}Sortie</button>
+      <button type="button" aria-pressed="false">{I("sortie")}Activité</button>
     </div>
   </div>
   <button type="button" class="s-btn s-btn--secondaire s-btn--plein">{I("photo")}Photographier le ticket</button>
@@ -531,31 +531,31 @@ page("aidant-depense.html", "J'ai payé pour Robert", "famille", description="Ai
 </div>
 """)
 
-page("aidant-journal.html", "Le journal de novembre", "famille", barre="foret", description="Aidant : le journal du mois, PDF, impression ou papier par la poste", corps=f"""
+page("aidant-carnet.html", "Le carnet de novembre", "famille", barre="foret", description="Aidant : le carnet du mois, PDF, impression ou papier par la poste", corps=f"""
 <header class="s-tete s-tete--foret s-tete--colonne">
-  <div class="s-tete__haut"><a class="s-retour" href="aidant-nouvelles.html">{I("gauche")}Retour</a>{lecture_famille()}</div>
-  <div class="s-tete__textes"><p class="t-surtitre">Fin du mois</p><h1 class="s-tete__titre">Le journal de novembre</h1></div>
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-journal.html">{I("gauche")}Retour</a>{lecture_famille()}</div>
+  <div class="s-tete__textes"><p class="t-surtitre">Fin du mois</p><h1 class="s-tete__titre">Le carnet de novembre</h1></div>
 </header>
 <main class="ecran-corps">
-  <figure class="s-carte" aria-label="Aperçu du journal">
+  <figure class="s-carte" aria-label="Aperçu du carnet">
     <div class="rangee rangee--entre"><p class="t-titre-2">Le novembre<br>de Robert</p><img src="../logo/simone-symbole-seul.svg" alt="" width="40" height="40"></div>
     <div class="s-journal__mosaique">
       <img src="../img/activites/atelier-jardin.jpg" alt="Atelier jardin">
       <div><img src="../img/activites/belote.jpg" alt="Partie de cartes au parc"><img src="../img/activites/peche.jpg" alt="Robert et son arrière-petit-fils à la pêche"></div>
     </div>
-    <figcaption class="t-note" style="color:var(--c-encre)"><b>6 sorties, 14 visites, 23 messages.</b> « Le jardin, c'était le meilleur moment du mois. » {P("robert")}</figcaption>
+    <figcaption class="t-note" style="color:var(--c-encre)"><b>6 activités, 14 visites, 23 messages.</b> « Le jardin, c'était le meilleur moment du mois. » {P("robert")}</figcaption>
   </figure>
   <p class="t-doux">Les photos des activités, les nouvelles et les messages du mois, réunis. Robert et la famille relisent avant.</p>
   <button type="button" class="s-btn s-btn--principal s-btn--plein">{I("telecharger")}Télécharger le PDF</button>
   <button type="button" class="s-btn s-btn--secondaire s-btn--plein">{I("imprimer")}Imprimer</button>
-  <a class="s-encart" href="aidant-formules.html"><span class="s-etiquette">Famille+</span><span>Le journal imprimé chaque mois, chez Robert et tout son cercle</span></a>
+  <a class="s-encart" href="aidant-formules.html"><span class="s-etiquette">Famille+</span><span>Le carnet imprimé chaque mois, chez Robert et tout son cercle</span></a>
 </main>
-{nav(NAV_FAMILLE, "sorties")}
+{nav(NAV_FAMILLE, "activites")}
 """)
 
 page("aidant-formules.html", "Formules", "famille", description="Aidant : choisir sa formule, Simone ou Famille+", corps=f"""
 <header class="s-tete s-tete--colonne">
-  <div class="s-tete__haut"><a class="s-retour" href="aidant-journal.html">{I("gauche")}Retour</a>{lecture_famille()}</div>
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-carnet.html">{I("gauche")}Retour</a>{lecture_famille()}</div>
   <div class="s-tete__textes"><p class="t-surtitre">Abonnement pour Robert</p><h1 class="s-tete__titre">Choisir une formule</h1></div>
 </header>
 <main class="ecran-corps">
@@ -578,7 +578,7 @@ page("aidant-formules.html", "Formules", "famille", description="Aidant : choisi
     <p class="s-formule__prix">11,99 € <small>/ mois</small></p>
     <p class="t-note" style="color:var(--c-encre)">ou 119 € par an. Tout Simone, et en plus :</p>
     <ul class="s-coches" role="list">
-      <li>{I("coche")}Le journal du mois imprimé, posté chez Robert et chez tout son cercle</li>
+      <li>{I("coche")}Le carnet du mois imprimé, posté chez Robert et chez tout son cercle</li>
       <li>{I("coche")}Activités Made by Simone incluses</li>
       <li>{I("coche")}Plusieurs parents suivis</li>
       <li>{I("coche")}Photos gardées sans limite</li>
