@@ -2,10 +2,14 @@ import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
   buildMail,
   createHandler,
+  DEFAULT_SITE_URL,
   type Deps,
   type Invitation,
+  json,
   type Mail,
+  MAX_BODY_BYTES,
   MESSAGES,
+  resolveSiteUrl,
   sha256Hex,
   smtpConfig,
   smtpSender,
@@ -261,6 +265,82 @@ Deno.test("502 : la base ne répond pas, aucun e-mail", async () => {
   assertEquals(spy.mails.length, 0);
   assertNoPersonalData(logs);
 });
+
+Deno.test("durcissement : en-tête cache-control: no-store sur toutes les réponses JSON", async () => {
+  assertEquals(json(200, { ok: true }).headers.get("cache-control"), "no-store");
+
+  const { d } = deps();
+  const okRes = await createHandler(d)(post({ token }));
+  assertEquals(okRes.status, 202);
+  assertEquals(okRes.headers.get("cache-control"), "no-store");
+
+  const errRes = await createHandler(d)(new Request("http://local/x"));
+  assertEquals(errRes.status, 405);
+  assertEquals(errRes.headers.get("cache-control"), "no-store");
+
+  const badRes = await createHandler(d)(post({}));
+  assertEquals(badRes.status, 400);
+  assertEquals(badRes.headers.get("cache-control"), "no-store");
+});
+
+Deno.test("durcissement : corps de requête supérieur à 4 Ko refusé en 400 sans lecture en base", async () => {
+  const { d, spy } = deps();
+  const oversized = JSON.stringify({ token, padding: "a".repeat(MAX_BODY_BYTES) });
+  assert(new TextEncoder().encode(oversized).byteLength > MAX_BODY_BYTES);
+  const res = await createHandler(d)(post(oversized));
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  assertEquals(await messageOf(res), MESSAGES.malformed);
+  assertEquals(spy.hashes.length, 0);
+});
+
+Deno.test("durcissement : en-tête content-length supérieur à 4 Ko refusé en 400", async () => {
+  const { d, spy } = deps();
+  const req = new Request("http://local/send-circle-invitation", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer jeton-session",
+      "content-length": String(MAX_BODY_BYTES + 1),
+    },
+    body: JSON.stringify({ token }),
+  });
+  const res = await createHandler(d)(req);
+  assertEquals(res.status, 400);
+  assertEquals(await messageOf(res), MESSAGES.malformed);
+  assertEquals(spy.hashes.length, 0);
+});
+
+for (
+  const badUrl of [
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "http://vca.tenkko.fr",
+    "http://localhost.evil.com",
+    "https://user:pass@vca.tenkko.fr",
+    "pas-une-url",
+    "",
+  ]
+) {
+  Deno.test(`durcissement : siteUrl invalide (${JSON.stringify(badUrl)}) se replie sur DEFAULT_SITE_URL`, () => {
+    assertEquals(resolveSiteUrl(badUrl), DEFAULT_SITE_URL);
+    const mail = buildMail(invitation(), token, badUrl);
+    assert(mail.text.includes(`${DEFAULT_SITE_URL}/invitation?token=${token}`), mail.text);
+  });
+}
+
+for (
+  const [raw, expectedPrefix] of [
+    ["https://vca.tenkko.fr/", "https://vca.tenkko.fr"],
+    ["http://localhost:8080", "http://localhost:8080"],
+    ["http://127.0.0.1:54321/", "http://127.0.0.1:54321"],
+  ]
+) {
+  Deno.test(`durcissement : siteUrl autorisé (${raw}) est conservé`, () => {
+    const mail = buildMail(invitation(), token, raw);
+    assert(mail.text.includes(`${expectedPrefix}/invitation?token=${token}`), mail.text);
+  });
+}
 
 // --- Le contenu de l'e-mail et la configuration --------------------------------
 
