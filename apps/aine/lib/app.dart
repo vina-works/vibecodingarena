@@ -65,6 +65,7 @@ class App extends StatelessWidget {
     required this.speech,
     required this.loadProposal,
     required this.answerProposal,
+    required this.listUpcomingVisits,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -82,6 +83,7 @@ class App extends StatelessWidget {
   final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final ListUpcomingVisits listUpcomingVisits;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -122,6 +124,7 @@ class App extends StatelessWidget {
           speech: speech,
           loadProposal: loadProposal,
           answerProposal: answerProposal,
+          listUpcomingVisits: listUpcomingVisits,
           loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,

@@ -8,11 +8,11 @@ class AppLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(21),
+      borderRadius: BorderRadius.circular(12),
       child: Image.asset(
         'assets/logo.png',
-        width: 96,
-        height: 96,
+        width: 56,
+        height: 56,
         excludeFromSemantics: true,
       ),
     );
