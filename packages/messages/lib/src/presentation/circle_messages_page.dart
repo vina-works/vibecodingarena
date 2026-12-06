@@ -47,6 +47,8 @@ class _CircleMessagesPageState extends State<CircleMessagesPage> {
     if (oldWidget.careRecipientId != widget.careRecipientId) {
       _messages = null;
       _sendError = null;
+      // Un brouillon écrit pour un proche ne part pas au cercle d'un autre.
+      _text.clear();
       _load();
     }
   }

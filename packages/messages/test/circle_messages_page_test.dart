@@ -147,11 +147,17 @@ void main() {
     );
     await tester.pumpWidget(page('cr-1'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Pour le cercle de cr-1');
     await tester.pumpWidget(page('cr-2'));
     await tester.pumpAndSettle();
 
     expect(asked, ['cr-1', 'cr-2']);
     expect(find.text('Fil de cr-2'), findsOneWidget);
     expect(find.text('Fil de cr-1'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+      reason: 'un brouillon écrit pour un proche ne part pas au cercle d\'un autre',
+    );
   });
 }
