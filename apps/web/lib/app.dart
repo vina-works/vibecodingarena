@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -22,6 +23,7 @@ class WebApp extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
     this.myPhone,
   });
 
@@ -32,6 +34,7 @@ class WebApp extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
   final MyPhoneUseCases? myPhone;
 
   @override
@@ -82,6 +85,7 @@ class _WebAppState extends State<WebApp> {
             journal: widget.journal,
             recap: widget.recap,
             ocr: widget.ocr,
+            dictation: widget.dictation,
             myPhone: widget.myPhone,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
@@ -102,6 +106,7 @@ class WebHomeShell extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
     this.myPhone,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -114,6 +119,7 @@ class WebHomeShell extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
   final MyPhoneUseCases? myPhone;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
@@ -206,12 +212,14 @@ class _WebHomeShellState extends State<WebHomeShell> {
             organizationController: widget.organizations,
             activitiesController: widget.activities,
             ocrController: widget.ocr,
+            dictationController: widget.dictation,
           ),
           if (showJournal)
             EhpadJournalPage(
               ehpadId: org.id,
               ehpadName: org.name,
               controller: widget.journal,
+              dictation: widget.dictation,
               ocrController: widget.ocr,
             ),
           if (showRecaps)

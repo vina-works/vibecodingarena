@@ -28,6 +28,10 @@ class _FakeMicrophoneCapture implements MicrophoneCapture {
   Future<void> stop() async {
     stopped = true;
   }
+
+  void dispose() {
+    streamController.close();
+  }
 }
 
 void main() {
@@ -35,6 +39,7 @@ void main() {
     'refus de permission renvoie une erreur forbidden en français',
     () async {
       final capture = _FakeMicrophoneCapture()..permission = false;
+      addTearDown(capture.dispose);
       final recorder = PcmAudioRecorder(capture: capture);
 
       final result = await recorder.start();
@@ -48,6 +53,7 @@ void main() {
 
   test('échec du plugin traduit en AppError sans exception', () async {
     final capture = _FakeMicrophoneCapture()..throwOnStart = true;
+    addTearDown(capture.dispose);
     final recorder = PcmAudioRecorder(capture: capture);
 
     final result = await recorder.start();
@@ -60,6 +66,7 @@ void main() {
 
   test('start puis stop émettent les données et ferment le flux', () async {
     final capture = _FakeMicrophoneCapture();
+    addTearDown(capture.dispose);
     final recorder = PcmAudioRecorder(capture: capture);
 
     final started = await recorder.start();

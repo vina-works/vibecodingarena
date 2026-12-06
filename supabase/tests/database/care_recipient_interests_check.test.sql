@@ -156,5 +156,5 @@ select throws_ok(
   'un appel serveur n''écrit pas de centre d''intérêt hors des bornes'
 );
 
-select * from finish();
+select finish();
 rollback;

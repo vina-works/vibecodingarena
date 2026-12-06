@@ -63,7 +63,7 @@ insert into public.registrations (activity_id, care_recipient_id, registered_by,
 set local role anon;
 
 select throws_ok(
-  $$select * from public.registered_care_recipient_names()$$,
+  $$select 1 from public.registered_care_recipient_names()$$,
   '42501', null,
   'anon n''appelle pas registered_care_recipient_names'
 );
@@ -201,5 +201,5 @@ select is(
   'Erin ne lit pas la fiche de Lucien, qui n''est pas son résident'
 );
 
-select * from finish();
+select finish();
 rollback;

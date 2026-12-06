@@ -341,5 +341,5 @@ select is(
   'Sans compte, la fiche d''Éliane reste, sans lien'
 );
 
-select * from finish();
+select finish();
 rollback;

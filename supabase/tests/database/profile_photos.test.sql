@@ -165,5 +165,5 @@ select throws_ok(
   'Carol n''écrit pas dans le dossier de la photo d''Antoine'
 );
 
-select * from finish();
+select finish();
 rollback;

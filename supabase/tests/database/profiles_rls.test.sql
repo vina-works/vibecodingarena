@@ -27,7 +27,7 @@ select is(
 -- Visiteur non connecté : aucun accès.
 set local role anon;
 select throws_ok(
-  $$select * from public.profiles$$,
+  $$select 1 from public.profiles$$,
   '42501', null,
   'un visiteur non connecté ne lit aucun profil'
 );
@@ -91,5 +91,5 @@ select throws_ok(
   'un admin ne peut pas changer son propre rôle'
 );
 
-select * from finish();
+select finish();
 rollback;

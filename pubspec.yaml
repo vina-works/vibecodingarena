@@ -1,3 +1,4 @@
+---
 name: vibecodingarena_workspace
 description: Racine du workspace pub. Chaque app et chaque package a son propre pubspec.yaml.
 publish_to: none

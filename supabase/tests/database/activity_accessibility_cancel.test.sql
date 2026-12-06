@@ -77,5 +77,5 @@ select is(
   'companion_welcome et cancelled_at sont bien enregistrés'
 );
 
-select * from finish();
+select finish();
 rollback;
