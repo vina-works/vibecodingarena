@@ -5,6 +5,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_recap/vca_recap.dart';
 
 import 'theme.dart';
 
@@ -16,6 +17,7 @@ class WebApp extends StatefulWidget {
     required this.activities,
     required this.notifications,
     required this.journal,
+    this.recap,
     this.ocr,
   });
 
@@ -24,6 +26,7 @@ class WebApp extends StatefulWidget {
   final ActivitiesController activities;
   final NotificationsController notifications;
   final EhpadJournalController journal;
+  final RecapController? recap;
   final OcrController? ocr;
 
   @override
@@ -52,6 +55,7 @@ class _WebAppState extends State<WebApp> {
             activities: widget.activities,
             notifications: widget.notifications,
             journal: widget.journal,
+            recap: widget.recap,
             ocr: widget.ocr,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
@@ -70,6 +74,7 @@ class WebHomeShell extends StatefulWidget {
     required this.activities,
     required this.notifications,
     required this.journal,
+    this.recap,
     this.ocr,
     required this.themeMode,
     required this.onThemeModeChanged,
@@ -80,6 +85,7 @@ class WebHomeShell extends StatefulWidget {
   final ActivitiesController activities;
   final NotificationsController notifications;
   final EhpadJournalController journal;
+  final RecapController? recap;
   final OcrController? ocr;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
@@ -121,21 +127,33 @@ class _WebHomeShellState extends State<WebHomeShell> {
     ]);
   }
 
-  void _selectTab(int nextIndex, bool showJournal) {
+  void _selectTab(int nextIndex, bool showJournal, bool showRecaps) {
     setState(() => _index = nextIndex);
+    final org = widget.organizations.organization;
     if (nextIndex == 0) {
-      final org = widget.organizations.organization;
       if (org != null) {
         widget.activities.loadOrganizationActivities(org.id);
       }
       return;
     }
-    if (showJournal && nextIndex == 1) {
-      final org = widget.organizations.organization;
-      if (org != null) {
-        widget.journal.loadResidents(org.id);
+    var offset = 1;
+    if (showJournal) {
+      if (nextIndex == offset) {
+        if (org != null) {
+          widget.journal.loadResidents(org.id);
+        }
+        return;
       }
-      return;
+      offset++;
+    }
+    if (showRecaps) {
+      if (nextIndex == offset) {
+        if (org != null) {
+          widget.recap?.loadResidents(org.id);
+        }
+        return;
+      }
+      offset++;
     }
     widget.notifications.load();
   }
@@ -150,6 +168,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
       builder: (context, _) {
         final org = widget.organizations.organization;
         final showJournal = org != null && org.type == OrganizationType.ehpad;
+        final showRecaps = showJournal && widget.recap != null;
 
         final pages = <Widget>[
           OrganizerSpacePage(
@@ -162,6 +181,12 @@ class _WebHomeShellState extends State<WebHomeShell> {
               ehpadId: org.id,
               ehpadName: org.name,
               controller: widget.journal,
+            ),
+          if (showRecaps)
+            EhpadRecapsPage(
+              ehpadId: org.id,
+              ehpadName: org.name,
+              controller: widget.recap!,
             ),
           NotificationsPage(controller: widget.notifications),
         ];
@@ -233,7 +258,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
                           selectedIndex: activeIndex,
                           extended: constraints.maxWidth >= 1100,
                           onDestinationSelected: (i) =>
-                              _selectTab(i, showJournal),
+                              _selectTab(i, showJournal, showRecaps),
                           destinations: [
                             const NavigationRailDestination(
                               icon: Icon(Icons.apartment_outlined),
@@ -243,6 +268,11 @@ class _WebHomeShellState extends State<WebHomeShell> {
                               const NavigationRailDestination(
                                 icon: Icon(Icons.menu_book_outlined),
                                 label: Text('Journal EHPAD'),
+                              ),
+                            if (showRecaps)
+                              const NavigationRailDestination(
+                                icon: Icon(Icons.auto_stories_outlined),
+                                label: Text('Carnets du mois'),
                               ),
                             NavigationRailDestination(
                               icon: notifIcon,
@@ -259,7 +289,8 @@ class _WebHomeShellState extends State<WebHomeShell> {
                   ? null
                   : NavigationBar(
                       selectedIndex: activeIndex,
-                      onDestinationSelected: (i) => _selectTab(i, showJournal),
+                      onDestinationSelected: (i) =>
+                          _selectTab(i, showJournal, showRecaps),
                       destinations: [
                         const NavigationDestination(
                           icon: Icon(Icons.apartment_outlined),
@@ -269,6 +300,11 @@ class _WebHomeShellState extends State<WebHomeShell> {
                           const NavigationDestination(
                             icon: Icon(Icons.menu_book_outlined),
                             label: 'Journal',
+                          ),
+                        if (showRecaps)
+                          const NavigationDestination(
+                            icon: Icon(Icons.auto_stories_outlined),
+                            label: 'Carnets',
                           ),
                         NavigationDestination(
                           icon: notifIcon,

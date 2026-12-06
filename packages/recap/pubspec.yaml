@@ -1,0 +1,19 @@
+name: vca_recap
+description: "Carnet du mois en PDF : consultation, génération et téléchargement partagés entre les apps."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.18.3
+  vca_shared: any
+  web: ^1.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
