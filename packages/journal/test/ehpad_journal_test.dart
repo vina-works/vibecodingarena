@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_journal/src/domain/usecases/create_journal_entry.dart';
 import 'package:vca_journal/src/domain/usecases/list_ehpad_residents.dart';
+import 'package:vca_journal/src/presentation/journal_dates.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -64,6 +65,7 @@ void main() {
 
     expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
     expect(find.text('Robert'), findsOneWidget);
+    expect(find.text('Titre (optionnel)'), findsNothing);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Nouvelle du jour'),
@@ -77,6 +79,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Atelier peinture très apprécié ce matin'), findsOneWidget);
+    // Une nouvelle se présente par sa date, sans second libellé de date.
+    expect(find.text(entryDateLabel(DateTime.now())), findsOneWidget);
     expect(find.text('Humeur : Joyeux'), findsOneWidget);
   });
 }

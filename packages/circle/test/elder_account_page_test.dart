@@ -18,8 +18,14 @@ import 'fake_elder_account_repository.dart';
 const _button = 'Créer son compte Aîné';
 
 /// L'accueil du cercle, Simone choisie : p1 est son principal, p2 un simple membre.
-Future<void> _circle(WidgetTester tester, String currentProfileId) async {
-  final repo = FakeCareRecipientRepository(careRecipients: [const CareRecipient(id: 'proche-1', fullName: 'Simone')])
+Future<FakeCareRecipientRepository> _circle(
+  WidgetTester tester,
+  String currentProfileId, {
+  bool hasElderAccount = false,
+  FakeElderAccountRepository? elderAccounts,
+}) async {
+  final repo = FakeCareRecipientRepository(
+      careRecipients: [CareRecipient(id: 'proche-1', fullName: 'Simone', hasElderAccount: hasElderAccount)])
     ..circleMembers['proche-1'] = [
       CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
       CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: _joined, displayName: 'Bruno'),
@@ -32,13 +38,14 @@ Future<void> _circle(WidgetTester tester, String currentProfileId) async {
         createCareRecipient: makeCreateCareRecipient(repository: repo),
         listCircleMembers: makeListCircleMembers(repository: repo),
         currentProfileId: currentProfileId,
-        createElderAccount: makeCreateElderAccount(repository: FakeElderAccountRepository()),
+        createElderAccount: makeCreateElderAccount(repository: elderAccounts ?? FakeElderAccountRepository()),
       ),
     ),
   ));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Simone'));
   await tester.pumpAndSettle();
+  return repo;
 }
 
 Future<void> _page(WidgetTester tester, CreateElderAccount create) => tester.pumpWidget(MaterialApp(
@@ -58,12 +65,50 @@ String _text(WidgetTester tester, Finder field) => tester.widget<TextField>(fiel
 
 final _joined = DateTime.utc(2026, 11);
 
+const _taken = AppError(AppErrorCode.conflict, 'Cet e-mail est déjà pris.');
+
 void main() {
   testWidgets("l'aidant principal voit le bouton, qui ouvre le formulaire", (tester) async {
     await _circle(tester, 'p1');
     await tester.tap(find.text(_button));
     await tester.pumpAndSettle();
     expect(find.byType(ElderAccountPage), findsOneWidget);
+  });
+
+  testWidgets('le bouton disparaît quand la personne aidée a déjà un compte Aîné', (tester) async {
+    await _circle(tester, 'p1', hasElderAccount: true);
+    expect(find.text('Yann'), findsOneWidget);
+    expect(find.text(_button), findsNothing);
+  });
+
+  testWidgets('le bouton disparaît dès que le compte est créé, et la liste des proches est rechargée', (tester) async {
+    final elderAccounts = FakeElderAccountRepository();
+    final repo = await _circle(tester, 'p1', elderAccounts: elderAccounts);
+    expect(repo.listCalls, 1);
+    await tester.tap(find.text(_button));
+    await tester.pumpAndSettle();
+    await _fill(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Fermer'));
+    await tester.pumpAndSettle();
+    expect(elderAccounts.calls, 1);
+    expect(repo.listCalls, 2);
+    expect(find.text('Yann'), findsOneWidget);
+    expect(find.text(_button), findsNothing);
+  });
+
+  testWidgets("un compte refusé laisse le bouton : rien n'a été créé", (tester) async {
+    final elderAccounts = FakeElderAccountRepository()..error = _taken;
+    await _circle(tester, 'p1', elderAccounts: elderAccounts);
+    await tester.tap(find.text(_button));
+    await tester.pumpAndSettle();
+    await _fill(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(_button), findsOneWidget);
   });
 
   testWidgets('un simple membre ne voit pas le bouton, même quand le cercle a un principal', (tester) async {
@@ -86,6 +131,26 @@ void main() {
     expect(find.text(invalidElderEmailError.message), findsOneWidget);
     expect(_text(tester, _email), 'simone');
     expect(repo.calls, 0);
+  });
+
+  testWidgets('le mot de passe est de nouveau masqué après un envoi', (tester) async {
+    await _page(tester, makeCreateElderAccount(repository: FakeElderAccountRepository()..error = _taken));
+    await tester.tap(find.byTooltip('Afficher le mot de passe'));
+    await tester.pump();
+    await _fill(tester);
+    await tester.tap(_submit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_password).obscureText, isTrue);
+    expect(find.byTooltip('Afficher le mot de passe'), findsOneWidget);
+  });
+
+  testWidgets("aucun indice d'autofill : le trousseau de l'aidant ne retient pas les identifiants de l'Aîné",
+      (tester) async {
+    await _page(tester, makeCreateElderAccount(repository: FakeElderAccountRepository()));
+    // `null` et non la liste vide par défaut : seul `null` sort le champ de l'autofill.
+    expect(tester.widget<TextField>(_email).autofillHints, isNull);
+    expect(tester.widget<TextField>(_password).autofillHints, isNull);
+    expect(find.byType(AutofillGroup), findsNothing);
   });
 
   testWidgets("désactivé pendant l'envoi, puis un succès rappelle de transmettre les identifiants", (tester) async {

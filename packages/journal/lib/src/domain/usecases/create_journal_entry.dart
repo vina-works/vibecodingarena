@@ -20,7 +20,7 @@ CreateJournalEntry makeCreateJournalEntry({
     required String ehpadId,
     required String careRecipientId,
     required String content,
-    String? mood,
+      String? mood,
     String? meal,
     DateTime? entryDate,
   }) async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ehpad_journal_controller.dart';
-import 'journal_page.dart';
+import 'journal_dates.dart';
 
 /// Espace de publication de nouvelles pour une structure de type EHPAD.
 class EhpadJournalPage extends StatefulWidget {

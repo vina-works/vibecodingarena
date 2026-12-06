@@ -9,9 +9,9 @@ const invalidResponseError = AppError(
 const _forbidden =
     AppError(AppErrorCode.forbidden, "Tu n'as pas accès au planning de cette personne.");
 const _unauthenticated =
-    AppError(AppErrorCode.unauthenticated, 'Reconnecte-toi pour utiliser la dictée.');
+    AppError(AppErrorCode.unauthenticated, 'Reconnecte-toi pour utiliser l\'ajout assisté.');
 const _unexpected = AppError(
-    AppErrorCode.unexpected, "La dictée n'a pas pu être analysée. Réessaie dans un instant.");
+    AppErrorCode.unexpected, "Le texte n'a pas pu être analysé. Réessaie dans un instant.");
 
 /// Extraction par l'Edge Function `extract-items`. Seul le texte part, jamais
 /// l'audio ; la fonction vérifie l'appartenance au cercle et n'écrit rien.

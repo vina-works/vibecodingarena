@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Prendre en photo un courrier ou une ordonnance pour en lire le texte.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choisir une photo de document pour en lire le texte.</string>
 </dict>
 </plist>

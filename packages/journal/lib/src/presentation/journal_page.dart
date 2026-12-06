@@ -3,6 +3,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/journal_entry.dart';
 import '../domain/usecases/list_journal_entries.dart';
+import 'journal_dates.dart';
 
 /// Écran Journal : les nouvelles publiées par l'EHPAD sur la personne aidée,
 /// la plus récente en haut.
@@ -95,10 +96,3 @@ class _JournalPageState extends State<JournalPage> {
         ),
       );
 }
-
-const _months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
-    'septembre', 'octobre', 'novembre', 'décembre'];
-
-/// Jour de l'entrée, par exemple « Le 5 décembre 2026 ». La date n'a pas d'heure :
-/// on la lit telle quelle, sans conversion de fuseau.
-String entryDateLabel(DateTime date) => 'Le ${date.day} ${_months[date.month - 1]} ${date.year}';

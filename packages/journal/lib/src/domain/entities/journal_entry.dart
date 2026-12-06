@@ -12,6 +12,7 @@ class JournalEntry {
 
   final String id;
   final String careRecipientId;
+
   final String content;
 
   /// Humeur et repas notés par l'EHPAD. Null quand ils ne sont pas renseignés.
