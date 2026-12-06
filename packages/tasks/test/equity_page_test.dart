@@ -9,7 +9,14 @@ import 'package:vca_tasks/src/domain/usecases/get_equity_counter.dart';
 import 'package:vca_tasks/src/presentation/equity_page.dart';
 
 final _nbsp = String.fromCharCode(0xa0);
-String _n(String s) => s.replaceAll(' h', '${_nbsp}h').replaceAll(' €', '$_nbsp€');
+
+/// Les espaces d'une durée ou d'un montant sont insécables : « 4 h 30 » ne se coupe pas.
+String _n(String s) => s
+    .replaceAllMapped(
+      RegExp(r' h( \d\d)?'),
+      (m) => '${_nbsp}h${m[1]?.replaceAll(' ', _nbsp) ?? ''}',
+    )
+    .replaceAll(' €', '$_nbsp€');
 
 final _counter = EquityCounter(
   const [
@@ -134,10 +141,14 @@ void main() {
     await tester.pumpWidget(
       _app((_, {period}) async {
         periods.add(period);
-        return Result.ok(EquityCounter(_counter.shares,
-          withoutDuration: 1,
-          monthlyMinutes: _counter.monthlyMinutes,
-          monthlyCents: _counter.monthlyCents));
+        return Result.ok(
+          EquityCounter(
+            _counter.shares,
+            withoutDuration: 1,
+            monthlyMinutes: _counter.monthlyMinutes,
+            monthlyCents: _counter.monthlyCents,
+          ),
+        );
       }),
     );
     await tester.pumpAndSettle();

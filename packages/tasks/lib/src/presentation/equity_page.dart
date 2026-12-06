@@ -451,7 +451,7 @@ class _MonthBars extends StatelessWidget {
 /// Des minutes en heures, à la française : « 4 h 30 », « 3 h ».
 String _hours(int minutes) {
   final rest = minutes % 60;
-  return '${minutes ~/ 60}${_nbsp}h${rest == 0 ? '' : ' ${rest.toString().padLeft(2, '0')}'}';
+  return '${minutes ~/ 60}${_nbsp}h${rest == 0 ? '' : '$_nbsp${rest.toString().padLeft(2, '0')}'}';
 }
 
 /// Des centimes en euros : sans décimales quand le compte est rond (« 140 € »).
