@@ -48,6 +48,8 @@ Widget _app(_FakeBackend backend) => MaterialApp(
         tasksPage: (id) => Text('planning de $id'),
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
+        weekPage: (id) => Text('semaine de $id'),
+        equityPage: (id) => Text('équité de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
         documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
         subscriptionGate: SubscriptionGate(
@@ -104,14 +106,14 @@ void main() {
     expect(find.text('activités de mamie'), findsOneWidget);
   });
 
-  testWidgets('sans accès actif, l\'aidant principal voit le paywall à la place de Planning et d\'Activités', (tester) async {
+  testWidgets('sans accès actif, l\'aidant principal voit le paywall à la place des onglets de la personne aidée', (tester) async {
     backend
       ..put('mamie', trialEndsAt: _now.subtract(const Duration(days: 1)))
       ..principalOf.add('mamie');
     await tester.pumpWidget(_app(backend));
     await _choose(tester, 'Mamie');
 
-    for (final tab in ['Planning', 'Activités']) {
+    for (final tab in ['Accueil', 'Équité', 'Planning', 'Activités']) {
       await _openTab(tester, tab);
       // Un seul écran d'abonnement à la fois, celui de l'onglet affiché.
       expect(find.text('paywall de mamie pour principal'), findsOneWidget, reason: tab);
