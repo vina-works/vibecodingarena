@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dictation/src/domain/usecases/add_proposals.dart';
@@ -34,6 +36,7 @@ class _FakePicker {
 
 class _FakeExtract {
   final calls = <(String, String)>[];
+  Completer<Result<Proposals>>? answer;
   Result<Proposals> nextResult = Result.ok(
     Proposals(
       tasks: const [
@@ -50,6 +53,9 @@ class _FakeExtract {
     required String text,
   }) async {
     calls.add((careRecipientId, text));
+    if (answer != null) {
+      return answer!.future;
+    }
     return nextResult;
   }
 }
@@ -260,5 +266,80 @@ void main() {
     expect(find.text('Prendre une photo'), findsOneWidget);
     expect(find.text('Choisir un document'), findsOneWidget);
     expect(extract.calls, isEmpty);
+  });
+
+  testWidgets('pendant la recherche, l\'écran annonce le traitement et ne propose aucun bouton', (tester) async {
+    final ocrRepo = _FakeOcrRepository();
+    final ocrController = OcrController(OcrUseCases.fromRepository(ocrRepo));
+    final picker = _FakePicker();
+    final extract = _FakeExtract();
+    final add = _FakeAdd();
+
+    await tester.pumpWidget(_page(
+      ocrController: ocrController,
+      picker: picker,
+      extract: extract,
+      add: add,
+    ));
+
+    extract.answer = Completer();
+
+    await tester.tap(find.text('Prendre une photo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Prendre la photo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Utiliser ce texte'));
+    await tester.pump();
+
+    expect(find.text('Je cherche les tâches et les dépenses du document.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Enregistrer'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Prendre une photo'), findsNothing);
+    expect(find.text('Prendre une photo'), findsNothing);
+
+    extract.answer!.complete(extract.nextResult);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, 'Dentiste'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Taxi'), findsOneWidget);
+    expect(extract.calls, hasLength(1));
+  });
+
+  testWidgets('Choisir un autre document revient à l\'introduction sans nouvel appel', (tester) async {
+    final ocrRepo = _FakeOcrRepository();
+    final ocrController = OcrController(OcrUseCases.fromRepository(ocrRepo));
+    final picker = _FakePicker();
+    final extract = _FakeExtract();
+    final add = _FakeAdd();
+
+    await tester.pumpWidget(_page(
+      ocrController: ocrController,
+      picker: picker,
+      extract: extract,
+      add: add,
+    ));
+
+    await tester.tap(find.text('Prendre une photo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Prendre la photo'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Utiliser ce texte'));
+    await tester.pumpAndSettle();
+
+    final otherDoc = find.text('Choisir un autre document');
+    await tester.scrollUntilVisible(otherDoc, 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(otherDoc);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prendre une photo'), findsOneWidget);
+    expect(find.text('Choisir un document'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Dentiste'), findsNothing);
+    expect(extract.calls, hasLength(1));
+    expect(add.calls, isEmpty);
   });
 }
