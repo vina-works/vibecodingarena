@@ -30,7 +30,8 @@ const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, le dernier Carnet du mois et la
+/// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le dernier
+/// Carnet du mois et la
 /// lecture d'un document (si le service OCR est configuré), le bouton d'appel
 /// de l'aidant toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
@@ -42,6 +43,7 @@ class HomePage extends StatefulWidget {
     required this.speech,
     required this.loadProposal,
     required this.answerProposal,
+    required this.listUpcomingVisits,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -59,6 +61,7 @@ class HomePage extends StatefulWidget {
   final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final ListUpcomingVisits listUpcomingVisits;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -411,7 +414,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
-  /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
+  /// la proposition d'activité, le récap vocal, l'accès aux nouvelles puis les
+  /// prochaines visites.
   List<Widget> _stack(ThemeData theme, String name) {
     return [
       Semantics(
@@ -455,6 +459,11 @@ class _HomePageState extends State<HomePage> {
         },
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
+      ),
+      const SizedBox(height: 24),
+      UpcomingVisitsCard(
+        careRecipientId: _careRecipient!.id,
+        listUpcomingVisits: widget.listUpcomingVisits,
       ),
       const SizedBox(height: 24),
       LatestMonthlyRecapCard(

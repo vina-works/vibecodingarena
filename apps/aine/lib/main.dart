@@ -57,6 +57,7 @@ Future<void> main() async {
       speech: FlutterTtsSpeechSynthesizer(),
       loadProposal: proposal.loadProposal,
       answerProposal: proposal.answerProposal,
+      listUpcomingVisits: composeListUpcomingVisits(Supabase.instance.client),
       loadElderJournal:
           composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),

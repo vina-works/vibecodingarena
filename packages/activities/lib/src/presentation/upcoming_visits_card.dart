@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+import '../domain/entities/upcoming_visit.dart';
+import '../domain/usecases/list_upcoming_visits.dart';
+
+const _weekdays = [
+  'lundi',
+  'mardi',
+  'mercredi',
+  'jeudi',
+  'vendredi',
+  'samedi',
+  'dimanche',
+];
+const _months = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/// « jeudi 10 décembre à 15 h », « vendredi 11 décembre à 9 h 05 » : le jour en
+/// toutes lettres, pour une personne qui ne lit pas une date « 10/12 ».
+String formatVisitSlot(DateTime startsAt) {
+  final weekday = _weekdays[startsAt.weekday - 1];
+  final month = _months[startsAt.month - 1];
+  final minutes = startsAt.minute == 0
+      ? ''
+      : ' ${startsAt.minute.toString().padLeft(2, '0')}';
+  return '$weekday ${startsAt.day} $month à ${startsAt.hour} h$minutes';
+}
+
+enum _Phase { loading, ready, failed }
+
+/// Les prochaines visites acceptées de la personne aidée (AIN-06, #36), en
+/// lecture seule : le jour, l'heure et le prénom du visiteur. La réponse à une
+/// proposition se fait dans le panneau des propositions, pas ici.
+class UpcomingVisitsCard extends StatefulWidget {
+  const UpcomingVisitsCard({
+    super.key,
+    required this.careRecipientId,
+    required this.listUpcomingVisits,
+  });
+
+  final String careRecipientId;
+  final ListUpcomingVisits listUpcomingVisits;
+
+  @override
+  State<UpcomingVisitsCard> createState() => _UpcomingVisitsCardState();
+}
+
+class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
+  _Phase _phase = _Phase.loading;
+  List<UpcomingVisit> _visits = const [];
+  String _error = '';
+
+  /// Une réponse arrivée après un changement de personne liée se perd.
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(UpcomingVisitsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.careRecipientId != widget.careRecipientId) _load();
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() => _phase = _Phase.loading);
+    final res = await widget.listUpcomingVisits(
+      careRecipientId: widget.careRecipientId,
+    );
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      switch (res) {
+        case Ok(:final value):
+          _visits = value;
+          _phase = _Phase.ready;
+        case Err(:final error):
+          _error = error.message;
+          _phase = _Phase.failed;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final body = theme.textTheme.titleLarge;
+
+    switch (_phase) {
+      case _Phase.loading:
+        return Semantics(
+          label: 'Chargement de vos visites',
+          child: const Center(child: CircularProgressIndicator()),
+        );
+      case _Phase.failed:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _error,
+                textAlign: TextAlign.center,
+                style: body?.copyWith(color: theme.colorScheme.error),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh, size: 32),
+              label: const Text('Réessayer'),
+            ),
+          ],
+        );
+      case _Phase.ready:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Prochaines visites',
+                textAlign: TextAlign.center,
+                style: body?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_visits.isEmpty)
+              Text(
+                'Aucune visite prévue pour le moment.',
+                textAlign: TextAlign.center,
+                style: body,
+              )
+            else
+              for (final visit in _visits)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Semantics(
+                    container: true,
+                    child: Column(
+                      children: [
+                        Text(
+                          visit.title,
+                          textAlign: TextAlign.center,
+                          style: body?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          formatVisitSlot(visit.startsAt),
+                          textAlign: TextAlign.center,
+                          style: body,
+                        ),
+                        if (visit.location.isNotEmpty)
+                          Text(
+                            visit.location,
+                            textAlign: TextAlign.center,
+                            style: body,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+          ],
+        );
+    }
+  }
+}
