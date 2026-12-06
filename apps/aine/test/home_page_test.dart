@@ -413,12 +413,16 @@ void main() {
   testWidgets('une fiche qui ne se charge pas : message clair et réessai', (
     tester,
   ) async {
-    const message = "Ton accueil n'a pas pu se charger. Réessaie.";
+    // Le message du repository est écrit pour les aidants (tutoiement) : l'app
+    // Aîné affiche sa propre phrase, au vouvoiement.
+    const packageMessage = "Ton accueil n'a pas pu se charger. Réessaie.";
+    const message = "Votre accueil n'a pas pu se charger. Réessayez.";
     final linked = _FakeLinkedCareRecipient(
-      const Result.err(AppError(AppErrorCode.unexpected, message)),
+      const Result.err(AppError(AppErrorCode.unexpected, packageMessage)),
     );
     await _launch(tester, linked: linked);
     expect(find.text(message), findsOneWidget);
+    expect(find.text(packageMessage), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
 
@@ -429,6 +433,34 @@ void main() {
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text(message), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
+  });
+
+  testWidgets('une session expirée est dite au vouvoiement sur l\'accueil', (
+    tester,
+  ) async {
+    const packageMessage = 'Ta session a expiré. Reconnecte-toi.';
+    final linked = _FakeLinkedCareRecipient(
+      const Result.err(AppError(AppErrorCode.unauthenticated, packageMessage)),
+    );
+    await _launch(tester, linked: linked);
+    expect(
+      find.text('Votre session a expiré. Reconnectez-vous.'),
+      findsOneWidget,
+    );
+    expect(find.text(packageMessage), findsNothing);
+  });
+
+  test('les phrases fixes de l\'accueil sont au vouvoiement', () {
+    expect(
+      noLinkedCareRecipientMessage,
+      "Votre compte n'est pas encore prêt. Demandez à votre famille de le "
+      'relier depuis son application.',
+    );
+    expect(
+      sosNoSharedNumberMessage,
+      "Votre aidant principal n'a pas partagé son numéro. Demandez à votre "
+      'famille de le faire depuis son application.',
+    );
   });
 
   testWidgets('pendant le chargement, un indicateur remplace la salutation', (
@@ -491,13 +523,20 @@ void main() {
   testWidgets('une déconnexion impossible est expliquée sur l\'accueil', (
     tester,
   ) async {
-    const message = 'Pas de connexion internet. Réessaie dans un moment.';
+    // Le message d'auth est écrit pour les aidants (tutoiement) : l'accueil
+    // affiche sa propre phrase, au vouvoiement.
+    const packageMessage = 'Une erreur est survenue, réessaie.';
     final backend = await _launch(tester);
-    backend.signOutFailure = const AppError(AppErrorCode.unexpected, message);
+    backend.signOutFailure =
+        const AppError(AppErrorCode.unexpected, packageMessage);
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
-    expect(find.text(message), findsOneWidget);
+    expect(
+      find.text("La déconnexion n'a pas abouti. Réessayez."),
+      findsOneWidget,
+    );
+    expect(find.text(packageMessage), findsNothing);
   });
 
   testWidgets('thème Simone senior : texte de 26 px, bouton de déconnexion de 84 px', (
@@ -873,7 +912,7 @@ void main() {
       (tester) async {
     await _launch(tester);
     expect(find.text('Appeler'), findsOneWidget);
-    expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
+    expect(find.text('Vous appelez Jeanne Martin'), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Appeler'),
     );
@@ -916,7 +955,7 @@ void main() {
   });
 
   testWidgets('un appel impossible est expliqué', (tester) async {
-    const message = "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.";
+    const message = "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.";
     final fake = _FakeCallPlatform(
       hasPermission: true,
       shouldFailWith: const SosCallException("L'appel a échoué."),
@@ -960,7 +999,7 @@ void main() {
   testWidgets('le contact SOS qui ne se charge pas est expliqué et se recharge',
       (tester) async {
     const errorMessage =
-        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+        "Le numéro de votre famille n'a pas pu se charger. Réessayez.";
     final fake = _FakeCallPlatform(hasPermission: true);
     final sosLoader = _FakeSosContactLoader(
       const Result.err(AppError(AppErrorCode.unexpected, errorMessage)),
@@ -984,7 +1023,7 @@ void main() {
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
     expect(button.onPressed, isNotNull);
     expect(find.text(errorMessage), findsNothing);
-    expect(find.text('Tu appelles Jeanne Martin'), findsOneWidget);
+    expect(find.text('Vous appelez Jeanne Martin'), findsOneWidget);
 
     await tester.tap(find.text('Appeler'));
     await tester.pumpAndSettle();
@@ -1037,7 +1076,7 @@ void main() {
       getSosContact: sosLoader.call,
     );
 
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+    expect(find.text('Vous appelez Jeanne'), findsOneWidget);
     expect(sosLoader.calls, 1);
 
     sosLoader.result = const Result.ok(contactB);
@@ -1050,7 +1089,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sosLoader.calls, 2);
-    expect(find.text('Tu appelles Bernard'), findsOneWidget);
+    expect(find.text('Vous appelez Bernard'), findsOneWidget);
   });
 
   testWidgets(
@@ -1059,7 +1098,7 @@ void main() {
     _tallScreen(tester);
     const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
     const errorMessage =
-        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+        "Le numéro de votre famille n'a pas pu se charger. Réessayez.";
     final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
 
     await _launch(
@@ -1067,7 +1106,7 @@ void main() {
       getSosContact: sosLoader.call,
     );
 
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+    expect(find.text('Vous appelez Jeanne'), findsOneWidget);
 
     sosLoader.result = const Result.err(
       AppError(AppErrorCode.unexpected, errorMessage),
@@ -1081,7 +1120,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sosLoader.calls, 2);
-    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+    expect(find.text('Vous appelez Jeanne'), findsOneWidget);
     expect(find.text(errorMessage), findsOneWidget);
     final button =
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
@@ -1100,7 +1139,7 @@ void main() {
     await _launch(tester, contact: longContact);
 
     expect(tester.takeException(), isNull);
-    final textFinder = find.textContaining('Tu appelles');
+    final textFinder = find.textContaining('Vous appelez');
     expect(textFinder, findsOneWidget);
 
     final textWidget = tester.widget<Text>(textFinder);

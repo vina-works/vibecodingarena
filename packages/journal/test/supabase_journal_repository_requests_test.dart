@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_journal/src/data/repositories/supabase_elder_journal_repository.dart';
 import 'package:vca_journal/src/data/repositories/supabase_journal_repository.dart';
+import 'package:vca_shared/vca_shared.dart';
 
 // Un faux client HTTP : on vérifie ce que les repositories demandent à la base,
 // sans réseau. Une nouvelle n'a plus de colonne `title` : la demander ferait
@@ -96,6 +97,46 @@ void main() {
     expect(
       fake.requests.last.url.queryParameters['select'],
       isNot(contains('title')),
+    );
+  });
+
+  // Ces phrases sont lues par la personne aidée : elles se disent à « vous ».
+  test('les nouvelles de l\'aîné sans fiche visible : phrase au vouvoiement',
+      () async {
+    // La RLS cache la fiche : la base ne rend aucune ligne.
+    final fake = _RecordingHttp([(200, null)]);
+    final result = await SupabaseElderJournalRepository(_client(fake))
+        .loadElderJournal(careRecipientId: 'proche-1');
+
+    result.when(
+      ok: (_) => fail('une erreur était attendue'),
+      err: (error) {
+        expect(error.code, AppErrorCode.forbidden);
+        expect(
+          error.message,
+          "Vous n'avez pas accès aux nouvelles de cet établissement.",
+        );
+      },
+    );
+  });
+
+  test('les nouvelles de l\'aîné qui ne chargent pas : phrase au vouvoiement',
+      () async {
+    final fake = _RecordingHttp([
+      (500, {'code': 'XX000', 'message': 'boom'}),
+    ]);
+    final result = await SupabaseElderJournalRepository(_client(fake))
+        .loadElderJournal(careRecipientId: 'proche-1');
+
+    result.when(
+      ok: (_) => fail('une erreur était attendue'),
+      err: (error) {
+        expect(error.code, AppErrorCode.unexpected);
+        expect(
+          error.message,
+          "Les nouvelles n'ont pas pu se charger. Réessayez.",
+        );
+      },
     );
   });
 

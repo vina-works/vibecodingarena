@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:vca_journal/vca_journal.dart';
 
+import 'elder_error_message.dart';
 import 'recap_speech.dart';
 import 'speech.dart';
 
@@ -62,7 +63,10 @@ class _RecapPlayerState extends State<RecapPlayer> {
         ok: (recap) => _recap = recap,
         err: (error) {
           _recap = null;
-          _loadError = error.message;
+          _loadError = elderErrorMessage(
+            error,
+            fallback: "Votre récap n'a pas pu se charger. Réessayez.",
+          );
         },
       );
     });
