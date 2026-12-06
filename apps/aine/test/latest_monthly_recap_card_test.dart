@@ -169,7 +169,7 @@ void main() {
     await _show(tester, _FakeBackend());
 
     expect(
-      find.text('Votre premier carnet arrivera à la fin du mois.'),
+      find.text('Votre premier carnet arrivera au début du mois prochain.'),
       findsOneWidget,
     );
     expect(find.byType(FilledButton), findsNothing);
