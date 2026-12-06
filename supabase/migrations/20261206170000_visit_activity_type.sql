@@ -64,10 +64,10 @@ create policy "activities_select_authenticated"
     type = 'activite'
     or created_by = (select auth.uid())
     or public.is_in_circle(care_recipient_id)
-    or care_recipient_id = public.my_care_recipient_id()
+    or care_recipient_id = (select public.my_care_recipient_id())
     or (
       organization_id is not null
-      and organization_id = public.my_organization_id()
+      and organization_id = (select public.my_organization_id())
     )
   );
 

@@ -350,6 +350,18 @@ void main() {
     expect(url.queryParameters['type'], 'eq.activite');
   });
 
+  test('la liste de la structure ne lit que ses activités ordinaires', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      (200, <Map<String, dynamic>>[]),
+    ]);
+
+    await composeActivities(client).listByOrganization('org-1');
+
+    final url = fakeHttp.requestedUrls.firstWhere((u) => u.path.endsWith('/activities'));
+    expect(url.queryParameters['organization_id'], 'eq.org-1');
+    expect(url.queryParameters['type'], 'eq.activite');
+  });
+
   test('les listes de la famille ne lisent que les activités ordinaires', () async {
     final (client, fakeHttp) = await signedInClientWithHttp([
       (200, <Map<String, dynamic>>[]),

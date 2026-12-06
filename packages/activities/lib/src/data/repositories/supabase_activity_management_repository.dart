@@ -71,6 +71,7 @@ class SupabaseActivityManagementRepository
           .from('activities')
           .select(_activitySelect)
           .eq('organization_id', organizationId)
+          .eq('type', ordinaryActivityType)
           .order('starts_at', ascending: true);
       return rows.map(_mapActivity).toList();
     });

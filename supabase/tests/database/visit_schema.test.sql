@@ -220,12 +220,15 @@ select is(
 );
 
 -- 6. Une inscription à une visite ne vise que la personne aidée de la visite.
+--    Carl est du cercle de Lucien et de celui de Marthe : seule la règle propre
+--    aux visites l'arrête, pas l'appartenance au cercle.
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 select throws_ok(
   format($$insert into public.registrations (activity_id, care_recipient_id, registered_by)
-    values (%L, '46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000b2')$$,
+    values (%L, '46000000-0000-0000-0000-000000000002', '16000000-0000-0000-0000-0000000000c3')$$,
     (select activity_id from visit_ids where label = 'bob')),
   '42501', null,
-  'on n''inscrit pas une autre personne aidée à la visite de Lucien'
+  'un membre des deux cercles n''inscrit pas Marthe à la visite de Lucien'
 );
 
 -- 7. La structure propose une visite à l'une de ses résidentes.
