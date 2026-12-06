@@ -6,12 +6,12 @@ import '../../domain/entities/registration_record.dart';
 import '../../domain/repositories/proposal_repository.dart';
 
 const _select =
-    'id, status, care_recipient_id, created_at, activities(title, starts_at, ends_at, location)';
+    'id, status, care_recipient_id, created_at, activities(title, type, starts_at, ends_at, location)';
 
 // !inner : une inscription dont l'activité est exclue par les filtres de
 // `pendingProposal` disparaît du résultat, au lieu de revenir sans activité.
 const _pendingSelect =
-    'id, status, care_recipient_id, created_at, activities!inner(title, starts_at, ends_at, location)';
+    'id, status, care_recipient_id, created_at, activities!inner(title, type, starts_at, ends_at, location)';
 
 const _loadFallback = AppError(
   AppErrorCode.unexpected,
@@ -104,6 +104,7 @@ class SupabaseProposalRepository implements ProposalRepository {
       endsAt: endsAt,
       location: (activity?['location'] as String?) ?? '',
       status: RegistrationStatus.fromName(row['status'] as String?),
+      isVisit: activity?['type'] == 'visite',
     );
   }
 

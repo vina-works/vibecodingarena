@@ -11,6 +11,7 @@ class ActivityProposal {
     required this.endsAt,
     required this.location,
     required this.status,
+    this.isVisit = false,
   });
 
   /// L'identifiant de l'inscription (`registrations.id`).
@@ -20,6 +21,10 @@ class ActivityProposal {
   final DateTime endsAt;
   final String location;
   final RegistrationStatus status;
+
+  /// Vrai pour une visite (`activities.type = 'visite'`), faux pour une
+  /// animation de structure : le texte de la réponse n'est pas le même.
+  final bool isVisit;
 
   /// Encore en attente : la personne aidée peut y répondre.
   bool get isPending => status == RegistrationStatus.proposee;
