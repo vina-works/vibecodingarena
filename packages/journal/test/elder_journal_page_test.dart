@@ -10,12 +10,14 @@ JournalEntry _entry({
   required String content,
   required DateTime date,
   required DateTime createdAt,
+  bool isVisit = false,
 }) => JournalEntry(
   id: id,
   careRecipientId: 'cr-1',
   content: content,
   entryDate: date,
   createdAt: createdAt,
+  isVisit: isVisit,
 );
 
 void main() {
@@ -55,6 +57,39 @@ void main() {
     expect(find.text('Publiée le 6 décembre 2026'), findsOneWidget);
     expect(find.text('1 sur 1'), findsOneWidget);
   });
+
+  testWidgets(
+    "une visite passée s'intitule « Visite du <jour> », sans date de publication",
+    (tester) async {
+      final visit = _entry(
+        id: 'visite-r1',
+        content: 'Visite de Bob, de 15 h à 16 h.',
+        date: DateTime(2026, 12, 5),
+        createdAt: DateTime(2026, 12, 5, 16),
+        isVisit: true,
+      );
+
+      Future<Result<ElderJournal>> loader({
+        required String careRecipientId,
+      }) async =>
+          Result.ok(ElderJournal(organizationName: null, entries: [visit]));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ElderJournalPage(
+            careRecipientId: 'cr-1',
+            loadElderJournal: loader,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Visite du 5 décembre 2026'), findsOneWidget);
+      expect(find.text('Visite de Bob, de 15 h à 16 h.'), findsOneWidget);
+      expect(find.textContaining('Nouvelle du'), findsNothing);
+      expect(find.textContaining('Publiée le'), findsNothing);
+    },
+  );
 
   testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (
     tester,

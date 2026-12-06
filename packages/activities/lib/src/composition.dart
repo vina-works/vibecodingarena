@@ -28,6 +28,7 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
+import 'domain/usecases/list_recent_visits.dart';
 import 'domain/usecases/list_today_agenda.dart';
 import 'domain/usecases/list_upcoming_visits.dart';
 import 'domain/usecases/load_proposal.dart';
@@ -168,6 +169,11 @@ ListUpcomingVisits composeListUpcomingVisits(SupabaseClient client) =>
 /// visites acceptées : le récap vocal de la journée le lit (#36).
 ListTodayAgenda composeListTodayAgenda(SupabaseClient client) =>
     makeListTodayAgenda(repository: SupabaseAgendaRepository(client));
+
+/// Câblage des visites passées affichées dans « Les nouvelles » de l'app Aîné
+/// (#36).
+ListRecentVisits composeListRecentVisits(SupabaseClient client) =>
+    makeListRecentVisits(repository: SupabaseAgendaRepository(client));
 
 /// Câblage du bouton « Annuler la visite » de l'app Aîné (AIN-06, #36).
 CancelVisit composeCancelVisit(SupabaseClient client) =>
