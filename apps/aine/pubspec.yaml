@@ -12,12 +12,14 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_tts: ^4.2.5
+  image_picker: ^1.1.2
   supabase_flutter: ^2.18.3
   vca_activities: any
   vca_auth: any
   vca_circle: any
   vca_dsm: any
   vca_journal: any
+  vca_ocr: any
   vca_shared: any
 
 dev_dependencies:
