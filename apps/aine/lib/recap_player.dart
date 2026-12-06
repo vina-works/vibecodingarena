@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:vca_journal/vca_journal.dart';
 
@@ -60,8 +62,14 @@ class _RecapPlayerState extends State<RecapPlayer> {
   }
 
   Future<void> _play() async {
-    final recap = _recap;
-    if (recap == null || _playing) return;
+    if (_playing) return;
+    var recap = _recap;
+    if (recap == null || !_isToday(recap.day)) {
+      await _load();
+      if (!mounted) return;
+      recap = _recap;
+    }
+    if (recap == null || !_isToday(recap.day)) return;
     final generation = ++_generation;
     setState(() {
       _playing = true;
@@ -80,6 +88,13 @@ class _RecapPlayerState extends State<RecapPlayer> {
         },
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    unawaited(widget.speech.stop());
+    super.dispose();
   }
 
   Future<void> _stop() async {
@@ -106,12 +121,15 @@ class _RecapPlayerState extends State<RecapPlayer> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (_loading) {
-      return const Column(
+      return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 24),
-          SizedBox(
+          Semantics(
+            label: 'Chargement',
+            child: const CircularProgressIndicator(),
+          ),
+          const SizedBox(height: 24),
+          const SizedBox(
             width: double.infinity,
             height: 180,
             child: FilledButton(
@@ -187,4 +205,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
       ],
     );
   }
+}
+
+bool _isToday(DateTime day) {
+  final now = DateTime.now();
+  return day.year == now.year && day.month == now.month && day.day == now.day;
 }

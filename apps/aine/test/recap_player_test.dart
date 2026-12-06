@@ -8,9 +8,10 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 class _FakeGetDailyRecap {
-  _FakeGetDailyRecap(this.result);
+  _FakeGetDailyRecap(this.result, {this.nextResult});
 
   Result<DailyRecap> result;
+  final Result<DailyRecap>? nextResult;
   Completer<Result<DailyRecap>>? pending;
   int calls = 0;
   String? lastCareRecipientId;
@@ -23,7 +24,9 @@ class _FakeGetDailyRecap {
     calls++;
     lastCareRecipientId = careRecipientId;
     lastDay = day;
-    return pending?.future ?? Future.value(result);
+    final nextResult = this.nextResult;
+    return pending?.future ??
+        Future.value(calls > 1 && nextResult != null ? nextResult : result);
   }
 }
 
@@ -56,26 +59,37 @@ class _FakeSpeech implements SpeechSynthesizer {
   }
 }
 
+DateTime _today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
 JournalEntry _entry({
   String content = 'Promenade au jardin',
   String? mood,
   String? meal,
-}) =>
-    JournalEntry(
-      id: 'entree-1',
-      careRecipientId: 'proche-1',
-      content: content,
-      mood: mood,
-      meal: meal,
-      entryDate: DateTime(2026, 12, 6),
-      createdAt: DateTime(2026, 12, 6, 12),
-    );
+  DateTime? day,
+}) {
+  final entryDay = day ?? _today();
+  return JournalEntry(
+    id: 'entree-1',
+    careRecipientId: 'proche-1',
+    content: content,
+    mood: mood,
+    meal: meal,
+    entryDate: entryDay,
+    createdAt: entryDay.add(const Duration(hours: 12)),
+  );
+}
 
-DailyRecap _recap([List<JournalEntry>? entries]) => DailyRecap(
-      careRecipientId: 'proche-1',
-      day: DateTime(2026, 12, 6),
-      entries: entries ?? [_entry(mood: 'Contente', meal: 'Soupe')],
-    );
+DailyRecap _recap([List<JournalEntry>? entries, DateTime? day]) {
+  final recapDay = day ?? _today();
+  return DailyRecap(
+    careRecipientId: 'proche-1',
+    day: recapDay,
+    entries: entries ?? [_entry(mood: 'Contente', meal: 'Soupe', day: recapDay)],
+  );
+}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -149,12 +163,39 @@ void main() {
     expect(find.byIcon(Icons.replay), findsOneWidget);
   });
 
+  testWidgets('un récap de la veille est rechargé avant la lecture',
+      (tester) async {
+    final today = _today();
+    final yesterday = today.subtract(const Duration(days: 1));
+    final getDailyRecap = _FakeGetDailyRecap(
+      Result.ok(
+        _recap(
+          [_entry(content: 'Nouvelle de la veille', day: yesterday)],
+          yesterday,
+        ),
+      ),
+      nextResult: Result.ok(
+        _recap([_entry(content: 'Nouvelle du jour', day: today)], today),
+      ),
+    );
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.speakCalls, 1);
+    expect(speech.spokenText, 'Voici ta journée. Nouvelle du jour.');
+  });
+
   testWidgets('pendant le chargement, le bouton est désactivé', (tester) async {
     final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
     getDailyRecap.pending = Completer<Result<DailyRecap>>();
     await _pump(tester, getDailyRecap, _FakeSpeech(), settle: false);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('Chargement'), findsOneWidget);
     expect(find.text('Préparation'), findsOneWidget);
     expect(find.text('Écouter'), findsNothing);
     final button = tester.widget<FilledButton>(
@@ -215,6 +256,19 @@ void main() {
     speech.completers[1].complete(const Result.ok(null));
     await tester.pumpAndSettle();
     expect(find.text('Réécouter'), findsOneWidget);
+  });
+
+  testWidgets('quitter pendant une lecture arrête la voix', (tester) async {
+    final speech = _FakeSpeech();
+    await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    expect(find.text('Arrêter'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+
+    expect(speech.stopCalls, 1);
   });
 
   testWidgets('une erreur de synthèse est expliquée sans perdre le bouton',
