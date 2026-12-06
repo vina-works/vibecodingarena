@@ -30,7 +30,8 @@ RUN test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" \
 RUN cd $APP_DIR && flutter build web --release \
     --dart-define=SUPABASE_URL=$SUPABASE_URL \
     --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY \
-    --dart-define=SITE_URL=$SITE_URL \n    --dart-define=OCR_API_URL=$OCR_API_URL \
+    --dart-define=SITE_URL=$SITE_URL \
+    --dart-define=OCR_API_URL=$OCR_API_URL \
     --dart-define=STT_API_URL=$STT_API_URL
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS run
