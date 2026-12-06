@@ -21,6 +21,7 @@ class WebApp extends StatefulWidget {
     this.recap,
     this.ocr,
     this.dictation,
+    this.myPhone,
   });
 
   final AuthController auth;
@@ -31,6 +32,7 @@ class WebApp extends StatefulWidget {
   final RecapController? recap;
   final OcrController? ocr;
   final TextDictationController? dictation;
+  final MyPhoneUseCases? myPhone;
 
   @override
   State<WebApp> createState() => _WebAppState();
@@ -64,6 +66,7 @@ class _WebAppState extends State<WebApp> {
             recap: widget.recap,
             ocr: widget.ocr,
             dictation: widget.dictation,
+            myPhone: widget.myPhone,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
           );
@@ -84,6 +87,7 @@ class WebHomeShell extends StatefulWidget {
     this.recap,
     this.ocr,
     this.dictation,
+    this.myPhone,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
@@ -96,6 +100,7 @@ class WebHomeShell extends StatefulWidget {
   final RecapController? recap;
   final OcrController? ocr;
   final TextDictationController? dictation;
+  final MyPhoneUseCases? myPhone;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
 
@@ -173,7 +178,10 @@ class _WebHomeShellState extends State<WebHomeShell> {
     final displayName = profile.displayName ?? profile.email;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.notifications, widget.organizations]),
+      listenable: Listenable.merge([
+        widget.notifications,
+        widget.organizations,
+      ]),
       builder: (context, _) {
         final org = widget.organizations.organization;
         final showJournal = org != null && org.type == OrganizationType.ehpad;
@@ -224,6 +232,19 @@ class _WebHomeShellState extends State<WebHomeShell> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text('Bienvenue $displayName'),
+                      ),
+                    ),
+                  if (widget.myPhone != null)
+                    Tooltip(
+                      message: 'Mon profil',
+                      child: TextButton.icon(
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) =>
+                              PartnerProfileDialog(myPhone: widget.myPhone!),
+                        ),
+                        icon: const Icon(Icons.person_outline),
+                        label: const Text('Mon profil'),
                       ),
                     ),
                   PopupMenuButton<SimoneThemeMode>(
@@ -326,6 +347,206 @@ class _WebHomeShellState extends State<WebHomeShell> {
           },
         );
       },
+    );
+  }
+}
+
+/// Dialogue permettant à un membre du personnel de consulter, modifier ou effacer
+/// son numéro de téléphone sur son profil.
+class PartnerProfileDialog extends StatefulWidget {
+  const PartnerProfileDialog({super.key, required this.myPhone});
+
+  final MyPhoneUseCases myPhone;
+
+  @override
+  State<PartnerProfileDialog> createState() => _PartnerProfileDialogState();
+}
+
+class _PartnerProfileDialogState extends State<PartnerProfileDialog> {
+  final _phoneController = TextEditingController();
+  bool _loading = true;
+  bool _busy = false;
+  String? _currentPhone;
+  String? _info;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final res = await widget.myPhone.getMyPhone();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      res.when(
+        ok: (phone) {
+          _currentPhone = phone;
+          _phoneController.text = phone ?? '';
+        },
+        err: (e) {
+          _error = e.message;
+        },
+      );
+    });
+  }
+
+  Future<void> _save() async {
+    final text = _phoneController.text;
+    setState(() {
+      _busy = true;
+      _info = null;
+      _error = null;
+    });
+    final res = await widget.myPhone.updateMyPhone(text);
+    if (!mounted) return;
+    String? errorMsg;
+    res.when(ok: (_) {}, err: (e) => errorMsg = e.message);
+    if (errorMsg != null) {
+      setState(() {
+        _busy = false;
+        _error = errorMsg;
+      });
+      return;
+    }
+    final reloaded = await widget.myPhone.getMyPhone();
+    if (!mounted) return;
+    String? reloadedPhone;
+    reloaded.when(ok: (p) => reloadedPhone = p, err: (_) {});
+    setState(() {
+      _busy = false;
+      _currentPhone =
+          reloadedPhone ?? (text.trim().isEmpty ? null : text.trim());
+      _phoneController.text = _currentPhone ?? '';
+      _info = text.trim().isEmpty
+          ? 'Ton numéro est effacé.'
+          : 'Ton numéro est enregistré.';
+    });
+  }
+
+  Future<void> _clear() async {
+    setState(() {
+      _busy = true;
+      _info = null;
+      _error = null;
+    });
+    final res = await widget.myPhone.updateMyPhone('');
+    if (!mounted) return;
+    String? errorMsg;
+    res.when(ok: (_) {}, err: (e) => errorMsg = e.message);
+    if (errorMsg != null) {
+      setState(() {
+        _busy = false;
+        _error = errorMsg;
+      });
+      return;
+    }
+    final reloaded = await widget.myPhone.getMyPhone();
+    if (!mounted) return;
+    String? reloadedPhone;
+    reloaded.when(ok: (p) => reloadedPhone = p, err: (_) {});
+    setState(() {
+      _busy = false;
+      _currentPhone = reloadedPhone;
+      _phoneController.clear();
+      _info = 'Ton numéro est effacé.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Mon profil'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else ...[
+              if (_currentPhone != null && _currentPhone!.isNotEmpty)
+                Text(
+                  'Numéro actuel : $_currentPhone',
+                  style: theme.textTheme.bodyMedium,
+                )
+              else
+                Text(
+                  'Aucun numéro enregistré.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _phoneController,
+                enabled: !_busy,
+                keyboardType: TextInputType.phone,
+                autofillHints: const [AutofillHints.telephoneNumber],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _busy ? null : _save(),
+                decoration: const InputDecoration(
+                  labelText: 'Numéro de téléphone',
+                  hintText: '06 12 34 56 78',
+                ),
+              ),
+              if (_info != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _info!,
+                      style: TextStyle(color: theme.colorScheme.primary),
+                    ),
+                  ),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fermer'),
+        ),
+        TextButton(
+          onPressed: _loading || _busy ? null : _clear,
+          child: const Text('Effacer'),
+        ),
+        FilledButton(
+          onPressed: _loading || _busy ? null : _save,
+          child: const Text('Enregistrer'),
+        ),
+      ],
     );
   }
 }

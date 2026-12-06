@@ -50,6 +50,7 @@ Future<void> main() async {
   final dictation = Env.isSttConfigured
       ? composeTextDictation(supabaseClient)
       : null;
+  final myPhone = composeMyPhone(supabaseClient);
 
   await auth.init();
   runApp(
@@ -62,6 +63,8 @@ Future<void> main() async {
       recap: recap,
       ocr: ocr,
       dictation: dictation,
+      myPhone: myPhone,
+    ),
     ),
   );
 }

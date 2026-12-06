@@ -75,11 +75,16 @@ class DictationController extends ChangeNotifier {
     if (step != DictationStep.recording) return;
     _go(DictationStep.processing);
     await recorder.stop();
-    final result = await (_sessionFuture ??
-        Future.value(const Result.err(AppError(
-          AppErrorCode.unexpected,
-          "La dictée s'est arrêtée avant la fin. Réessaie.",
-        ))));
+    final result =
+        await (_sessionFuture ??
+            Future.value(
+              const Result.err(
+                AppError(
+                  AppErrorCode.unexpected,
+                  "La dictée s'est arrêtée avant la fin. Réessaie.",
+                ),
+              ),
+            ));
     if (_disposed) return;
     switch (result) {
       case Err(error: final e):

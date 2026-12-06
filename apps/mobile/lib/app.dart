@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 
 import 'shell.dart';
 
@@ -17,7 +18,13 @@ class App extends StatelessWidget {
     final features = this.features;
     return MaterialApp(
       title: 'Vibe Coding Arena',
-      theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
+      // Gabarit famille du design system ; le soir, le thème sombre suit le
+      // réglage du téléphone.
+      theme: buildSimoneTheme(taille: SimoneTaille.famille),
+      darkTheme: buildSimoneTheme(
+        mode: SimoneThemeMode.sombre,
+        taille: SimoneTaille.famille,
+      ),
       home: AuthGate(
         controller: auth,
         homeBuilder: features == null

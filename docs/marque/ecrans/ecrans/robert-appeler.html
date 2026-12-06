@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr" data-cible="senior" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Appeler</title>
+<meta name="description" content="Robert : un gros bouton vers son aidant principal, les autres proches s'il ne répond pas">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete">
+  <div class="s-tete__textes"><h1 class="s-tete__titre">Appeler</h1></div>
+  <button type="button" class="s-ecouter" data-ecouter="main" aria-pressed="false"><span class="s-ecouter__rond"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></span>Écouter</button>
+</header>
+<main class="ecran-corps">
+  <section class="s-appel-principal" aria-labelledby="appel-principal">
+    <img class="s-appel-principal__photo" src="../img/portraits/antoine.jpg" alt="">
+    <p class="s-appel-principal__qui" id="appel-principal"><button type="button" class="s-prenom" data-personne="antoine">Antoine</button><span class="s-appel__lien">votre fils</span></p>
+    <a class="s-btn s-btn--principal s-btn--plein s-appel-principal__btn" href="tel:"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone-plein"/></svg>Appeler Antoine</a>
+  </section>
+  <h2 class="t-titre-2">S'il ne répond pas</h2>
+  <ul class="pile" role="list">
+    <li class="s-appel"><img class="s-avatar s-avatar--l" src="../img/portraits/kate.jpg" alt="">
+      <span class="s-appel__qui"><button type="button" class="s-prenom" data-personne="kate">Kate</button><span class="s-appel__lien">votre fille</span></span>
+      <a class="s-appel__btn" href="tel:" aria-label="Appeler Kate"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg>Appeler</a></li>
+    <li class="s-appel"><img class="s-avatar s-avatar--l" src="../img/portraits/maxime.jpg" alt="">
+      <span class="s-appel__qui"><button type="button" class="s-prenom" data-personne="maxime">Maxime</button><span class="s-appel__lien">votre petit-fils</span></span>
+      <a class="s-appel__btn" href="tel:" aria-label="Appeler Maxime"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg>Appeler</a></li>
+    <li class="s-appel"><img class="s-avatar s-avatar--l" src="../img/portraits/alyah.jpg" alt="">
+      <span class="s-appel__qui"><button type="button" class="s-prenom" data-personne="alyah">Alyah</button><span class="s-appel__lien">votre petite-fille</span></span>
+      <a class="s-appel__btn" href="tel:" aria-label="Appeler Alyah"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg>Appeler</a></li>
+    <li class="s-appel"><img class="s-avatar s-avatar--l" src="../img/portraits/pierre.jpg" alt="">
+      <span class="s-appel__qui"><button type="button" class="s-prenom" data-personne="pierre">Pierre</button><span class="s-appel__lien">votre frère</span></span>
+      <a class="s-appel__btn" href="tel:" aria-label="Appeler Pierre"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg>Appeler</a></li>
+  </ul>
+  <p class="t-note">Touchez un prénom pour savoir qui c'est.</p>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="robert-journee.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#soleil"/></svg></span>Journée</a><a class="s-nav__item" href="robert-activite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg></span>Activités</a><a class="s-nav__item" href="robert-messages.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Messages</a><a class="s-nav__item" href="robert-appeler.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone-plein"/></svg></span>Appeler</a></nav>
+</body>
+</html>

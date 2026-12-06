@@ -257,6 +257,27 @@ void main() {
     );
   });
 
+  test('une inscription sans auteur se lit : registered_by null reste null',
+      () async {
+    final row = _regRow()..['registered_by'] = null;
+    final client = await signedInClient([
+      (200, [row]),
+      (
+        200,
+        [
+          {'care_recipient_id': 'cr-1', 'full_name': 'Simone'},
+        ],
+      ),
+    ]);
+
+    final res =
+        await composeActivities(client).listRegistrationsForActivity('act-1');
+    final reg = res.when(ok: (l) => l.single, err: (e) => throw StateError('$e'));
+
+    expect(reg.registeredBy, isNull);
+    expect(reg.careRecipientName, 'Simone');
+  });
+
   test('traduit les erreurs 23505, 42501 et génériques', () async {
     final cConflict = await signedInClient([
       (

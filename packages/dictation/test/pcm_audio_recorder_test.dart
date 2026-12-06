@@ -31,17 +31,20 @@ class _FakeMicrophoneCapture implements MicrophoneCapture {
 }
 
 void main() {
-  test('refus de permission renvoie une erreur forbidden en français', () async {
-    final capture = _FakeMicrophoneCapture()..permission = false;
-    final recorder = PcmAudioRecorder(capture: capture);
+  test(
+    'refus de permission renvoie une erreur forbidden en français',
+    () async {
+      final capture = _FakeMicrophoneCapture()..permission = false;
+      final recorder = PcmAudioRecorder(capture: capture);
 
-    final result = await recorder.start();
+      final result = await recorder.start();
 
-    expect(result, isA<Err<void>>());
-    final error = (result as Err<void>).error;
-    expect(error.code, AppErrorCode.forbidden);
-    expect(error.message, contains('micro'));
-  });
+      expect(result, isA<Err<void>>());
+      final error = (result as Err<void>).error;
+      expect(error.code, AppErrorCode.forbidden);
+      expect(error.message, contains('micro'));
+    },
+  );
 
   test('échec du plugin traduit en AppError sans exception', () async {
     final capture = _FakeMicrophoneCapture()..throwOnStart = true;

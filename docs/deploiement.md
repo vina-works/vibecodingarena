@@ -206,7 +206,99 @@ Vérifier ensuite :
 - Un deuxième appel avec le même jeton répond 409. Avec le jeton d'un autre compte, elle répond 403.
 - Les logs du service `functions` ne contiennent jamais l'adresse ni le jeton : `docker compose logs functions | grep -cF "<adresse de test>"` répond 0.
 
-## 8. Edge Function `media-token` et passerelle `stt-ocr-api`
+## 8. Edge Functions `create-checkout-session` et `create-billing-portal`
+
+Les deux fonctions ouvrent le paiement de l'abonnement d'une personne aidée (#258). Le paiement se fait sur Stripe Checkout hébergé, dans le navigateur : jamais d'achat dans l'app. Seul l'aidant principal accepté du cercle peut les appeler. La fonction le vérifie avec le jeton de l'appelant, donc par la RLS de `circle_members`.
+
+Contrat commun : `POST { care_recipient_id }` avec le jeton de l'appelant. Elles répondent `200 { url }`, ou `400`, `401`, `403`, `404`, `405`, `409`, `500`, `502`, `503` avec `{ error }`, une phrase en français. `500` veut dire que la clé secrète de Supabase manque ou qu'une erreur inattendue est survenue.
+
+- `create-checkout-session` crée ou retrouve le client Stripe de la personne aidée (`subscriptions.stripe_customer_id`), puis ouvre une session d'abonnement au prix `STRIPE_PRICE_ID`. Le prix ne vient jamais de l'appelant. Elle répond `409` si un abonnement `active`, `trialing`, `past_due`, `unpaid` ou `paused` existe déjà : on le gère alors par le portail. Elle regarde en base, puis demande à Stripe les abonnements du client : le webhook n'a peut-être pas encore écrit le statut d'un paiement tout juste fait.
+- `create-billing-portal` ouvre le portail client Stripe (changer de carte, annuler). Elle répond `404` tant que la personne aidée n'a aucun client Stripe.
+
+Prérequis : la migration `20261206160000_subscriptions.sql` est appliquée (section 2), et Terence a créé le compte Stripe, le produit et le prix (#256). Le portail client doit aussi être configuré dans le tableau de bord Stripe (Réglages, Facturation, Portail client), sinon Stripe refuse d'ouvrir la session.
+
+Variables, à poser dans `~/vibecodingarena/supabase/.env` puis à transmettre au service `functions` dans la section `environment:` de son `docker-compose.yml` (jamais dans le dépôt) :
+
+```
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID}
+      SITE_URL: ${SITE_URL}
+```
+
+- `STRIPE_SECRET_KEY` : la clé secrète de l'API Stripe. Sans elle, les deux fonctions répondent `503`. Avec une clé restreinte, donner l'écriture sur Customers, Checkout Sessions et Customer portal, et la lecture sur Subscriptions (Checkout demande à Stripe les abonnements du client avant d'ouvrir une session).
+- `STRIPE_PRICE_ID` : l'identifiant du prix de l'abonnement (`price_...`). Sans lui, Checkout répond `503`.
+- `SITE_URL` : déjà posée pour les invitations (section 7). Stripe y renvoie l'aidant, vers `/abonnement?retour=ok` ou `/abonnement?retour=annule` pour Checkout, `/abonnement` pour le portail.
+
+Les fonctions lisent aussi `SUPABASE_URL`, `SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`, déjà transmises au service `functions`. Les journaux ne contiennent jamais de clé, d'identifiant Stripe ni de réponse de Stripe. Quand Stripe refuse une demande, ils donnent son chemin et son statut HTTP (`stripe /checkout/sessions : 401` : clé refusée ; `400` : portail client non configuré ou `SITE_URL` sans schéma).
+
+Depuis un poste qui a le dépôt à jour sur `main`. Le dossier `_shared` est importé par les deux fonctions : il part avec elles.
+
+```
+scp -r supabase/functions/_shared supabase/functions/create-checkout-session supabase/functions/create-billing-portal tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+`up -d` recrée le conteneur et lui donne les nouvelles variables. Vérifier qu'elles sont là, par leur nom seul :
+
+```
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose exec -T functions env | cut -d= -f1 | grep -E "^STRIPE_"'
+```
+
+Vérifier ensuite, avec une clé Stripe de test d'abord :
+
+- Sans jeton, chaque fonction refuse : `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/create-checkout-session` répond 401, de même pour `create-billing-portal`.
+- Avec le jeton d'un simple membre du cercle, ou d'un compte hors du cercle, elles répondent 403.
+- Avec le jeton de l'aidant principal, Checkout répond 200 et une adresse `https://checkout.stripe.com/...`. Une fois le paiement de test fait, un deuxième appel répond 409 (Stripe connaît l'abonnement, même avant le webhook).
+- Le portail répond 200 une fois le client Stripe créé par Checkout.
+- Les clients Stripe créés avec la clé de test restent dans `subscriptions.stripe_customer_id` : avec la clé live, Stripe répond « No such customer » et Checkout comme le portail répondent 502. Avant de passer en live, vider ces colonnes sur le serveur, avec un `WHERE` : `update public.subscriptions set stripe_customer_id = null where stripe_customer_id is not null and stripe_subscription_id is null;`.
+
+## 9. Edge Function `stripe-webhook`
+
+Le webhook reçoit les événements de Stripe et écrit l'état de l'abonnement dans `subscriptions` avec la clé secrète : c'est la seule voie qui écrit dans cette table (#258). Il traite `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.payment_failed`. Tout autre événement est acquitté sans effet.
+
+Il ne prend pas l'état dans le corps de l'événement : l'événement dit quel abonnement a bougé, le webhook relit cet abonnement chez Stripe et écrit des valeurs absolues (`status`, `current_period_end`, identifiants Stripe). Un événement rejoué, ou reçu dans le désordre, relit le même état et ne change rien. Seule limite : deux livraisons qui se chevauchent à la milliseconde peuvent écrire l'état relu le plus ancien en dernier ; l'événement suivant le corrige. Un second abonnement ne remplace jamais un abonnement encore en vie (`active`, `trialing`, `past_due`, `unpaid`, `paused`) : avant de l'ignorer, le webhook demande à Stripe si l'ancien est vraiment en vie (la base peut retarder sur un `deleted`), puis l'écrit dans les logs, sans identifiant.
+
+Réponses : `200 { received: true }` quand l'événement est traité ou sans effet (y compris un abonnement que Stripe ne connaît pas, `404`), `400` si la signature est absente ou fausse, ou si le corps signé n'est pas du JSON (aucune écriture), `405` hors POST, `503` si `STRIPE_WEBHOOK_SECRET` ou `STRIPE_SECRET_KEY` manque, `500` si Stripe ou la base ne répond pas, ou si la clé secrète de Supabase manque : Stripe réessaie alors tout seul. Quand Stripe refuse une relecture, les logs donnent son statut (`stripe subscriptions : 401`), jamais l'identifiant.
+
+Route : `https://vca.tenkko.fr/functions/v1/stripe-webhook`. Le `Caddyfile` envoie déjà tout `/functions/v1/*` vers la passerelle : rien à ajouter côté Caddy.
+
+**Jeton Supabase.** Stripe n'envoie ni jeton ni clé `apikey` : la fonction doit être joignable sans eux, et c'est la signature qui l'authentifie. Dans ce dépôt, aucune fonction ne pose `verify_jwt` : les trois autres exigent un jeton dans leur propre code, et le webhook ne le fait pas. Sur un Supabase auto-hébergé, le contrôle du jeton et de `apikey` dépend de la passerelle et du fichier `main/index.ts` du service `functions` sur tenkko, hors dépôt. À vérifier sur le serveur avant de brancher Stripe :
+
+```
+curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/stripe-webhook
+```
+
+Une fois les variables ci-dessous posées, la fonction doit répondre `400` à cette demande sans en-tête (signature absente) ; avant, elle répond `503` (ou `500` sans clé secrète de Supabase), ce qui prouve déjà que la passerelle la laisse passer. Un `401` vient de la passerelle ou du runtime : désactiver la vérification du jeton pour cette seule fonction (ou ouvrir la route sans `apikey` dans la passerelle), sans toucher aux autres. Le dépôt n'y peut rien : c'est un réglage du serveur.
+
+Variables, à poser dans `~/vibecodingarena/supabase/.env` et à transmettre au service `functions` dans son `docker-compose.yml` (jamais dans le dépôt) :
+
+```
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID}
+```
+
+- `STRIPE_WEBHOOK_SECRET` : le secret de signature du point de terminaison (`whsec_...`), affiché par Stripe quand Terence crée le point de terminaison sur l'adresse ci-dessus, pour les quatre événements listés plus haut.
+- `STRIPE_SECRET_KEY` : la clé secrète de l'API, pour relire l'abonnement. Le webhook ne s'en sert qu'en lecture.
+- `STRIPE_PRICE_ID` : lu par `create-checkout-session`, pas par le webhook. Il est rappelé ici pour tenir les trois variables au même endroit.
+
+Depuis un poste qui a le dépôt à jour sur `main` :
+
+```
+scp -r supabase/functions/stripe-webhook tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs --tail 20 functions'
+```
+
+Vérifier ensuite, avec le mode test de Stripe d'abord :
+
+- Une demande sans signature répond `400`, et `subscriptions` ne change pas.
+- Un paiement de test sur Checkout fait passer `status` à `active` pour la personne aidée, avec `stripe_subscription_id` et `current_period_end` remplis. Renvoyer le même événement depuis le tableau de bord Stripe ne change rien.
+- Annuler l'abonnement dans le portail fait passer `status` à `canceled`.
+- Les logs du service `functions` ne contiennent ni clé, ni secret de signature, ni identifiant Stripe : `docker compose logs functions | grep -cE "whsec_|sk_|cus_|sub_"` répond 0.
+
+## 10. Edge Function `media-token` et passerelle `stt-ocr-api`
 
 La fonction `media-token` émet un jeton court terme (`HS256`, 90 s, usage unique via `jti`, scopé `ocr` ou `stt`) pour que les apps web et mobiles appellent la passerelle GPU (par exemple `https://api.sunshyne.cc`) sans embarquer de clé secrète ni nécessiter Tailscale côté client.
 
