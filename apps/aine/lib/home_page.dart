@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -15,10 +16,12 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.loadElderJournal,
   });
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final LoadElderJournal loadElderJournal;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -70,6 +73,23 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   ..._greeting(theme),
                   const SizedBox(height: 48),
+                  if (!_loading && _loadError == null && _careRecipient != null) ...[
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ElderJournalPage(
+                              careRecipientId: _careRecipient!.id,
+                              loadElderJournal: widget.loadElderJournal,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.newspaper, size: 32),
+                      label: const Text('Les nouvelles'),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                   OutlinedButton.icon(
                     onPressed: controller.busy ? null : controller.signOut,
                     icon: const Icon(Icons.logout, size: 32),

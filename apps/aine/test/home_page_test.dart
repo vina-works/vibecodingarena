@@ -7,6 +7,7 @@ import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -81,18 +82,40 @@ class _FakeLinkedCareRecipient {
 
 const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 
+Future<Result<ElderJournal>> _defaultElderJournalLoader({
+  required String careRecipientId,
+}) async =>
+    Result.ok(ElderJournal(
+      organizationName: 'EHPAD des Tilleuls',
+      entries: [
+        JournalEntry(
+          id: 'e1',
+          careRecipientId: careRecipientId,
+          title: 'Atelier poterie',
+          content: 'Jeanne a façonné un joli vase ce matin.',
+          entryDate: DateTime(2026, 12, 6),
+          createdAt: DateTime.utc(2026, 12, 6, 11),
+        ),
+      ],
+    ));
+
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  LoadElderJournal? loadElderJournal,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
   await tester.pumpWidget(
-    App(auth: controller, getLinkedCareRecipient: loader.call),
+    App(
+      auth: controller,
+      getLinkedCareRecipient: loader.call,
+      loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
+    ),
   );
   await tester.pumpAndSettle();
   return backend;
@@ -157,7 +180,11 @@ void main() {
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
     await tester.pumpWidget(
-      App(auth: controller, getLinkedCareRecipient: () => pending.future),
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        loadElderJournal: _defaultElderJournalLoader,
+      ),
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -216,5 +243,49 @@ void main() {
     await _launch(tester);
     final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
+  });
+
+  testWidgets('fiche liée : bouton des nouvelles visible et ouvre l\'écran',
+      (tester) async {
+    await _launch(tester);
+    final button = find.text('Les nouvelles');
+    expect(button, findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Les nouvelles'), findsOneWidget);
+    expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
+    expect(find.text('Atelier poterie'), findsOneWidget);
+    expect(find.text('Jeanne a façonné un joli vase ce matin.'), findsOneWidget);
+  });
+
+  testWidgets('sans fiche liée : bouton des nouvelles absent', (tester) async {
+    await _launch(
+      tester,
+      linked: _FakeLinkedCareRecipient(const Result.ok(null)),
+    );
+    expect(find.text('Les nouvelles'), findsNothing);
+  });
+
+  testWidgets('pendant le chargement : bouton des nouvelles absent',
+      (tester) async {
+    final pending = Completer<Result<CareRecipient?>>();
+    final backend = _FakeBackend();
+    final controller = AuthController(AuthUseCases.fromRepository(backend));
+    await controller.init();
+    await tester.pumpWidget(
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        loadElderJournal: _defaultElderJournalLoader,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Les nouvelles'), findsNothing);
+
+    pending.complete(const Result.ok(_jeanne));
+    await tester.pumpAndSettle();
+    expect(find.text('Les nouvelles'), findsOneWidget);
   });
 }
