@@ -7,8 +7,9 @@
 -- `proposee` à laquelle la personne aidée répond (AIN-04).
 --
 -- Quatre garde-fous, parce qu'une visite n'est pas une activité publique :
---   1. une visite ne se lit que par le cercle, le compte Aîné lié et la structure
---      qui l'a proposée (activities_select_authenticated lisait tout) ;
+--   1. une visite ne se lit que par le cercle et le compte Aîné lié (tant que
+--      l'accès est actif, #260) et la structure qui l'a proposée
+--      (activities_select_authenticated lisait tout) ;
 --   2. l'API n'écrit jamais une visite en direct (ni insertion, ni modification,
 --      ni suppression, ni photo) : seule propose_visit le fait ;
 --   3. seule la personne aidée répond à une visite (son cercle, quand elle n'a
@@ -76,11 +77,21 @@ create policy "activities_select_authenticated"
   on public.activities for select to authenticated
   using (
     type = 'activite'
-    or public.is_in_circle(care_recipient_id)
-    or care_recipient_id = (select public.my_care_recipient_id())
+    or (
+      (
+        public.is_in_circle(care_recipient_id)
+        or care_recipient_id = (select public.my_care_recipient_id())
+      )
+      -- Sans accès actif (#260), le cercle et le compte Aîné ne lisent plus la visite.
+      and public.has_active_access(care_recipient_id)
+    )
     or (
       organization_id is not null
       and organization_id = (select public.my_organization_id())
+      -- Même réserve que 20261206180000 : un compte du cercle ne compte jamais
+      -- comme structure, sinon un membre bloqué rouvrirait sa lecture.
+      and not public.is_in_circle(care_recipient_id)
+      and care_recipient_id is distinct from (select public.my_care_recipient_id())
     )
   );
 
@@ -334,6 +345,13 @@ begin
   );
 
   if public.is_in_circle(p_care_recipient_id) then
+    -- Sans accès actif (essai fini, abonnement annulé, #260), le cercle ne
+    -- propose plus rien. La fonction contourne la RLS : elle vérifie donc
+    -- l'accès elle-même. Le personnel de la structure garde sa porte (voir
+    -- 20261206180000), comme pour les autres données de la personne aidée.
+    if not public.has_active_access(p_care_recipient_id) then
+      raise exception 'L''accès de ce cercle est suspendu. L''aidant principal peut le rouvrir depuis l''abonnement.';
+    end if;
     org_id := null;
   elsif public.is_my_resident(p_care_recipient_id) then
     org_id := public.my_organization_id();

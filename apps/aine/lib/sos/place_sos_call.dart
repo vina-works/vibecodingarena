@@ -19,13 +19,13 @@ PlaceSosCall makePlaceSosCall({
         return const Result.err(
           AppError(
             AppErrorCode.unexpected,
-            "Ce numéro n'est pas valide. Demande à ta famille de le corriger.",
+            "Ce numéro n'est pas valide. Demandez à votre famille de le corriger.",
           ),
         );
       }
 
       final failureMessage =
-          "L'appel n'a pas pu se lancer. Compose le $dialable à la main.";
+          "L'appel n'a pas pu se lancer. Composez le $dialable à la main.";
 
       try {
         var permitted = false;

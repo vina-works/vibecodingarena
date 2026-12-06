@@ -7,10 +7,14 @@ import '../entities/journal_entry.dart';
 abstract interface class JournalRepository {
   /// Entrées du journal de la personne aidée que l'utilisateur a le droit de voir.
   /// La base filtre (RLS) : un compte hors du cercle et de l'EHPAD reçoit une liste vide.
-  Future<Result<List<JournalEntry>>> listJournalEntries({required String careRecipientId});
+  Future<Result<List<JournalEntry>>> listJournalEntries({
+    required String careRecipientId,
+  });
 
   /// Résidents rattachés à l'EHPAD (`care_recipients.ehpad_id`).
-  Future<Result<List<EhpadResident>>> listEhpadResidents({required String ehpadId});
+  Future<Result<List<EhpadResident>>> listEhpadResidents({
+    required String ehpadId,
+  });
 
   /// Publie une nouvelle dans le journal d'un résident de l'EHPAD.
   Future<Result<JournalEntry>> createJournalEntry({

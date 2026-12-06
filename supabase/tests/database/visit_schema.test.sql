@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(55);
+select plan(59);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -566,6 +566,45 @@ select is(
   (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
   0,
   'le personnel d''une autre structure ne lit pas la visite'
+);
+
+-- 7 bis. Sans accès actif (essai fini, abonnement annulé, #260), le cercle ne
+--    propose plus de visite : la fonction contourne la RLS, elle vérifie donc
+--    l'accès elle-même. Le personnel de la structure garde sa porte, comme pour
+--    les autres données de la personne aidée.
+reset role;
+update public.subscriptions set trial_ends_at = now() - interval '1 day'
+  where care_recipient_id = '46000000-0000-0000-0000-000000000002';
+set local role authenticated;
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+select throws_ok(
+  $$select public.propose_visit('46000000-0000-0000-0000-000000000002',
+      now() + interval '8 days', now() + interval '8 days 1 hour', '')$$,
+  'P0001', 'L''accès de ce cercle est suspendu. L''aidant principal peut le rouvrir depuis l''abonnement.',
+  'sans accès actif, le cercle ne propose pas de visite'
+);
+
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select lives_ok(
+  $$select public.propose_visit('46000000-0000-0000-0000-000000000002',
+      now() + interval '8 days', now() + interval '8 days 1 hour', '', 'Chambre 12')$$,
+  'sans accès actif, le personnel de la structure propose toujours une visite à sa résidente'
+);
+
+-- La lecture suit la même règle : le cercle sans accès actif ne lit plus les
+-- visites de la personne aidée, le personnel de la structure garde les siennes.
+select is(
+  (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
+  1,
+  'sans accès actif, le personnel de la structure lit toujours sa visite'
+);
+set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000d4","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.activities a where a.type = 'visite'
+    and a.care_recipient_id = '46000000-0000-0000-0000-000000000002'),
+  0,
+  'sans accès actif, le cercle ne lit plus les visites de la personne aidée'
 );
 
 -- 8. Hors connexion.

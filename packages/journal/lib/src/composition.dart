@@ -22,8 +22,10 @@ class JournalFeature {
     repository: SupabaseJournalRepository(client),
   );
 
-  Widget page({required String careRecipientId}) =>
-      JournalPage(careRecipientId: careRecipientId, listJournalEntries: _listJournalEntries);
+  Widget page({required String careRecipientId}) => JournalPage(
+    careRecipientId: careRecipientId,
+    listJournalEntries: _listJournalEntries,
+  );
 }
 
 /// Câblage complet du journal pour l'espace EHPAD partenaire (web).

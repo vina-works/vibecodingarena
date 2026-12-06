@@ -200,7 +200,7 @@ class _ProposalPanelState extends State<ProposalPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'On te propose',
+                    'On vous propose',
                     style: theme.textTheme.titleLarge,
                     textAlign: TextAlign.center,
                   ),
