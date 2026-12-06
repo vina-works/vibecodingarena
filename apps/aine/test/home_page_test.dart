@@ -1157,6 +1157,43 @@ void main() {
     );
   });
 
+  testWidgets("l'accueil montre les moments du jour sous « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    String? askedFor;
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        askedFor = careRecipientId;
+        return Result.ok([
+          AgendaEntry(
+            registrationId: 'inscription-1',
+            title: 'Visite de Marie',
+            startsAt: DateTime(2026, 12, 6, 15),
+            endsAt: DateTime(2026, 12, 6, 16),
+            location: null,
+            isVisit: true,
+          ),
+        ]);
+      },
+    );
+
+    expect(askedFor, _jeanne.id);
+    expect(find.text("Aujourd'hui"), findsOneWidget);
+    expect(find.text('15 h'), findsOneWidget);
+    expect(find.text('Visite de Marie'), findsOneWidget);
+    // La journée se lit avant le bouton Écouter, comme sur la maquette.
+    expect(
+      tester.getTopLeft(find.text('Visite de Marie')).dy,
+      lessThan(tester.getTopLeft(find.text('Écouter')).dy),
+    );
+  });
+
+  testWidgets("sans agenda branché, l'accueil n'affiche pas « Aujourd'hui »", (tester) async {
+    await _launch(tester);
+
+    expect(find.text("Aujourd'hui"), findsNothing);
+  });
+
   testWidgets("fiche liée : le dernier Carnet du mois s'ouvre en un appui", (
     tester,
   ) async {

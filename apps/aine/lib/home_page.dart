@@ -18,6 +18,7 @@ import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
+import 'today_moments.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -495,6 +496,14 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       const SizedBox(height: 16),
+      // Les moments du jour avant le bouton Écouter, comme la maquette « Ma journée ».
+      if (widget.listTodayAgenda case final agenda?)
+        TodayMoments(
+          // Une nouvelle clé relit la liste : la visite acceptée y apparaît tout de suite.
+          key: ValueKey(('moments', _visitsReads)),
+          careRecipientId: _careRecipient!.id,
+          listTodayAgenda: agenda,
+        ),
       RecapPlayer(
         careRecipientId: _careRecipient!.id,
         getDailyRecap: widget.getDailyRecap,
