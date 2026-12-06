@@ -223,9 +223,11 @@ class WsTranscriber implements Transcriber {
     }
 
     // Réaction immédiate à l'annulation pour fermer le canal sans attendre le serveur.
-    cancellation?.whenCancelled.then((_) {
-      fail(_cancelledError);
-    });
+    unawaited(
+      cancellation?.whenCancelled.then((_) {
+        fail(_cancelledError);
+      }),
+    );
 
     final sub = channel.messages.listen(
       (msg) {

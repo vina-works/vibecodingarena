@@ -138,7 +138,9 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     });
     // « Déjà abonné » veut dire que le webhook n'a peut-être pas encore écrit l'abonnement que
     // l'écran affiche : on le relit, pour proposer le portail plutôt qu'un second paiement.
-    if (result case Err(error: AppError(code: AppErrorCode.conflict))) _load(keepErrorIfUnchanged: true);
+    if (result case Err(error: AppError(code: AppErrorCode.conflict))) {
+      await _load(keepErrorIfUnchanged: true);
+    }
   }
 
   @override
