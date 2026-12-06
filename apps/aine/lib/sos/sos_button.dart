@@ -9,11 +9,7 @@ const sosNoSharedNumberMessage =
 
 /// Le grand bouton rouge de l'accueil.
 class SosButton extends StatelessWidget {
-  const SosButton({
-    super.key,
-    required this.contact,
-    required this.onPressed,
-  });
+  const SosButton({super.key, required this.contact, required this.onPressed});
 
   final SosContact? contact;
   final VoidCallback? onPressed;
@@ -32,10 +28,7 @@ class SosButton extends StatelessWidget {
         foregroundColor: colorScheme.onError,
         disabledBackgroundColor: colorScheme.error.withValues(alpha: 0.6),
         disabledForegroundColor: colorScheme.onError,
-        textStyle: const TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w700,
-        ),
+        textStyle: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
       ),
     );
   }

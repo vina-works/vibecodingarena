@@ -51,15 +51,15 @@ Future<void> main() async {
   runApp(
     App(
       auth: auth,
-      getLinkedCareRecipient:
-          composeGetLinkedCareRecipient(Supabase.instance.client),
+      getLinkedCareRecipient: composeGetLinkedCareRecipient(
+        Supabase.instance.client,
+      ),
       getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
       speech: FlutterTtsSpeechSynthesizer(),
       loadProposal: proposal.loadProposal,
       answerProposal: proposal.answerProposal,
       listUpcomingVisits: composeListUpcomingVisits(Supabase.instance.client),
-      loadElderJournal:
-          composeLoadElderJournal(Supabase.instance.client),
+      loadElderJournal: composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),

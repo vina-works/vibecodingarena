@@ -243,10 +243,7 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
             const SizedBox(height: 24),
             Text(
               entry.content,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontSize: 24,
-                height: 1.4,
-              ),
+              style: theme.textTheme.bodyLarge?.copyWith(height: 1.4),
             ),
           ],
         ),
