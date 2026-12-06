@@ -113,7 +113,7 @@ void main() {
   test(
     'pendingProposal : aucune ligne -> Result.ok(null) ; une ligne -> champs mappés',
     () async {
-      final (clientNone, _) = await signedInClient([(200, null)]);
+      final (clientNone, _) = await signedInClient([(200, <Object?>[])]);
       final resNone = await composeProposal(
         clientNone,
       ).loadProposal(careRecipientId: 'cr-1');
@@ -123,14 +123,16 @@ void main() {
       final (clientOne, _) = await signedInClient([
         (
           200,
-          _proposalRow(
-            id: 'reg-42',
-            status: 'proposee',
-            title: 'Atelier peinture',
-            startsAt: '2026-12-10T14:00:00+00:00',
-            endsAt: '2026-12-10T16:00:00+00:00',
-            location: 'Centre culturel',
-          ),
+          [
+            _proposalRow(
+              id: 'reg-42',
+              status: 'proposee',
+              title: 'Atelier peinture',
+              startsAt: '2026-12-10T14:00:00+00:00',
+              endsAt: '2026-12-10T16:00:00+00:00',
+              location: 'Centre culturel',
+            ),
+          ],
         ),
       ]);
       final resOne = await composeProposal(
@@ -152,6 +154,67 @@ void main() {
         proposal.endsAt,
         DateTime.parse('2026-12-10T16:00:00+00:00').toLocal(),
       );
+    },
+  );
+
+  test(
+    "pendingProposal : rend l'activité qui commence le plus tôt, parmi des "
+    'propositions reçues dans le désordre',
+    () async {
+      final (client, _) = await signedInClient([
+        (
+          200,
+          [
+            _proposalRow(
+              id: 'reg-tard',
+              title: 'Atelier tardif',
+              startsAt: '2026-12-20T14:00:00+00:00',
+              endsAt: '2026-12-20T16:00:00+00:00',
+            ),
+            _proposalRow(
+              id: 'reg-tot',
+              title: 'Atelier proche',
+              startsAt: '2026-12-08T14:00:00+00:00',
+              endsAt: '2026-12-08T16:00:00+00:00',
+            ),
+            _proposalRow(
+              id: 'reg-milieu',
+              title: 'Atelier du milieu',
+              startsAt: '2026-12-12T14:00:00+00:00',
+              endsAt: '2026-12-12T16:00:00+00:00',
+            ),
+          ],
+        ),
+      ]);
+
+      final res = await composeProposal(
+        client,
+      ).loadProposal(careRecipientId: 'cr-1');
+
+      expect(
+        res.when(ok: (p) => p?.registrationId, err: (_) => 'erreur'),
+        'reg-tot',
+      );
+    },
+  );
+
+  test(
+    "pendingProposal : n'interroge que les activités à venir et non annulées",
+    () async {
+      final (client, fakeHttp) = await signedInClient([(200, <Object?>[])]);
+
+      await composeProposal(client).loadProposal(careRecipientId: 'cr-1');
+
+      final get = fakeHttp.capturedRequests.lastWhere(
+        (request) => request.method == 'GET',
+      );
+      final query = get.url.queryParameters;
+      // !inner : une inscription dont l'activité est exclue disparaît, au
+      // lieu de revenir avec une activité vide.
+      expect(query['select'], contains('activities!inner('));
+      expect(query['activities.cancelled_at'], 'is.null');
+      expect(query['activities.ends_at'], startsWith('gte.'));
+      expect(query['status'], 'eq.proposee');
     },
   );
 

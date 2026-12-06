@@ -8,6 +8,11 @@ import '../../domain/repositories/proposal_repository.dart';
 const _select =
     'id, status, care_recipient_id, created_at, activities(title, starts_at, ends_at, location)';
 
+// !inner : une inscription dont l'activité est exclue par les filtres de
+// `pendingProposal` disparaît du résultat, au lieu de revenir sans activité.
+const _pendingSelect =
+    'id, status, care_recipient_id, created_at, activities!inner(title, starts_at, ends_at, location)';
+
 const _loadFallback = AppError(
   AppErrorCode.unexpected,
   "Ta proposition n'a pas pu se charger. Réessaie.",
@@ -19,23 +24,29 @@ const _answerFallback = AppError(
 );
 
 class SupabaseProposalRepository implements ProposalRepository {
-  SupabaseProposalRepository(this._client);
+  SupabaseProposalRepository(this._client, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final SupabaseClient _client;
+  final DateTime Function() _now;
 
   @override
   Future<Result<ActivityProposal?>> pendingProposal({
     required String careRecipientId,
   }) => _guard(_loadFallback, () async {
-    final row = await _client
+    // PostgREST ne trie pas les inscriptions par un champ de la table
+    // embarquée : on filtre côté serveur (à venir, non annulée), puis on trie
+    // ici. Un cercle a peu de propositions en attente à la fois.
+    final rows = await _client
         .from('registrations')
-        .select(_select)
+        .select(_pendingSelect)
         .eq('care_recipient_id', careRecipientId)
         .eq('status', 'proposee')
-        .order('starts_at', referencedTable: 'activities', ascending: true)
-        .limit(1)
-        .maybeSingle();
-    return row == null ? null : _mapProposal(row);
+        .isFilter('activities.cancelled_at', null)
+        .gte('activities.ends_at', _now().toUtc().toIso8601String());
+    final proposals = rows.map(_mapProposal).toList()
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    return proposals.isEmpty ? null : proposals.first;
   });
 
   @override
