@@ -41,16 +41,19 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _mode = mode);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final c = widget.controller;
     switch (_mode) {
       case _Mode.signIn:
-        c.signIn(_email.text, _password.text);
+        await c.signIn(_email.text, _password.text);
       case _Mode.signUp:
-        c.signUp(_email.text, _password.text, _name.text);
+        await c.signUp(_email.text, _password.text, _name.text);
       case _Mode.forgot:
-        c.requestPasswordReset(_email.text);
+        await c.requestPasswordReset(_email.text);
+        return;
     }
+    // Un mot de passe refusé ne reste pas à l'écran ; l'e-mail, lui, est gardé.
+    if (mounted && c.error != null) _password.clear();
   }
 
   String get _title => switch (_mode) {
