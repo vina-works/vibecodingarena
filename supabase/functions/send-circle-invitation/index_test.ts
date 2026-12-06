@@ -290,22 +290,18 @@ Deno.test("e-mail : le premier du mois et une heure du matin se lisent naturelle
 });
 
 // Hameçonnage par les noms (#197) : les noms sont du texte libre, envoyé depuis
-// l'adresse du domaine. Aucun ne doit devenir un lien cliquable.
+// l'adresse du domaine. Un nom qui ressemble à un lien est remplacé en entier
+// par le texte neutre ; les autres restent tels quels.
 
 const subject = "Invitation à rejoindre un cercle familial";
 const reportLine = "Tu ne connais pas cette personne ? Ignore ce message, rien ne se passera sans toi.";
+const neutralInviter = "Quelqu'un de ta famille";
+const neutralRecipient = "ton proche";
+const ch = (code: number) => String.fromCodePoint(code);
 
 /** Le corps sans la ligne du lien, la seule qui a le droit de porter une adresse web. */
 function bodyWithoutLink(mail: Mail): string {
   return mail.text.split("\n").filter((line) => !line.includes("/invitation?token=")).join("\n");
-}
-
-function assertNoLink(mail: Mail) {
-  const body = bodyWithoutLink(mail);
-  assert(!body.includes("@"), body);
-  assert(!body.includes("://"), body);
-  assert(!/www\./i.test(body), body);
-  assert(!/[\p{L}\p{N}][.\u3002][\p{L}\p{N}]/u.test(body), body);
 }
 
 Deno.test("e-mail : le sujet est fixe et ne contient aucun nom", () => {
@@ -315,36 +311,43 @@ Deno.test("e-mail : le sujet est fixe et ne contient aucun nom", () => {
   assert(!mail.subject.includes(recipientName));
 });
 
-for (
-  const [label, over, expected] of [
-    ["une URL dans le pseudo", { inviterName: "Ameli : ton remboursement sur https://ameli-remb.fr" }, "https[:]//ameli-remb[.]fr"],
-    ["www dans le pseudo", { inviterName: "Va sur www.ameli-remb.fr" }, "www[.]ameli-remb[.]fr"],
-    ["un domaine nu dans le nom du proche", { careRecipientName: "Paul ameli-remb.fr" }, "ameli-remb[.]fr"],
-    ["un sous-domaine dans le nom du proche", { careRecipientName: "remb.ameli.gouv.fr" }, "remb[.]ameli[.]gouv[.]fr"],
-    ["un raccourcisseur", { inviterName: "bit.ly/abc" }, "bit[.]ly/abc"],
-    ["une adresse e-mail", { inviterName: "Écris à support@ameli-remb.fr" }, "support[at]ameli-remb[.]fr"],
-    ["un point et une arobase pleine chasse", { inviterName: "ameli\uFF0Efr \uFF20moi" }, "ameli[.]fr [at]moi"],
-    ["un point idéographique", { careRecipientName: "ameli\u3002fr" }, "ameli[.]fr"],
-    ["une espace invisible avant le point", { careRecipientName: "ameli\u200B.fr" }, "ameli[.]fr"],
-    ["un caractère combinant avant le point", { careRecipientName: "ameli\u0332.fr" }, "ameli\u0332[.]fr"],
-    ["un symbole avant le point", { inviterName: "ameli\u{1F600}.fr" }, "ameli\u{1F600}[.]fr"],
-  ] as [string, Partial<Invitation>, string][]
-) {
-  Deno.test(`e-mail : ${label} ressort neutralisé`, () => {
-    const mail = buildMail(invitation(over), token, "https://site.test");
-    assert(mail.text.includes(expected), mail.text);
-    assertNoLink(mail);
+// [cas, nom piégé, morceaux qui ne doivent jamais paraître dans le corps]
+const trapped: [string, string, string[]][] = [
+  ["une URL", "Ameli : ton remboursement sur https://ameli-remb.fr", ["Ameli", "ameli", "remb", "https"]],
+  ["une URL en capitales", "HTTPS://AMELI.FR/x", ["AMELI", "HTTPS"]],
+  ["www", "Va sur www.ameli-remb.fr", ["www", "ameli", "Va sur"]],
+  ["un domaine nu", "Albert ameli-remb.fr", ["Albert", "ameli"]],
+  ["un sous-domaine", "remb.ameli.gouv.fr", ["remb", "gouv"]],
+  ["un raccourcisseur", "bit.ly/abc", ["bit", "abc"]],
+  ["une adresse e-mail", "Écris à support@ameli-remb.fr", ["Écris", "support", "ameli"]],
+  ["une arobase seule", "Paulo @moi", ["Paulo", "moi", "@"]],
+  ["une URL sans domaine", "Albert http://", ["Albert", "http"]],
+  ["un point pleine chasse", `ameli${ch(0xFF0E)}fr`, ["ameli"]],
+  ["une arobase pleine chasse", `a${ch(0xFF20)}b`, [ch(0xFF20)]],
+  ["un point idéographique", `ameli${ch(0x3002)}fr`, ["ameli"]],
+  ["une espace invisible avant le point", `ameli${ch(0x200B)}.fr`, ["ameli"]],
+  ["un caractère combinant avant le point", `ameli${ch(0x332)}.fr`, ["ameli"]],
+  ["un symbole avant le point", `ameli${ch(0x1F600)}.fr`, ["ameli"]],
+];
+
+for (const [label, name, fragments] of trapped) {
+  Deno.test(`e-mail : un pseudo avec ${label} devient le texte neutre`, () => {
+    const mail = buildMail(invitation({ inviterName: name }), token, "https://site.test");
+    assert(mail.text.includes(`${neutralInviter} t'invite à rejoindre le cercle familial de ${recipientName}.`), mail.text);
+    for (const f of fragments) assert(!bodyWithoutLink(mail).includes(f), `« ${f} » dans ${mail.text}`);
     assertEquals(mail.subject, subject);
+  });
+
+  Deno.test(`e-mail : un nom de proche avec ${label} devient le texte neutre`, () => {
+    const mail = buildMail(invitation({ careRecipientName: name }), token, "https://site.test");
+    assert(mail.text.includes(`${inviterName} t'invite à rejoindre le cercle familial de ${neutralRecipient}.`), mail.text);
+    for (const f of fragments) assert(!bodyWithoutLink(mail).includes(f), `« ${f} » dans ${mail.text}`);
   });
 }
 
-Deno.test("e-mail : la neutralisation est stable, un nom déjà neutralisé ne change plus", () => {
-  const once = "https[:]//ameli-remb[.]fr support[at]ameli[.]fr";
-  const mail = buildMail(invitation({ inviterName: once }), token, "https://site.test");
-  assert(mail.text.includes(`${once} t'invite`), mail.text);
-});
-
-for (const name of ["Jean-Pierre", "Mme Dupont", "M. Martin", "Marie-Hélène", "J. Dupont", "J.-P. Martin"]) {
+for (
+  const name of ["Jean-Pierre", "Mme Dupont", "M. Martin", "Marie-Hélène", "J. Dupont", "J.-P. Martin", "Dr. House", "St.-Étienne"]
+) {
   Deno.test(`e-mail : le nom légitime « ${name} » reste intact`, () => {
     const mail = buildMail(invitation({ inviterName: name, careRecipientName: name }), token, "https://site.test");
     assert(mail.text.includes(`${name} t'invite à rejoindre le cercle familial de ${name}.`), mail.text);

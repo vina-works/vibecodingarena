@@ -98,30 +98,35 @@ function frenchDate(iso: string): string {
 }
 
 /**
- * Un nom saisi par un utilisateur, réécrit pour qu'aucune messagerie n'en fasse
- * un lien (#197) : il part depuis l'adresse du domaine, vers n'importe qui.
- * `ameli-remb.fr` devient `ameli-remb[.]fr`, `a@b.fr` devient `a[at]b[.]fr` et
- * `https://` devient `https[:]//`. Un nom déjà réécrit ne change plus.
+ * Un nom saisi par un utilisateur, ou null s'il manque ou ressemble à un lien
+ * (#197) : il part depuis l'adresse du domaine, vers n'importe qui. Le nom est
+ * alors remplacé en entier par le texte neutre, plutôt que réécrit : aucun
+ * morceau de l'adresse ne paraît dans l'e-mail.
  */
 function clean(name: string | null): string | null {
   const value = (name ?? "")
     // Pleine chasse ramenée à l'ASCII : le point et l'arobase pleine chasse
-    // ne passent pas à côté des règles.
+    // ne passent pas à côté du test de lien.
     .normalize("NFKC")
     // Caractères invisibles (espace sans largeur, inversion de sens) : retirés
-    // avant les règles, sinon un point précédé d'une espace sans largeur leur échappe.
+    // avant le test, sinon un point précédé d'une espace sans largeur lui échappe.
     .replace(/\p{Cf}+/gu, "")
     // deno-lint-ignore no-control-regex
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/@/g, "[at]")
-    .replace(/:\/\//g, "[:]//")
-    // Un point suivi d'une lettre ou d'un chiffre, et précédé de tout sauf une espace
-    // ou une ponctuation (un symbole ou un accent seul suffit à un détecteur de
-    // liens) : domaine, `www.`, adresse IP.
-    // « M. Martin » et « J. Dupont » gardent leur point, suivi d'une espace.
-    .replace(/(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/gu, "[.]")
     .trim();
-  return value || null;
+  return value && !looksLikeLink(value) ? value : null;
+}
+
+/**
+ * Vrai si une messagerie pourrait faire un lien d'une partie du texte : une
+ * arobase (adresse e-mail), `://` (URL), ou un point suivi d'une lettre ou d'un
+ * chiffre et précédé de tout sauf une espace ou une ponctuation (domaine,
+ * `www.`, adresse IP ; un symbole ou un accent seul suffit à un détecteur de
+ * liens). « M. Martin » et « J. Dupont » passent : leur point est suivi d'une espace.
+ */
+function looksLikeLink(text: string): boolean {
+  return text.includes("@") || text.includes("://") ||
+    /(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/u.test(text);
 }
 
 export function buildMail(invitation: Invitation, token: string, siteUrl: string): Mail {
