@@ -95,7 +95,7 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
               )
             : result.when(
                 ok: (journal) => journal.entries.isEmpty
-                    ? _emptyState(theme)
+                    ? _emptyState(theme, journal)
                     : _content(theme, journal),
                 err: (error) => _errorState(theme, error.message),
               ),
@@ -103,12 +103,25 @@ class _ElderJournalPageState extends State<ElderJournalPage> {
     );
   }
 
-  Widget _emptyState(ThemeData theme) => Center(
+  Widget _emptyState(ThemeData theme, ElderJournal journal) => Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (journal.organizationName case final orgName?) ...[
+            Semantics(
+              header: true,
+              child: Text(
+                orgName,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Semantics(
             liveRegion: true,
             child: Text(

@@ -115,6 +115,7 @@ void main() {
         find.text("Ton établissement n'a pas encore publié de nouvelle."),
         findsOneWidget,
       );
+      expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
       expect(find.text('Actualiser'), findsOneWidget);
       expect(calls, 1);
 

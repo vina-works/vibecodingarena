@@ -22,15 +22,15 @@ class _FakeBackend implements AuthRepository {
 
   @override
   Future<Result<Profile?>> currentProfile() async => Result.ok(
-        signedIn
-            ? Profile(
-                id: 'aine-1',
-                email: 'aine@example.test',
-                displayName: displayName,
-                role: AppRole.user,
-              )
-            : null,
-      );
+    signedIn
+        ? Profile(
+            id: 'aine-1',
+            email: 'aine@example.test',
+            displayName: displayName,
+            role: AppRole.user,
+          )
+        : null,
+  );
 
   @override
   Future<Result<Profile>> signIn({
@@ -44,8 +44,7 @@ class _FakeBackend implements AuthRepository {
     required String email,
     required String password,
     String? displayName,
-  }) async =>
-      const Result.ok(null);
+  }) async => const Result.ok(null);
 
   @override
   Future<Result<void>> signOut() async {
@@ -84,20 +83,21 @@ const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 
 Future<Result<ElderJournal>> _defaultElderJournalLoader({
   required String careRecipientId,
-}) async =>
-    Result.ok(ElderJournal(
-      organizationName: 'EHPAD des Tilleuls',
-      entries: [
-        JournalEntry(
-          id: 'e1',
-          careRecipientId: careRecipientId,
-          title: 'Atelier poterie',
-          content: 'Jeanne a façonné un joli vase ce matin.',
-          entryDate: DateTime(2026, 12, 6),
-          createdAt: DateTime.utc(2026, 12, 6, 11),
-        ),
-      ],
-    ));
+}) async => Result.ok(
+  ElderJournal(
+    organizationName: 'EHPAD des Tilleuls',
+    entries: [
+      JournalEntry(
+        id: 'e1',
+        careRecipientId: careRecipientId,
+        title: 'Atelier poterie',
+        content: 'Jeanne a façonné un joli vase ce matin.',
+        entryDate: DateTime(2026, 12, 6),
+        createdAt: DateTime.utc(2026, 12, 6, 11),
+      ),
+    ],
+  ),
+);
 
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
@@ -122,16 +122,18 @@ Future<_FakeBackend> _launch(
 }
 
 void main() {
-  testWidgets('la connexion de l\'app Aîné ne propose pas de s\'inscrire',
-      (tester) async {
+  testWidgets('la connexion de l\'app Aîné ne propose pas de s\'inscrire', (
+    tester,
+  ) async {
     await _launch(tester, signedIn: false);
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.textContaining("S'inscrire"), findsNothing);
     expect(find.text('Mot de passe oublié ?'), findsOneWidget);
   });
 
-  testWidgets('connectée, la personne aidée est saluée par son nom',
-      (tester) async {
+  testWidgets('connectée, la personne aidée est saluée par son nom', (
+    tester,
+  ) async {
     await _launch(tester, displayName: 'Mamie');
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text('Bonjour Mamie'), findsNothing);
@@ -139,8 +141,9 @@ void main() {
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
-  testWidgets('sans fiche liée, une phrase dit de demander à sa famille',
-      (tester) async {
+  testWidgets('sans fiche liée, une phrase dit de demander à sa famille', (
+    tester,
+  ) async {
     await _launch(
       tester,
       displayName: 'Mamie',
@@ -153,8 +156,9 @@ void main() {
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
-  testWidgets('une fiche qui ne se charge pas : message clair et réessai',
-      (tester) async {
+  testWidgets('une fiche qui ne se charge pas : message clair et réessai', (
+    tester,
+  ) async {
     const message = "Ton accueil n'a pas pu se charger. Réessaie.";
     final linked = _FakeLinkedCareRecipient(
       const Result.err(AppError(AppErrorCode.unexpected, message)),
@@ -173,8 +177,9 @@ void main() {
     expect(find.text('Réessayer'), findsNothing);
   });
 
-  testWidgets('pendant le chargement, un indicateur remplace la salutation',
-      (tester) async {
+  testWidgets('pendant le chargement, un indicateur remplace la salutation', (
+    tester,
+  ) async {
     final pending = Completer<Result<CareRecipient?>>();
     final backend = _FakeBackend();
     final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -196,12 +201,15 @@ void main() {
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
   });
 
-  testWidgets('la fiche n\'est pas relue à chaque changement du contrôleur',
-      (tester) async {
+  testWidgets('la fiche n\'est pas relue à chaque changement du contrôleur', (
+    tester,
+  ) async {
     final linked = _FakeLinkedCareRecipient(const Result.ok(_jeanne));
     final backend = await _launch(tester, linked: linked);
-    backend.signOutFailure =
-        const AppError(AppErrorCode.unexpected, 'Pas de connexion internet.');
+    backend.signOutFailure = const AppError(
+      AppErrorCode.unexpected,
+      'Pas de connexion internet.',
+    );
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(linked.calls, 1);
@@ -216,20 +224,21 @@ void main() {
     expect(find.text('Bonjour Jeanne Martin'), findsNothing);
   });
 
-  testWidgets('une déconnexion impossible est expliquée sur l\'accueil',
-      (tester) async {
+  testWidgets('une déconnexion impossible est expliquée sur l\'accueil', (
+    tester,
+  ) async {
     const message = 'Pas de connexion internet. Réessaie dans un moment.';
     final backend = await _launch(tester);
-    backend.signOutFailure =
-        const AppError(AppErrorCode.unexpected, message);
+    backend.signOutFailure = const AppError(AppErrorCode.unexpected, message);
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text(message), findsOneWidget);
   });
 
-  testWidgets('le texte est agrandi et le bouton de déconnexion est large',
-      (tester) async {
+  testWidgets('le texte est agrandi et le bouton de déconnexion est large', (
+    tester,
+  ) async {
     await _launch(tester);
     final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 10 * minTextScale);
@@ -237,7 +246,9 @@ void main() {
     expect(button.height, greaterThanOrEqualTo(minTapTarget));
   });
 
-  testWidgets('un réglage système plus grand n\'est pas réduit', (tester) async {
+  testWidgets('un réglage système plus grand n\'est pas réduit', (
+    tester,
+  ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _launch(tester);
@@ -245,19 +256,31 @@ void main() {
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
   });
 
-  testWidgets('fiche liée : bouton des nouvelles visible et ouvre l\'écran',
-      (tester) async {
-    await _launch(tester);
+  testWidgets('fiche liée : bouton des nouvelles visible et ouvre l\'écran', (
+    tester,
+  ) async {
+    String? receivedId;
+    await _launch(
+      tester,
+      loadElderJournal: ({required String careRecipientId}) async {
+        receivedId = careRecipientId;
+        return _defaultElderJournalLoader(careRecipientId: careRecipientId);
+      },
+    );
     final button = find.text('Les nouvelles');
     expect(button, findsOneWidget);
 
     await tester.tap(button);
     await tester.pumpAndSettle();
 
+    expect(receivedId, 'proche-1');
     expect(find.text('Les nouvelles'), findsOneWidget);
     expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
     expect(find.text('Atelier poterie'), findsOneWidget);
-    expect(find.text('Jeanne a façonné un joli vase ce matin.'), findsOneWidget);
+    expect(
+      find.text('Jeanne a façonné un joli vase ce matin.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('sans fiche liée : bouton des nouvelles absent', (tester) async {
@@ -268,8 +291,9 @@ void main() {
     expect(find.text('Les nouvelles'), findsNothing);
   });
 
-  testWidgets('pendant le chargement : bouton des nouvelles absent',
-      (tester) async {
+  testWidgets('pendant le chargement : bouton des nouvelles absent', (
+    tester,
+  ) async {
     final pending = Completer<Result<CareRecipient?>>();
     final backend = _FakeBackend();
     final controller = AuthController(AuthUseCases.fromRepository(backend));
