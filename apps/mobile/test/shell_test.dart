@@ -312,6 +312,46 @@ void main() {
   });
 
   testWidgets(
+      "sans chatPage, l'action Fil du cercle n'existe pas, même après le choix d'un proche",
+      (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fil du cercle'), findsNothing);
+  });
+
+  testWidgets(
+      "avec chatPage, l'action Fil du cercle apparaît après le choix d'un proche et ouvre le fil de ce proche",
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: FamilyShell(
+        circlePage: (onSelected) => TextButton(
+          onPressed: () => onSelected('proche-1'),
+          child: const Text('Choisir Mamie'),
+        ),
+        tasksPage: (id) => Text('planning de $id'),
+        activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
+        weekPage: (id) => Text('semaine de $id'),
+        equityPage: (id) => Text('équité de $id'),
+        dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        chatPage: (id) => Scaffold(appBar: AppBar(), body: Text('fil de $id')),
+        subscriptionGate: _activeGate,
+        onSignOut: () {},
+      ),
+    ));
+    expect(find.byTooltip('Fil du cercle'), findsNothing);
+
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Fil du cercle'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Fil du cercle'));
+    await tester.pumpAndSettle();
+    expect(find.text('fil de proche-1'), findsOneWidget);
+  });
+
+  testWidgets(
       'sans recapsPage, l\'action Carnets du mois n\'existe pas, même après le choix d\'un proche',
       (tester) async {
     await tester.pumpWidget(_shell());

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_chat/vca_chat.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
@@ -51,6 +52,7 @@ class FamilyFeatures {
     required this.subscription,
     this.recap,
     this.openRecapUrl,
+    this.chat,
   });
 
   final CircleFeature circle;
@@ -61,6 +63,7 @@ class FamilyFeatures {
   final SubscriptionFeature subscription;
   final RecapUseCases? recap;
   final RecapUrlOpener? openRecapUrl;
+  final ChatFeature? chat;
 }
 
 /// Écran principal une fois connecté : Accueil (la semaine), Planning, Cercle au centre sur le dôme,
@@ -80,6 +83,7 @@ class FamilyShell extends StatefulWidget {
     required this.dictationPage,
     this.documentPage,
     this.recapsPage,
+    this.chatPage,
     required this.subscriptionGate,
     required this.onSignOut,
   });
@@ -104,6 +108,7 @@ class FamilyShell extends StatefulWidget {
                     useCases: features.recap!,
                     onOpenUrl: features.openRecapUrl,
                   ),
+          chatPage: features.chat == null ? null : (id) => features.chat!.page(careRecipientId: id),
           subscriptionGate: SubscriptionGate(
             getSubscription: features.subscription.getSubscription,
             isPrincipal: features.circle.isPrincipal,
@@ -131,6 +136,9 @@ class FamilyShell extends StatefulWidget {
 
   /// Écran plein affichant les Carnets du mois du proche choisi.
   final Widget Function(String careRecipientId)? recapsPage;
+
+  /// Écran plein du fil du cercle du proche choisi. Null quand la feature n'est pas branchée.
+  final Widget Function(String careRecipientId)? chatPage;
 
   final SubscriptionGate subscriptionGate;
 
@@ -257,6 +265,14 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
 
   Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
 
+  void _openChat(String id) {
+    final page = widget.chatPage;
+    if (page == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page(id)),
+    );
+  }
+
   void _openRecaps(String id) {
     final page = widget.recapsPage;
     if (page == null) return;
@@ -369,6 +385,12 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
             surtitre: enTete.surtitre,
             foret: enTete.foret,
             actions: [
+                if (id != null && hasAccess && widget.chatPage != null)
+                  IconButton(
+                    tooltip: 'Fil du cercle',
+                    onPressed: () => _openChat(id),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                  ),
                 if (id != null && hasAccess && widget.recapsPage != null)
                   IconButton(
                     tooltip: 'Carnets du mois',

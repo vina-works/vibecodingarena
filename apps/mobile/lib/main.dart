@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_chat/vca_chat.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
       ),
       recap: composeRecap(client),
       openRecapUrl: openRecapInBrowser,
+      chat: ChatFeature(client),
     ),
   ));
 }

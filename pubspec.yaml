@@ -12,6 +12,7 @@ workspace:
   - packages/shared
   - packages/dsm
   - packages/auth
+  - packages/chat
   - packages/circle
   - packages/tasks
   - packages/activities
