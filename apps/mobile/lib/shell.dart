@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_subscription/vca_subscription.dart';
@@ -48,7 +49,8 @@ class FamilyFeatures {
   final SubscriptionFeature subscription;
 }
 
-/// Écran principal une fois connecté : quatre onglets, Cercle, Planning, Activités et Journal.
+/// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
+/// qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant et après).
 ///
 /// Il reçoit des fonctions qui construisent les pages, pour se tester sans client Supabase.
 class FamilyShell extends StatefulWidget {
@@ -109,13 +111,13 @@ sealed class _Access {
   const _Access();
 }
 
-/// Le planning, les activités et le journal sont ouverts. [daysLeft] n'est posé que pendant l'essai.
+/// Planning et Activités (avec le Journal) sont ouverts. [daysLeft] n'est posé que pendant l'essai.
 final class _Open extends _Access {
   const _Open({this.daysLeft});
   final int? daysLeft;
 }
 
-/// Pas d'accès actif, ou abonnement illisible : l'écran d'abonnement prend la place des trois onglets.
+/// Pas d'accès actif, ou abonnement illisible : l'écran d'abonnement prend la place de Planning et d'Activités.
 final class _Blocked extends _Access {
   const _Blocked(this.audience);
   final PaywallAudience audience;
@@ -128,9 +130,12 @@ final class _RoleUnknown extends _Access {
 }
 
 class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
-  static const _planningTab = 1;
+  static const _planningTab = 0;
+  static const _cercleTab = 1;
+  static const _activitiesTab = 2;
 
-  int _tab = 0;
+  // On arrive sur Cercle : Planning et Activités attendent qu'un proche y soit choisi.
+  int _tab = _cercleTab;
 
   /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
   String? _careRecipientId;
@@ -182,23 +187,24 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     final loadId = ++_accessLoadId;
     final gate = widget.subscriptionGate;
     final subscription = await gate.getSubscription(careRecipientId: id);
-    // Le rôle ne sert qu'à choisir le texte de l'écran d'abonnement.
-    final needsRole = switch (subscription) {
-      Ok(:final value) => value.stateAt(gate.now()) is SubscriptionExpired,
-      Err() => true,
+    // Lu une fois : si l'essai finit pendant la lecture du rôle, l'état et le texte restent d'accord.
+    final state = switch (subscription) {
+      Ok(:final value) => value.stateAt(gate.now()),
+      Err() => null,
     };
+    // Le rôle ne sert qu'à choisir le texte de l'écran d'abonnement.
+    final needsRole = state == null || state is SubscriptionExpired;
     final role = needsRole ? await gate.isPrincipal(id) : const Result<bool>.ok(false);
     // Deux lectures peuvent se croiser (changement de personne, retour dans l'app) : seule la dernière compte.
     if (!mounted || loadId != _accessLoadId) return;
+    // Une relecture en erreur ne ferme pas des écrans déjà ouverts (leurs saisies seraient perdues) :
+    // la première lecture, elle, ne les ouvre jamais sur une erreur. La base reste la barrière (RLS).
+    if (state == null && _access is _Open) return;
     setState(() {
-      _access = switch (subscription) {
-        Ok(:final value) => switch (value.stateAt(gate.now())) {
-            SubscriptionActive() => const _Open(),
-            TrialInProgress(:final daysLeft) => _Open(daysLeft: daysLeft),
-            SubscriptionExpired() => _blockedFor(role),
-          },
-        // Une lecture en erreur n'ouvre jamais l'accès : l'écran d'abonnement affiche l'erreur et « Réessayer ».
-        Err() => _blockedFor(role),
+      _access = switch (state) {
+        SubscriptionActive() => const _Open(),
+        TrialInProgress(:final daysLeft) => _Open(daysLeft: daysLeft),
+        SubscriptionExpired() || null => _blockedFor(role),
       };
     });
   }
@@ -220,8 +226,9 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _planningVersion++);
   }
 
-  /// Planning, Activités ou Journal : [content] seulement quand l'accès est ouvert.
-  Widget _gated(String id, Widget Function(String id) content) => switch (_access) {
+  /// Planning ou Activités : [content] seulement quand l'accès est ouvert. L'écran d'abonnement
+  /// ne se construit que sur l'onglet [tab] affiché : un seul à la fois, relu à chaque visite.
+  Widget _gated(String id, int tab, Widget Function(String id) content) => switch (_access) {
         null => const Center(child: CircularProgressIndicator(semanticsLabel: "Chargement de l'abonnement")),
         _Open(:final daysLeft) => Column(
             children: [
@@ -230,23 +237,40 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
               Expanded(child: content(id)),
             ],
           ),
-        // La clé suit la personne aidée : l'écran d'abonnement retient son id à sa création.
         _Blocked(:final audience) =>
-          KeyedSubtree(key: ValueKey(id), child: widget.subscriptionGate.paywallPage(id, audience)),
-        _RoleUnknown(:final error) => _RoleError(error: error, onRetry: () => _loadAccess(id)),
+          _tab == tab ? widget.subscriptionGate.paywallPage(id, audience) : const SizedBox.shrink(),
+        _RoleUnknown(:final error) => _RoleError(
+            error: error,
+            onRetry: () {
+              setState(() => _access = null);
+              _loadAccess(id);
+            },
+          ),
       };
+
+  /// Le paiement se fait hors de l'app et l'écran d'abonnement se relit seul : le cadre ne le voit
+  /// pas. Toucher un onglet fermé relit donc l'abonnement, pour que les écrans s'ouvrent dès l'accès actif.
+  void _selectTab(int tab) {
+    setState(() => _tab = tab);
+    final id = _careRecipientId;
+    if (id != null && tab != _cercleTab && _access != null && _access is! _Open) _loadAccess(id);
+  }
 
   @override
   Widget build(BuildContext context) {
     final id = _careRecipientId;
     final hasAccess = _access is _Open;
     final pages = [
-      widget.circlePage(_selectCareRecipient),
       id == null
           ? const _NoCareRecipient()
-          : _gated(id, (id) => KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id))),
-      id == null ? const _NoCareRecipient() : _gated(id, widget.activitiesPage),
-      id == null ? const _NoCareRecipient() : _gated(id, widget.journalPage),
+          : _gated(id, _planningTab,
+              (id) => KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id))),
+      widget.circlePage(_selectCareRecipient),
+      // Les deux onglets d'Activités sont gardés chacun : la barre À venir / Journal garde son état.
+      _ActivitiesTabs(
+        upcoming: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.activitiesPage),
+        journal: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.journalPage),
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -272,14 +296,48 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
         ],
       ),
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SimoneBarre(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        centre: _cercleTab,
+        onDestinationSelected: _selectTab,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.people_outline), label: 'Cercle'),
-          NavigationDestination(icon: Icon(Icons.event_note_outlined), label: 'Planning'),
-          NavigationDestination(icon: Icon(Icons.local_activity_outlined), label: 'Activités'),
-          NavigationDestination(icon: Icon(Icons.article_outlined), label: 'Journal'),
+          SimoneDestination(
+            icon: Icons.calendar_month_outlined,
+            selectedIcon: Icons.calendar_month,
+            label: 'Planning',
+          ),
+          SimoneDestination(icon: Icons.people_outline, label: 'Cercle'),
+          SimoneDestination(
+            icon: Icons.local_activity_outlined,
+            selectedIcon: Icons.local_activity,
+            label: 'Activités',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Activités en deux onglets : ce qui est à venir, puis le Journal de ce qui a eu lieu.
+class _ActivitiesTabs extends StatelessWidget {
+  const _ActivitiesTabs({required this.upcoming, required this.journal});
+
+  final Widget upcoming;
+  final Widget journal;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: 'À venir'),
+              Tab(text: 'Journal'),
+            ],
+          ),
+          Expanded(child: TabBarView(children: [upcoming, journal])),
         ],
       ),
     );

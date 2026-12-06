@@ -74,7 +74,7 @@ void main() {
   late _FakeBackend backend;
   setUp(() => backend = _FakeBackend());
 
-  testWidgets('avec un abonnement actif, rien ne change : les trois onglets s\'affichent', (tester) async {
+  testWidgets('avec un abonnement actif, rien ne change : Planning et Activités avec son Journal s\'affichent', (tester) async {
     backend.put('mamie', status: 'active');
     await tester.pumpWidget(_app(backend));
     await _choose(tester, 'Mamie');
@@ -87,6 +87,7 @@ void main() {
     expect(find.text('journal de mamie'), findsOneWidget);
     expect(find.textContaining('paywall'), findsNothing);
     expect(find.textContaining("d'essai"), findsNothing);
+    expect(backend.roleReads, isEmpty, reason: "le rôle ne sert qu'à l'écran d'abonnement");
   });
 
   testWidgets('pendant l\'essai, le bandeau annonce les jours restants au-dessus des onglets', (tester) async {
@@ -94,24 +95,27 @@ void main() {
     await tester.pumpWidget(_app(backend));
     await _choose(tester, 'Mamie');
 
-    for (final tab in ['Planning', 'Activités', 'Journal']) {
+    for (final tab in ['Planning', 'Activités']) {
       await _openTab(tester, tab);
       expect(find.text("Il te reste 10 jours d'essai"), findsOneWidget, reason: tab);
     }
-    expect(find.text('journal de mamie'), findsOneWidget);
+    expect(find.text('activités de mamie'), findsOneWidget);
   });
 
-  testWidgets('sans accès actif, l\'aidant principal voit le paywall à la place des trois onglets', (tester) async {
+  testWidgets('sans accès actif, l\'aidant principal voit le paywall à la place de Planning et d\'Activités', (tester) async {
     backend
       ..put('mamie', trialEndsAt: _now.subtract(const Duration(days: 1)))
       ..principalOf.add('mamie');
     await tester.pumpWidget(_app(backend));
     await _choose(tester, 'Mamie');
 
-    for (final tab in ['Planning', 'Activités', 'Journal']) {
+    for (final tab in ['Planning', 'Activités']) {
       await _openTab(tester, tab);
+      // Un seul écran d'abonnement à la fois, celui de l'onglet affiché.
       expect(find.text('paywall de mamie pour principal'), findsOneWidget, reason: tab);
     }
+    await _openTab(tester, 'Journal');
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget, reason: 'Journal');
     expect(find.text('planning de mamie'), findsNothing);
     expect(find.text('activités de mamie'), findsNothing);
     expect(find.text('journal de mamie'), findsNothing);
@@ -161,7 +165,7 @@ void main() {
     await _choose(tester, 'Papi');
     await _openTab(tester, 'Planning');
 
-    expect(backend.reads, ['mamie', 'papi']);
+    expect(backend.reads, containsAllInOrder(['mamie', 'papi']));
     expect(find.text('paywall de papi pour principal'), findsOneWidget);
     expect(find.text('planning de mamie'), findsNothing);
 
@@ -271,12 +275,33 @@ void main() {
     expect(backend.reads, isEmpty);
   });
 
-  testWidgets('avec accès, Dicter reste proposé sur Planning', (tester) async {
+  testWidgets('toucher un onglet fermé relit l\'accès : l\'écran s\'ouvre dès que l\'abonnement est actif', (tester) async {
+    backend
+      ..put('mamie', status: 'canceled')
+      ..principalOf.add('mamie');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+    expect(backend.roleReads, everyElement('mamie'));
+
+    backend.put('mamie', status: 'active');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('planning de mamie'), findsOneWidget);
+    expect(find.byTooltip('Dicter'), findsOneWidget);
+  });
+
+  testWidgets('une relecture en erreur ne ferme pas des écrans déjà ouverts', (tester) async {
     backend.put('mamie', status: 'active');
     await tester.pumpWidget(_app(backend));
     await _choose(tester, 'Mamie');
     await _openTab(tester, 'Planning');
 
-    expect(find.byTooltip('Dicter'), findsOneWidget);
+    backend.subscriptions.remove('mamie');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('planning de mamie'), findsOneWidget);
   });
 }
