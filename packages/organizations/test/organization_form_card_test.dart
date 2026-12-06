@@ -41,6 +41,12 @@ class _FakeOrgRepository implements OrganizationRepository {
           createdAt: DateTime.utc(2026, 12, 5),
         ),
       );
+
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) async =>
+      const Result.ok(null);
 }
 
 void main() {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'auth_brand.dart';
 import 'auth_controller.dart';
 import 'auth_form_shell.dart';
 
@@ -10,12 +11,16 @@ class LoginPage extends StatefulWidget {
     super.key,
     required this.controller,
     this.showSignUp = true,
+    this.brand,
   });
 
   final AuthController controller;
 
   /// Faux : le lien vers l'inscription disparaît (voir `AuthGate.showSignUp`).
   final bool showSignUp;
+
+  /// Voir `AuthGate.brand`.
+  final AuthBrand? brand;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -76,6 +81,7 @@ class _LoginPageState extends State<LoginPage> {
         final c = widget.controller;
         final showPassword = _mode != _Mode.forgot;
         return AuthFormShell(
+          brand: widget.brand,
           title: _title,
           error: c.error,
           info: c.info,

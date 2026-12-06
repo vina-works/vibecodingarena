@@ -282,7 +282,100 @@ export type SupabaseConfig = {
   serviceKey: string;
   cronSecret?: string;
   fetch?: typeof fetch;
+  now?: () => Date;
 };
+
+type SubscriptionRow = {
+  status?: string | null;
+  trial_ends_at?: string | null;
+};
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function resolveActivityPhotoUrl(base: string, urlOrPath: string): string | null {
+  const clean = urlOrPath.trim();
+  if (
+    !clean ||
+    clean.includes("%") ||
+    clean.includes("..") ||
+    clean.includes("\\") ||
+    clean.includes("?") ||
+    clean.includes("#") ||
+    hasControlChar(clean)
+  ) {
+    return null;
+  }
+
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(base);
+  } catch {
+    return null;
+  }
+  if (baseUrl.protocol !== "https:" && baseUrl.protocol !== "http:") {
+    return null;
+  }
+
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  const publicPrefix = `${basePath}/storage/v1/object/public/activity-photos/`;
+  const objectPrefix = `${basePath}/storage/v1/object/activity-photos/`;
+
+  let relativePath: string;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(clean)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(clean);
+    } catch {
+      return null;
+    }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    if (parsed.username !== "" || parsed.password !== "") {
+      return null;
+    }
+    // L'origine saisie n'est pas contrôlée : getPublicUrl() enregistre l'adresse
+    // publique de l'app, alors que la fonction voit Kong (SUPABASE_URL interne).
+    // L'URL finale est reconstruite sur `base` : l'hôte enregistré n'est jamais
+    // contacté, seul le chemin compte.
+    const prefix = [
+      publicPrefix,
+      objectPrefix,
+      "/storage/v1/object/public/activity-photos/",
+      "/storage/v1/object/activity-photos/",
+    ].find((candidate) => parsed.pathname.startsWith(candidate));
+    if (!prefix) return null;
+    relativePath = parsed.pathname.slice(prefix.length);
+  } else {
+    if (clean.startsWith("/")) {
+      return null;
+    }
+    relativePath = clean.startsWith("activity-photos/")
+      ? clean.slice("activity-photos/".length)
+      : clean;
+  }
+
+  const parts = relativePath.split("/");
+  if (parts.length !== 2) return null;
+  const [activityId, filename] = parts;
+  if (!UUID_RE.test(activityId)) return null;
+  if (!filename || filename === "." || filename === "..") return null;
+
+  const finalUrl = new URL(`${objectPrefix}${activityId}/${filename}`, baseUrl.origin);
+  if (
+    finalUrl.origin !== baseUrl.origin ||
+    !finalUrl.pathname.startsWith(objectPrefix)
+  ) {
+    return null;
+  }
+  return finalUrl.toString();
+}
 
 type RecipientRow = {
   id: string;
@@ -334,6 +427,7 @@ type TaskRow = {
 
 export function supabaseDeps(config: SupabaseConfig): Deps {
   const doFetch = config.fetch ?? fetch;
+  const now = config.now ?? (() => new Date());
   const base = config.supabaseUrl.replace(/\/+$/, "");
   const serviceHeaders = {
     apikey: config.serviceKey,
@@ -346,9 +440,24 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
     return await res.json() as T[];
   }
 
+  async function hasActiveAccess(careRecipientId: string): Promise<boolean> {
+    const rows = await restGet<SubscriptionRow>(
+      `subscriptions?${new URLSearchParams({
+        care_recipient_id: `eq.${careRecipientId}`,
+        select: "status,trial_ends_at",
+      })}`,
+    );
+    const sub = rows[0];
+    if (!sub) return false;
+    const trialMs = sub.trial_ends_at ? Date.parse(sub.trial_ends_at) : Number.NaN;
+    const trialActive = !Number.isNaN(trialMs) && trialMs > now().getTime();
+    return trialActive || sub.status === "active" || sub.status === "trialing";
+  }
+
   return {
     cronSecret: config.cronSecret,
     serviceKey: config.serviceKey,
+    now: config.now,
 
     async callerId(session) {
       const res = await doFetch(`${base}/auth/v1/user`, {
@@ -370,11 +479,26 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
       const recipient = recipients[0];
       if (!recipient) return false;
 
+      // Le cercle (créateur, membre accepté) et le compte Aîné lié exigent un
+      // accès actif (aligné sur monthly_recaps_require_active_access), avant
+      // la porte EHPAD pour qu'un membre du cercle ne la contourne pas.
       if (recipient.created_by === uid || recipient.account_id === uid) {
-        return true;
+        return await hasActiveAccess(careRecipientId);
       }
 
-      // Personnel d'un EHPAD qui héberge la personne aidée (aligné sur is_my_resident).
+      const members = await restGet<CircleMemberRow>(
+        `circle_members?${new URLSearchParams({
+          care_recipient_id: `eq.${careRecipientId}`,
+          profile_id: `eq.${uid}`,
+          joined_at: "not.is.null",
+          select: "id",
+        })}`,
+      );
+      if (members.length > 0) {
+        return await hasActiveAccess(careRecipientId);
+      }
+
+      // Personnel d'un EHPAD qui héberge la personne aidée (hors cercle).
       if (recipient.ehpad_id) {
         const staffRows = await restGet<{ organization_id: string }>(
           `organization_staff?${new URLSearchParams({
@@ -395,16 +519,7 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
         }
       }
 
-      // Membre accepté du cercle (joined_at non nul).
-      const members = await restGet<CircleMemberRow>(
-        `circle_members?${new URLSearchParams({
-          care_recipient_id: `eq.${careRecipientId}`,
-          profile_id: `eq.${uid}`,
-          joined_at: "not.is.null",
-          select: "id",
-        })}`,
-      );
-      return members.length > 0;
+      return false;
     },
 
     async listActiveCareRecipients() {
@@ -517,20 +632,12 @@ export function supabaseDeps(config: SupabaseConfig): Deps {
 
     async fetchPhoto(urlOrPath) {
       try {
-        const clean = urlOrPath.trim();
-        if (!clean || clean.includes("..") || clean.includes("\\")) return null;
-        let res: Response;
-        if (clean.startsWith("https://")) {
-          res = await doFetch(clean, { redirect: "error" });
-        } else if (/^[a-z][a-z0-9+.-]*:/i.test(clean)) {
-          return null;
-        } else {
-          const objectPath = clean.replace(/^\/+/, "").replace(/^activity-photos\//, "");
-          if (!objectPath) return null;
-          res = await doFetch(`${base}/storage/v1/object/activity-photos/${objectPath}`, {
-            headers: serviceHeaders,
-          });
-        }
+        const targetUrl = resolveActivityPhotoUrl(base, urlOrPath);
+        if (!targetUrl) return null;
+        const res = await doFetch(targetUrl, {
+          headers: serviceHeaders,
+          redirect: "error",
+        });
         if (!res.ok) return null;
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) return null;

@@ -17,4 +17,8 @@ abstract interface class OrganizationRepository {
   Future<Result<OrganizationMember>> addOrganizationStaff({
     required String email,
   });
+
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  });
 }

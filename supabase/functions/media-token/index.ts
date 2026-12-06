@@ -8,6 +8,7 @@ export const ALLOWED_SCOPES = ["ocr", "stt"] as const;
 export type MediaScope = (typeof ALLOWED_SCOPES)[number];
 
 const MIN_SECRET_LENGTH = 32;
+export const MAX_BODY_BYTES = 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ExpiredSessionError extends Error {}
@@ -29,6 +30,7 @@ function json(status: number, body: unknown, extraHeaders?: Record<string, strin
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
       ...extraHeaders,
     },
   });
@@ -111,6 +113,48 @@ export async function signMediaToken(
   return `${signingInput}.${base64UrlEncode(new Uint8Array(signature))}`;
 }
 
+async function readLimitedJson(req: Request, maxBytes: number): Promise<unknown> {
+  const contentLength = req.headers.get("content-length");
+  if (contentLength !== null) {
+    const parsed = Number(contentLength);
+    if (Number.isFinite(parsed) && parsed > maxBytes) {
+      throw new HttpError(400, "La demande est trop volumineuse.");
+    }
+  }
+  if (!req.body) {
+    throw new HttpError(400, "La demande est mal formée.");
+  }
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError(400, "La demande est trop volumineuse.");
+      }
+      chunks.push(value);
+    }
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    throw new HttpError(400, "La demande est mal formée.");
+  }
+  const buffer = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder().decode(buffer));
+  } catch {
+    throw new HttpError(400, "La demande est mal formée.");
+  }
+}
+
 export function verifyUserViaAuth(
   supabaseUrl: string,
   anonKey: string,
@@ -119,6 +163,7 @@ export function verifyUserViaAuth(
   return async (token) => {
     const res = await doFetch(`${supabaseUrl}/auth/v1/user`, {
       method: "GET",
+      redirect: "error",
       headers: {
         apikey: anonKey,
         authorization: `Bearer ${token}`,
@@ -145,12 +190,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
         throw new HttpError(401, "Reconnecte-toi pour utiliser ce service.");
       }
 
-      let body: unknown;
-      try {
-        body = await req.json();
-      } catch {
-        throw new HttpError(400, "La demande est mal formée.");
-      }
+      const body = await readLimitedJson(req, MAX_BODY_BYTES);
       const scope = parseScope(body);
 
       let userId: string;
@@ -182,7 +222,6 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       return json(
         200,
         { token: signed, expires_in: TOKEN_TTL_SECONDS },
-        { "cache-control": "no-store" },
       );
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });

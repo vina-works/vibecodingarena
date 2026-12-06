@@ -30,9 +30,10 @@ const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, le dernier Carnet du mois et la
-/// lecture d'un document (si le service OCR est configuré), le bouton d'appel
-/// de l'aidant toujours en bas, puis de quoi se déconnecter.
+/// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le
+/// dernier Carnet du mois et la lecture d'un document (si le service OCR est
+/// configuré), le bouton d'appel de l'aidant toujours en bas, puis de quoi se
+/// déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -42,6 +43,7 @@ class HomePage extends StatefulWidget {
     required this.speech,
     required this.loadProposal,
     required this.answerProposal,
+    required this.listUpcomingVisits,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -59,6 +61,7 @@ class HomePage extends StatefulWidget {
   final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
+  final ListUpcomingVisits listUpcomingVisits;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -90,6 +93,9 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
   int _accessChecks = 0;
+
+  /// Monte quand une proposition vient d'être acceptée : les prochaines visites se relisent.
+  int _visitsReads = 0;
 
   /// Monte quand l'écran d'abonnement rouvre l'accueil : une lecture de l'accueil lancée avant
   /// (retour dans l'app) répondrait « arrêté » trop tard, et ne doit pas refermer l'accueil.
@@ -459,7 +465,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
-  /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
+  /// la proposition d'activité, le récap vocal, l'accès aux nouvelles puis les
+  /// prochaines visites.
   List<Widget> _stack(ThemeData theme, String name) {
     return [
       Semantics(
@@ -479,6 +486,11 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         loadProposal: widget.loadProposal,
         answerProposal: widget.answerProposal,
+        onAnswered: (answered) {
+          if (answered.status == RegistrationStatus.acceptee) {
+            setState(() => _visitsReads++);
+          }
+        },
       ),
       const SizedBox(height: 16),
       RecapPlayer(
@@ -500,6 +512,13 @@ class _HomePageState extends State<HomePage> {
         },
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
+      ),
+      // L'espace au-dessus vient de la carte : sans visite, elle ne prend aucune place.
+      UpcomingVisitsCard(
+        // Une nouvelle clé relit la carte : la visite acceptée y apparaît tout de suite.
+        key: ValueKey(_visitsReads),
+        careRecipientId: _careRecipient!.id,
+        listUpcomingVisits: widget.listUpcomingVisits,
       ),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,

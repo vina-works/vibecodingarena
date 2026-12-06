@@ -28,8 +28,14 @@ class _FakeHttp extends http.BaseClient {
   }
 }
 
-const _sessionPayload = {
-  'access_token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEiLCJleHAiOjE5ODM4MTI5OTZ9.sig',
+String _fakeJwt() {
+  String encode(Map<String, Object?> json) =>
+      base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+  return '${encode({'alg': 'HS256', 'typ': 'JWT'})}.${encode({'sub': 'user-1', 'exp': 1983812996})}.sig';
+}
+
+final _sessionPayload = {
+  'access_token': _fakeJwt(),
   'token_type': 'bearer',
   'expires_in': 3600,
   'refresh_token': 'refresh-1',

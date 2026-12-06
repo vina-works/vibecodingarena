@@ -302,4 +302,78 @@ void main() {
       AppErrorCode.forbidden,
     );
   });
+
+  test('removeOrganizationStaff exige une session, appelle la RPC et mappe 42501 / P0002',
+      () async {
+    final unauthClient = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: _FakeHttp([]),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(unauthClient.dispose);
+    final unauthRes = await composeOrganizations(unauthClient)
+        .removeOrganizationStaff(profileId: 'u-2');
+    expect(
+      unauthRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unauthenticated,
+    );
+
+    final httpClient = _FakeHttp([
+      (200, _sessionPayload),
+      (200, null),
+      (
+        400,
+        {
+          'code': '42501',
+          'message': 'only organization owner can remove staff',
+          'details': null,
+          'hint': null,
+        },
+      ),
+      (
+        400,
+        {
+          'code': 'P0002',
+          'message': 'staff member not found',
+          'details': null,
+          'hint': null,
+        },
+      ),
+    ]);
+    final client = SupabaseClient(
+      'https://example.test',
+      'cle-publishable-de-test',
+      httpClient: httpClient,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+    await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
+    final useCases = composeOrganizations(client);
+
+    final okRes = await useCases.removeOrganizationStaff(profileId: 'u-2');
+    expect(okRes.isOk, isTrue);
+    expect(
+      httpClient.requests.last.url.path,
+      '/rest/v1/rpc/remove_organization_staff',
+    );
+    expect(
+      jsonDecode(httpClient.requests.last.body),
+      {'p_profile_id': 'u-2'},
+    );
+
+    final forbiddenRes =
+        await useCases.removeOrganizationStaff(profileId: 'u-2');
+    expect(
+      forbiddenRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.forbidden,
+    );
+
+    final notFoundRes =
+        await useCases.removeOrganizationStaff(profileId: 'u-3');
+    expect(
+      notFoundRes.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.notFound,
+    );
+  });
 }

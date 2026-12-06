@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/invitation_link.dart';
 
 /// Un jeton comme la base en produit : 32 octets en base64url, sans `=`.
-const _token = 'Ab9_-xYz0123456789abcdefghijklmnopqrstuvwxy';
+final _token = '${'A' * 20}-_${'B' * 21}';
 
 void main() {
   test('le jeton fait 43 caractères', () => expect(_token.length, 43));

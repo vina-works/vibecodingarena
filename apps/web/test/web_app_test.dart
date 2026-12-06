@@ -10,6 +10,7 @@ import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_web/app.dart';
+import 'package:vca_web/app_logo.dart';
 
 class _FakeAuthRepo implements AuthRepository {
   Profile? signedInProfile;
@@ -92,6 +93,12 @@ class _FakeOrgRepo implements OrganizationRepository {
       createdAt: DateTime.utc(2026, 12, 5),
     ),
   );
+
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) async =>
+      const Result.ok(null);
 }
 
 class _FakeActivityRepo implements ActivityManagementRepository {
@@ -347,6 +354,7 @@ Future<void> _pumpWebApp(
   OcrController? ocr,
   RecapController? recap,
   MyPhoneUseCases? myPhone,
+  bool login = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -385,6 +393,7 @@ Future<void> _pumpWebApp(
   await tester.pumpAndSettle();
 
   expect(find.text('Connexion'), findsOneWidget);
+  if (!login) return;
   await tester.enterText(
     find.widgetWithText(TextField, 'E-mail'),
     'sarah@example.test',
@@ -398,6 +407,19 @@ Future<void> _pumpWebApp(
 }
 
 void main() {
+  testWidgets('la connexion montre le nom et le logo au-dessus des champs', (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800), login: false);
+
+    expect(find.text('Simone - Espace partenaire'), findsOneWidget);
+    expect(tester.getSize(find.byType(AppLogo)).width, lessThanOrEqualTo(64));
+    expect(
+      tester.getTopLeft(find.byType(AppLogo)).dy,
+      lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'E-mail')).dy),
+    );
+  });
+
   testWidgets(
     'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
     (tester) async {

@@ -87,14 +87,19 @@ select lives_ok(
   'Essai en cours : Paula crée une tâche'
 );
 select lives_ok(
-  $$update public.care_recipients set ehpad_id = null where id = '48000000-0000-0000-0000-000000000001'$$,
+  $$select public.detach_care_recipient_ehpad('48000000-0000-0000-0000-000000000001')$$,
   'Essai en cours : Paula détache la fiche de son EHPAD'
 );
-select lives_ok(
+select throws_ok(
   $$update public.care_recipients set ehpad_id = '28000000-0000-0000-0000-000000000001'
     where id = '48000000-0000-0000-0000-000000000001'$$,
-  'Essai en cours : Paula la rattache de nouveau'
+  '42501', null, 'Essai en cours : Paula ne peut pas rattacher directement un EHPAD'
 );
+reset role;
+set local request.jwt.claims = '';
+update public.care_recipients set ehpad_id = '28000000-0000-0000-0000-000000000001'
+  where id = '48000000-0000-0000-0000-000000000001';
+set local role authenticated;
 
 set local request.jwt.claims = '{"sub":"18000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
 select is(public.zz_snapshot(), '2,2,1,1,1,2,1,1', 'Essai en cours : Marc lit tout');
