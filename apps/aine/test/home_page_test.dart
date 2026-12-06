@@ -18,6 +18,7 @@ import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
 import 'package:vca_aine/speech.dart';
+import 'package:vca_aine/today_date_header.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dsm/vca_dsm.dart';
@@ -438,6 +439,7 @@ Future<_FakeBackend> _launch(
   _FakeOpener? opener,
   ListUpcomingVisits? upcomingVisits,
   ListTodayAgenda? todayAgenda,
+  CancelVisit? cancelVisit,
   _FakeSpeech? speech,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
@@ -463,6 +465,7 @@ Future<_FakeBackend> _launch(
       answerProposal: proposalUseCases.answerProposal,
       listUpcomingVisits: upcomingVisits ?? _noVisits,
       listTodayAgenda: todayAgenda,
+      cancelVisit: cancelVisit,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -564,13 +567,14 @@ void main() {
     expect(find.text('Saisis ton mot de passe.'), findsNothing);
   });
 
-  testWidgets('connectée, la personne aidée est saluée par son nom', (
+  testWidgets("connectée, l'accueil s'ouvre sur la date du jour, comme la maquette", (
     tester,
   ) async {
     final recap = _FakeGetDailyRecap(Result.ok(_recap()));
     await _launch(tester, displayName: 'Mamie', recap: recap);
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
-    expect(find.text('Bonjour Mamie'), findsNothing);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
+    // La maquette « Ma journée » n'a pas de salutation : la date en tient lieu.
+    expect(find.textContaining('Bonjour'), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
     expect(find.text('Écouter'), findsOneWidget);
     expect(recap.lastCareRecipientId, _jeanne.id);
@@ -613,7 +617,7 @@ void main() {
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
     expect(linked.calls, 2);
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
     expect(find.text(message), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
   });
@@ -681,7 +685,7 @@ void main() {
 
     pending.complete(const Result.ok(_jeanne));
     await tester.pumpAndSettle();
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
   });
 
   testWidgets('la fiche n\'est pas relue à chaque changement du contrôleur', (
@@ -704,7 +708,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.signedIn, isFalse);
     expect(find.text('Connexion'), findsOneWidget);
-    expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+    expect(find.byType(TodayDateHeader), findsNothing);
   });
 
   testWidgets('une déconnexion impossible est expliquée sur l\'accueil', (
@@ -720,7 +724,7 @@ void main() {
     );
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
-    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.byType(TodayDateHeader), findsOneWidget);
     expect(
       find.text("La déconnexion n'a pas abouti. Réessayez."),
       findsOneWidget,
@@ -732,7 +736,7 @@ void main() {
     'thème Simone senior : texte de 26 px, bouton de déconnexion de 84 px',
     (tester) async {
       await _launch(tester);
-      final context = tester.element(find.text('Bonjour Jeanne Martin'));
+      final context = tester.element(find.byType(TodayDateHeader));
       final theme = Theme.of(context);
       expect(theme.colorScheme, simoneClair);
       expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
@@ -748,7 +752,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await _launch(tester);
-    final context = tester.element(find.text('Bonjour Jeanne Martin'));
+    final context = tester.element(find.byType(TodayDateHeader));
     expect(Theme.of(context).colorScheme, simoneSombre);
   });
 
@@ -758,7 +762,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await _launch(tester);
-    final context = tester.element(find.text('Bonjour Jeanne Martin'));
+    final context = tester.element(find.byType(TodayDateHeader));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
   });
 
@@ -770,7 +774,7 @@ void main() {
       );
       await _launch(tester, proposalRepo: repo);
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.text('Gym douce'), findsOneWidget);
       expect(find.textContaining('10/12/2026'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
@@ -893,7 +897,7 @@ void main() {
       );
       await _launch(tester, proposalRepo: repo);
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(
         find.text('Aucune activité proposée pour le moment.'),
         findsOneWidget,
@@ -987,6 +991,40 @@ void main() {
         tester.getTopLeft(find.text('Prochaines visites')).dy,
         greaterThan(tester.getTopLeft(find.text('Les nouvelles')).dy),
       );
+    },
+  );
+
+  testWidgets(
+    "l'accueil : « Annuler la visite » passe par l'annulation puis relit les visites",
+    (tester) async {
+      _tallScreen(tester);
+      final cancelled = <String>[];
+      var reads = 0;
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok(
+            reads == 1
+                ? [_visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15))]
+                : const [],
+          );
+        },
+        cancelVisit: ({required registrationId}) async {
+          cancelled.add(registrationId);
+          return const Result.ok(null);
+        },
+      );
+
+      await tester.ensureVisible(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Annuler la visite'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oui, annuler'));
+      await tester.pumpAndSettle();
+
+      expect(cancelled, ['r1']);
+      expect(find.text('Visite de Bob'), findsNothing);
     },
   );
 
@@ -1186,6 +1224,50 @@ void main() {
       tester.getTopLeft(find.text('Visite de Marie')).dy,
       lessThan(tester.getTopLeft(find.text('Écouter')).dy),
     );
+  });
+
+  testWidgets("une visite annulée sur l'accueil quitte aussi « Aujourd'hui »", (tester) async {
+    _tallScreen(tester);
+    var agendaReads = 0;
+    var cancelledOnce = false;
+    final today = DateTime.now();
+    final visit = DateTime(today.year, today.month, today.day, 23, 30);
+    await _launch(
+      tester,
+      todayAgenda: ({required String careRecipientId}) async {
+        agendaReads++;
+        return Result.ok([
+          if (!cancelledOnce)
+            AgendaEntry(
+              registrationId: 'r1',
+              title: 'Visite de Bob',
+              startsAt: visit,
+              endsAt: visit.add(const Duration(minutes: 20)),
+              location: null,
+              isVisit: true,
+            ),
+        ]);
+      },
+      upcomingVisits: ({required careRecipientId}) async =>
+          Result.ok(cancelledOnce ? const [] : [_visit('r1', 'Visite de Bob', visit)]),
+      cancelVisit: ({required registrationId}) async {
+        cancelledOnce = true;
+        return const Result.ok(null);
+      },
+    );
+    expect(find.text('23 h 30'), findsOneWidget);
+    final readsBefore = agendaReads;
+
+    await tester.ensureVisible(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Annuler la visite'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oui, annuler'));
+    await tester.pumpAndSettle();
+
+    expect(agendaReads, greaterThan(readsBefore));
+    expect(find.text('23 h 30'), findsNothing);
+    expect(find.text("Aujourd'hui"), findsNothing);
   });
 
   testWidgets("sans agenda branché, l'accueil n'affiche pas « Aujourd'hui »", (tester) async {
@@ -1760,7 +1842,7 @@ void main() {
         expect(find.text(eldersText), findsOneWidget);
         expectNoPurchase(tester, server, opener);
         // L'accueil est remplacé : ni salutation, ni proposition, ni récap.
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
         expect(find.text('Les nouvelles'), findsNothing);
         expect(find.text('Écouter'), findsNothing);
         // La sécurité d'abord : le SOS appelle, et la déconnexion reste là.
@@ -1882,7 +1964,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(eldersText), findsNothing);
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
     });
 
     testWidgets(
@@ -1896,7 +1978,7 @@ void main() {
         await tester.tap(find.text('Vérifier à nouveau'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text('Vérifier à nouveau'), findsNothing);
       },
     );
@@ -1926,7 +2008,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(eldersText), findsOneWidget);
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
 
         // La lecture suivante réussit : la phrase d'erreur disparaît.
         server.row = _subscriptionRow();
@@ -1960,7 +2042,7 @@ void main() {
         await tester.tap(find.text('Réessayer'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -1974,7 +2056,7 @@ void main() {
           ..queue.add(_subscriptionRow());
         await _launch(tester, subscriptionServer: server);
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -2005,11 +2087,11 @@ void main() {
           AppLifecycleState.resumed,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
 
         late.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.text(eldersText), findsNothing);
       },
     );
@@ -2031,7 +2113,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
       },
     );
 
@@ -2040,7 +2122,7 @@ void main() {
       (tester) async {
         final server = _FakeSubscriptionServer(row: _activeSubscription);
         await _launch(tester, subscriptionServer: server);
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
 
         server.row = _subscriptionRow(status: 'canceled');
         tester.binding.handleAppLifecycleStateChanged(
@@ -2058,7 +2140,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(eldersText), findsOneWidget);
-        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+        expect(find.byType(TodayDateHeader), findsNothing);
       },
     );
   });
@@ -2083,7 +2165,7 @@ void main() {
         subscriptionServer: _FakeSubscriptionServer(row: _activeSubscription),
       );
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.textContaining("doit s'abonner"), findsNothing);
       expect(find.text('Vérifier à nouveau'), findsNothing);
     });
@@ -2098,7 +2180,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.textContaining("doit s'abonner"), findsNothing);
     });
 
@@ -2107,7 +2189,7 @@ void main() {
       (tester) async {
         await _launch(tester, subscriptionServer: _FakeSubscriptionServer());
 
-        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.byType(TodayDateHeader), findsOneWidget);
         expect(find.textContaining("doit s'abonner"), findsNothing);
       },
     );

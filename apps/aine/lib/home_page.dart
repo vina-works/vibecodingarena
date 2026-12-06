@@ -18,6 +18,7 @@ import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
+import 'today_date_header.dart';
 import 'today_moments.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
@@ -30,7 +31,7 @@ const noLinkedCareRecipientMessage =
 const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
-/// Accueil de la personne aidée, en une colonne : la salutation, la proposition
+/// Accueil de la personne aidée, en une colonne : la date du jour, la proposition
 /// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le
 /// dernier Carnet du mois et la lecture d'un document (si le service OCR est
 /// configuré), le bouton d'appel de l'aidant toujours en bas, puis de quoi se
@@ -46,6 +47,7 @@ class HomePage extends StatefulWidget {
     required this.answerProposal,
     required this.listUpcomingVisits,
     this.listTodayAgenda,
+    this.cancelVisit,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -65,6 +67,7 @@ class HomePage extends StatefulWidget {
   final AnswerProposal answerProposal;
   final ListUpcomingVisits listUpcomingVisits;
   final ListTodayAgenda? listTodayAgenda;
+  final CancelVisit? cancelVisit;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -89,6 +92,9 @@ class _HomePageState extends State<HomePage> {
 
   bool _loading = true;
   CareRecipient? _careRecipient;
+
+  /// Monte quand une visite vient d'être annulée : « Aujourd'hui » se relit.
+  int _visitsCancelled = 0;
   String? _loadError;
 
   /// Vrai quand l'abonnement dit que l'accès est arrêté : le paywall remplace alors l'accueil.
@@ -261,6 +267,18 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  /// L'annulation de la carte des visites, qui relit aussi « Aujourd'hui » : une visite annulée
+  /// ne doit pas rester dans la journée. Absente si l'app ne permet pas d'annuler.
+  CancelVisit? get _cancelVisit {
+    final cancel = widget.cancelVisit;
+    if (cancel == null) return null;
+    return ({required String registrationId}) async {
+      final res = await cancel(registrationId: registrationId);
+      if (mounted && res.isOk) setState(() => _visitsCancelled++);
+      return res;
+    };
+  }
+
   void _reloadAll() {
     setState(() {
       _callError = null;
@@ -282,12 +300,11 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (!_loading && _loadError == null && _careRecipient != null) {
-      final name = _careRecipient!.fullName.trim();
-      // Au-delà de 160 % de taille de texte, la salutation, l'appel et les deux
+      // Au-delà de 160 % de taille de texte, la date, l'appel et les deux
       // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
       // que de couper. Au plancher de 130 %, rien ne défile.
       final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
-      final stack = _stack(theme, name);
+      final stack = _stack(theme);
       final bottom = _bottom(theme, controller);
       return Scaffold(
         body: SafeArea(
@@ -467,21 +484,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
+  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la date du jour,
   /// la proposition d'activité, le récap vocal, l'accès aux nouvelles puis les
   /// prochaines visites.
-  List<Widget> _stack(ThemeData theme, String name) {
+  List<Widget> _stack(ThemeData theme) {
     return [
-      Semantics(
-        header: true,
-        child: Text(
-          name.isEmpty ? 'Bonjour' : 'Bonjour $name',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      // Comme la maquette « Ma journée » : la date du jour ouvre l'accueil, sans salutation.
+      const TodayDateHeader(),
       const SizedBox(height: 16),
       // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
       // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
@@ -500,7 +509,7 @@ class _HomePageState extends State<HomePage> {
       if (widget.listTodayAgenda case final agenda?)
         TodayMoments(
           // Une nouvelle clé relit la liste : la visite acceptée y apparaît tout de suite.
-          key: ValueKey(('moments', _visitsReads)),
+          key: ValueKey(('moments', _visitsReads, _visitsCancelled)),
           careRecipientId: _careRecipient!.id,
           listTodayAgenda: agenda,
         ),
@@ -531,6 +540,7 @@ class _HomePageState extends State<HomePage> {
         key: ValueKey(_visitsReads),
         careRecipientId: _careRecipient!.id,
         listUpcomingVisits: widget.listUpcomingVisits,
+        cancelVisit: _cancelVisit,
       ),
       LatestMonthlyRecapCard(
         careRecipientId: _careRecipient!.id,
