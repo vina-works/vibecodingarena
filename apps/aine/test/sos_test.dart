@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
@@ -44,6 +46,82 @@ class _FakeCallPlatform implements CallPlatform {
   Future<void> openDialer(String number) async {
     if (shouldFailWith != null) throw shouldFailWith!;
     dialerCalls.add(number);
+  }
+}
+
+class _HangingDirectCallPlatform implements CallPlatform {
+  final dialerCalls = <String>[];
+
+  @override
+  Future<bool> hasCallPermission() async => true;
+
+  @override
+  Future<bool> requestCallPermission() async => true;
+
+  @override
+  Future<void> placeDirectCall(String number) => Completer<void>().future;
+
+  @override
+  Future<void> openDialer(String number) async {
+    dialerCalls.add(number);
+  }
+}
+
+class _FailingMethodsCallPlatform implements CallPlatform {
+  @override
+  Future<bool> hasCallPermission() async => true;
+
+  @override
+  Future<bool> requestCallPermission() async => true;
+
+  @override
+  Future<void> placeDirectCall(String number) async {
+    throw const SosCallException('Échec direct');
+  }
+
+  @override
+  Future<void> openDialer(String number) async {
+    throw const SosCallException('Échec dialer');
+  }
+}
+
+class _MissingPluginCallPlatform implements CallPlatform {
+  @override
+  Future<bool> hasCallPermission() async => true;
+
+  @override
+  Future<bool> requestCallPermission() async => true;
+
+  @override
+  Future<void> placeDirectCall(String number) async {
+    throw const SosCallException('Canal absent');
+  }
+
+  @override
+  Future<void> openDialer(String number) async {
+    throw const SosCallException('Canal absent');
+  }
+}
+
+class _AbsentChannelCallPlatform implements CallPlatform {
+  @override
+  Future<bool> hasCallPermission() async {
+    throw const SosCallException("L'appel n'a pas pu se lancer.");
+  }
+
+  @override
+  Future<bool> requestCallPermission() async {
+    throw const SosCallException("L'appel n'a pas pu se lancer.");
+  }
+
+  @override
+  Future<void> placeDirectCall(String number) async {
+    throw const SosCallException("L'appel n'a pas pu se lancer.");
+  }
+
+  @override
+  Future<void> openDialer(String number) async {
+    throw const SosCallException("L'appel n'a pas pu se lancer.");
   }
 }
 
@@ -158,7 +236,7 @@ void main() {
       expect(platform.directCalls, isEmpty);
     });
 
-    test('le faux lève SosCallException : rend Result.err avec le même message', () async {
+    test('le canal échoue partout : le message dit quel numéro composer', () async {
       final platform = _FakeCallPlatform(
         hasPermission: true,
         shouldFailWith: const SosCallException("L'appel a échoué."),
@@ -168,9 +246,11 @@ void main() {
       final result = await placeCall(contact);
 
       expect(result, isA<Err<SosCallOutcome>>());
+      // Le message du canal est technique : on garde une phrase unique, avec le
+      // numéro, pour que l'appel reste possible en le composant à la main.
       expect(
         (result as Err<SosCallOutcome>).error.message,
-        "L'appel a échoué.",
+        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
       );
     });
 
@@ -189,6 +269,64 @@ void main() {
       expect(platform.requestPermissionCalls, 0);
       expect(platform.directCalls, isEmpty);
       expect(platform.dialerCalls, isEmpty);
+    });
+
+    test('appel direct ne répond pas dans le délai : repli vers le composeur', () async {
+      final platform = _HangingDirectCallPlatform();
+      final placeCall = makePlaceSosCall(
+        platform: platform,
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      final result = await placeCall(contact);
+
+      expect(result, isA<Ok<SosCallOutcome>>());
+      expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.dialerOpened);
+      expect(platform.dialerCalls, ['0612345678']);
+    });
+
+    test('les deux méthodes échouent : invite à composer à la main avec le bon numéro', () async {
+      final platform = _FailingMethodsCallPlatform();
+      final placeCall = makePlaceSosCall(
+        platform: platform,
+        timeout: const Duration(milliseconds: 50),
+      );
+
+      final result = await placeCall(contact);
+
+      expect(result, isA<Err<SosCallOutcome>>());
+      expect(
+        (result as Err<SosCallOutcome>).error.message,
+        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
+      );
+    });
+
+    test(
+        'canal absent sur web et tablettes : message contient le numéro et invite à composer',
+        () async {
+      final platform = _MissingPluginCallPlatform();
+      final placeCall = makePlaceSosCall(platform: platform);
+
+      final result = await placeCall(contact);
+
+      expect(result, isA<Err<SosCallOutcome>>());
+      final message = (result as Err<SosCallOutcome>).error.message;
+      expect(message, contains('0612345678'));
+      expect(message, contains('Compose le 0612345678 à la main.'));
+      expect(message, isNot(contains('Réessaie')));
+    });
+
+    test('canal absent dès la permission : le message donne quand même le numéro', () async {
+      final platform = _AbsentChannelCallPlatform();
+      final placeCall = makePlaceSosCall(platform: platform);
+
+      final result = await placeCall(contact);
+
+      expect(result, isA<Err<SosCallOutcome>>());
+      expect(
+        (result as Err<SosCallOutcome>).error.message,
+        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
+      );
     });
   });
 }

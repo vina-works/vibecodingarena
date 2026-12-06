@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 
 import 'home_page.dart';
 import 'sos/place_sos_call.dart';
@@ -12,12 +13,14 @@ class App extends StatelessWidget {
     super.key,
     required this.auth,
     required this.getLinkedCareRecipient,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -34,6 +37,7 @@ class App extends StatelessWidget {
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,
+          loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,
         ),
