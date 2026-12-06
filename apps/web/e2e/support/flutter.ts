@@ -19,7 +19,7 @@ export async function enableSemantics(page: Page) {
   await page.locator('flt-semantics').first().waitFor({ state: 'attached' });
 }
 
-const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Champ par son libellé. Flutter ajoute le texte d'aide (hintText) au nom accessible. */
 export const field = (page: Page, label: string) =>
@@ -42,7 +42,7 @@ export const button = (page: Page, name: string | RegExp) =>
 export const text = (page: Page, value: string) =>
   page
     .getByText(value)
-    .or(page.locator(`[aria-label*="${value.replace(/"/g, '\\"')}"]`))
+    .or(page.locator(`[aria-label*="${value.replace(/["\\]/g, '\\$&')}"]`))
     .first();
 
 /**

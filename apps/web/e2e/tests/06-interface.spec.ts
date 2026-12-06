@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { button, expectButtonsInsideViewport, field, login, seedData, shot, text } from '../support/flutter';
+import { button, escape, expectButtonsInsideViewport, field, login, seedData, shot, text } from '../support/flutter';
 
-const card = (page: Page, title: string) => page.getByRole('progressbar', { name: new RegExp(title) });
+const card = (page: Page, title: string) => page.getByRole('progressbar', { name: new RegExp(escape(title)) });
 
 test.describe('Interface', () => {
   test('thèmes clair, sombre, contraste élevé et actualisation', async ({ page }) => {
@@ -12,12 +12,17 @@ test.describe('Interface', () => {
     await shot(page, '26-theme-menu');
     await page.keyboard.press('Escape');
 
+    // Chaque thème change vraiment le rendu : trois images différentes.
+    const renders = [(await page.screenshot()).toString('base64')];
     for (const [label, file] of [['Thème sombre', '27-theme-sombre'], ['Contraste élevé', '27-theme-contraste'], ['Thème clair', '']]) {
       await page.getByRole('button', { name: 'Changer le thème' }).click();
       await page.getByRole('menuitem', { name: label }).click();
       await expect(page.getByRole('menuitem')).toHaveCount(0);
       if (file) await shot(page, file);
+      else await page.waitForTimeout(400);
+      renders.push((await page.screenshot()).toString('base64'));
     }
+    expect(new Set(renders.slice(0, 3)).size, 'clair, sombre et contraste élevé doivent différer').toBe(3);
 
     await button(page, 'Actualiser les données').click();
     await expect(text(page, s.association.orgName)).toBeVisible();

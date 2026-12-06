@@ -6,7 +6,8 @@ test.describe('Journal EHPAD', () => {
   test("l'onglet n'existe que pour un EHPAD", async ({ page }) => {
     const s = seedData();
     await login(page, s.association.email, s.association.password);
-    await expect(page.getByRole('button', { name: /Notifications/ })).toBeVisible();
+    // L'onglet dépend du type de la structure : on attend qu'elle soit chargée.
+    await expect(text(page, s.association.orgName)).toBeVisible();
     await expect(page.getByRole('button', { name: /Journal EHPAD/ })).toHaveCount(0);
   });
 

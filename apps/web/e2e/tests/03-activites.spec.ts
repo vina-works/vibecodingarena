@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { button, field, focus, login, pickTime, seedData, shot, text, type } from '../support/flutter';
+import { button, escape, field, focus, login, pickTime, seedData, shot, text, type } from '../support/flutter';
 import { rest, signIn } from '../support/supabase';
 
 // Les scénarios s'enchaînent sur la même structure : l'ordre compte.
 test.describe.configure({ mode: 'serial' });
 
 /** Carte d'une activité dans « Mes activités ». */
-const card = (page: Page, title: string) => page.getByRole('progressbar', { name: new RegExp(title) });
+const card = (page: Page, title: string) => page.getByRole('progressbar', { name: new RegExp(escape(title)) });
 
 const tinyPng =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

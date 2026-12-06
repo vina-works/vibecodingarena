@@ -2,7 +2,21 @@
 // par l'API, avec le jeton d'un compte qui n'a pas le droit.
 import { expect, test } from '@playwright/test';
 import { freshAccount, seedData } from '../support/flutter';
-import { rest, rpc, signIn } from '../support/supabase';
+import { must, rest, rpc, signIn } from '../support/supabase';
+
+type Reply = { status: number; body: any };
+
+/**
+ * Refus de la base, et pour la bonne raison : un 403 vient aussi d'un droit de
+ * table manquant ou d'un jeton expiré. On vérifie donc le code et le message.
+ */
+function expectDenied(res: Reply, message: string | RegExp) {
+  expect(res.status, JSON.stringify(res.body)).toBe(403);
+  expect(res.body.code).toBe('42501');
+  expect(res.body.message).toMatch(message);
+}
+
+const rls = /row-level security/;
 
 test.describe('Droits vérifiés par la base (RLS)', () => {
   test("un EHPAD ne touche pas aux activités d'une autre structure", async () => {
@@ -20,7 +34,7 @@ test.describe('Droits vérifiés par la base (RLS)', () => {
       organization_id: s.association.orgId, title: 'Intruse', starts_at: new Date().toISOString(),
       ends_at: new Date().toISOString(), location: 'Ailleurs', capacity: 5, theme: 'Musique',
     });
-    expect(ins.status).toBe(403);
+    expectDenied(ins, rls);
 
     const asso = await signIn(s.association.email, s.association.password);
     const still = await rest(asso, 'GET', `activities?id=eq.${id}&select=title`);
@@ -29,20 +43,33 @@ test.describe('Droits vérifiés par la base (RLS)', () => {
 
   test("une association ne lit ni n'écrit le journal d'un EHPAD", async () => {
     const s = seedData();
+    const ehpad = await signIn(s.ehpad.email, s.ehpad.password);
     const asso = await signIn(s.association.email, s.association.password);
-    const residents = await rest(asso, 'GET', `care_recipients?ehpad_id=eq.${s.ehpad.orgId}&select=id`);
+
+    // Témoin : une nouvelle existe et l'EHPAD la lit. Sans elle, une lecture vide
+    // ne prouverait rien.
+    const [entry] = await must(
+      rest(ehpad, 'POST', 'journal_entries', {
+        ehpad_id: s.ehpad.orgId, care_recipient_id: s.resident.id, author_id: ehpad.userId, content: 'Nouvelle témoin des droits.',
+      }),
+      'Nouvelle témoin',
+    );
+    const own = await rest(ehpad, 'GET', `journal_entries?id=eq.${entry.id}&select=id`);
+    expect(own.body).toEqual([{ id: entry.id }]);
+
+    const residents = await rest(asso, 'GET', `care_recipients?id=eq.${s.resident.id}&select=id`);
     expect(residents.body).toEqual([]);
+
+    const read = await rest(asso, 'GET', `journal_entries?id=eq.${entry.id}&select=id`);
+    expect(read.body).toEqual([]);
 
     const ins = await rest(asso, 'POST', 'journal_entries', {
       ehpad_id: s.ehpad.orgId, care_recipient_id: s.resident.id, author_id: asso.userId, content: 'Fausse nouvelle',
     });
-    expect(ins.status).toBe(403);
-
-    const entries = await rest(asso, 'GET', `journal_entries?care_recipient_id=eq.${s.resident.id}`);
-    expect(entries.body).toEqual([]);
+    expectDenied(ins, rls);
   });
 
-  test('un compte sans structure ne modifie aucune structure et ne se donne pas de rôle', async () => {
+  test('un compte sans structure ne modifie aucune structure et ne donne aucun rôle', async () => {
     const s = seedData();
     const me = (await freshAccount('Intrus')).session;
 
@@ -50,10 +77,11 @@ test.describe('Droits vérifiés par la base (RLS)', () => {
     expect(upd.status < 300 ? upd.body : []).toEqual([]);
 
     const add = await rpc(me, 'add_organization_staff_by_email', { p_email: s.family.email });
-    expect(add.status).toBeGreaterThanOrEqual(400);
+    expectDenied(add, 'not attached to an organization');
 
-    const role = await rpc(me, 'set_user_role', { target: me.userId, new_role: 'admin' });
-    expect(role.status).toBeGreaterThanOrEqual(400);
+    // Un autre compte que le sien : changer son propre rôle est refusé à tous, admin compris.
+    const role = await rpc(me, 'set_user_role', { target: s.family.userId, new_role: 'admin' });
+    expectDenied(role, 'forbidden');
 
     const asso = await signIn(s.association.email, s.association.password);
     const org = await rest(asso, 'GET', `organizations?id=eq.${s.association.orgId}&select=name`);
@@ -64,11 +92,17 @@ test.describe('Droits vérifiés par la base (RLS)', () => {
     const s = seedData();
     const ehpad = await signIn(s.ehpad.email, s.ehpad.password);
     const family = await signIn(s.family.email, s.family.password);
-    const regs = await rest(family, 'GET', `registrations?activity_id=eq.${s.activities.upcoming.id}&select=id`);
-    expect(regs.body.length).toBeGreaterThan(0);
+    const query = `registrations?activity_id=eq.${s.activities.upcoming.id}&select=id,attendance,attendance_note&order=id`;
+    const before = await rest(family, 'GET', query);
+    expect(before.body.length).toBeGreaterThan(0);
+    const target = before.body[0];
+
     const res = await rpc(ehpad, 'mark_registration_attendance', {
-      p_registration_id: regs.body[0].id, p_attendance: 'venu', p_note: null,
+      p_registration_id: target.id, p_attendance: target.attendance === 'venu' ? 'pas_venu' : 'venu', p_note: 'Pointage intrus',
     });
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expectDenied(res, 'not allowed to mark attendance for this registration');
+
+    const after = await rest(family, 'GET', query);
+    expect(after.body).toEqual(before.body);
   });
 });
