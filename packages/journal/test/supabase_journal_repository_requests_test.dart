@@ -74,8 +74,9 @@ void main() {
     final fake = _RecordingHttp([
       (200, [_row]),
     ]);
-    final result = await SupabaseJournalRepository(_client(fake))
-        .listJournalEntries(careRecipientId: 'proche-1');
+    final result = await SupabaseJournalRepository(
+      _client(fake),
+    ).listJournalEntries(careRecipientId: 'proche-1');
 
     expect(result.when(ok: (e) => e.length, err: (_) => -1), 1);
     final columns = fake.requests.single.url.queryParameters['select']!;
@@ -89,8 +90,9 @@ void main() {
       (200, {'name': 'EHPAD des Tilleuls'}),
       (200, [_row]),
     ]);
-    final result = await SupabaseElderJournalRepository(_client(fake))
-        .loadElderJournal(careRecipientId: 'proche-1');
+    final result = await SupabaseElderJournalRepository(
+      _client(fake),
+    ).loadElderJournal(careRecipientId: 'proche-1');
 
     expect(result.when(ok: (j) => j.entries.length, err: (_) => -1), 1);
     expect(fake.requests, hasLength(3));
@@ -155,7 +157,9 @@ void main() {
     expect(result.when(ok: (e) => e.id, err: (_) => 'err'), 'j-1');
     final insert = fake.requests.last;
     expect(insert.url.queryParameters['select'], isNot(contains('title')));
-    expect(jsonDecode(fake.bodies.last) as Map<String, dynamic>,
-        isNot(contains('title')));
+    expect(
+      jsonDecode(fake.bodies.last) as Map<String, dynamic>,
+      isNot(contains('title')),
+    );
   });
 }

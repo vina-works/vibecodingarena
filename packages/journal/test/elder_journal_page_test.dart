@@ -56,7 +56,9 @@ void main() {
     expect(find.text('1 sur 1'), findsOneWidget);
   });
 
-  testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (tester) async {
+  testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (
+    tester,
+  ) async {
     final entry = _entry(
       id: 'e1',
       content: 'Promenade au parc ensoleillé.',

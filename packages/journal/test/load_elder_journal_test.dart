@@ -50,7 +50,10 @@ void main() {
         ok: (_) => fail('devrait échouer'),
         err: (e) {
           expect(e.code, AppErrorCode.validation);
-          expect(e.message, "Votre compte n'est pas encore relié à votre fiche.");
+          expect(
+            e.message,
+            "Votre compte n'est pas encore relié à votre fiche.",
+          );
         },
       );
     },
