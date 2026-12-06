@@ -42,7 +42,7 @@ class PaywallPage extends StatefulWidget {
   State<PaywallPage> createState() => _PaywallPageState();
 }
 
-const _conflictText = "Ton paiement est en cours d'enregistrement. Actualise dans un instant.";
+const _conflictText = "Un abonnement existe déjà pour ce cercle. Actualise dans un instant.";
 const _checkoutOpened =
     "La page de paiement s'est ouverte dans ton navigateur. Une fois fini, reviens ici : l'écran se met à jour.";
 const _portalOpened =

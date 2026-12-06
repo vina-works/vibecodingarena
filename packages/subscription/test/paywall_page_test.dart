@@ -264,6 +264,7 @@ void main() {
       final h = await _open(tester, PaywallAudience.principal, _pastDue);
 
       expect(find.text("S'abonner"), findsNothing);
+      expect(find.text("Pour continuer à utiliser le cercle de Simone, règle ton abonnement."), findsOneWidget);
       await tester.tap(find.text("Gérer l'abonnement"));
       await tester.pumpAndSettle();
 
@@ -292,7 +293,7 @@ void main() {
 
       expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
       expect(find.text('Ton abonnement est actif.'), findsOneWidget);
-      expect(find.textContaining("en cours d'enregistrement"), findsNothing);
+      expect(find.textContaining("existe déjà"), findsNothing);
     });
 
     testWidgets("si la relecture est encore expirée, la phrase explique et reste affichée", (tester) async {
@@ -303,7 +304,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
-      expect(find.text("Ton paiement est en cours d'enregistrement. Actualise dans un instant."), findsOneWidget);
+      expect(find.text("Un abonnement existe déjà pour ce cercle. Actualise dans un instant."), findsOneWidget);
       expect(find.text("S'abonner"), findsOneWidget);
     });
   });
