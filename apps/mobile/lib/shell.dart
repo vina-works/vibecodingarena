@@ -112,7 +112,7 @@ class _FamilyShellState extends State<FamilyShell> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vibe Coding Arena'),
+        title: const Text('Simone'),
         actions: [
           if (_tab == _planningTab && id != null && widget.documentPage != null)
             IconButton(

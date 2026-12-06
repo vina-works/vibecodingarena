@@ -29,6 +29,13 @@ Future<ThemeData> _themeOf(WidgetTester tester, Brightness platform) async {
 }
 
 void main() {
+  testWidgets("le titre de l'app, lu par le navigateur et le téléphone, est Simone", (tester) async {
+    final auth = AuthController(AuthUseCases.fromRepository(_NobodySignedIn()));
+    await auth.init();
+    await tester.pumpWidget(App(auth: auth));
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'Simone');
+  });
+
   testWidgets('thème Simone famille : couleurs du design system, boutons de 56 px',
       (tester) async {
     final theme = await _themeOf(tester, Brightness.light);

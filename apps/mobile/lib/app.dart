@@ -17,7 +17,7 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     final features = this.features;
     return MaterialApp(
-      title: 'Vibe Coding Arena',
+      title: 'Simone',
       // Gabarit famille du design system ; le soir, le thème sombre suit le
       // réglage du téléphone.
       theme: buildSimoneTheme(taille: SimoneTaille.famille),

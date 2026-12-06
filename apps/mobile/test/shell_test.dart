@@ -38,6 +38,12 @@ Widget _shell() => MaterialApp(
     );
 
 void main() {
+  testWidgets('la barre du haut porte le nom du produit, Simone', (tester) async {
+    await tester.pumpWidget(_shell());
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Simone')), findsOneWidget);
+    expect(find.text('Vibe Coding Arena'), findsNothing);
+  });
+
   testWidgets('la barre a trois entrées, Cercle au centre sur le dôme, choisi au départ', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(_shell());
