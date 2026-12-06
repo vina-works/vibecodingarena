@@ -30,7 +30,12 @@ class _Fake {
   Future<Result<List<CircleMessage>>> list({required String careRecipientId}) async =>
       listError ?? Result.ok(messages);
 
-  Future<Result<void>> send({required String careRecipientId, required String body}) async {
+  // caregiversOnly accepté : le faux suit SendCircleMessage avant et après #409.
+  Future<Result<void>> send({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
     sent.add(body);
     if (sendResult.isOk) {
       messages = [...messages, _message('new', 'Antoine', body, _now, mine: true)];
@@ -178,7 +183,8 @@ void main() {
               _message('m-$careRecipientId', 'Kate', 'Fil de $careRecipientId', _now),
             ]);
           },
-          sendMessage: ({required careRecipientId, required body}) async => const Result.ok(null),
+          sendMessage: ({required careRecipientId, required body, caregiversOnly = false}) async =>
+              const Result.ok(null),
           now: () => _now,
         ),
       ),
