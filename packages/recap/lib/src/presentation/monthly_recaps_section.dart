@@ -111,11 +111,25 @@ class MonthlyRecapsSection extends StatelessWidget {
                 color: theme.colorScheme.secondaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text(
-                    controller.notice!,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSecondaryContainer,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        controller.notice!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                      if (controller.readyUrl != null) ...[
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () =>
+                              controller.openReadyUrl(onOpenUrl: onOpenUrl),
+                          icon: const Icon(Icons.open_in_new),
+                          label: const Text('Ouvrir le lien'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

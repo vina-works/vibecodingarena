@@ -30,6 +30,7 @@ class RecapController extends ChangeNotifier {
   String? _openingPath;
   String? _error;
   String? _notice;
+  String? _readyUrl;
 
   List<RecapResident> get residents => _residents;
   String? get selectedResidentId => _selectedResidentId;
@@ -43,6 +44,9 @@ class RecapController extends ChangeNotifier {
   String? get openingPath => _openingPath;
   String? get error => _error;
   String? get notice => _notice;
+  /// Lien signé que le navigateur a refusé d'ouvrir : la vue le propose en
+  /// bouton, pour que l'ouverture parte d'un clic.
+  String? get readyUrl => _readyUrl;
 
   void selectPeriodMonth(String periodMonth) {
     if (!isValidPeriodMonth(periodMonth)) return;
@@ -82,6 +86,7 @@ class RecapController extends ChangeNotifier {
   Future<void> selectResident(String careRecipientId) async {
     _selectedResidentId = careRecipientId;
     _notice = null;
+    _readyUrl = null;
     notifyListeners();
     await loadRecaps(careRecipientId);
   }
@@ -95,6 +100,9 @@ class RecapController extends ChangeNotifier {
     final res = await _useCases.listMonthlyRecaps(
       careRecipientId: careRecipientId,
     );
+    // Un autre résident a été choisi pendant l'attente : cette liste n'est
+    // plus la sienne, le chargement en cours s'en occupe.
+    if (careRecipientId != _selectedResidentId) return;
     _loadingRecaps = false;
 
     switch (res) {
@@ -117,6 +125,7 @@ class RecapController extends ChangeNotifier {
     _generating = true;
     _error = null;
     _notice = null;
+    _readyUrl = null;
     notifyListeners();
 
     final res = await _useCases.generateMonthlyRecap(
@@ -124,6 +133,12 @@ class RecapController extends ChangeNotifier {
       periodMonth: _selectedPeriodMonth,
     );
     _generating = false;
+
+    // Un autre résident est affiché : ne pas glisser ce carnet dans sa liste.
+    if (targetId != _selectedResidentId) {
+      notifyListeners();
+      return res is Ok;
+    }
 
     switch (res) {
       case Ok(:final value):
@@ -149,6 +164,7 @@ class RecapController extends ChangeNotifier {
     _openingPath = recap.storagePath;
     _error = null;
     _notice = null;
+    _readyUrl = null;
     notifyListeners();
 
     final res = await _useCases.getRecapDownloadUrl(
@@ -161,7 +177,9 @@ class RecapController extends ChangeNotifier {
         final opener = onOpenUrl ?? openRecapUrl;
         final opened = await opener(value);
         if (!opened) {
-          _notice = 'Lien PDF prêt pour ${recap.periodLabel}.';
+          _readyUrl = value;
+          _notice = "Ton navigateur a bloqué l'ouverture du PDF de "
+              '${recap.periodLabel}. Clique sur « Ouvrir le lien ».';
         }
         notifyListeners();
         return value;
@@ -169,6 +187,19 @@ class RecapController extends ChangeNotifier {
         _error = error.message;
         notifyListeners();
         return null;
+    }
+  }
+
+  /// Rouvre le lien gardé par [openRecap]. Aucun `await` avant l'ouverture :
+  /// le navigateur doit voir le clic, sinon il bloque encore l'onglet.
+  Future<void> openReadyUrl({RecapUrlOpener? onOpenUrl}) async {
+    final url = _readyUrl;
+    if (url == null) return;
+    final opener = onOpenUrl ?? openRecapUrl;
+    if (await opener(url)) {
+      _readyUrl = null;
+      _notice = null;
+      notifyListeners();
     }
   }
 }
