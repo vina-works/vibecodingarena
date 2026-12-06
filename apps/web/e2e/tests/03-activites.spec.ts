@@ -18,7 +18,7 @@ test.describe('Activités de la structure', () => {
     await expect(text(page, 'À venir : 2')).toBeVisible();
     await expect(text(page, 'Passées : 1')).toBeVisible();
     await expect(text(page, 'Annulées : 0')).toBeVisible();
-    await expect(text(page, 'Inscrits cumulés : 3 sur 30 (10 %)')).toBeVisible();
+    await expect(text(page, 'Inscrits cumulés : 3 (3 sur 30 places, 10 %)')).toBeVisible();
     await expect(text(page, '2 inscrits sur 10')).toBeVisible();
     await shot(page, '11-activites-tableau-de-bord');
 
