@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
@@ -16,8 +17,9 @@ const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
 
-/// Accueil de la personne aidée : sa salutation, le bouton d'appel SOS, le
-/// récap vocal en un geste et de quoi se déconnecter, sans liste ni formulaire.
+/// Accueil de la personne aidée, en une colonne : la salutation, le récap vocal,
+/// la proposition d'activité en cours, l'accès aux nouvelles, le bouton d'appel
+/// de l'aidant toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -25,6 +27,8 @@ class HomePage extends StatefulWidget {
     required this.getLinkedCareRecipient,
     required this.getDailyRecap,
     required this.speech,
+    required this.loadProposal,
+    required this.answerProposal,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
@@ -34,6 +38,8 @@ class HomePage extends StatefulWidget {
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final GetDailyRecap getDailyRecap;
   final SpeechSynthesizer speech;
+  final LoadProposal loadProposal;
+  final AnswerProposal answerProposal;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
@@ -163,6 +169,49 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final controller = widget.controller;
+
+    if (!_loading && _loadError == null && _careRecipient != null) {
+      final name = _careRecipient!.fullName.trim();
+      // L'appel et la déconnexion restent ancrés en bas ; le reste défile si le
+      // récap, la proposition et les nouvelles dépassent la hauteur disponible.
+      final content = ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _linkedContent(theme, name),
+                ),
+              ),
+            ),
+            ..._sos(theme),
+            if (_sosError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: FilledButton.icon(
+                  onPressed: _loadSos,
+                  icon: const Icon(Icons.refresh, size: 32),
+                  label: const Text('Réessayer'),
+                ),
+              ),
+            const SizedBox(height: 16),
+            ..._signOut(theme, controller),
+          ],
+        ),
+      );
+      return Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: content),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -176,78 +225,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   ..._greeting(theme),
                   const SizedBox(height: 32),
-                  SosButton(
-                    contact: _sosContact,
-                    onPressed: (!_loadingSos &&
-                            _sosContact != null &&
-                            !_calling)
-                        ? _callSos
-                        : null,
-                  ),
-                  if (_sosContact != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Text(
-                        'Tu appelles ${_sosContact!.name}',
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
-                  if (_careRecipient != null &&
-                      !_loadingSos &&
-                      _sosContact == null &&
-                      _sosError == null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          sosNoSharedNumberMessage,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                    ),
-                  if (_sosError case final error?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (_callError case final error?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (!_loading &&
-                      _loadError == null &&
-                      _careRecipient != null) ...[
-                    const SizedBox(height: 32),
-                    RecapPlayer(
-                      careRecipientId: _careRecipient!.id,
-                      getDailyRecap: widget.getDailyRecap,
-                      speech: widget.speech,
-                    ),
-                  ],
+                  ..._sos(theme),
                   if (_loadError != null || _sosError != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
@@ -258,44 +236,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   const SizedBox(height: 48),
-                  if (!_loading && _loadError == null && _careRecipient != null) ...[
-                    FilledButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ElderJournalPage(
-                              careRecipientId: _careRecipient!.id,
-                              loadElderJournal: widget.loadElderJournal,
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.newspaper, size: 32),
-                      label: const Text('Les nouvelles'),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                  OutlinedButton.icon(
-                    onPressed: controller.busy ? null : controller.signOut,
-                    icon: const Icon(Icons.logout, size: 32),
-                    label: const Text('Se déconnecter'),
-                  ),
-                  // Sans réseau, la déconnexion échoue : sans ce message,
-                  // le bouton semblerait ne rien faire.
-                  if (controller.error case final error?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ),
+                  ..._signOut(theme, controller),
                 ],
               ),
             ),
@@ -304,6 +245,143 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  /// Le contenu défilant de l'accueil quand la fiche est liée : la salutation,
+  /// le récap, la proposition en cours et l'accès aux nouvelles. L'appel et la
+  /// déconnexion restent ancrés sous ce bloc.
+  List<Widget> _linkedContent(ThemeData theme, String name) {
+    final panel = ProposalPanel(
+      careRecipientId: _careRecipient!.id,
+      loadProposal: widget.loadProposal,
+      answerProposal: widget.answerProposal,
+    );
+    return [
+      Semantics(
+        header: true,
+        child: Text(
+          name.isEmpty ? 'Bonjour' : 'Bonjour $name',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      const SizedBox(height: 16),
+      RecapPlayer(
+        careRecipientId: _careRecipient!.id,
+        getDailyRecap: widget.getDailyRecap,
+        speech: widget.speech,
+      ),
+      const SizedBox(height: 8),
+      SizedBox(height: 340, child: panel),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ElderJournalPage(
+                careRecipientId: _careRecipient!.id,
+                loadElderJournal: widget.loadElderJournal,
+              ),
+            ),
+          );
+        },
+        icon: const Icon(Icons.newspaper, size: 32),
+        label: const Text('Les nouvelles'),
+      ),
+    ];
+  }
+
+  /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,
+  /// l'absence de numéro partagé, les deux erreurs possibles.
+  List<Widget> _sos(ThemeData theme) => [
+        SosButton(
+          contact: _sosContact,
+          onPressed: (!_loadingSos && _sosContact != null && !_calling)
+              ? _callSos
+              : null,
+        ),
+        if (_sosContact != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              'Tu appelles ${_sosContact!.name}',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+        if (_careRecipient != null &&
+            !_loadingSos &&
+            _sosContact == null &&
+            _sosError == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                sosNoSharedNumberMessage,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+          ),
+        if (_sosError case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          ),
+        if (_callError case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          ),
+      ];
+
+  /// Le bouton de déconnexion et son message d'échec. Les deux écrans de
+  /// l'accueil le portent : sans lui, la personne aidée resterait bloquée.
+  List<Widget> _signOut(ThemeData theme, AuthController controller) => [
+        OutlinedButton.icon(
+          onPressed: controller.busy ? null : controller.signOut,
+          icon: const Icon(Icons.logout, size: 32),
+          label: const Text('Se déconnecter'),
+        ),
+        // Sans réseau, la déconnexion échoue : sans ce message, le bouton
+        // semblerait ne rien faire.
+        if (controller.error case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          ),
+      ];
 
   List<Widget> _greeting(ThemeData theme) {
     if (_loading) {

@@ -147,7 +147,7 @@ void main() {
     await tester.tap(find.text('Écouter'));
     await tester.pump();
 
-    expect(getDailyRecap.calls, 1);
+    expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
     expect(
       speech.spokenText,
@@ -187,6 +187,27 @@ void main() {
     expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
     expect(speech.spokenText, 'Voici ta journée. Nouvelle du jour.');
+  });
+
+  testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée',
+      (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(
+      Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
+    );
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    getDailyRecap.result = Result.ok(
+      _recap([
+        _entry(content: 'Promenade au jardin'),
+        _entry(content: 'Nouvelle publiée à 15 h'),
+      ]),
+    );
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.spokenText, contains('Nouvelle publiée à 15 h'));
   });
 
   testWidgets('pendant le chargement, le bouton est désactivé', (tester) async {

@@ -38,12 +38,19 @@ class _RecapPlayerState extends State<RecapPlayer> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _loadError = null;
-      _speechError = null;
-    });
+  Future<void> _load({bool showLoading = true}) async {
+    if (showLoading) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+        _speechError = null;
+      });
+    } else {
+      setState(() {
+        _loadError = null;
+        _speechError = null;
+      });
+    }
     final res = await widget.getDailyRecap(
       careRecipientId: widget.careRecipientId,
       day: DateTime.now(),
@@ -63,13 +70,12 @@ class _RecapPlayerState extends State<RecapPlayer> {
 
   Future<void> _play() async {
     if (_playing) return;
-    var recap = _recap;
-    if (recap == null || !_isToday(recap.day)) {
-      await _load();
-      if (!mounted) return;
-      recap = _recap;
-    }
-    if (recap == null || !_isToday(recap.day)) return;
+    // Chaque tap relit le récap : une nouvelle publiée pendant que l'accueil
+    // reste ouvert doit être prononcée, sans attendre un redémarrage.
+    await _load(showLoading: false);
+    if (!mounted) return;
+    final recap = _recap;
+    if (recap == null) return;
     final generation = ++_generation;
     setState(() {
       _playing = true;
@@ -205,9 +211,4 @@ class _RecapPlayerState extends State<RecapPlayer> {
       ],
     );
   }
-}
-
-bool _isToday(DateTime day) {
-  final now = DateTime.now();
-  return day.year == now.year && day.month == now.month && day.day == now.day;
 }
