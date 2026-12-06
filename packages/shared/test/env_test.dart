@@ -10,4 +10,13 @@ void main() {
       Env.ocrApiUrl.isNotEmpty && Env.ocrApiKey.isNotEmpty,
     );
   });
+
+  test('Env expose sttApiUrl, sttApiKey et isSttConfigured', () {
+    expect(Env.sttApiUrl, isA<String>());
+    expect(Env.sttApiKey, isA<String>());
+    expect(
+      Env.isSttConfigured,
+      Env.sttApiUrl.isNotEmpty && Env.sttApiKey.isNotEmpty,
+    );
+  });
 }

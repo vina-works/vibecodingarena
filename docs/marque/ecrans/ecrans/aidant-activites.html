@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Activités près de Robert</title>
+<meta name="description" content="Aidant : on propose une activité, Robert choisit">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran" style="--fond-barre: var(--c-foret-profond); --texte-barre: var(--c-sur-foret)">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--foret">
+  <div class="s-tete__textes"><p class="t-surtitre">Lyon 3e, cette semaine</p><h1 class="s-tete__titre">Activités près de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
+  <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
+</header>
+<main class="ecran-corps">
+  <nav class="s-segments" aria-label="Activités">
+    <a class="s-segment" href="aidant-activites.html" aria-current="page">À venir</a>
+    <a class="s-segment" href="aidant-journal.html">Journal</a>
+  </nav>
+  <article class="s-carte s-carte--media">
+    <img class="s-carte__photo" src="../img/activites/the-dansant.jpg" alt="Deux femmes dansent au bal du quartier">
+    <div class="s-carte__corps">
+      <h2 class="s-carte__titre">Thé dansant</h2>
+      <ul class="pile-2" role="list">
+        <li class="s-info"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg><span>Dimanche 13 décembre, 15 h</span></li>
+        <li class="s-info"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lieu"/></svg><span>Salle des fêtes, à 600 m</span></li>
+        <li class="s-info"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accessible"/></svg><span>Plain-pied, chaises, gratuit</span></li>
+      </ul>
+      <p class="t-note" style="color:var(--c-encre-douce)">Proposé par le CCAS, contact : <button type="button" class="s-prenom" data-personne="terence">Terence</button></p>
+      <button type="button" class="s-btn s-btn--principal s-btn--plein">Proposer à Robert</button>
+    </div>
+  </article>
+  <article class="s-carte">
+    <h2 class="s-carte__titre">Belote au club</h2>
+    <p>Mardi 14 h, <button type="button" class="s-prenom" data-personne="pierre">Pierre</button> y va déjà.</p>
+    <button type="button" class="s-btn s-btn--secondaire s-btn--plein">Proposer à Robert</button>
+  </article>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-planning.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span>Planning</a><a class="s-nav__item s-nav__item--centre" href="aidant-cercle.html"><svg class="s-nav__dome" width="130.76" height="41" viewBox="0 0 130.76 41" aria-hidden="true" style="margin-left:-65.38px;top:-40px"><path class="s-nav__dome-fond" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76 V41 H0 Z"/><path class="s-nav__dome-trait" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76"/></svg><span class="s-nav__pilule"></span><svg class="icone s-nav__symbole" aria-hidden="true"><use href="../icones/icones.svg#symbole"/></svg><span class="s-nav__libelle">Cercle</span></a><a class="s-nav__item" href="aidant-activites.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie-plein"/></svg></span>Activités</a><a class="s-nav__item" href="aidant-equite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
+</body>
+</html>
