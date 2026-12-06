@@ -77,7 +77,7 @@ void main() {
     final client = SupabaseClient('https://example.test', 'cle-publishable-de-test');
     addTearDown(client.dispose);
     final repo = SupabaseInvitationAcceptanceRepository(client);
-    const token = 'Ab9_-xYz0123456789abcdefghijklmnopqrstuvwxy';
+    final token = 'A' * 43;
     final preview = await repo.previewInvitation(token: token);
     final accept = await repo.acceptInvitation(token: token);
     AppErrorCode? code(Result<Object> r) => r.when(ok: (_) => null, err: (e) => e.code);
