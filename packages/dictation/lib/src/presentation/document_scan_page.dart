@@ -11,7 +11,8 @@ import 'proposals_form.dart';
 enum DocumentImageSource { camera, gallery }
 
 /// Ouvre l'appareil photo ou la galerie et rend l'image, ou null si l'aidant annule.
-typedef PickDocumentImage = Future<OcrImageInput?> Function(DocumentImageSource source);
+typedef PickDocumentImage =
+    Future<OcrImageInput?> Function(DocumentImageSource source);
 
 /// Écran « Lire un document » : photo, texte relu, puis propositions modifiables.
 class DocumentScanPage extends StatefulWidget {
@@ -136,10 +137,7 @@ class _DocumentScanPageState extends State<DocumentScanPage> {
             children: [
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  error.message,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(error.message, textAlign: TextAlign.center),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -209,7 +207,9 @@ class _DocumentScanPageState extends State<DocumentScanPage> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: _busy ? null : () => _pick(DocumentImageSource.gallery),
+              onPressed: _busy
+                  ? null
+                  : () => _pick(DocumentImageSource.gallery),
               icon: const Icon(Icons.photo_library_outlined),
               label: const Text('Choisir un document'),
             ),

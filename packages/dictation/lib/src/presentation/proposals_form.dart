@@ -24,11 +24,13 @@ class ProposalsForm extends StatefulWidget {
 
 class _TaskDraft {
   _TaskDraft(ProposedTask task)
-      : title = TextEditingController(text: task.title),
-        note = TextEditingController(text: task.note),
-        amount = TextEditingController(text: task.amount == null ? '' : amountText(task.amount!)),
-        type = task.type,
-        dueAt = task.dueAt?.toLocal();
+    : title = TextEditingController(text: task.title),
+      note = TextEditingController(text: task.note),
+      amount = TextEditingController(
+        text: task.amount == null ? '' : amountText(task.amount!),
+      ),
+      type = task.type,
+      dueAt = task.dueAt?.toLocal();
 
   final TextEditingController title;
   final TextEditingController note;
@@ -41,10 +43,11 @@ class _TaskDraft {
 
 class _ExpenseDraft {
   _ExpenseDraft(ProposedExpense expense)
-      : title = TextEditingController(text: expense.title),
-        amount = TextEditingController(
-            text: expense.amount == null ? '' : amountText(expense.amount!)),
-        date = expense.date?.toLocal();
+    : title = TextEditingController(text: expense.title),
+      amount = TextEditingController(
+        text: expense.amount == null ? '' : amountText(expense.amount!),
+      ),
+      date = expense.date?.toLocal();
 
   final TextEditingController title;
   final TextEditingController amount;
@@ -52,9 +55,11 @@ class _ExpenseDraft {
 }
 
 class _ProposalsFormState extends State<ProposalsForm> {
-  late final List<_TaskDraft> _tasks = [for (final t in widget.proposals.tasks) _TaskDraft(t)];
+  late final List<_TaskDraft> _tasks = [
+    for (final t in widget.proposals.tasks) _TaskDraft(t),
+  ];
   late final List<_ExpenseDraft> _expenses = [
-    for (final e in widget.proposals.expenses) _ExpenseDraft(e)
+    for (final e in widget.proposals.expenses) _ExpenseDraft(e),
   ];
 
   /// Tous les brouillons créés, retirés compris : leurs champs se libèrent à la
@@ -83,10 +88,20 @@ class _ProposalsFormState extends State<ProposalsForm> {
     final initial = draft.dueAt ?? DateTime.now();
     final date = await _pickDate(initial);
     if (date == null || !mounted) return;
-    final time =
-        await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
     if (time == null || !mounted) return;
-    setState(() => draft.dueAt = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+    setState(
+      () => draft.dueAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      ),
+    );
   }
 
   Future<void> _pickExpenseDate(_ExpenseDraft draft) async {
@@ -96,7 +111,11 @@ class _ProposalsFormState extends State<ProposalsForm> {
   }
 
   Future<DateTime?> _pickDate(DateTime initial) => showDatePicker(
-      context: context, initialDate: initial, firstDate: DateTime(2000), lastDate: DateTime(2100));
+    context: context,
+    initialDate: initial,
+    firstDate: DateTime(2000),
+    lastDate: DateTime(2100),
+  );
 
   Future<void> _save() async {
     if (_sending || _isEmpty) return;
@@ -113,15 +132,25 @@ class _ProposalsFormState extends State<ProposalsForm> {
             amount = value;
         }
       }
-      taskOf[ProposedTask(title: draft.title.text, type: draft.type, dueAt: draft.dueAt,
-          note: draft.note.text, amount: amount)] = draft;
+      taskOf[ProposedTask(
+            title: draft.title.text,
+            type: draft.type,
+            dueAt: draft.dueAt,
+            note: draft.note.text,
+            amount: amount,
+          )] =
+          draft;
     }
     for (final draft in _expenses) {
       switch (parseProposedAmount(draft.amount.text)) {
         case Err(:final error):
           return _showError(error);
         case Ok(:final value):
-          expenseOf[ProposedExpense(title: draft.title.text, amount: value, date: draft.date)] =
+          expenseOf[ProposedExpense(
+                title: draft.title.text,
+                amount: value,
+                date: draft.date,
+              )] =
               draft;
       }
     }
@@ -132,7 +161,10 @@ class _ProposalsFormState extends State<ProposalsForm> {
     });
     final result = await widget.addProposals(
       careRecipientId: widget.careRecipientId,
-      proposals: Proposals(tasks: taskOf.keys.toList(), expenses: expenseOf.keys.toList()),
+      proposals: Proposals(
+        tasks: taskOf.keys.toList(),
+        expenses: expenseOf.keys.toList(),
+      ),
     );
     if (!mounted) return;
     setState(() {
@@ -155,9 +187,10 @@ class _ProposalsFormState extends State<ProposalsForm> {
               for (final t in remaining.tasks) t.title.trim(),
               for (final e in remaining.expenses) e.title.trim(),
             ];
-            _error = '${partialLabel(outcome.addedCount)} Restent à enregistrer : '
-                '${titles.join(', ')}. ${outcome.error?.message ?? ''}'
-                .trim();
+            _error =
+                '${partialLabel(outcome.addedCount)} Restent à enregistrer : '
+                        '${titles.join(', ')}. ${outcome.error?.message ?? ''}'
+                    .trim();
           }
       }
     });
@@ -166,56 +199,69 @@ class _ProposalsFormState extends State<ProposalsForm> {
   /// Le message d'échec nomme les propositions d'avant le retrait : il ne dit
   /// plus vrai, on l'efface.
   void _remove(void Function() removal) => setState(() {
-        removal();
-        _error = null;
-      });
+    removal();
+    _error = null;
+  });
 
   void _showError(AppError error) => setState(() {
-        _error = error.message;
-        _success = null;
-      });
+    _error = error.message;
+    _success = null;
+  });
 
   @override
   Widget build(BuildContext context) {
     final title = Theme.of(context).textTheme.titleMedium;
     final error = _error;
     final success = _success;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_tasks.isNotEmpty) Text('Tâches proposées', style: title),
-      for (final draft in _tasks) _taskCard(draft),
-      if (_expenses.isNotEmpty) Text('Dépenses proposées', style: title),
-      for (final draft in _expenses) _expenseCard(draft),
-      if (_isEmpty && success == null) const Text('Tu as retiré toutes les propositions.'),
-      if (error != null)
-        Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_tasks.isNotEmpty) Text('Tâches proposées', style: title),
+        for (final draft in _tasks) _taskCard(draft),
+        if (_expenses.isNotEmpty) Text('Dépenses proposées', style: title),
+        for (final draft in _expenses) _expenseCard(draft),
+        if (_isEmpty && success == null)
+          const Text('Tu as retiré toutes les propositions.'),
+        if (error != null)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           ),
-        ),
-      if (success != null)
-        Semantics(
-          liveRegion: true,
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(success)),
-        ),
-      if (!_isEmpty)
-        Center(
-          child: FilledButton.icon(
-            onPressed: _sending ? null : _save,
-            icon: const Icon(Icons.check),
-            label: const Text('Enregistrer'),
+        if (success != null)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(success),
+            ),
           ),
-        ),
-    ]);
+        if (!_isEmpty)
+          Center(
+            child: FilledButton.icon(
+              onPressed: _sending ? null : _save,
+              icon: const Icon(Icons.check),
+              label: const Text('Enregistrer'),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _taskCard(_TaskDraft draft) => Card(
-        key: ObjectKey(draft),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+    key: ObjectKey(draft),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
               Expanded(
                 child: TextField(
                   controller: draft.title,
@@ -225,45 +271,60 @@ class _ProposalsFormState extends State<ProposalsForm> {
               IconButton(
                 tooltip: 'Retirer cette tâche',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _sending ? null : () => _remove(() => _tasks.remove(draft)),
+                onPressed: _sending
+                    ? null
+                    : () => _remove(() => _tasks.remove(draft)),
               ),
-            ]),
-            DropdownButtonFormField<ProposedTaskType>(
-              initialValue: draft.type,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: [
-                for (final type in ProposedTaskType.values)
-                  DropdownMenuItem(value: type, child: Text(proposedTaskTypeLabel(type))),
-              ],
-              onChanged: (type) => setState(() => draft.type = type ?? draft.type),
-            ),
-            if (draft.type == ProposedTaskType.depense)
-              TextField(
-                controller: draft.amount,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Montant en euros'),
-              ),
-            _dateRow(
-              label: dueAtLabel(draft.dueAt),
-              changeLabel: "Changer l'échéance",
-              clearLabel: 'Sans échéance',
-              onChange: () => _pickDueAt(draft),
-              onClear: draft.dueAt == null ? null : () => setState(() => draft.dueAt = null),
-            ),
+            ],
+          ),
+          DropdownButtonFormField<ProposedTaskType>(
+            initialValue: draft.type,
+            decoration: const InputDecoration(labelText: 'Type'),
+            items: [
+              for (final type in ProposedTaskType.values)
+                DropdownMenuItem(
+                  value: type,
+                  child: Text(proposedTaskTypeLabel(type)),
+                ),
+            ],
+            onChanged: (type) =>
+                setState(() => draft.type = type ?? draft.type),
+          ),
+          if (draft.type == ProposedTaskType.depense)
             TextField(
-              controller: draft.note,
-              decoration: const InputDecoration(labelText: 'Note'),
+              controller: draft.amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(labelText: 'Montant en euros'),
             ),
-          ]),
-        ),
-      );
+          _dateRow(
+            label: dueAtLabel(draft.dueAt),
+            changeLabel: "Changer l'échéance",
+            clearLabel: 'Sans échéance',
+            onChange: () => _pickDueAt(draft),
+            onClear: draft.dueAt == null
+                ? null
+                : () => setState(() => draft.dueAt = null),
+          ),
+          TextField(
+            controller: draft.note,
+            decoration: const InputDecoration(labelText: 'Note'),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _expenseCard(_ExpenseDraft draft) => Card(
-        key: ObjectKey(draft),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+    key: ObjectKey(draft),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
               Expanded(
                 child: TextField(
                   controller: draft.title,
@@ -273,24 +334,30 @@ class _ProposalsFormState extends State<ProposalsForm> {
               IconButton(
                 tooltip: 'Retirer cette dépense',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _sending ? null : () => _remove(() => _expenses.remove(draft)),
+                onPressed: _sending
+                    ? null
+                    : () => _remove(() => _expenses.remove(draft)),
               ),
-            ]),
-            TextField(
-              controller: draft.amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Montant en euros'),
-            ),
-            _dateRow(
-              label: expenseDateLabel(draft.date),
-              changeLabel: 'Changer la date',
-              clearLabel: 'Sans date',
-              onChange: () => _pickExpenseDate(draft),
-              onClear: draft.date == null ? null : () => setState(() => draft.date = null),
-            ),
-          ]),
-        ),
-      );
+            ],
+          ),
+          TextField(
+            controller: draft.amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Montant en euros'),
+          ),
+          _dateRow(
+            label: expenseDateLabel(draft.date),
+            changeLabel: 'Changer la date',
+            clearLabel: 'Sans date',
+            onChange: () => _pickExpenseDate(draft),
+            onClear: draft.date == null
+                ? null
+                : () => setState(() => draft.date = null),
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _dateRow({
     required String label,
@@ -298,23 +365,27 @@ class _ProposalsFormState extends State<ProposalsForm> {
     required String clearLabel,
     required VoidCallback onChange,
     required VoidCallback? onClear,
-  }) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-          Text(label),
-          TextButton(onPressed: onChange, child: Text(changeLabel)),
-          if (onClear != null) TextButton(onPressed: onClear, child: Text(clearLabel)),
-        ]),
-      );
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(label),
+        TextButton(onPressed: onChange, child: Text(changeLabel)),
+        if (onClear != null)
+          TextButton(onPressed: onClear, child: Text(clearLabel)),
+      ],
+    ),
+  );
 }
 
 String proposedTaskTypeLabel(ProposedTaskType type) => switch (type) {
-      ProposedTaskType.rdv => 'Rendez-vous',
-      ProposedTaskType.course => 'Course',
-      ProposedTaskType.depense => 'Dépense',
-      ProposedTaskType.accompagnement => 'Accompagnement',
-    };
+  ProposedTaskType.rdv => 'Rendez-vous',
+  ProposedTaskType.course => 'Course',
+  ProposedTaskType.depense => 'Dépense',
+  ProposedTaskType.accompagnement => 'Accompagnement',
+};
 
 /// Par exemple « Le 9/12/2026 à 14h30 ».
 String dueAtLabel(DateTime? dueAt) {
@@ -340,7 +411,7 @@ String addedLabel(int count) => count == 1
     : '$count propositions enregistrées dans le planning.';
 
 String partialLabel(int count) => switch (count) {
-      0 => 'Aucune proposition enregistrée.',
-      1 => '1 proposition enregistrée.',
-      _ => '$count propositions enregistrées.',
-    };
+  0 => 'Aucune proposition enregistrée.',
+  1 => '1 proposition enregistrée.',
+  _ => '$count propositions enregistrées.',
+};
