@@ -473,7 +473,10 @@ Deno.test("handler batch : accepte la clé service_role en Bearer", async () => 
 
 type HttpCall = { url: URL; method: string; headers: Headers; body?: unknown };
 
-function mockSupabase(route: (call: HttpCall) => Response) {
+function mockSupabase(
+  route: (call: HttpCall) => Response,
+  now: () => Date = () => fixedNow,
+) {
   const calls: HttpCall[] = [];
   const doFetch: typeof fetch = (input, init) => {
     const call: HttpCall = {
@@ -496,6 +499,7 @@ function mockSupabase(route: (call: HttpCall) => Response) {
       serviceKey,
       cronSecret,
       fetch: doFetch,
+      now,
     }),
     calls,
   };
@@ -507,19 +511,22 @@ const jsonRes = (status: number, body: unknown) =>
     headers: { "content-type": "application/json" },
   });
 
-Deno.test("supabaseDeps : isAuthorizedForRecipient autorise créateur, compte aîné, membre accepté et staff EHPAD, et refuse invité en attente ou structure non EHPAD", async () => {
-  // 1. Créateur / compte Aîné
+Deno.test("supabaseDeps : isAuthorizedForRecipient autorise créateur, compte aîné, membre accepté avec accès actif et staff EHPAD, et refuse invité en attente ou structure non EHPAD", async () => {
+  // 1. Créateur / compte Aîné avec abonnement actif
   {
     const { deps } = mockSupabase((call) => {
       if (call.url.pathname === "/rest/v1/care_recipients") {
         return jsonRes(200, [{ id: recipientId, created_by: callerId, account_id: null, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "active", trial_ends_at: null }]);
       }
       return jsonRes(200, []);
     });
     assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), true);
   }
 
-  // 2. Personnel d'un EHPAD hébergeant le résident
+  // 2. Personnel d'un EHPAD hébergeant le résident (hors cercle)
   {
     const { deps } = mockSupabase((call) => {
       if (call.url.pathname === "/rest/v1/care_recipients") {
@@ -566,6 +573,155 @@ Deno.test("supabaseDeps : isAuthorizedForRecipient autorise créateur, compte a�
     assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), false);
     const circleCall = calls.find((c) => c.url.pathname === "/rest/v1/circle_members");
     assertEquals(circleCall?.url.searchParams.get("joined_at"), "not.is.null");
+  }
+});
+
+Deno.test("supabaseDeps : isAuthorizedForRecipient exige un accès actif pour le cercle et le compte aîné, sans contournement par l'EHPAD", async () => {
+  const futureTrial = "2026-12-10T09:00:00.000Z";
+  const expiredTrial = "2026-12-05T09:00:00.000Z";
+
+  // 1. Créateur avec essai expiré et abonnement annulé -> refusé
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: callerId, account_id: null, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "canceled", trial_ends_at: expiredTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), false);
+  }
+
+  // 2. Compte Aîné sans ligne d'abonnement -> refusé
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: "other", account_id: callerId, ehpad_id: null }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), false);
+  }
+
+  // 3. Membre accepté du cercle avec essai expiré -> refusé
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: "other", account_id: null, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/circle_members") {
+        return jsonRes(200, [{ id: "mem-1" }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "past_due", trial_ends_at: expiredTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), false);
+  }
+
+  // 4. Membre du cercle (ou créateur) qui est aussi staff EHPAD, sans accès actif -> refusé (pas de contournement)
+  for (const scenario of ["creator", "account", "circle_member"] as const) {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{
+          id: recipientId,
+          created_by: scenario === "creator" ? callerId : "other",
+          account_id: scenario === "account" ? callerId : null,
+          ehpad_id: orgId,
+        }]);
+      }
+      if (call.url.pathname === "/rest/v1/circle_members") {
+        return jsonRes(200, scenario === "circle_member" ? [{ id: "mem-1" }] : []);
+      }
+      if (call.url.pathname === "/rest/v1/organization_staff") {
+        return jsonRes(200, [{ organization_id: orgId }]);
+      }
+      if (call.url.pathname === "/rest/v1/organizations") {
+        return jsonRes(200, [{ id: orgId }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "canceled", trial_ends_at: expiredTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), false);
+  }
+
+  // 5. Membre accepté du cercle avec essai encore valide (même si status canceled) -> autorisé
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: "other", account_id: null, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/circle_members") {
+        return jsonRes(200, [{ id: "mem-1" }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "canceled", trial_ends_at: futureTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), true);
+  }
+
+  // 6. Compte Aîné avec statut trialing -> autorisé
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: "other", account_id: callerId, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "trialing", trial_ends_at: null }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), true);
+  }
+
+  // 7. Personnel EHPAD hors cercle reste autorisé même avec abonnement expiré
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: "other", account_id: null, ehpad_id: orgId }]);
+      }
+      if (call.url.pathname === "/rest/v1/circle_members") {
+        return jsonRes(200, []);
+      }
+      if (call.url.pathname === "/rest/v1/organization_staff") {
+        return jsonRes(200, [{ organization_id: orgId }]);
+      }
+      if (call.url.pathname === "/rest/v1/organizations") {
+        return jsonRes(200, [{ id: orgId }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "canceled", trial_ends_at: expiredTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    assertEquals(await deps.isAuthorizedForRecipient(callerId, recipientId), true);
+  }
+
+  // 8. Appel HTTP complet via createHandler renvoie 403 si essai expiré
+  {
+    const { deps } = mockSupabase((call) => {
+      if (call.url.pathname === "/auth/v1/user") {
+        return jsonRes(200, { id: callerId });
+      }
+      if (call.url.pathname === "/rest/v1/care_recipients") {
+        return jsonRes(200, [{ id: recipientId, created_by: callerId, account_id: null, ehpad_id: null }]);
+      }
+      if (call.url.pathname === "/rest/v1/subscriptions") {
+        return jsonRes(200, [{ status: "canceled", trial_ends_at: expiredTrial }]);
+      }
+      return jsonRes(200, []);
+    });
+    const res = await createHandler(deps)(
+      post({ care_recipient_id: recipientId, period_month: "2026-11" }),
+    );
+    assertEquals(res.status, 403);
   }
 });
 
@@ -722,8 +878,74 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
   assert(!regSelect.includes("is_cancelled"));
 });
 
-Deno.test("supabaseDeps : fetchPhoto lit activity-photos ou https et bloque traversée / schémas non https", async () => {
+Deno.test("supabaseDeps : fetchPhoto n'accepte que activity-photos/<uuid>/<fichier> ou l'URL storage du projet et bloque traversée et SSRF", async () => {
+  const activityUuid = "8a0c6f0e-3b7d-4c1a-9f2e-1d2c3b4a5f60";
+  const seenCalls: { url: string; headers: Headers }[] = [];
+  const deps = supabaseDeps({
+    supabaseUrl: "http://kong:8000",
+    anonKey,
+    serviceKey,
+    fetch: (input, init) => {
+      seenCalls.push({ url: String(input), headers: new Headers(init?.headers) });
+      return Promise.resolve(new Response(VALID_PNG_1X1, { status: 200 }));
+    },
+  });
+
+  // Chemins malveillants, encodés, transversaux ou SSRF : aucune requête sortante.
+  const rejectedInputs = [
+    "",
+    "../secret.png",
+    `${activityUuid}\\..\\secret.png`,
+    `%2e%2e/profile-photos/${activityUuid}/photo.jpg`,
+    `activity-photos/${activityUuid}/../secret.png`,
+    `/${activityUuid}/photo.png`,
+    "activity-photos/org-1/photo.png",
+    `${activityUuid}/sous-dossier/photo.png`,
+    `${activityUuid}/photo.png?token=1`,
+    "https://10.0.0.12:8443/interne.png",
+    "https://cdn.example.org/img.png",
+    "http://insecure.local/img.png",
+    `http://kong:8000/storage/v1/object/profile-photos/${activityUuid}/photo.jpg`,
+    `http://user@kong:8000/storage/v1/object/public/activity-photos/${activityUuid}/photo.png`,
+    "data:image/png;base64,AAAA",
+  ];
+  for (const bad of rejectedInputs) {
+    assertEquals(await deps.fetchPhoto(bad), null, `devrait refuser : ${bad}`);
+  }
+  assertEquals(seenCalls.length, 0);
+
+  const expectedUrl = `http://kong:8000/storage/v1/object/activity-photos/${activityUuid}/photo.png`;
+
+  // 1. Chemin relatif <activity_id>/<filename>
+  const relBytes = await deps.fetchPhoto(`${activityUuid}/photo.png`);
+  assertEquals(relBytes?.length, VALID_PNG_1X1.length);
+  assertEquals(seenCalls[0].url, expectedUrl);
+  assertEquals(seenCalls[0].headers.get("apikey"), serviceKey);
+  assertEquals(seenCalls[0].headers.get("authorization"), `Bearer ${serviceKey}`);
+
+  // 2. Chemin préfixé activity-photos/<activity_id>/<filename>
+  const prefixedBytes = await deps.fetchPhoto(`activity-photos/${activityUuid}/photo.png`);
+  assertEquals(prefixedBytes?.length, VALID_PNG_1X1.length);
+  assertEquals(seenCalls[1].url, expectedUrl);
+
+  // 3. URL publique du même hôte (stockée par getPublicUrl dans activities.photos)
+  const publicUrlBytes = await deps.fetchPhoto(
+    `http://kong:8000/storage/v1/object/public/activity-photos/${activityUuid}/photo.png`,
+  );
+  assertEquals(publicUrlBytes?.length, VALID_PNG_1X1.length);
+  assertEquals(seenCalls[2].url, expectedUrl);
+  assertEquals(seenCalls[2].headers.get("authorization"), `Bearer ${serviceKey}`);
+
+  // 4. URL object privée du même hôte
+  const objectUrlBytes = await deps.fetchPhoto(expectedUrl);
+  assertEquals(objectUrlBytes?.length, VALID_PNG_1X1.length);
+  assertEquals(seenCalls[3].url, expectedUrl);
+});
+
+Deno.test("supabaseDeps : fetchPhoto relit une URL publique enregistrée par l'app, même si son hôte n'est pas celui de la fonction", async () => {
+  const activityUuid = "8a0c6f0e-3b7d-4c1a-9f2e-1d2c3b4a5f60";
   const seenUrls: string[] = [];
+  // La fonction voit Kong (SUPABASE_URL interne) ; getPublicUrl() a enregistré l'adresse publique de l'app.
   const deps = supabaseDeps({
     supabaseUrl: "http://kong:8000",
     anonKey,
@@ -733,17 +955,32 @@ Deno.test("supabaseDeps : fetchPhoto lit activity-photos ou https et bloque trav
       return Promise.resolve(new Response(VALID_PNG_1X1, { status: 200 }));
     },
   });
+  const expectedUrl = `http://kong:8000/storage/v1/object/activity-photos/${activityUuid}/1733480000000_photo.png`;
 
-  assertEquals(await deps.fetchPhoto("../secret.png"), null);
-  assertEquals(await deps.fetchPhoto("http://insecure.local/img.png"), null);
-  assertEquals(await deps.fetchPhoto("data:image/png;base64,AAAA"), null);
+  for (
+    const stored of [
+      `https://partenaire.tenkko.fr/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+      `http://127.0.0.1:54421/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+      // Un hôte inattendu n'est jamais contacté : l'URL finale est reconstruite sur la base du projet.
+      `https://autre.example.org/storage/v1/object/public/activity-photos/${activityUuid}/1733480000000_photo.png`,
+    ]
+  ) {
+    seenUrls.length = 0;
+    const bytes = await deps.fetchPhoto(stored);
+    assertEquals(bytes?.length, VALID_PNG_1X1.length, stored);
+    assertEquals(seenUrls, [expectedUrl], stored);
+  }
+
+  // Le chemin reste contrôlé : un autre bucket ou un autre chemin d'un hôte public est refusé.
+  seenUrls.length = 0;
+  for (
+    const bad of [
+      `https://partenaire.tenkko.fr/storage/v1/object/public/profile-photos/${activityUuid}/photo.png`,
+      `https://partenaire.tenkko.fr/rest/v1/care_recipients?select=*`,
+      `https://partenaire.tenkko.fr/storage/v1/object/public/activity-photos/${activityUuid}/sous/photo.png`,
+    ]
+  ) {
+    assertEquals(await deps.fetchPhoto(bad), null, bad);
+  }
   assertEquals(seenUrls.length, 0);
-
-  const storageBytes = await deps.fetchPhoto("activity-photos/org-1/photo.png");
-  assertEquals(storageBytes?.length, VALID_PNG_1X1.length);
-  assertEquals(seenUrls[0], "http://kong:8000/storage/v1/object/activity-photos/org-1/photo.png");
-
-  const httpsBytes = await deps.fetchPhoto("https://cdn.example.org/img.png");
-  assertEquals(httpsBytes?.length, VALID_PNG_1X1.length);
-  assertEquals(seenUrls[1], "https://cdn.example.org/img.png");
 });
