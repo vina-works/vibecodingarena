@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_journal/src/domain/usecases/create_journal_entry.dart';
 import 'package:vca_journal/src/domain/usecases/list_ehpad_residents.dart';
+import 'package:vca_journal/src/presentation/journal_dates.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -28,42 +29,6 @@ void main() {
     );
     expect(emptyContent.when(ok: (_) => null, err: (e) => e.code),
         AppErrorCode.validation);
-  });
-
-  test('createJournalEntry valide et nettoie le titre', () async {
-    final repo = FakeJournalRepository(const Result.ok([]));
-    final create = makeCreateJournalEntry(repository: repo);
-
-    final tooLong = await create(
-      ehpadId: 'ehpad-1',
-      careRecipientId: 'cr-1',
-      content: 'Contenu valide',
-      title: 'a' * 121,
-    );
-    expect(
-      tooLong.when(ok: (_) => null, err: (e) => e.code),
-      AppErrorCode.validation,
-    );
-    expect(
-      tooLong.when(ok: (_) => null, err: (e) => e.message),
-      'Le titre doit faire 120 caractères au plus.',
-    );
-
-    final okEmptyTitle = await create(
-      ehpadId: 'ehpad-1',
-      careRecipientId: 'cr-1',
-      content: 'Contenu valide',
-      title: '   ',
-    );
-    expect(okEmptyTitle.when(ok: (entry) => entry.title, err: (_) => 'err'), isNull);
-
-    final okTrimmed = await create(
-      ehpadId: 'ehpad-1',
-      careRecipientId: 'cr-1',
-      content: 'Contenu valide',
-      title: '  Atelier poterie  ',
-    );
-    expect(okTrimmed.when(ok: (entry) => entry.title, err: (_) => null), 'Atelier poterie');
   });
 
   test('listEhpadResidents refuse un identifiant vide', () async {
@@ -100,11 +65,8 @@ void main() {
 
     expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
     expect(find.text('Robert'), findsOneWidget);
+    expect(find.text('Titre (optionnel)'), findsNothing);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Titre (optionnel)'),
-      'Atelier poterie',
-    );
     await tester.enterText(
       find.widgetWithText(TextField, 'Nouvelle du jour'),
       'Atelier peinture très apprécié ce matin',
@@ -117,7 +79,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Atelier peinture très apprécié ce matin'), findsOneWidget);
-    expect(find.text('Atelier poterie'), findsOneWidget);
+    // Une nouvelle se présente par sa date, sans second libellé de date.
+    expect(find.text(entryDateLabel(DateTime.now())), findsOneWidget);
     expect(find.text('Humeur : Joyeux'), findsOneWidget);
   });
 }

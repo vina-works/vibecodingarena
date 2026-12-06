@@ -42,7 +42,6 @@ class FakeJournalRepository implements JournalRepository {
     required String ehpadId,
     required String careRecipientId,
     required String content,
-    String? title,
     String? mood,
     String? meal,
     required DateTime entryDate,
@@ -50,7 +49,6 @@ class FakeJournalRepository implements JournalRepository {
     final entry = JournalEntry(
       id: 'entry-${createdEntries.length + 1}',
       careRecipientId: careRecipientId,
-      title: title,
       content: content,
       mood: mood,
       meal: meal,

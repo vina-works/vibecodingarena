@@ -156,7 +156,6 @@ Future<Result<ElderJournal>> _defaultElderJournalLoader({
       JournalEntry(
         id: 'e1',
         careRecipientId: careRecipientId,
-        title: 'Atelier poterie',
         content: 'Jeanne a façonné un joli vase ce matin.',
         entryDate: DateTime(2026, 12, 6),
         createdAt: DateTime.utc(2026, 12, 6, 11),
@@ -351,7 +350,7 @@ void main() {
     expect(receivedId, 'proche-1');
     expect(find.text('Les nouvelles'), findsOneWidget);
     expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
-    expect(find.text('Atelier poterie'), findsOneWidget);
+    expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
     expect(
       find.text('Jeanne a façonné un joli vase ce matin.'),
       findsOneWidget,

@@ -6,7 +6,7 @@ import 'list_journal_entries.dart';
 
 const noLinkedCareRecipientAccountError = AppError(
   AppErrorCode.validation,
-  "Ton compte n'est pas encore relié à ta fiche.",
+  "Votre compte n'est pas encore relié à votre fiche.",
 );
 
 typedef LoadElderJournal =
