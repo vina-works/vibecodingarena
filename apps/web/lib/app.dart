@@ -3,6 +3,7 @@ import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
 import 'theme.dart';
@@ -15,6 +16,7 @@ class WebApp extends StatefulWidget {
     required this.activities,
     required this.notifications,
     required this.journal,
+    this.ocr,
   });
 
   final AuthController auth;
@@ -22,6 +24,7 @@ class WebApp extends StatefulWidget {
   final ActivitiesController activities;
   final NotificationsController notifications;
   final EhpadJournalController journal;
+  final OcrController? ocr;
 
   @override
   State<WebApp> createState() => _WebAppState();
@@ -49,6 +52,7 @@ class _WebAppState extends State<WebApp> {
             activities: widget.activities,
             notifications: widget.notifications,
             journal: widget.journal,
+            ocr: widget.ocr,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
           );
@@ -66,6 +70,7 @@ class WebHomeShell extends StatefulWidget {
     required this.activities,
     required this.notifications,
     required this.journal,
+    this.ocr,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
@@ -75,6 +80,7 @@ class WebHomeShell extends StatefulWidget {
   final ActivitiesController activities;
   final NotificationsController notifications;
   final EhpadJournalController journal;
+  final OcrController? ocr;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
 
@@ -149,6 +155,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
           OrganizerSpacePage(
             organizationController: widget.organizations,
             activitiesController: widget.activities,
+            ocrController: widget.ocr,
           ),
           if (showJournal)
             EhpadJournalPage(
