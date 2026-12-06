@@ -136,6 +136,22 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  testWidgets("le message « Écris le nom » disparaît dès qu'on écrit le nom", (tester) async {
+    final repo = FakeCareRecipientRepository();
+    await tester.pumpWidget(_app(repo, []));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_nameField, '   ');
+    await tester.tap(find.text('Créer le cercle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Écris le nom de ton proche.'), findsOneWidget);
+
+    await tester.enterText(_nameField, 'Simone');
+    await tester.pump();
+
+    expect(find.text('Écris le nom de ton proche.'), findsNothing);
+  });
+
   testWidgets('erreur de création : la phrase, le nom gardé, et la liste rechargée', (tester) async {
     // Assez haut pour que toute la page soit construite, y compris les sections
     // du proche que la liste rechargée choisit toute seule.
