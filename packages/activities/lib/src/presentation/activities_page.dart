@@ -4,13 +4,16 @@ import 'package:vca_shared/vca_shared.dart';
 import '../domain/entities/activity.dart';
 import '../domain/entities/suggestion_criteria.dart';
 import '../domain/usecases/list_activities.dart';
+import '../domain/usecases/list_my_pending_visits.dart';
 import '../domain/usecases/list_past_activities.dart';
 import '../domain/usecases/load_suggestion_criteria.dart';
 import '../domain/usecases/propose_activity.dart';
 import '../domain/usecases/propose_visit.dart';
 import '../domain/usecases/suggest_activities.dart';
+import '../domain/usecases/withdraw_visit.dart';
 import 'activity_card.dart';
 import 'activity_photos_page.dart';
+import 'my_pending_visits_section.dart';
 import 'propose_visit_dialog.dart';
 
 /// Écran Activités : les activités à venir des structures, en cartes comme la maquette
@@ -25,6 +28,8 @@ class ActivitiesPage extends StatefulWidget {
     required this.listPastActivities,
     required this.proposeActivity,
     this.proposeVisit,
+    this.listMyPendingVisits,
+    this.withdrawVisit,
     this.loadSuggestionCriteria,
     this.photoBuilder = networkPhoto,
     this.now = DateTime.now,
@@ -40,6 +45,11 @@ class ActivitiesPage extends StatefulWidget {
 
   /// Null : l'écran ne propose pas de visite.
   final ProposeVisit? proposeVisit;
+
+  /// Les deux ensemble : la section « Mes visites proposées » et son retrait.
+  /// Null : l'écran ne la montre pas.
+  final ListMyPendingVisits? listMyPendingVisits;
+  final WithdrawVisit? withdrawVisit;
 
   /// Null : l'écran ne montre pas de suggestions.
   final LoadSuggestionCriteria? loadSuggestionCriteria;
@@ -68,6 +78,9 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
 
   /// Activités dont la proposition est en cours d'envoi.
   final Set<String> _sending = {};
+
+  /// Monte à chaque visite envoyée, pour que « Mes visites proposées » se relise.
+  int _visitsSent = 0;
 
   /// Les centres d'intérêt et la ville du proche affiché. Absents pendant le chargement.
   Result<SuggestionCriteria>? _criteria;
@@ -138,6 +151,7 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
       ),
     );
     if (sent != true || !mounted) return;
+    setState(() => _visitsSent++);
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(content: Text('Proposition de visite envoyée.')),
     );
@@ -183,6 +197,15 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
                 label: const Text('Proposer une visite'),
               ),
             ),
+          ),
+        if (widget.listMyPendingVisits != null &&
+            widget.withdrawVisit != null &&
+            widget.careRecipientId != null)
+          MyPendingVisitsSection(
+            careRecipientId: widget.careRecipientId!,
+            listMyPendingVisits: widget.listMyPendingVisits!,
+            withdrawVisit: widget.withdrawVisit!,
+            reloadKey: _visitsSent,
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
