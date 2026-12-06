@@ -1587,6 +1587,31 @@ void main() {
     },
   );
 
+  testWidgets("le numéro appelé est écrit dans le bouton Appeler", (
+    tester,
+  ) async {
+    await _launch(
+      tester,
+      contact: const SosContact(name: 'Paula Martin', phone: '0612345678'),
+    );
+
+    expect(find.text('Vous appelez Paula Martin'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FilledButton, sosButtonLabel),
+        matching: find.text('06 12 34 56 78'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("sans numéro partagé, aucun numéro n'est écrit", (tester) async {
+    await _launch(tester, getSosContact: () async => const Result.ok(null));
+
+    expect(find.textContaining('Vous appelez'), findsNothing);
+    expect(find.textContaining(RegExp(r'\d{2} \d{2} \d{2}')), findsNothing);
+  });
+
   testWidgets('le bouton est déjà là pendant le chargement du contact', (
     tester,
   ) async {

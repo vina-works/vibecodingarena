@@ -72,3 +72,18 @@ Future<Result<SosContact?>> fetchSosContact(SupabaseClient client) async {
     );
   }
 }
+
+/// Le numéro tel qu'on l'écrit sous le bouton : un numéro français par paires
+/// de chiffres (`06 12 34 56 78`, `+33 6 12 34 56 78`), tout autre format tel
+/// qu'enregistré.
+String readableSosNumber(String raw) {
+  final dialable = dialableSosNumber(raw);
+  String pairs(String digits) => [
+    for (var i = 0; i < digits.length; i += 2) digits.substring(i, i + 2),
+  ].join(' ');
+  if (RegExp(r'^0\d{9}$').hasMatch(dialable)) return pairs(dialable);
+  if (RegExp(r'^\+33\d{9}$').hasMatch(dialable)) {
+    return '+33 ${dialable[3]} ${pairs(dialable.substring(4))}';
+  }
+  return raw.trim();
+}

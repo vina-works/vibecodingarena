@@ -141,6 +141,19 @@ void main() {
     );
   });
 
+  group('readableSosNumber', () {
+    test('un numéro français se lit par paires de chiffres', () {
+      expect(readableSosNumber('0612345678'), '06 12 34 56 78');
+      expect(readableSosNumber('06.12.34.56.78'), '06 12 34 56 78');
+      expect(readableSosNumber('+33612345678'), '+33 6 12 34 56 78');
+    });
+
+    test("un autre format reste tel qu'enregistré, sans espaces en trop", () {
+      expect(readableSosNumber('  +32470123456 '), '+32470123456');
+      expect(readableSosNumber('112'), '112');
+    });
+  });
+
   test(
     'sans session, le numéro SOS demande de se reconnecter, à vous',
     () async {
