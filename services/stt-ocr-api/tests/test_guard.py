@@ -139,7 +139,9 @@ async def test_cors_preflight_allows_options_without_api_key() -> None:
     assert resp.status_code == 204
     assert resp.headers.get("access-control-allow-origin") == "*"
     assert "POST" in (resp.headers.get("access-control-allow-methods") or "")
-    assert "X-API-Key" in (resp.headers.get("access-control-allow-headers") or "")
+    allow_headers = resp.headers.get("access-control-allow-headers") or ""
+    assert "Authorization" in allow_headers
+    assert "X-API-Key" in allow_headers
 
 
 @pytest.mark.asyncio

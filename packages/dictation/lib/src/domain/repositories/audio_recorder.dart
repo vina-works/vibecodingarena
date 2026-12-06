@@ -1,11 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:vca_shared/vca_shared.dart';
 
 /// Contrat de l'enregistreur : le micro du téléphone, le temps d'une dictée.
-/// L'audio reste sur l'appareil.
 abstract interface class AudioRecorder {
   /// Ouvre le micro. Une erreur dit en une phrase pourquoi il reste fermé.
   Future<Result<void>> start();
 
-  /// Ferme le micro et rend le chemin de l'audio, rangé sur le téléphone.
-  Future<Result<String>> stop();
+  /// Flux des trames audio capturées par le micro.
+  Stream<Uint8List> get audio;
+
+  /// Ferme le micro et termine le flux audio.
+  Future<void> stop();
 }

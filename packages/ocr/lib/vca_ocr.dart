@@ -2,6 +2,8 @@
 library;
 
 export 'src/composition.dart' show OcrUseCases, composeOcr;
+export 'src/data/repositories/supabase_ocr_token_provider.dart'
+    show OcrTokenProvider;
 export 'src/domain/entities/ocr_document.dart';
 export 'src/domain/repositories/ocr_repository.dart';
 export 'src/domain/usecases/extract_text_from_image.dart'

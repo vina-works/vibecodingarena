@@ -6,4 +6,5 @@ export 'src/domain/entities/proposals.dart'
     show Proposals, ProposedExpense, ProposedTask, ProposedTaskType;
 export 'src/domain/repositories/audio_recorder.dart' show AudioRecorder;
 export 'src/domain/repositories/item_extractor.dart' show ItemExtractor;
-export 'src/domain/repositories/transcriber.dart' show Transcriber;
+export 'src/domain/repositories/transcriber.dart'
+    show DictationCancellation, Transcriber;

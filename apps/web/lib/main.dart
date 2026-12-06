@@ -38,7 +38,10 @@ Future<void> main() async {
   final journal = EhpadJournalController(composeJournal(supabaseClient));
   final ocr = Env.isOcrConfigured
       ? OcrController(
-          composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey),
+          composeOcr(
+            baseUrl: Env.ocrApiUrl,
+            supabaseClient: supabaseClient,
+          ),
         )
       : null;
 

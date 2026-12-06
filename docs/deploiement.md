@@ -204,6 +204,33 @@ Vérifier ensuite :
 - Un deuxième appel avec le même jeton répond 409. Avec le jeton d'un autre compte, elle répond 403.
 - Les logs du service `functions` ne contiennent jamais l'adresse ni le jeton : `docker compose logs functions | grep -cF "<adresse de test>"` répond 0.
 
+## 8. Edge Function `media-token` et passerelle `stt-ocr-api`
+
+La fonction `media-token` émet un jeton court terme (`HS256`, 90 s, usage unique via `jti`, scopé `ocr` ou `stt`) pour que les apps web et mobiles appellent la passerelle GPU (par exemple `https://api.sunshyne.cc`) sans embarquer de clé secrète ni nécessiter Tailscale côté client.
+
+Sur `tenkko`, dans `~/vibecodingarena/supabase/.env` puis dans la section `environment:` du service `functions` de `docker-compose.yml`, poser :
+
+```
+      MEDIA_TOKEN_SECRET: ${MEDIA_TOKEN_SECRET}
+```
+
+Le secret doit faire au moins 32 caractères ASCII (généré par exemple avec `openssl rand -hex 32`), et être identique des deux côtés :
+
+- dans `~/vibecodingarena/supabase/.env` sur `tenkko` ;
+- dans `~/.config/stt-ocr-api/api.env` sur `omarchy`, accompagné de `CORS_ALLOW_ORIGINS=https://vca.tenkko.fr`.
+
+Déployer la fonction depuis un poste à jour sur `main` :
+
+```
+scp -r supabase/functions/media-token tenkko:~/vibecodingarena/supabase/volumes/functions/
+ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
+```
+
+Vérifier ensuite :
+
+- Sans jeton Supabase, `curl -s -o /dev/null -w '%{http_code}' -X POST https://vca.tenkko.fr/functions/v1/media-token -H 'Content-Type: application/json' -d '{"scope":"ocr"}'` répond 401.
+- Côté apps Flutter, passer uniquement `--dart-define=OCR_API_URL=https://api.sunshyne.cc` et `--dart-define=STT_API_URL=https://api.sunshyne.cc` (aucune clé secrète).
+
 ## Contrôles
 
 - `curl -I https://vca.tenkko.fr/healthz` répond 200.

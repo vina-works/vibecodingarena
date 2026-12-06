@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,19 +12,31 @@ import 'package:vca_tasks/vca_tasks.dart';
 // test de bout en bout pour simuler une dictée.
 
 class _FakeRecorder implements AudioRecorder {
+  final _audioController = StreamController<Uint8List>.broadcast();
+
+  @override
+  Stream<Uint8List> get audio => _audioController.stream;
+
   @override
   Future<Result<void>> start() async => const Result.ok(null);
 
   @override
-  Future<Result<String>> stop() async => const Result.ok('/tmp/dictee.m4a');
+  Future<void> stop() async {
+    await _audioController.close();
+  }
 }
 
 class _FakeTranscriber implements Transcriber {
-  final audioPaths = <String>[];
+  int calls = 0;
 
   @override
-  Future<Result<String>> transcribe({required String audioPath}) async {
-    audioPaths.add(audioPath);
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    calls++;
+    onPartial?.call('Dentiste mardi');
     return const Result.ok('Dentiste mardi et taxi 23 euros');
   }
 }
@@ -80,7 +95,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Arrêter'));
     await tester.pumpAndSettle();
 
-    expect(transcriber.audioPaths, ['/tmp/dictee.m4a']);
+    expect(transcriber.calls, 1);
     expect(extractor.calls, [('proche-1', 'Dentiste mardi et taxi 23 euros')]);
     expect(find.text('Ton message'), findsOneWidget);
     expect(find.text('Dentiste mardi et taxi 23 euros'), findsOneWidget);

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dictation/src/domain/entities/proposals.dart';
 import 'package:vca_dictation/src/domain/repositories/audio_recorder.dart';
+import 'package:vca_dictation/src/domain/repositories/transcriber.dart';
 import 'package:vca_dictation/src/domain/usecases/add_proposals.dart';
 import 'package:vca_dictation/src/presentation/dictation_page.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -12,6 +14,10 @@ class _FakeRecorder implements AudioRecorder {
   Result<void> startResult = const Result.ok(null);
   int starts = 0;
   int stops = 0;
+  final _audioController = StreamController<Uint8List>.broadcast();
+
+  @override
+  Stream<Uint8List> get audio => _audioController.stream;
 
   @override
   Future<Result<void>> start() async {
@@ -20,18 +26,27 @@ class _FakeRecorder implements AudioRecorder {
   }
 
   @override
-  Future<Result<String>> stop() async {
+  Future<void> stop() async {
     stops++;
-    return const Result.ok('/tmp/dictee.m4a');
+    await _audioController.close();
   }
 }
 
 class _FakeDictate {
   final answers = <Completer<Result<Dictation>>>[];
-  final calls = <(String, String)>[];
+  final calls = <(String, Stream<Uint8List>)>[];
+  void Function(String partial)? onPartial;
+  DictationCancellation? cancellation;
 
-  Future<Result<Dictation>> call({required String careRecipientId, required String audioPath}) {
-    calls.add((careRecipientId, audioPath));
+  Future<Result<Dictation>> call({
+    required String careRecipientId,
+    required Stream<Uint8List> audio,
+    void Function(String partial)? onPartial,
+    DictationCancellation? cancellation,
+  }) {
+    calls.add((careRecipientId, audio));
+    this.onPartial = onPartial;
+    this.cancellation = cancellation;
     final answer = Completer<Result<Dictation>>();
     answers.add(answer);
     return answer.future;
@@ -128,14 +143,45 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Dicter'));
     await tester.pump();
     expect(find.text('Enregistrement en cours'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Enregistrement en cours'),
+        matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.liveRegion == true),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text("Je t'écoute…"), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text("Je t'écoute…"),
+        matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.liveRegion == true),
+      ),
+      findsNothing,
+    );
     expect(find.bySemanticsLabel('Arrêter'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Arrêter'));
     await tester.pump();
-    expect(dictate.calls, [('proche-1', '/tmp/dictee.m4a')]);
+    expect(dictate.calls.single.$1, 'proche-1');
     expect(find.text('Je cherche les tâches et les dépenses de ton message.'), findsOneWidget);
     // Pendant le traitement, aucun bouton ne relance une dictée.
     final button = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets("affiche le texte au fur et à mesure de l'enregistrement", (tester) async {
+    final recorder = _FakeRecorder();
+    final dictate = _FakeDictate();
+    await tester.pumpWidget(_app(recorder, dictate));
+    await tester.tap(find.widgetWithText(FilledButton, 'Dicter'));
+    await tester.pump();
+    expect(find.text("Je t'écoute…"), findsOneWidget);
+
+    dictate.onPartial?.call('Rendez-vous dentiste');
+    await tester.pump();
+    expect(find.text('Rendez-vous dentiste'), findsOneWidget);
+    expect(find.text("Je t'écoute…"), findsNothing);
   });
 
   testWidgets('affiche le texte transcrit et chaque proposition dans des champs modifiables',

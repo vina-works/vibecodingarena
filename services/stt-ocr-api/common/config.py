@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from gateway.tokens import validate_secret_setting
+
 DEFAULT_STT_MODEL_ID = "nvidia/nemotron-3.5-asr-streaming-0.6b"
 DEFAULT_STT_MODEL_REVISION = "ea30d66debe3740a08b573244286791d423d6b3e"
 
@@ -21,12 +23,7 @@ def _int_env(name: str, default: int) -> int:
 
 def validate_api_key_setting(api_key: str) -> bytes:
     """Valide la clé API au démarrage et retourne sa forme en octets ASCII."""
-    if len(api_key) < 32:
-        raise ValueError("API_KEY doit contenir au moins 32 caractères.")
-    try:
-        return api_key.encode("ascii")
-    except UnicodeEncodeError as exc:
-        raise ValueError("API_KEY doit contenir uniquement des caractères ASCII.") from exc
+    return validate_secret_setting(api_key, env_name="API_KEY")
 
 
 def _origins_env(name: str, default: tuple[str, ...] = ("*",)) -> tuple[str, ...]:
@@ -39,7 +36,8 @@ def _origins_env(name: str, default: tuple[str, ...] = ("*",)) -> tuple[str, ...
 
 @dataclass(frozen=True)
 class GatewaySettings:
-    api_key_bytes: bytes
+    api_key_bytes: bytes | None = None
+    media_token_secret_bytes: bytes | None = None
     stt_upstream_url: str = "http://127.0.0.1:8011"
     ocr_upstream_url: str = "http://127.0.0.1:8012"
     max_upload_bytes: int = 20 * 1024 * 1024
@@ -50,9 +48,19 @@ class GatewaySettings:
 
     @classmethod
     def from_env(cls) -> GatewaySettings:
-        api_key = os.environ.get("API_KEY", "")
+        api_key = os.environ.get("API_KEY", "").strip()
+        media_secret = os.environ.get("MEDIA_TOKEN_SECRET", "").strip()
+        api_key_bytes = validate_api_key_setting(api_key) if api_key else None
+        media_secret_bytes = (
+            validate_secret_setting(media_secret, env_name="MEDIA_TOKEN_SECRET")
+            if media_secret
+            else None
+        )
+        if api_key_bytes is None and media_secret_bytes is None:
+            raise ValueError("Définir au moins API_KEY ou MEDIA_TOKEN_SECRET.")
         return cls(
-            api_key_bytes=validate_api_key_setting(api_key),
+            api_key_bytes=api_key_bytes,
+            media_token_secret_bytes=media_secret_bytes,
             stt_upstream_url=os.environ.get("STT_UPSTREAM_URL", "http://127.0.0.1:8011").rstrip("/"),
             ocr_upstream_url=os.environ.get("OCR_UPSTREAM_URL", "http://127.0.0.1:8012").rstrip("/"),
             max_upload_bytes=_int_env("MAX_UPLOAD_BYTES", 20 * 1024 * 1024),

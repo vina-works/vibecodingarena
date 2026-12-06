@@ -9,9 +9,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  record: ^7.2.0
   supabase_flutter: ^2.18.3
   vca_shared: any
   vca_tasks: any
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:

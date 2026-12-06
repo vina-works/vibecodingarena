@@ -430,4 +430,22 @@ void main() {
 
     expect(find.text('Importer une affiche (OCR)'), findsOneWidget);
   });
+
+  testWidgets('masque Importer une affiche (OCR) quand OCR est null',
+      (tester) async {
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+      ocr: null,
+    );
+
+    expect(find.text('Importer une affiche (OCR)'), findsNothing);
+  });
 }
