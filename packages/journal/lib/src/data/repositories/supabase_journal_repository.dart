@@ -18,7 +18,7 @@ class SupabaseJournalRepository implements JournalRepository {
     try {
       final rows = await _client
           .from('journal_entries')
-          .select('id, care_recipient_id, content, mood, meal, entry_date, created_at')
+          .select('id, care_recipient_id, title, content, mood, meal, entry_date, created_at')
           .eq('care_recipient_id', careRecipientId)
           .order('entry_date', ascending: false)
           .order('created_at', ascending: false);
@@ -59,6 +59,7 @@ class SupabaseJournalRepository implements JournalRepository {
     required String ehpadId,
     required String careRecipientId,
     required String content,
+    String? title,
     String? mood,
     String? meal,
     required DateTime entryDate,
@@ -85,13 +86,14 @@ class SupabaseJournalRepository implements JournalRepository {
             'ehpad_id': ehpadId,
             'care_recipient_id': careRecipientId,
             'author_id': user.id,
+            'title': title,
             'content': content,
             'mood': mood,
             'meal': meal,
             'entry_date': dateStr,
           })
           .select(
-            'id, care_recipient_id, content, mood, meal, entry_date, created_at',
+            'id, care_recipient_id, title, content, mood, meal, entry_date, created_at',
           )
           .single();
 
@@ -112,6 +114,7 @@ const _unexpected = AppError(AppErrorCode.unexpected, "Le journal n'a pas pu se 
 JournalEntry journalEntryFromRow(Map<String, dynamic> row) => JournalEntry(
       id: row['id'] as String,
       careRecipientId: row['care_recipient_id'] as String,
+      title: _filledOrNull(row['title']),
       content: row['content'] as String,
       mood: _filledOrNull(row['mood']),
       meal: _filledOrNull(row['meal']),
