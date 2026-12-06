@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/document_picker.dart';
+import 'package:vca_aine/elder_auth_texts.dart';
 import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
@@ -401,7 +402,9 @@ Future<_FakeBackend> _launch(
   _FakeOpener? opener,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
-  final controller = AuthController(AuthUseCases.fromRepository(backend));
+  final controller = AuthController(
+    AuthUseCases.fromRepository(backend, texts: elderAuthTexts),
+  );
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
   final repo = proposalRepo ?? _FakeProposalRepository();
@@ -441,6 +444,31 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.textContaining("S'inscrire"), findsNothing);
     expect(find.text('Mot de passe oublié ?'), findsOneWidget);
+  });
+
+  testWidgets('la connexion vouvoie : mot de passe oublié', (tester) async {
+    await _launch(tester, signedIn: false);
+    await tester.tap(find.text('Mot de passe oublié ?'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Saisissez votre adresse e-mail. Vous recevrez un lien pour choisir '
+        'un nouveau mot de passe.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Saisis ton'), findsNothing);
+  });
+
+  testWidgets('la connexion vouvoie : mot de passe vide', (
+    tester,
+  ) async {
+    await _launch(tester, signedIn: false);
+    await tester.enterText(find.widgetWithText(TextField, 'E-mail'), 'a@b.fr');
+    await tester.tap(find.text('Se connecter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saisissez votre mot de passe.'), findsOneWidget);
+    expect(find.text('Saisis ton mot de passe.'), findsNothing);
   });
 
   testWidgets('connectée, la personne aidée est saluée par son nom', (

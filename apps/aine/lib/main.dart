@@ -12,6 +12,7 @@ import 'package:vca_subscription/vca_subscription.dart';
 
 import 'app.dart';
 import 'document_picker.dart';
+import 'elder_auth_texts.dart';
 import 'sos/call_platform.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_contact.dart';
@@ -31,7 +32,11 @@ Future<void> main() async {
   );
 
   final auth = AuthController(
-    composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
+    composeAuth(
+      Supabase.instance.client,
+      redirectTo: _redirectUrl(),
+      texts: elderAuthTexts,
+    ),
   );
   await auth.init();
   final proposal = composeProposal(Supabase.instance.client);

@@ -3,14 +3,22 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:vca_shared/vca_shared.dart';
+import '../../domain/auth_texts.dart';
 import '../../domain/entities/profile.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../link_error.dart';
 
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client, {this.redirectTo});
+  SupabaseAuthRepository(
+    this._client, {
+    this.redirectTo,
+    this.texts = AuthTexts.tutoiement,
+  });
 
   final SupabaseClient _client;
+
+  /// Les phrases au tutoiement ou au vouvoiement, selon l'app.
+  final AuthTexts texts;
 
   /// Adresse où le lien de l'e-mail de récupération ramène l'utilisateur.
   /// Doit figurer dans la liste des redirections autorisées côté Supabase.
@@ -71,19 +79,16 @@ class SupabaseAuthRepository implements AuthRepository {
       return const Result.ok(null);
     } on AuthException catch (e) {
       if (e.code == 'over_email_send_rate_limit' || e.statusCode == '429') {
-        return const Result.err(
-          AppError(
-            AppErrorCode.conflict,
-            'Trop de demandes. Patiente quelques minutes avant de réessayer.',
-          ),
+        return Result.err(
+          AppError(AppErrorCode.conflict, texts.tooManyRequests),
         );
       }
       // Adresse inconnue ou autre refus : même réponse que le succès,
       // pour ne pas révéler quels comptes existent.
       return const Result.ok(null);
     } catch (_) {
-      return const Result.err(
-        AppError(AppErrorCode.unexpected, 'Une erreur est survenue, réessaie.'),
+      return Result.err(
+        AppError(AppErrorCode.unexpected, texts.unexpectedError),
       );
     }
   }
@@ -109,7 +114,7 @@ class SupabaseAuthRepository implements AuthRepository {
         StreamTransformer<AuthState, AppError>.fromHandlers(
           handleData: (_, _) {},
           handleError: (error, _, sink) {
-            final failure = appErrorFromLinkFailure(error);
+            final failure = appErrorFromLinkFailure(error, texts: texts);
             if (failure != null) sink.add(failure);
           },
         ),
@@ -140,10 +145,10 @@ class SupabaseAuthRepository implements AuthRepository {
       final code = e.code == '42501'
           ? AppErrorCode.forbidden
           : AppErrorCode.unexpected;
-      return Result.err(AppError(code, 'Une erreur est survenue, réessaie.'));
+      return Result.err(AppError(code, texts.unexpectedError));
     } catch (_) {
-      return const Result.err(
-        AppError(AppErrorCode.unexpected, 'Une erreur est survenue, réessaie.'),
+      return Result.err(
+        AppError(AppErrorCode.unexpected, texts.unexpectedError),
       );
     }
   }
@@ -154,9 +159,9 @@ class SupabaseAuthRepository implements AuthRepository {
           AppErrorCode.unauthenticated,
           'E-mail ou mot de passe incorrect.',
         ),
-      'email_not_confirmed' => const AppError(
+      'email_not_confirmed' => AppError(
           AppErrorCode.unauthenticated,
-          'Confirme ton adresse e-mail avant de te connecter.',
+          texts.confirmEmailFirst,
         ),
       'user_already_exists' || 'email_exists' => const AppError(
           AppErrorCode.conflict,
@@ -166,18 +171,15 @@ class SupabaseAuthRepository implements AuthRepository {
           AppErrorCode.validation,
           'Mot de passe trop faible.',
         ),
-      'same_password' => const AppError(
+      'same_password' => AppError(
           AppErrorCode.validation,
-          "Choisis un mot de passe différent de l'ancien.",
+          texts.samePassword,
         ),
-      'session_not_found' || 'session_expired' => const AppError(
+      'session_not_found' || 'session_expired' => AppError(
           AppErrorCode.unauthenticated,
-          'Le lien a expiré. Redemande un e-mail de récupération.',
+          texts.recoverySessionExpired,
         ),
-      _ => const AppError(
-          AppErrorCode.unauthenticated,
-          'Connexion impossible, réessaie.',
-        ),
+      _ => AppError(AppErrorCode.unauthenticated, texts.signInFailed),
     };
   }
 }
