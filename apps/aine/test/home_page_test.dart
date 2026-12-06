@@ -1875,6 +1875,7 @@ void main() {
       tester,
       contact: const SosContact(name: 'Paula Martin', phone: '0612345678'),
     );
+    await _openTab(tester, 'Appeler');
 
     expect(find.text('Vous appelez Paula Martin'), findsOneWidget);
     expect(
@@ -1888,6 +1889,7 @@ void main() {
 
   testWidgets("sans numéro partagé, aucun numéro n'est écrit", (tester) async {
     await _launch(tester, getSosContact: () async => const Result.ok(null));
+    await _openTab(tester, 'Appeler');
 
     expect(find.textContaining('Vous appelez'), findsNothing);
     // Le bouton ne porte que « Appeler » : aucun numéro, quel que soit son format.
