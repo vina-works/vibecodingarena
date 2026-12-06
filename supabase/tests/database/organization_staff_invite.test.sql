@@ -15,9 +15,9 @@ insert into public.organizations (id, name, type, address) values
   ('27000000-0000-0000-0000-000000000001', 'CCAS Lille', 'ccas', '1 place Augustin Laurent, Lille'),
   ('27000000-0000-0000-0000-000000000002', 'Club des Saules', 'association', '2 rue des Saules, Lens');
 
-insert into public.organization_staff (profile_id, organization_id) values
-  ('17000000-0000-0000-0000-0000000000a1', '27000000-0000-0000-0000-000000000001'),
-  ('17000000-0000-0000-0000-0000000000d4', '27000000-0000-0000-0000-000000000002');
+insert into public.organization_staff (profile_id, organization_id, role) values
+  ('17000000-0000-0000-0000-0000000000a1', '27000000-0000-0000-0000-000000000001', 'owner'),
+  ('17000000-0000-0000-0000-0000000000d4', '27000000-0000-0000-0000-000000000002', 'owner');
 
 -- 1. Anonyme refusé.
 set local role anon;
