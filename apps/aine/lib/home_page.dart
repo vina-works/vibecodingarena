@@ -38,6 +38,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  late final AppLifecycleListener _lifecycleListener;
+
   bool _loading = true;
   CareRecipient? _careRecipient;
   String? _loadError;
@@ -55,8 +57,17 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: _reloadSosOnResume,
+    );
     _load();
     _loadSos();
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -92,6 +103,22 @@ class _HomePageState extends State<HomePage> {
         },
         err: (error) {
           _sosContact = null;
+          _sosError = error.message;
+        },
+      );
+    });
+  }
+
+  Future<void> _reloadSosOnResume() async {
+    final res = await widget.getSosContact();
+    if (!mounted) return;
+    setState(() {
+      res.when(
+        ok: (contact) {
+          _sosContact = contact;
+          _sosError = null;
+        },
+        err: (error) {
           _sosError = error.message;
         },
       );
@@ -263,6 +290,8 @@ class _HomePageState extends State<HomePage> {
             child: Text(
               'Tu appelles ${_sosContact!.name}',
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleMedium,
             ),
           ),

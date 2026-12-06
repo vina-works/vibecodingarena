@@ -29,7 +29,8 @@ class ManagedActivity {
   final DateTime startsAt;
   final DateTime endsAt;
   final String location;
-  final int capacity;
+  /// Null quand la source ne donne pas les places (activité importée).
+  final int? capacity;
   final int registeredCount;
   final String theme;
   final List<String> photos;
@@ -40,13 +41,21 @@ class ManagedActivity {
 
   bool get isCancelled => cancelledAt != null;
 
-  int get remainingSeats =>
-      (capacity - registeredCount).clamp(0, capacity);
+  /// Places restantes ; null si le nombre de places n'est pas communiqué.
+  int? get remainingSeats {
+    final total = capacity;
+    return total == null ? null : (total - registeredCount).clamp(0, total);
+  }
 
   String get organizationTypeLabel => switch (organizationType) {
         'ccas' => 'CCAS',
         'ehpad' => 'EHPAD',
         'mairie' => 'Mairie',
+        'office_tourisme' => 'Office de tourisme',
+        'collectivite' => 'Collectivité',
+        'lieu_culturel' => 'Lieu culturel',
+        'mediatheque' => 'Médiathèque',
+        'autre' => 'Structure',
         _ => 'Association',
       };
 }
