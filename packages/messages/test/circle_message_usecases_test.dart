@@ -8,6 +8,7 @@ class _FakeRepository implements CircleMessageRepository {
 
   final List<CircleMessage> messages;
   final sent = <(String, String)>[];
+  final sentCaregiversOnly = <bool>[];
   String? listedFor;
 
   @override
@@ -17,8 +18,13 @@ class _FakeRepository implements CircleMessageRepository {
   }
 
   @override
-  Future<Result<void>> sendMessage({required String careRecipientId, required String body}) async {
+  Future<Result<void>> sendMessage({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
     sent.add((careRecipientId, body));
+    sentCaregiversOnly.add(caregiversOnly);
     return const Result.ok(null);
   }
 }
@@ -77,6 +83,20 @@ void main() {
 
       expect(result.isOk, isTrue);
       expect(repository.sent, [('cr-1', 'Je prends les courses mardi.')]);
+      expect(repository.sentCaregiversOnly, [false]);
+    });
+
+    test('envoie un message entre aidants quand on le demande', () async {
+      final repository = _FakeRepository();
+
+      final result = await makeSendCircleMessage(repository: repository)(
+        careRecipientId: 'cr-1',
+        body: 'On en parle ce soir ?',
+        caregiversOnly: true,
+      );
+
+      expect(result.isOk, isTrue);
+      expect(repository.sentCaregiversOnly, [true]);
     });
 
     test('refuse un message vide', () async {

@@ -25,7 +25,8 @@ const _unexpectedWrite = AppError(
   'Ton message n\'est pas parti. Réessaie dans un instant.',
 );
 
-/// Lit le fil par `list_circle_messages`, qui rend le nom de chaque auteur, et
+/// Lit le fil par `list_circle_messages`, qui rend le nom de chaque auteur et
+/// le drapeau `caregivers_only`, et
 /// écrit directement dans `circle_messages` : la base pose l'auteur et l'heure.
 class SupabaseCircleMessageRepository implements CircleMessageRepository {
   SupabaseCircleMessageRepository(this._client, {String? Function()? currentUserId})
@@ -56,6 +57,7 @@ class SupabaseCircleMessageRepository implements CircleMessageRepository {
             body: row['body'] as String,
             createdAt: DateTime.parse(row['created_at'] as String),
             isMine: me != null && row['author_id'] == me,
+            caregiversOnly: row['caregivers_only'] as bool? ?? false,
           ),
       ]);
     } on PostgrestException catch (e) {
@@ -66,11 +68,18 @@ class SupabaseCircleMessageRepository implements CircleMessageRepository {
   }
 
   @override
-  Future<Result<void>> sendMessage({required String careRecipientId, required String body}) async {
+  Future<Result<void>> sendMessage({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
     try {
       await _client.from('circle_messages').insert({
         'care_recipient_id': careRecipientId,
         'body': body,
+        // Seulement quand il est vrai : un message pour tout le fil ne dépend
+        // pas de la colonne, et le compte Aîné n'y touche jamais.
+        if (caregiversOnly) 'caregivers_only': true,
       });
       return const Result.ok(null);
     } on PostgrestException catch (e) {

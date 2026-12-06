@@ -3,12 +3,21 @@ import 'package:vca_shared/vca_shared.dart';
 import '../entities/circle_message.dart';
 import '../repositories/circle_message_repository.dart';
 
-/// Écrit un message au cercle d'une personne aidée.
+/// Écrit un message au cercle d'une personne aidée. Avec [caregiversOnly], un
+/// Message entre aidants : seul l'espace famille le propose.
 typedef SendCircleMessage =
-    Future<Result<void>> Function({required String careRecipientId, required String body});
+    Future<Result<void>> Function({
+      required String careRecipientId,
+      required String body,
+      bool caregiversOnly,
+    });
 
 SendCircleMessage makeSendCircleMessage({required CircleMessageRepository repository}) {
-  return ({required String careRecipientId, required String body}) async {
+  return ({
+    required String careRecipientId,
+    required String body,
+    bool caregiversOnly = false,
+  }) async {
     final id = careRecipientId.trim();
     if (id.isEmpty) {
       return const Result.err(
@@ -29,6 +38,6 @@ SendCircleMessage makeSendCircleMessage({required CircleMessageRepository reposi
         ),
       );
     }
-    return repository.sendMessage(careRecipientId: id, body: text);
+    return repository.sendMessage(careRecipientId: id, body: text, caregiversOnly: caregiversOnly);
   };
 }

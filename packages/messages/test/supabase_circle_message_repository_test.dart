@@ -42,7 +42,13 @@ class _FakeHttp extends http.BaseClient {
 AppError _error<T>(Result<T> r) =>
     r.when(ok: (_) => fail('Une erreur était attendue'), err: (e) => e);
 
-Map<String, Object?> _row(String id, String author, {String? display, String? full}) => {
+Map<String, Object?> _row(
+  String id,
+  String author, {
+  String? display,
+  String? full,
+  bool caregiversOnly = false,
+}) => {
   'id': id,
   'care_recipient_id': 'cr-1',
   'author_id': author,
@@ -50,6 +56,7 @@ Map<String, Object?> _row(String id, String author, {String? display, String? fu
   'author_full_name': full,
   'author_photo_path': '$author/photo.jpg',
   'body': 'Texte $id',
+  'caregivers_only': caregiversOnly,
   'created_at': '2026-12-06T10:02:00Z',
 };
 
@@ -74,6 +81,21 @@ void main() {
       expect(messages.last.authorPhotoPath, 'maxime/photo.jpg');
       expect(messages.last.createdAt, DateTime.utc(2026, 12, 6, 10, 2));
     });
+
+    test('rend le drapeau des messages entre aidants', () async {
+      final (repo, _) = _repository([
+        (
+          200,
+          [_row('m2', 'antoine', display: 'Antoine', caregiversOnly: true), _row('m1', 'kate')],
+        ),
+      ]);
+
+      final messages = (await repo.listMessages(
+        careRecipientId: 'cr-1',
+      )).when(ok: (m) => m, err: (e) => fail(e.message));
+
+      expect(messages.map((m) => m.caregiversOnly), [true, false]);
+    });
   });
 
   group('sendMessage', () {
@@ -86,6 +108,23 @@ void main() {
       expect(http.requests.single.$1, 'POST');
       expect(http.requests.single.$2, '/rest/v1/circle_messages');
       expect(jsonDecode(http.requests.single.$3), {'care_recipient_id': 'cr-1', 'body': 'Bonjour'});
+    });
+
+    test('un message entre aidants porte caregivers_only', () async {
+      final (repo, http) = _repository([(201, null)]);
+
+      final result = await repo.sendMessage(
+        careRecipientId: 'cr-1',
+        body: 'On en parle ce soir ?',
+        caregiversOnly: true,
+      );
+
+      expect(result.isOk, isTrue);
+      expect(jsonDecode(http.requests.single.$3), {
+        'care_recipient_id': 'cr-1',
+        'body': 'On en parle ce soir ?',
+        'caregivers_only': true,
+      });
     });
 
     test('un refus de la RLS devient forbidden', () async {

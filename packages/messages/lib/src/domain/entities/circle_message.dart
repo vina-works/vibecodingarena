@@ -1,8 +1,9 @@
 /// Longueur maximale d'un message, la même que la contrainte de la base.
 const circleMessageMaxLength = 2000;
 
-/// Un Message du cercle : un texte écrit par un membre du cercle d'une personne
-/// aidée, lu par tout ce cercle et par son compte Aîné lié.
+/// Un Message du cercle : un texte écrit au fil d'une personne aidée par un
+/// membre de son cercle ou par son compte Aîné lié, lu par tout ce cercle et
+/// par le compte Aîné, sauf un Message entre aidants.
 class CircleMessage {
   const CircleMessage({
     required this.id,
@@ -13,6 +14,7 @@ class CircleMessage {
     required this.createdAt,
     required this.isMine,
     this.authorPhotoPath,
+    this.caregiversOnly = false,
   });
 
   final String id;
@@ -29,6 +31,10 @@ class CircleMessage {
 
   /// Vrai quand le compte connecté a écrit ce message.
   final bool isMine;
+
+  /// Vrai pour un Message entre aidants : seul le cercle le lit, jamais le
+  /// compte Aîné (la base le lui cache).
+  final bool caregiversOnly;
 }
 
 /// Le nom qui signe un message : le pseudo, sinon le prénom du nom complet.
