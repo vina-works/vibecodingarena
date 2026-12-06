@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
@@ -5,6 +7,7 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 import 'document_picker.dart';
 import 'document_reader_page.dart';
@@ -20,6 +23,10 @@ import 'speech.dart';
 const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
+
+/// Phrase montrée quand « Vérifier à nouveau » ne peut pas lire l'abonnement.
+const _accessCheckFailed =
+    "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
 /// d'activité en cours, l'accès aux nouvelles, le dernier Carnet du mois et la
@@ -39,6 +46,7 @@ class HomePage extends StatefulWidget {
     required this.placeSosCall,
     required this.listMonthlyRecaps,
     required this.getRecapDownloadUrl,
+    required this.subscription,
     required this.openPdf,
     this.extractDocumentText,
     this.pickDocument,
@@ -55,6 +63,7 @@ class HomePage extends StatefulWidget {
   final PlaceSosCall placeSosCall;
   final ListMonthlyRecaps listMonthlyRecaps;
   final GetRecapDownloadUrl getRecapDownloadUrl;
+  final SubscriptionFeature subscription;
   final OpenRecapUrl openPdf;
 
   /// Les deux ensemble, ou aucun : sans eux, pas de bouton « Lire un document ».
@@ -71,6 +80,13 @@ class _HomePageState extends State<HomePage> {
   bool _loading = true;
   CareRecipient? _careRecipient;
   String? _loadError;
+
+  /// Vrai quand l'abonnement dit que l'accès est arrêté : le paywall remplace alors l'accueil.
+  bool _noAccess = false;
+
+  /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
+  int _accessChecks = 0;
+  String? _accessError;
 
   bool _loadingSos = true;
   SosContact? _sosContact;
@@ -104,13 +120,43 @@ class _HomePageState extends State<HomePage> {
       _loadError = null;
     });
     final res = await widget.getLinkedCareRecipient();
+    final careRecipient = res.when(ok: (c) => c, err: (_) => null);
+    final stopped = careRecipient == null ? null : await _accessStopped(careRecipient.id);
     if (!mounted) return;
     setState(() {
       _loading = false;
+      _accessChecks++;
+      _accessError = null;
+      if (stopped != null) _noAccess = stopped;
       res.when(
         ok: (careRecipient) => _careRecipient = careRecipient,
         err: (error) => _loadError = error.message,
       );
+    });
+  }
+
+  /// Vrai si l'essai est fini et qu'aucun abonnement ne donne l'accès actif. Null quand la
+  /// lecture échoue : l'accueil ne se coupe pas sur un souci de réseau, ses écrans disent leurs
+  /// propres erreurs, et la base refuse de toute façon les données sans accès actif (RLS).
+  Future<bool?> _accessStopped(String careRecipientId) async {
+    final res = await widget.subscription.getSubscription(careRecipientId: careRecipientId);
+    return res.when(
+      ok: (subscription) => subscription.stateAt(DateTime.now()) is SubscriptionExpired,
+      err: (_) => null,
+    );
+  }
+
+  /// Relit l'abonnement sans recharger l'accueil. [asked] : la personne vient d'appuyer sur
+  /// « Vérifier à nouveau », une lecture qui échoue doit alors se voir.
+  Future<void> _refreshAccess({bool asked = false}) async {
+    final id = _careRecipient?.id;
+    if (id == null) return;
+    final stopped = await _accessStopped(id);
+    if (!mounted) return;
+    setState(() {
+      _accessChecks++;
+      if (stopped != null) _noAccess = stopped;
+      _accessError = stopped == null && asked ? _accessCheckFailed : null;
     });
   }
 
@@ -138,6 +184,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _reloadSosOnResume() async {
+    // Pendant que l'app dormait, la famille a pu payer, ou l'accès s'arrêter.
+    unawaited(_refreshAccess());
     final res = await widget.getSosContact();
     if (!mounted) return;
     setState(() {
@@ -186,6 +234,10 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final controller = widget.controller;
+
+    if (!_loading && _loadError == null && _careRecipient != null && _noAccess) {
+      return _paywall(theme, controller);
+    }
 
     if (!_loading && _loadError == null && _careRecipient != null) {
       final name = _careRecipient!.fullName.trim();
@@ -270,6 +322,88 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// L'accès est arrêté : l'écran de l'abonnement, en variante Aîné, remplace l'accueil.
+  /// La personne aidée ne paie jamais, donc aucun prix ni bouton d'achat : l'écran lui dit de
+  /// demander à son proche. Le SOS et la déconnexion restent en bas, comme sur l'accueil.
+  Widget _paywall(ThemeData theme, AuthController controller) {
+    // Même seuil que l'accueil : au-delà de 160 % de taille de texte, tout défile ensemble.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final bounded = scale <= 1.6;
+    final page = KeyedSubtree(
+      // Une nouvelle clé à chaque vérification : l'écran relit alors l'abonnement.
+      key: ValueKey(_accessChecks),
+      child: widget.subscription.paywallPage(
+        careRecipientId: _careRecipient!.id,
+        audience: PaywallAudience.elder,
+        careRecipientName: _careRecipient!.fullName.trim(),
+      ),
+    );
+    final scrolling = [
+      // La hauteur suit la taille du texte : un texte agrandi tient dans le même nombre de lignes.
+      SizedBox(height: 420 * (scale < 1 ? 1 : scale), child: page),
+      const SizedBox(height: 16),
+      if (_accessError case final error?)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        ),
+      FilledButton.icon(
+        onPressed: () => _refreshAccess(asked: true),
+        icon: const Icon(Icons.refresh, size: 32),
+        label: const Text('Vérifier à nouveau'),
+      ),
+      const SizedBox(height: 16),
+      ..._signOut(theme, controller),
+    ];
+    final sos = _sosBlock(theme);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: bounded
+                // Seul le SOS reste fixe en bas : le message, la vérification et la
+                // déconnexion défilent ensemble, pour que le message se lise en entier.
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: scrolling,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ...sos,
+                      ],
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [...scrolling, const SizedBox(height: 16), ...sos],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
   /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
   List<Widget> _stack(ThemeData theme, String name) {
@@ -346,9 +480,16 @@ class _HomePageState extends State<HomePage> {
 
   /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
   List<Widget> _bottom(ThemeData theme, AuthController controller) => [
+        ..._sosBlock(theme),
+        const SizedBox(height: 16),
+        ..._signOut(theme, controller),
+      ];
+
+  /// L'appel de l'aidant, avec de quoi relire son numéro s'il ne se charge pas.
+  /// L'appel reste joignable même si la proposition ne se charge pas ;
+  /// seul le numéro est relu ici.
+  List<Widget> _sosBlock(ThemeData theme) => [
         ..._sos(theme),
-        // L'appel reste joignable même si la proposition ne se charge pas ;
-        // seul le numéro est relu ici.
         if (_sosError != null)
           Padding(
             padding: const EdgeInsets.only(top: 16),
@@ -358,8 +499,6 @@ class _HomePageState extends State<HomePage> {
               label: const Text('Réessayer'),
             ),
           ),
-        const SizedBox(height: 16),
-        ..._signOut(theme, controller),
       ];
 
   /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,

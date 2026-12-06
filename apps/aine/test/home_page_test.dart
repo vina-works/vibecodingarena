@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/document_picker.dart';
@@ -18,6 +21,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
 class _FakeBackend implements AuthRepository {
@@ -279,6 +283,60 @@ final _sampleProposal = ActivityProposal(
   status: RegistrationStatus.proposee,
 );
 
+/// Faux serveur Supabase : ne répond qu'à la lecture de l'abonnement, et garde les requêtes
+/// reçues pour prouver qu'aucune page de paiement n'est jamais demandée.
+class _FakeSubscriptionServer extends http.BaseClient {
+  _FakeSubscriptionServer({this.row});
+
+  /// La ligne de `subscriptions` rendue, ou null pour une erreur serveur.
+  Map<String, Object?>? row;
+  final requests = <Uri>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request.url);
+    final body = row;
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(body ?? {'message': 'boom'}))),
+      body == null ? 500 : 200,
+      request: request,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+class _FakeOpener implements UrlOpener {
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri url) async {
+    opened.add(url);
+    return true;
+  }
+}
+
+Map<String, Object?> _subscriptionRow({String? status, Duration? trialLeft}) => {
+  'care_recipient_id': _jeanne.id,
+  'status': status,
+  'trial_ends_at': DateTime.now().toUtc().add(trialLeft ?? const Duration(days: -3)).toIso8601String(),
+  'current_period_end': null,
+};
+
+/// Un abonnement actif : l'accueil complet, comme avant le paywall.
+final _activeSubscription = _subscriptionRow(status: 'active');
+
+SubscriptionFeature _subscriptionFeature(_FakeSubscriptionServer server, [_FakeOpener? opener]) {
+  // Pas de dispose : sous testWidgets, il attend une fermeture réseau qui ne vient jamais. Sans
+  // renouvellement automatique du jeton ni temps réel, le client n'ouvre rien à fermer.
+  final client = SupabaseClient(
+    'https://example.test',
+    'cle-publishable-de-test',
+    httpClient: server,
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+  );
+  return SubscriptionFeature(client, opener: opener ?? _FakeOpener());
+}
+
 DailyRecap _recap() {
   final now = DateTime.now();
   final day = DateTime(now.year, now.month, now.day);
@@ -339,6 +397,8 @@ Future<_FakeBackend> _launch(
   ExtractTextFromImage? extractDocumentText,
   PickDocumentImage? pickDocument,
   _FakeRecaps? recaps,
+  _FakeSubscriptionServer? subscriptionServer,
+  _FakeOpener? opener,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
@@ -349,6 +409,7 @@ Future<_FakeBackend> _launch(
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
   final fakeRecaps = recaps ?? _FakeRecaps();
+  final server = subscriptionServer ?? _FakeSubscriptionServer(row: _activeSubscription);
   await tester.pumpWidget(
     App(
       auth: controller,
@@ -365,6 +426,7 @@ Future<_FakeBackend> _launch(
       openPdf: fakeRecaps.open,
       extractDocumentText: extractDocumentText,
       pickDocument: pickDocument,
+      subscription: _subscriptionFeature(server, opener),
     ),
   );
   await tester.pumpAndSettle();
@@ -453,6 +515,9 @@ void main() {
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
+        subscription: _subscriptionFeature(
+          _FakeSubscriptionServer(row: _activeSubscription),
+        ),
       ),
     );
     await tester.pump();
@@ -714,6 +779,9 @@ void main() {
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
+        subscription: _subscriptionFeature(
+          _FakeSubscriptionServer(row: _activeSubscription),
+        ),
       ),
     );
     await tester.pump();
@@ -1014,6 +1082,9 @@ void main() {
         placeSosCall: makePlaceSosCall(platform: fake),
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
+        subscription: _subscriptionFeature(
+          _FakeSubscriptionServer(row: _activeSubscription),
+        ),
       ),
     );
     await tester.pump();
@@ -1121,5 +1192,168 @@ void main() {
     await tester.pumpAndSettle();
     expect(fake.directCalls, ['0612345678']);
 
+  });
+
+  group('abonnement : sans accès actif, le paywall remplace l\'accueil', () {
+    const eldersText =
+        "Vous n'avez rien à faire pour l'instant. La personne de votre famille "
+        "qui s'occupe de vous doit s'abonner.";
+
+    void expectNoPurchase(WidgetTester tester, _FakeSubscriptionServer server, _FakeOpener opener) {
+      expect(find.text("S'abonner"), findsNothing);
+      expect(find.text("Gérer l'abonnement"), findsNothing);
+      expect(find.textContaining('€'), findsNothing);
+      expect(find.textContaining('Stripe'), findsNothing);
+      // Aucune page de paiement n'est demandée ni ouverte : seule la lecture passe.
+      expect(opener.opened, isEmpty);
+      expect(server.requests.map((u) => u.path).toSet(), {'/rest/v1/subscriptions'});
+    }
+
+    testWidgets("essai fini : message au « vous », sans prix ni achat, SOS et déconnexion gardés", (tester) async {
+      _tallScreen(tester);
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      final opener = _FakeOpener();
+      final platform = _FakeCallPlatform(hasPermission: true);
+      await _launch(tester, subscriptionServer: server, opener: opener, platform: platform);
+
+      expect(find.text(eldersText), findsOneWidget);
+      expectNoPurchase(tester, server, opener);
+      // L'accueil est remplacé : ni salutation, ni proposition, ni récap.
+      expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+      expect(find.text('Les nouvelles'), findsNothing);
+      expect(find.text('Écouter'), findsNothing);
+      // La sécurité d'abord : le SOS appelle, et la déconnexion reste là.
+      expect(find.text('Se déconnecter'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Appeler'));
+      await tester.pumpAndSettle();
+      expect(platform.directCalls, ['0612345678']);
+    });
+
+    testWidgets("abonnement impayé : le message dit de régler l'abonnement", (tester) async {
+      final server = _FakeSubscriptionServer(row: _subscriptionRow(status: 'past_due'));
+      final opener = _FakeOpener();
+      await _launch(tester, subscriptionServer: server, opener: opener);
+
+      expect(find.textContaining("doit régler l'abonnement"), findsOneWidget);
+      expectNoPurchase(tester, server, opener);
+    });
+
+    testWidgets('le message ne tutoie pas', (tester) async {
+      await _launch(tester, subscriptionServer: _FakeSubscriptionServer(row: _subscriptionRow()));
+
+      // Le paywall seul : la phrase « Tu appelles » du SOS est antérieure à ce ticket.
+      final paywall = find.byWidgetPredicate((w) => w.runtimeType.toString() == 'PaywallPage');
+      expect(paywall, findsOneWidget);
+      expect(find.descendant(of: paywall, matching: find.byType(Text)), findsWidgets);
+      final tutoiement = RegExp(r'\b(te|ton|ta|toi|tu)\b', caseSensitive: false);
+      expect(find.descendant(of: paywall, matching: find.textContaining(tutoiement)), findsNothing);
+    });
+
+    testWidgets('les boutons gardent la taille du gabarit senior, le texte du paywall aussi', (tester) async {
+      _tallScreen(tester);
+      await _launch(tester, subscriptionServer: _FakeSubscriptionServer(row: _subscriptionRow()));
+
+      final sos = tester.getSize(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.height, greaterThanOrEqualTo(84));
+      final signOut = tester.getSize(find.widgetWithText(OutlinedButton, 'Se déconnecter'));
+      expect(signOut.height, greaterThanOrEqualTo(84));
+      final text = tester.widget<Text>(find.text(eldersText));
+      final context = tester.element(find.text(eldersText));
+      final size = (text.style?.fontSize ?? DefaultTextStyle.of(context).style.fontSize);
+      expect(size, greaterThanOrEqualTo(26));
+    });
+
+    testWidgets('petit écran et texte agrandi : rien ne déborde, le SOS reste visible', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _launch(tester, subscriptionServer: _FakeSubscriptionServer(row: _subscriptionRow()));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(eldersText), findsOneWidget);
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Appeler'));
+      await tester.pump();
+      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')).bottom, lessThanOrEqualTo(568));
+    });
+
+    testWidgets("au retour au premier plan, l'accès payé rouvre l'accueil", (tester) async {
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      await _launch(tester, subscriptionServer: server);
+      expect(find.text(eldersText), findsOneWidget);
+
+      server.row = _activeSubscription;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text(eldersText), findsNothing);
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    });
+
+    testWidgets("« Vérifier à nouveau » relit l'abonnement sans quitter l'app", (tester) async {
+      _tallScreen(tester);
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      await _launch(tester, subscriptionServer: server);
+
+      server.row = _activeSubscription;
+      await tester.tap(find.text('Vérifier à nouveau'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.text('Vérifier à nouveau'), findsNothing);
+    });
+
+    testWidgets("si l'accès s'arrête pendant que l'app est ouverte, le retour au premier plan affiche le paywall", (
+      tester,
+    ) async {
+      final server = _FakeSubscriptionServer(row: _activeSubscription);
+      await _launch(tester, subscriptionServer: server);
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+
+      server.row = _subscriptionRow(status: 'canceled');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text(eldersText), findsOneWidget);
+      expect(find.text('Bonjour Jeanne Martin'), findsNothing);
+    });
+  });
+
+  group("abonnement : avec accès, l'accueil est inchangé", () {
+    testWidgets('abonnement actif : pas de paywall', (tester) async {
+      await _launch(tester, subscriptionServer: _FakeSubscriptionServer(row: _activeSubscription));
+
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.textContaining("doit s'abonner"), findsNothing);
+      expect(find.text('Vérifier à nouveau'), findsNothing);
+    });
+
+    testWidgets("essai en cours : pas de paywall, l'accueil complet", (tester) async {
+      await _launch(
+        tester,
+        subscriptionServer: _FakeSubscriptionServer(row: _subscriptionRow(trialLeft: const Duration(days: 5))),
+      );
+
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.textContaining("doit s'abonner"), findsNothing);
+    });
+
+    testWidgets("l'abonnement illisible ne coupe pas l'accueil : la base garde la barrière", (tester) async {
+      await _launch(tester, subscriptionServer: _FakeSubscriptionServer());
+
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.textContaining("doit s'abonner"), findsNothing);
+    });
   });
 }

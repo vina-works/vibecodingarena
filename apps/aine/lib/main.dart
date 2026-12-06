@@ -8,6 +8,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 import 'app.dart';
 import 'document_picker.dart';
@@ -58,6 +59,7 @@ Future<void> main() async {
       // à l'Espace partenaire.
       listMonthlyRecaps: recap.listMonthlyRecaps,
       getRecapDownloadUrl: recap.getRecapDownloadUrl,
+      subscription: SubscriptionFeature(Supabase.instance.client),
       extractDocumentText: ocr?.extractText,
       pickDocument: ocr == null ? null : pickDocumentImage,
     ),
