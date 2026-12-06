@@ -127,4 +127,31 @@ void main() {
     expect(find.text('Tu ne peux pas écrire.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'Bonjour');
   });
+
+  testWidgets('changer de proche relit le fil du nouveau proche', (tester) async {
+    final asked = <String>[];
+    Widget page(String id) => MaterialApp(
+      home: Scaffold(
+        body: CircleMessagesPage(
+          careRecipientId: id,
+          listMessages: ({required careRecipientId}) async {
+            asked.add(careRecipientId);
+            return Result.ok([
+              _message('m-$careRecipientId', 'Kate', 'Fil de $careRecipientId', _now),
+            ]);
+          },
+          sendMessage: ({required careRecipientId, required body}) async => const Result.ok(null),
+          now: () => _now,
+        ),
+      ),
+    );
+    await tester.pumpWidget(page('cr-1'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page('cr-2'));
+    await tester.pumpAndSettle();
+
+    expect(asked, ['cr-1', 'cr-2']);
+    expect(find.text('Fil de cr-2'), findsOneWidget);
+    expect(find.text('Fil de cr-1'), findsNothing);
+  });
 }
