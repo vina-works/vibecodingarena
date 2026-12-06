@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
     composeAuth(Supabase.instance.client, redirectTo: _redirectUrl()),
   );
   await auth.init();
+  final proposal = composeProposal(Supabase.instance.client);
   runApp(
     App(
       auth: auth,
@@ -36,6 +38,8 @@ Future<void> main() async {
           composeGetLinkedCareRecipient(Supabase.instance.client),
       getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
       speech: FlutterTtsSpeechSynthesizer(),
+      loadProposal: proposal.loadProposal,
+      answerProposal: proposal.answerProposal,
       loadElderJournal:
           composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),

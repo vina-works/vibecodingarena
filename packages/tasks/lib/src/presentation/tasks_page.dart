@@ -319,6 +319,7 @@ class _TasksPageState extends State<TasksPage> {
           completeTask: widget.completeTask,
           listPayers: widget.listPayers,
           onTaskChanged: _replace,
+          onTakeConflict: _fetch,
         ),
       ),
     );
