@@ -8,6 +8,7 @@ import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
 import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
 import 'package:vca_activities/src/domain/usecases/load_suggestion_criteria.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
+import 'package:vca_activities/src/presentation/activity_card.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_activity_repository.dart';
@@ -44,8 +45,8 @@ LoadSuggestionCriteria _criteria(List<String> interests, String? city) =>
     (_) async => Result.ok(SuggestionCriteria(interests: interests, city: city));
 
 List<String?> _titles(WidgetTester tester) => tester
-    .widgetList<ListTile>(find.byType(ListTile))
-    .map((tile) => (tile.title! as Text).data)
+    .widgetList<ActivityCard>(find.byType(ActivityCard))
+    .map((card) => card.activity.title)
     .toList();
 
 /// Un écran assez haut pour que la liste construise toutes ses lignes.

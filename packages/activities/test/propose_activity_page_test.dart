@@ -6,6 +6,7 @@ import 'package:vca_activities/src/domain/usecases/list_activities.dart';
 import 'package:vca_activities/src/domain/usecases/list_past_activities.dart';
 import 'package:vca_activities/src/domain/usecases/propose_activity.dart';
 import 'package:vca_activities/src/presentation/activities_page.dart';
+import 'package:vca_activities/src/presentation/activity_card.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_activity_repository.dart';
@@ -33,13 +34,13 @@ Widget _app(ProposeActivity propose, {String? careRecipientId = 'proche-1'}) => 
       ),
     );
 
-/// Le bouton « Proposer à mon proche » de la ligne de l'activité [title].
+/// Le bouton « Proposer à mon proche » de la carte de l'activité [title].
 Finder _button(String title) => find.descendant(
-      of: find.widgetWithText(ListTile, title),
-      matching: find.widgetWithText(TextButton, 'Proposer à mon proche'),
+      of: find.widgetWithText(ActivityCard, title),
+      matching: find.widgetWithText(FilledButton, 'Proposer à mon proche'),
     );
 
-bool _enabled(WidgetTester tester, String title) => tester.widget<TextButton>(_button(title)).onPressed != null;
+bool _enabled(WidgetTester tester, String title) => tester.widget<FilledButton>(_button(title)).onPressed != null;
 
 void main() {
   testWidgets('le bouton est inactif tant qu\'aucun proche n\'est choisi', (tester) async {
