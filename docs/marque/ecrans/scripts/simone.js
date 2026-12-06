@@ -168,4 +168,24 @@
     if (cible) fil.scrollTop = cible.offsetTop - fil.offsetTop - 60;
     else fil.scrollTop = fil.scrollHeight;
   });
+
+  // Saisie du fil : Dicter tant que le champ est vide, puis Envoyer. ?texte=... pré-remplit (galerie).
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".s-saisie").forEach(function (f) {
+      var champ = f.querySelector("input");
+      if (!champ) return;
+      var maj = function () { f.classList.toggle("a-du-texte", champ.value.trim() !== ""); };
+      champ.addEventListener("input", maj);
+      if (q.get("texte")) champ.value = q.get("texte");
+      maj();
+    });
+  });
+  // Interrupteurs des réglages : l'état s'écrit aussi en toutes lettres.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest('[role="switch"]');
+    if (!b) return;
+    var on = b.getAttribute("aria-checked") !== "true";
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    var t = b.querySelector("[data-etat]"); if (t) t.textContent = on ? "Oui" : "Non";
+  });
 })();

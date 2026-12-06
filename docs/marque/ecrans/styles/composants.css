@@ -266,8 +266,7 @@ html, body { height: 100%; }
   width: var(--dome-symbole); height: var(--dome-symbole); margin-left: calc(var(--dome-symbole) / -2);
 }
 .s-nav__libelle { position: relative; }
-/* Choisi : un disque sauge derrière le symbole, comme la pilule pleine des autres entrées. */
-.s-nav__item--centre[aria-current="page"] .s-nav__symbole { background: var(--c-sauge-fond); border-radius: 50%; box-shadow: 0 0 0 8px var(--c-sauge-fond); }
+/* Choisi : le symbole se suffit, sans disque derrière ; seul le libellé passe en gras. */
 .s-nav__item--centre[aria-current="page"] { font-weight: 800; color: var(--c-foret-profond); }
 /* Au toucher, le symbole fait un tour : l'utilisateur voit que son geste est pris. */
 @keyframes s-tour { to { transform: rotate(360deg); } }
@@ -470,18 +469,49 @@ span.s-msg__avatar { display: block; }
   grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: var(--espace-2);
   min-height: var(--cible); border-radius: var(--rayon-m); background: var(--c-foret-profond); color: var(--c-sur-foret); font-weight: 700;
 }
-.s-saisie__photo { flex: none; padding: 0 var(--espace-3) !important; }
 .s-vocal { display: flex; align-items: center; gap: var(--espace-2); }
 .s-vocal__lire { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--c-foret-profond); color: var(--c-sur-foret); }
 .s-vocal__lire .icone { width: 20px; height: 20px; margin-left: 2px; }
 .s-vocal__onde { width: 96px; height: 24px; background: repeating-linear-gradient(90deg, var(--c-foret) 0 3px, transparent 3px 7px); mask: linear-gradient(0deg, transparent 0 20%, #000 20% 80%, transparent 80%); border-radius: 2px; }
-.s-saisie { display: flex; flex-direction: row; gap: var(--espace-2); align-items: center; }
-.s-saisie input {
-  flex: 1; min-width: 0; min-height: var(--cible); padding: 0 var(--espace-4);
-  border: var(--bordure) solid var(--c-trait-fort); border-radius: var(--rayon-m); background: var(--c-carte);
+/* ---------- Saisie du fil : une pilule et un bouton rond, comme une messagerie ----------
+   Photo vit dans la pilule, à gauche. Le bouton rond dit Dicter tant que le champ est vide,
+   puis Envoyer. Chaque outil garde son mot sous l'icône. Pas de trait ni de fond plein
+   au-dessus : le fil continue derrière, la pilule flotte. Elle laisse 44 px sous elle,
+   la hauteur dont le dôme dépasse de la barre, plus 8 px d'air. */
+.s-saisie {
+  flex-direction: row; align-items: center; gap: var(--espace-2);
+  border-top: 0; background: linear-gradient(to bottom, transparent, var(--c-papier) 24px);
+  margin-top: -24px; padding-top: 24px; position: relative; z-index: 1;
 }
-.s-saisie input::placeholder { color: var(--c-encre-douce); }
-.s-saisie .s-btn { padding: 0 var(--espace-4); }
+.ecran-pied.s-saisie:has(+ .s-nav .s-nav__item--centre) { padding-bottom: 44px; }
+.s-saisie__champ {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--espace-1);
+  min-height: 56px; padding: 0 var(--espace-4) 0 2px;
+  border: var(--bordure) solid var(--c-encre); border-radius: 28px; background: var(--c-carte);
+}
+.s-saisie__champ:focus-within { outline: 3px solid var(--c-foret); outline-offset: 2px; }
+.s-saisie__champ input {
+  flex: 1; min-width: 0; min-height: 50px; border: 0; background: none; padding: 0;
+  font: inherit; font-size: 1.125rem; color: var(--c-encre);
+}
+.s-saisie__champ input:focus { outline: none; }
+.s-saisie__champ input::placeholder { color: var(--c-encre-douce); }
+.s-saisie__outil {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 56px; height: 50px; border: 0; border-radius: 25px; background: none;
+  color: var(--c-foret-profond); font: inherit; font-size: .875rem; line-height: 1rem; font-weight: 700;
+}
+.s-saisie__outil .icone { width: 22px; height: 22px; }
+.s-saisie__rond {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 60px; height: 60px; border: 0; border-radius: 50%;
+  background: var(--c-foret-profond); color: var(--c-sur-foret);
+  font: inherit; font-size: .875rem; line-height: 1rem; font-weight: 700;
+}
+.s-saisie__rond .icone { width: 22px; height: 22px; }
+.s-saisie__envoyer { display: none; }
+.s-saisie.a-du-texte .s-saisie__dicter { display: none; }
+.s-saisie.a-du-texte .s-saisie__envoyer { display: flex; }
 
 /* ---------- Présence : « Robert est venu » ---------- */
 .s-presence { display: flex; flex-direction: column; gap: var(--espace-2); }
@@ -517,6 +547,48 @@ span.s-msg__avatar { display: block; }
 .s-proche { display: grid; grid-template-columns: auto 1fr auto; gap: var(--espace-3); align-items: center; text-decoration: none; }
 .s-proche__nom { font-family: var(--f-titre); font-weight: 800; font-size: 1.625rem; line-height: 2rem; }
 .s-proche .icone-fleche { width: 28px; height: 28px; }
+
+/* Compte : roue en haut de « Pour qui ? », avec son mot (règle du DS : un mot sous chaque icône) */
+.s-compte {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 56px; min-height: 56px; padding: 0 var(--espace-1); gap: 0;
+  color: var(--c-encre); font-weight: 700; font-size: .875rem; line-height: 1rem; text-decoration: none;
+}
+.s-compte .icone { width: 28px; height: 28px; }
+.s-tete__marque { display: flex; justify-content: space-between; align-items: center; }
+
+/* ---------- Réglages du compte : ListTile, SwitchListTile ---------- */
+.s-reglages { padding: 0; overflow: hidden; }
+.s-reglages__titre { font-family: var(--f-titre); font-weight: 800; font-size: 1.25rem; line-height: 1.75rem; margin-bottom: calc(var(--espace-2) * -1); }
+.s-reglage {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--espace-3); align-items: center;
+  min-height: 64px; padding: var(--espace-2) var(--espace-4);
+  color: var(--c-encre); text-decoration: none; background: none; border: 0; width: 100%; text-align: left; font: inherit;
+}
+.s-reglage + .s-reglage { border-top: 2px solid var(--c-trait); }
+.s-reglage > .icone:first-child { width: 26px; height: 26px; color: var(--c-foret-profond); }
+.s-reglage__texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.s-reglage__titre { font-weight: 700; font-size: 1.125rem; line-height: 1.5rem; }
+.s-reglage__sous { font-size: 1rem; line-height: 1.375rem; color: var(--c-encre-douce); }
+.s-reglage .icone-fleche { width: 24px; height: 24px; color: var(--c-encre-douce); }
+.s-reglage--danger, .s-reglage--danger > .icone:first-child { color: var(--c-statut-personne, #B3261E); }
+.s-profil { display: grid; grid-template-columns: auto 1fr; gap: var(--espace-4); align-items: center; }
+.s-profil__photo { position: relative; }
+.s-profil__photo img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; border: var(--bordure) solid var(--c-encre); display: block; }
+.s-profil__nom { font-family: var(--f-titre); font-weight: 800; font-size: 1.5rem; line-height: 1.875rem; }
+
+/* Interrupteur : Switch M3, avec « Oui » ou « Non » écrit à côté (l'état ne tient pas qu'à la couleur) */
+.s-interrupteur { display: flex; align-items: center; gap: var(--espace-2); font-weight: 700; font-size: 1rem; }
+.s-interrupteur__piste {
+  position: relative; width: 56px; height: 32px; border-radius: 16px; flex: none;
+  border: var(--bordure) solid var(--c-trait-fort); background: var(--c-carte);
+}
+.s-interrupteur__piste::after {
+  content: ""; position: absolute; top: 5px; left: 5px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--c-trait-fort); transition: all .15s;
+}
+.s-reglage[aria-checked="true"] .s-interrupteur__piste { background: var(--c-foret-profond); border-color: var(--c-foret-profond); }
+.s-reglage[aria-checked="true"] .s-interrupteur__piste::after { left: 27px; top: 3px; width: 20px; height: 20px; background: var(--c-sur-foret); }
 
 /* ---------- Mises en page ---------- */
 .pile { display: flex; flex-direction: column; gap: var(--espace-3); }

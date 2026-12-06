@@ -33,7 +33,8 @@ Robert, l'aîné (thème senior : texte 26 px, boutons de 84 px) :
 
 Les aidants (thème famille : texte 20 px, cibles de 56 px) :
 
-8. `aidant-pour-qui.html` : Pour qui, aujourd'hui ? Le choix du parent avant le tableau de bord.
+8. `aidant-pour-qui.html` : Pour qui, aujourd'hui ? Le choix du parent avant le tableau de bord. La roue Compte, en haut à droite, ouvre `aidant-compte.html`.
+8 bis. `aidant-compte.html` : Mon compte. Profil et photo, proches et invitation, alertes (interrupteurs avec Oui ou Non écrit), taille du texte et couleurs, formule, mot de passe, données, aide, déconnexion, suppression.
 9. `aidant-accueil.html` : Chez Robert. Ce qui reste à prendre, en attente, c'est pris.
 10. `aidant-planning.html` : le mois, un point quand tout est pris, « ! » quand il manque quelqu'un.
 11. `aidant-activites.html` : activités à venir près de Robert. On propose, Robert choisit.
@@ -44,7 +45,7 @@ Les aidants (thème famille : texte 20 px, cibles de 56 px) :
 Vie sociale :
 
 15. `aidant-journal.html` : Journal de Robert. Les activités envoient la photo et disent s'il est venu.
-16. `aidant-cercle.html` : Le cercle de Robert, le fil « Tout le cercle » où Robert est invité. Bulles compactes (texte 18 px, auteur et heure sur une ligne), photos dans les messages, qui rejoignent le carnet du mois, et carte « Le carnet de novembre est prêt » posée dans le fil à chaque fin de mois. `?defiler=carnet` ouvre le fil sur cette carte.
+16. `aidant-cercle.html` : Le cercle de Robert, le fil « Tout le cercle » où Robert est invité. Saisie en pilule : Photo dans le champ, bouton rond Dicter qui devient Envoyer dès qu'on écrit (`?texte=...` pour le voir), posée 8 px au-dessus du dôme. Bulles compactes (texte 18 px, auteur et heure sur une ligne), photos dans les messages, qui rejoignent le carnet du mois, et carte « Le carnet de novembre est prêt » posée dans le fil à chaque fin de mois. `?defiler=carnet` ouvre le fil sur cette carte.
 17. `aidant-carnet.html` : le carnet du mois, PDF ou impression.
 18. `aidant-formules.html` : Simone ou Famille+.
 
@@ -56,7 +57,7 @@ Ces choix sont des propositions : à valider par Antoine avant de coder.
 
 - **Vocabulaire du code** (choix d'Antoine, 6 décembre) : Planning, Activités, Journal et Carnet du mois, comme dans `docs/glossary.md`. Les planches disaient Agenda, Sorties, Nouvelles et Journal du mois.
 - **Icônes Material Symbols arrondies** (choix d'Antoine, 6 décembre) : déjà dans l'esprit de Material 3, version pleine pour l'onglet choisi. Dans Flutter : `Icons.xxx_rounded`, ou le package des Material Symbols pour les icônes absentes de `Icons`.
-- **Menu des aidants à 5 entrées** (choix d'Antoine, 6 décembre, l'app doit s'aligner) : Accueil, Planning, Cercle, Activités, Équité. Cercle est au centre, avec le symbole Simone en grand (60 px) sur un dôme qui dépasse de 36 px au-dessus de la barre. Le dôme et le trait de la barre forment un seul contour, reliés par deux congés arrondis (tracé dans `dome_svg`). Choisi, un disque sauge passe derrière le symbole et le libellé passe en vert. Au toucher, le symbole fait un tour (450 ms) avant le changement d'écran, sauf si le téléphone demande de réduire les animations. En Flutter, NavigationBar ne sait pas faire de dôme : il faut une barre maison (CustomPainter), qui garde la sémantique d'une barre de navigation. Les planches en avaient deux versions à 4 entrées (avec Sorties, ou avec Nouvelles et Cercle). Le Journal (photos et présence envoyées par les activités) passe dans Activités (onglets « À venir » et « Journal ») : c'est la même activité, avant et après. Le carnet du mois s'ouvre depuis le Journal.
+- **Menu des aidants à 5 entrées** (choix d'Antoine, 6 décembre, l'app doit s'aligner) : Accueil, Planning, Cercle, Activités, Équité. Cercle est au centre, avec le symbole Simone en grand (60 px) sur un dôme qui dépasse de 36 px au-dessus de la barre. Le dôme et le trait de la barre forment un seul contour, reliés par deux congés arrondis (tracé dans `dome_svg`). Choisi, rien ne passe derrière le symbole (pas de halo, choix d'Antoine) : seul le libellé passe en vert et en gras. Au toucher, le symbole fait un tour (450 ms) avant le changement d'écran, sauf si le téléphone demande de réduire les animations. En Flutter, NavigationBar ne sait pas faire de dôme : il faut une barre maison (CustomPainter), qui garde la sémantique d'une barre de navigation. Les planches en avaient deux versions à 4 entrées (avec Sorties, ou avec Nouvelles et Cercle). Le Journal (photos et présence envoyées par les activités) passe dans Activités (onglets « À venir » et « Journal ») : c'est la même activité, avant et après. Le carnet du mois s'ouvre depuis le Journal.
 - **Menu de Robert à 4 entrées** : Journée, Activités, Messages, Appeler (la planche Vie sociale avait ajouté Messages ; le DS en disait 3). Pour tenir sur 390 px, les libellés du menu sont en 20 px gras au lieu de 26 px. Le reste de l'interface senior reste à 26 px.
 - **Un seul bouton « Je m'en occupe » plein par écran** (règle du DS) : sur l'accueil, la tâche la plus proche l'a en terracotta, les suivantes en bouton secondaire.
 - **Le récit est remis d'aplomb** : on est le samedi 5 décembre. L'atelier jardin du jeudi 10 est pris par Maxime partout ; les tâches sans personne sont la pharmacie (jeudi 10) et le coiffeur (samedi 12). Le Journal parle d'activités passées (jeudi 3, dimanche 29 novembre), et le carnet est celui de novembre.

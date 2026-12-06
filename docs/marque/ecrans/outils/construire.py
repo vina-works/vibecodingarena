@@ -250,8 +250,11 @@ page("robert-jour-grand.html", "Jeudi 10 décembre", "grand", theme="contraste",
 
 page("aidant-pour-qui.html", "Pour qui ?", "famille", description="Aidant : choisir le proche avant le tableau de bord", corps=f"""
 <header class="s-tete s-tete--colonne" style="border-bottom:0">
-  <img class="logo logo--clair" src="../logo/simone-logotype-A6-nom-foret.svg" alt="Simone">
-  <img class="logo logo--sombre" src="../logo/simone-logotype-mono-papier-transparent.svg" alt="Simone">
+  <div class="s-tete__marque">
+    <span><img class="logo logo--clair" src="../logo/simone-logotype-A6-nom-foret.svg" alt="Simone">
+    <img class="logo logo--sombre" src="../logo/simone-logotype-mono-papier-transparent.svg" alt="Simone"></span>
+    <a class="s-compte" href="aidant-compte.html">{I("reglages")}Compte</a>
+  </div>
   <div class="s-tete__ligne">
     <div class="s-tete__textes"><p class="t-surtitre">Bonjour Antoine</p><h1 class="s-tete__titre">Pour qui, aujourd'hui ?</h1></div>
     {lecture_famille()}
@@ -275,6 +278,62 @@ page("aidant-pour-qui.html", "Pour qui ?", "famille", description="Aidant : choi
 <div class="ecran-pied" style="border-top:0">
   <a class="s-btn s-btn--secondaire s-btn--plein" href="#">{I("plus")}Ajouter un proche</a>
 </div>
+""")
+
+page("aidant-compte.html", "Mon compte", "famille", description="Aidant : le compte, ouvert par la roue de « Pour qui ? »", corps=f"""
+<header class="s-tete s-tete--colonne">
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-pour-qui.html">{I("gauche")}Retour</a>{lecture_famille()}</div>
+  <h1 class="s-tete__titre">Mon compte</h1>
+</header>
+<main class="ecran-corps">
+  <section class="s-carte s-profil" aria-label="Mon profil">
+    <span class="s-profil__photo"><img src="../img/portraits/antoine.jpg" alt="Ta photo de profil"></span>
+    <span class="pile-2"><span class="s-profil__nom">Antoine Martin</span><span class="t-doux">antoine@exemple.fr</span>
+      <a class="s-btn s-btn--secondaire" href="#" style="min-height:48px;padding:0 var(--espace-3)">{I("photo")}Changer ma photo</a></span>
+  </section>
+
+  <h2 class="s-reglages__titre">Mes proches</h2>
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="#">{I("groupe")}<span class="s-reglage__texte"><span class="s-reglage__titre">Robert, mon père</span><span class="s-reglage__sous">Aidant principal du cercle</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage" href="#">{I("groupe")}<span class="s-reglage__texte"><span class="s-reglage__titre">Jeanne, la mère de Camille</span><span class="s-reglage__sous">Membre du cercle</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage" href="#">{I("inviter")}<span class="s-reglage__texte"><span class="s-reglage__titre">Inviter quelqu'un</span><span class="s-reglage__sous">Un lien par message ou par e-mail</span></span>{I("droite", "icone-fleche")}</a>
+  </div>
+
+  <h2 class="s-reglages__titre">Me prévenir quand</h2>
+  <div class="s-carte s-reglages">
+    <button type="button" class="s-reglage" role="switch" aria-checked="true">{I("cloche")}<span class="s-reglage__texte"><span class="s-reglage__titre">Une tâche reste sans personne</span><span class="s-reglage__sous">La veille, à 18 h</span></span><span class="s-interrupteur"><span data-etat>Oui</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+    <button type="button" class="s-reglage" role="switch" aria-checked="true">{I("message")}<span class="s-reglage__texte"><span class="s-reglage__titre">Un message arrive dans le cercle</span><span class="s-reglage__sous">Une fois par heure au plus</span></span><span class="s-interrupteur"><span data-etat>Oui</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+    <button type="button" class="s-reglage" role="switch" aria-checked="false">{I("journal")}<span class="s-reglage__texte"><span class="s-reglage__titre">Le carnet du mois est prêt</span><span class="s-reglage__sous">Le 1er de chaque mois</span></span><span class="s-interrupteur"><span data-etat>Non</span><span class="s-interrupteur__piste" aria-hidden="true"></span></span></button>
+  </div>
+
+  <h2 class="s-reglages__titre">Affichage</h2>
+  <div class="s-carte s-reglages" style="padding:var(--espace-4);display:flex;flex-direction:column;gap:var(--espace-3)">
+    <p class="s-champ__libelle" id="t-taille">Taille du texte</p>
+    <div class="s-segments" role="group" aria-labelledby="t-taille" data-choix>
+      <button type="button" class="s-segment" aria-pressed="true">Normale</button>
+      <button type="button" class="s-segment" aria-pressed="false">Grande</button>
+    </div>
+    <p class="s-champ__libelle" id="t-theme">Couleurs</p>
+    <div class="s-segments" role="group" aria-labelledby="t-theme" data-choix>
+      <button type="button" class="s-segment" aria-pressed="true">Auto</button>
+      <button type="button" class="s-segment" aria-pressed="false">Sombre</button>
+      <button type="button" class="s-segment" aria-pressed="false">Contraste</button>
+    </div>
+  </div>
+
+  <h2 class="s-reglages__titre">Abonnement et sécurité</h2>
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="aidant-formules.html">{I("carte-paiement")}<span class="s-reglage__texte"><span class="s-reglage__titre">Ma formule</span><span class="s-reglage__sous">Simone, 6,99 € par mois</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage" href="#">{I("cadenas")}<span class="s-reglage__texte"><span class="s-reglage__titre">Mot de passe</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage" href="#">{I("confidentialite")}<span class="s-reglage__texte"><span class="s-reglage__titre">Mes données</span><span class="s-reglage__sous">Les voir, les télécharger</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage" href="#">{I("aide")}<span class="s-reglage__texte"><span class="s-reglage__titre">Aide et contact</span></span>{I("droite", "icone-fleche")}</a>
+  </div>
+
+  <div class="s-carte s-reglages">
+    <a class="s-reglage" href="#">{I("deconnexion")}<span class="s-reglage__texte"><span class="s-reglage__titre">Me déconnecter</span></span>{I("droite", "icone-fleche")}</a>
+    <a class="s-reglage s-reglage--danger" href="#">{I("supprimer")}<span class="s-reglage__texte"><span class="s-reglage__titre">Supprimer mon compte</span><span class="s-reglage__sous">Le cercle garde ses souvenirs</span></span>{I("droite", "icone-fleche")}</a>
+  </div>
+</main>
 """)
 
 page("aidant-accueil.html", "Chez Robert", "famille", barre="foret", description="Aidant, accueil : ce qui reste à prendre, en premier", corps=f"""
@@ -470,10 +529,13 @@ page("aidant-cercle.html", "Le cercle de Robert", "famille", description="Aidant
   </ol>
 </main>
 <form class="ecran-pied s-saisie" onsubmit="return false">
-  <button type="button" class="s-btn s-btn--secondaire s-saisie__photo">{I("photo")}Photo</button>
-  <label class="sr-only" for="msg">Écrire au cercle</label>
-  <input id="msg" type="text" placeholder="Écrire…">
-  <button type="button" class="s-btn s-btn--principal">{I("micro")}Dicter</button>
+  <div class="s-saisie__champ">
+    <button type="button" class="s-saisie__outil">{I("photo")}Photo</button>
+    <label class="sr-only" for="msg">Écrire au cercle</label>
+    <input id="msg" type="text" placeholder="Écrire au cercle…" autocomplete="off">
+  </div>
+  <button type="button" class="s-saisie__rond s-saisie__dicter">{I("micro")}Dicter</button>
+  <button type="submit" class="s-saisie__rond s-saisie__envoyer">{I("envoyer")}Envoyer</button>
 </form>
 {nav(NAV_FAMILLE, "cercle")}
 """)
