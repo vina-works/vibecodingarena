@@ -4,9 +4,12 @@ import 'package:vca_shared/vca_shared.dart';
 import '../domain/entities/care_recipient.dart';
 import '../domain/entities/care_recipient_interests.dart';
 import '../domain/usecases/create_care_recipient.dart';
+import '../domain/usecases/create_circle_invitation.dart';
 import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
+import '../domain/usecases/list_pending_invitations.dart';
+import '../domain/usecases/revoke_circle_invitation.dart';
 import '../domain/usecases/update_care_recipient_city.dart';
 import '../domain/usecases/update_care_recipient_interests.dart';
 import 'care_recipient_city_section.dart';
@@ -27,6 +30,10 @@ class CirclePage extends StatefulWidget {
     this.createElderAccount,
     this.updateCareRecipientCity,
     this.updateCareRecipientInterests,
+    this.listPendingInvitations,
+    this.revokeCircleInvitation,
+    this.createCircleInvitation,
+    this.invitationLinkBase,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -45,6 +52,12 @@ class CirclePage extends StatefulWidget {
 
   /// Sans elle, les centres d'intérêt du proche choisi ne se modifient pas depuis cet écran.
   final UpdateCareRecipientInterests? updateCareRecipientInterests;
+
+  /// Transmises à la section des membres : voir [CircleMembersSection].
+  final ListPendingInvitations? listPendingInvitations;
+  final RevokeCircleInvitation? revokeCircleInvitation;
+  final CreateCircleInvitation? createCircleInvitation;
+  final Uri? invitationLinkBase;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -84,7 +97,13 @@ class _CirclePageState extends State<CirclePage> {
   Future<void> _load() async {
     final request = ++_request;
     final list = await widget.listMyCareRecipients();
-    if (mounted && request == _request) setState(() => _list = list);
+    if (!mounted || request != _request) return;
+    setState(() => _list = list);
+    // Un seul proche : inutile de le faire choisir, surtout après un rechargement
+    // de la page, qui oublie le choix d'avant.
+    if (_selectedId != null) return;
+    final careRecipients = list.when(ok: (l) => l, err: (_) => const <CareRecipient>[]);
+    if (careRecipients.length == 1) _select(careRecipients.single.id);
   }
 
   void _retry() {
@@ -95,6 +114,11 @@ class _CirclePageState extends State<CirclePage> {
   void _select(String id) {
     setState(() => _selectedId = id);
     widget.onCareRecipientSelected(id);
+  }
+
+  /// L'erreur parlait de la saisie d'avant : on la retire dès qu'on retape.
+  void _clearFormError() {
+    if (_formError != null) setState(() => _formError = null);
   }
 
   void _addInterest() {
@@ -184,6 +208,10 @@ class _CirclePageState extends State<CirclePage> {
             listCircleMembers: widget.listCircleMembers,
             currentProfileId: widget.currentProfileId,
             createElderAccount: widget.createElderAccount,
+            listPendingInvitations: widget.listPendingInvitations,
+            revokeCircleInvitation: widget.revokeCircleInvitation,
+            createCircleInvitation: widget.createCircleInvitation,
+            invitationLinkBase: widget.invitationLinkBase,
           ),
         ],
         const SizedBox(height: 24),
@@ -193,6 +221,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _name,
           enabled: !_submitting,
           textInputAction: TextInputAction.next,
+          onChanged: (_) => _clearFormError(),
           decoration: const InputDecoration(labelText: 'Nom de ton proche'),
         ),
         const SizedBox(height: 8),
@@ -200,6 +229,7 @@ class _CirclePageState extends State<CirclePage> {
           controller: _city,
           enabled: !_submitting,
           textInputAction: TextInputAction.done,
+          onChanged: (_) => _clearFormError(),
           onSubmitted: (_) => _submitting ? null : _create(),
           decoration: const InputDecoration(labelText: 'Ville de ton proche (facultatif)'),
         ),
@@ -210,7 +240,11 @@ class _CirclePageState extends State<CirclePage> {
           enabled: !_submitting,
           error: _interestError,
           onAdd: _addInterest,
-          onRemove: (interest) => setState(() => _interests = [..._interests]..remove(interest)),
+          // Comme dans la section : l'erreur parlait de la liste d'avant.
+          onRemove: (interest) => setState(() {
+            _interests = [..._interests]..remove(interest);
+            _interestError = null;
+          }),
         ),
         if (_formError case final error?)
           Padding(

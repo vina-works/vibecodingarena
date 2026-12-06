@@ -52,7 +52,11 @@ class _CareRecipientInterestsSectionState extends State<CareRecipientInterestsSe
     }
   }
 
-  void _remove(String interest) => setState(() => _interests = [..._interests]..remove(interest));
+  // L'erreur affichée parlait de la liste d'avant : un doublon peut ne plus en être un.
+  void _remove(String interest) => setState(() {
+        _interests = [..._interests]..remove(interest);
+        _error = null;
+      });
 
   Future<void> _save() async {
     final List<String> interests;
