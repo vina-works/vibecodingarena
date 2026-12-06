@@ -1,0 +1,22 @@
+[Unit]
+Description=Service interne STT Nemotron 3.5 ASR Streaming (RTX 4090)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/stt-ocr-api
+Environment=PYTHONPATH=%h/stt-ocr-api
+Environment=CUDA_VISIBLE_DEVICES=0
+Environment=HF_HOME=%h/stt-ocr-api/hf
+Environment=TMPDIR=%h/stt-ocr-api/tmp
+Environment=HF_HUB_OFFLINE=1
+Environment=STT_EAGER_APP=1
+Environment=STT_DEVICE=cuda:0
+Environment=STT_DTYPE=bfloat16
+Environment=STT_STREAM_CHUNK_MS=560
+ExecStart=%h/stt-ocr-api/venv-stt/bin/python -m uvicorn stt.main:app --host 127.0.0.1 --port 8011 --limit-concurrency 16 --timeout-keep-alive 5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

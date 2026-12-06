@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -462,4 +463,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Équipe de la structure'), findsNothing);
   });
+
+  testWidgets(
+      'importe une affiche par OCR puis pré-remplit et publie une activité',
+      (tester) async {
+    final orgRepo = _FakeOrgRepository()
+      ..current = Organization(
+        id: 'org-1',
+        name: 'CCAS Lyon 3e',
+        type: OrganizationType.ccas,
+        address: '1 rue Duguesclin, Lyon',
+        createdAt: DateTime.utc(2026, 12, 5),
+      );
+    final orgCtrl = OrganizationController(
+      OrganizationsUseCases.fromRepository(orgRepo),
+    );
+    await orgCtrl.load();
+
+    final actRepo = FakeActivityRepository();
+    final actCtrl = ActivitiesController(
+      ActivitiesUseCases.fromRepository(actRepo),
+    );
+    final ocrCtrl = OcrController(
+      OcrUseCases.fromRepository(_FakeOcrRepository()),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OrganizerSpacePage(
+            organizationController: orgCtrl,
+            activitiesController: actCtrl,
+            ocrController: ocrCtrl,
+            pickOcrImage: () async => const OcrImageInput(
+              bytes: [1, 2, 3],
+              fileName: 'affiche.png',
+              contentType: 'image/png',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Importer une affiche (OCR)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Choisir une image'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Utiliser ce texte'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Publier une activité'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Atelier peinture conviviale'), findsOneWidget);
+    expect(find.text('Salle des Tilleuls, Lyon'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Publier'));
+    await tester.pumpAndSettle();
+
+    expect(actRepo.activities.length, 1);
+    expect(actRepo.activities.single.title, 'Atelier peinture conviviale');
+    expect(actRepo.activities.single.location, 'Salle des Tilleuls, Lyon');
+    expect(actRepo.activities.single.theme, 'Atelier créatif');
+    expect(actRepo.activities.single.capacity, 18);
+  });
+}
+
+class _FakeOcrRepository implements OcrRepository {
+  @override
+  Future<Result<OcrResult>> extractText(OcrImageInput input) async =>
+      const Result.ok(
+        OcrResult(
+          text: 'Atelier peinture conviviale\n'
+              'Le 20/12/2026 de 14h30 à 16h30\n'
+              'Lieu : Salle des Tilleuls, Lyon\n'
+              '18 places\n'
+              'Matériel fourni.',
+        ),
+      );
 }

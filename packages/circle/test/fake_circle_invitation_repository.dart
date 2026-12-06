@@ -18,7 +18,7 @@ class FakeCircleInvitationRepository implements CircleInvitationRepository {
     lastEmail = email;
     final e = error;
     if (e != null) return Result.err(e);
-    return Result.ok(CreatedCircleInvitation(id: 'inv-$createCalls', token: 'jeton', expiresAt: DateTime.utc(2026)));
+    return Result.ok(CreatedCircleInvitation(id: 'inv-$createCalls', token: 'jeton', expiresAt: DateTime.utc(2026, 12, 13, 12)));
   }
 
   @override
