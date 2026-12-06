@@ -289,6 +289,80 @@ Deno.test("e-mail : le premier du mois et une heure du matin se lisent naturelle
   assert(mail.text.includes("1er janvier 2027 à 9 h 05"), mail.text);
 });
 
+// Hameçonnage par les noms (#197) : les noms sont du texte libre, envoyé depuis
+// l'adresse du domaine. Aucun ne doit devenir un lien cliquable.
+
+const subject = "Invitation à rejoindre un cercle familial";
+const reportLine = "Tu ne connais pas cette personne ? Ignore ce message, rien ne se passera sans toi.";
+
+/** Le corps sans la ligne du lien, la seule qui a le droit de porter une adresse web. */
+function bodyWithoutLink(mail: Mail): string {
+  return mail.text.split("\n").filter((line) => !line.includes("/invitation?token=")).join("\n");
+}
+
+function assertNoLink(mail: Mail) {
+  const body = bodyWithoutLink(mail);
+  assert(!body.includes("@"), body);
+  assert(!body.includes("://"), body);
+  assert(!/www\./i.test(body), body);
+  assert(!/[\p{L}\p{N}][.\u3002][\p{L}\p{N}]/u.test(body), body);
+}
+
+Deno.test("e-mail : le sujet est fixe et ne contient aucun nom", () => {
+  const mail = buildMail(invitation(), token, "https://site.test");
+  assertEquals(mail.subject, subject);
+  assert(!mail.subject.includes(inviterName));
+  assert(!mail.subject.includes(recipientName));
+});
+
+for (
+  const [label, over, expected] of [
+    ["une URL dans le pseudo", { inviterName: "Ameli : ton remboursement sur https://ameli-remb.fr" }, "https[:]//ameli-remb[.]fr"],
+    ["www dans le pseudo", { inviterName: "Va sur www.ameli-remb.fr" }, "www[.]ameli-remb[.]fr"],
+    ["un domaine nu dans le nom du proche", { careRecipientName: "Paul ameli-remb.fr" }, "ameli-remb[.]fr"],
+    ["un sous-domaine dans le nom du proche", { careRecipientName: "remb.ameli.gouv.fr" }, "remb[.]ameli[.]gouv[.]fr"],
+    ["un raccourcisseur", { inviterName: "bit.ly/abc" }, "bit[.]ly/abc"],
+    ["une adresse e-mail", { inviterName: "Écris à support@ameli-remb.fr" }, "support[at]ameli-remb[.]fr"],
+    ["un point et une arobase pleine chasse", { inviterName: "ameli\uFF0Efr \uFF20moi" }, "ameli[.]fr [at]moi"],
+    ["un point idéographique", { careRecipientName: "ameli\u3002fr" }, "ameli[.]fr"],
+    ["une espace invisible avant le point", { careRecipientName: "ameli\u200B.fr" }, "ameli[.]fr"],
+  ] as [string, Partial<Invitation>, string][]
+) {
+  Deno.test(`e-mail : ${label} ressort neutralisé`, () => {
+    const mail = buildMail(invitation(over), token, "https://site.test");
+    assert(mail.text.includes(expected), mail.text);
+    assertNoLink(mail);
+    assertEquals(mail.subject, subject);
+  });
+}
+
+Deno.test("e-mail : la neutralisation est stable, un nom déjà neutralisé ne change plus", () => {
+  const once = "https[:]//ameli-remb[.]fr support[at]ameli[.]fr";
+  const mail = buildMail(invitation({ inviterName: once }), token, "https://site.test");
+  assert(mail.text.includes(`${once} t'invite`), mail.text);
+});
+
+for (const name of ["Jean-Pierre", "Mme Dupont", "M. Martin", "Marie-Hélène", "J. Dupont", "J.-P. Martin"]) {
+  Deno.test(`e-mail : le nom légitime « ${name} » reste intact`, () => {
+    const mail = buildMail(invitation({ inviterName: name, careRecipientName: name }), token, "https://site.test");
+    assert(mail.text.includes(`${name} t'invite à rejoindre le cercle familial de ${name}.`), mail.text);
+  });
+}
+
+Deno.test("e-mail : la ligne de signalement termine le corps", () => {
+  const mail = buildMail(invitation(), token, "https://site.test");
+  assertEquals(mail.text.split("\n").at(-1), reportLine);
+});
+
+Deno.test("e-mail : le lien d'invitation reste exact, même avec des noms piégés", () => {
+  const mail = buildMail(
+    invitation({ inviterName: "https://ameli-remb.fr", careRecipientName: "a@b.fr" }),
+    token,
+    "https://vca.tenkko.fr/",
+  );
+  assert(mail.text.split("\n").includes(`https://vca.tenkko.fr/invitation?token=${token}`), mail.text);
+});
+
 Deno.test("smtp : transport sans journal, STARTTLS exigé hors du port 465", async () => {
   const seen: { options?: TransportOptions; message?: unknown } = {};
   const send = smtpSender(

@@ -97,10 +97,28 @@ function frenchDate(iso: string): string {
   return `${day} ${parts.month} ${parts.year} à ${Number(parts.hour)} h ${parts.minute}`;
 }
 
-/** Un nom saisi par un utilisateur, sans caractère de contrôle (sujet sur une ligne). */
+/**
+ * Un nom saisi par un utilisateur, réécrit pour qu'aucune messagerie n'en fasse
+ * un lien (#197) : il part depuis l'adresse du domaine, vers n'importe qui.
+ * `ameli-remb.fr` devient `ameli-remb[.]fr`, `a@b.fr` devient `a[at]b[.]fr` et
+ * `https://` devient `https[:]//`. Un nom déjà réécrit ne change plus.
+ */
 function clean(name: string | null): string | null {
-  // deno-lint-ignore no-control-regex
-  const value = (name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  const value = (name ?? "")
+    // Pleine chasse ramenée à l'ASCII : le point et l'arobase pleine chasse
+    // ne passent pas à côté des règles.
+    .normalize("NFKC")
+    // Caractères invisibles (espace sans largeur, inversion de sens) : retirés
+    // avant les règles, sinon un point précédé d'une espace sans largeur leur échappe.
+    .replace(/\p{Cf}+/gu, "")
+    // deno-lint-ignore no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/@/g, "[at]")
+    .replace(/:\/\//g, "[:]//")
+    // Un point entre deux lettres ou chiffres : domaine, `www.`, adresse IP.
+    // « M. Martin » et « J. Dupont » gardent leur point, suivi d'une espace.
+    .replace(/(?<=[\p{L}\p{N}])[.\u3002](?=[\p{L}\p{N}])/gu, "[.]")
+    .trim();
   return value || null;
 }
 
@@ -110,7 +128,9 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
   const link = `${siteUrl.replace(/\/+$/, "")}/invitation?token=${encodeURIComponent(token)}`;
   return {
     to: invitation.email,
-    subject: `${inviter} t'invite dans le cercle familial de ${recipient}`,
+    // Aucun nom : le sujet est la première chose lue, et le seul texte visible
+    // dans la liste des messages.
+    subject: "Invitation à rejoindre un cercle familial",
     text: [
       "Bonjour,",
       "",
@@ -122,7 +142,7 @@ export function buildMail(invitation: Invitation, token: string, siteUrl: string
       `Ce lien est valable jusqu'au ${frenchDate(invitation.expiresAt)}, heure de Paris.`,
       "Il ne sert qu'une fois : ne le transmets à personne.",
       "",
-      "Si tu ne t'attendais pas à cette invitation, ignore ce message.",
+      "Tu ne connais pas cette personne ? Ignore ce message, rien ne se passera sans toi.",
     ].join("\n"),
   };
 }

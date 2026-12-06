@@ -154,6 +154,8 @@ ssh tenkko 'cd ~/vibecodingarena/supabase && docker compose logs functions | gre
 
 La fonction envoie l'e-mail d'une invitation au cercle (FAM-03, #13). L'app reçoit le jeton en clair de `create_circle_invitation`, puis le passe à la fonction : seul le serveur parle au SMTP. L'e-mail contient le lien `https://vca.tenkko.fr/invitation?token=...`, le nom de la personne aidée, celui de qui invite et la date d'expiration.
 
+Son sujet est fixe : « Invitation à rejoindre un cercle familial ». Aucun nom n'y figure. Les deux noms sont du texte libre, envoyé depuis l'adresse du domaine : dans le corps, tout ce qui ressemble à un lien y est réécrit pour qu'aucune messagerie ne le rende cliquable (#197). `https://ameli-remb.fr` devient `https[:]//ameli-remb[.]fr`, `a@b.fr` devient `a[at]b[.]fr`. Le corps se termine par une ligne pour qui ne connaît pas l'expéditeur : ignorer le message, rien ne se passera sans lui.
+
 Contrat : `POST { token }` avec le jeton de session de l'appelant. Elle répond `202`, ou `400`, `401`, `403`, `405`, `409`, `500`, `502`, `503` avec `{ message }`, une phrase en français. `500` veut dire que la clé service manque ou qu'une erreur inattendue est survenue. Seul l'auteur de l'invitation peut l'envoyer, une seule fois, tant qu'elle est en attente. Si l'envoi SMTP échoue, `email_sent_at` revient à null et l'aidant peut réessayer.
 
 Prérequis : les migrations `20261206090000` à `20261206103000` sont appliquées (section 2).
