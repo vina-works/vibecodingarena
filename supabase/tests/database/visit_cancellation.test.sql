@@ -2,7 +2,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(26);
+select plan(27);
 
 -- Bob, aidant principal de Lucien, et auteur de la visite ; Carl, membre du
 -- cercle de Lucien ; Fred, un compte sans lien ; Lucien, le compte Aîné de Lucien.
@@ -43,6 +43,15 @@ insert into public.registrations (id, activity_id, care_recipient_id, registered
   ('57000000-0000-0000-0000-000000000002', '37000000-0000-0000-0000-000000000002',
    '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000b2', 'acceptee');
 
+-- Une visite à venir, acceptée, mais dont l'activité a été annulée.
+insert into public.activities (id, title, starts_at, ends_at, theme, type, care_recipient_id, created_by, cancelled_at) values
+  ('37000000-0000-0000-0000-000000000003', 'Visite de Bob', now() + interval '5 days',
+   now() + interval '5 days 1 hour', 'Visite', 'visite',
+   '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000b2', now());
+insert into public.registrations (id, activity_id, care_recipient_id, registered_by, status) values
+  ('57000000-0000-0000-0000-000000000003', '37000000-0000-0000-0000-000000000003',
+   '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000b2', 'acceptee');
+
 create temp table visit_ids (label text primary key, activity_id uuid);
 grant all on visit_ids to authenticated, anon;
 
@@ -76,22 +85,29 @@ select is(
 select throws_ok(
   format($$select public.cancel_visit(%L)$$,
     (select r.id from public.registrations r join visit_ids v on v.activity_id = r.activity_id where v.label = 'deux')),
-  '22023', null,
+  '22023', 'Cette visite n''a pas été acceptée.',
   'une visite non acceptée ne s''annule pas'
 );
 
 -- 4. Une activité ordinaire ne s'annule pas par cette porte.
 select throws_ok(
   $$select public.cancel_visit('57000000-0000-0000-0000-000000000001')$$,
-  '22023', null,
+  '22023', 'Seule une visite peut être annulée ici.',
   'une activité ordinaire ne s''annule pas comme une visite'
 );
 
 -- 5. Une visite déjà passée ne s'annule pas.
 select throws_ok(
   $$select public.cancel_visit('57000000-0000-0000-0000-000000000002')$$,
-  '22023', null,
+  '22023', 'Cette visite est déjà passée.',
   'une visite passée ne s''annule pas'
+);
+
+-- 5 bis. Une visite dont l'activité a été annulée n'existe plus.
+select throws_ok(
+  $$select public.cancel_visit('57000000-0000-0000-0000-000000000003')$$,
+  'P0002', 'Cette visite n''existe plus.',
+  'une visite dont l''activité est annulée n''existe plus'
 );
 
 -- 6. Pas de contournement par l'update direct : Lucien ne réécrit pas une

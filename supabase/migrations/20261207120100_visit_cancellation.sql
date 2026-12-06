@@ -42,13 +42,15 @@ begin
     raise exception 'Connectez-vous pour annuler une visite.' using errcode = '42501';
   end if;
 
+  -- Le filtre sur la fiche vient avant le verrou : un compte qui vise l'inscription
+  -- d'un autre ne la verrouille pas et n'apprend rien de son existence.
   select * into reg
     from public.registrations
     where id = p_registration_id
+      and care_recipient_id = (select public.my_care_recipient_id())
     for update;
 
-  if not found
-     or reg.care_recipient_id is distinct from (select public.my_care_recipient_id()) then
+  if not found then
     raise exception 'Cette visite n''existe plus.' using errcode = 'P0002';
   end if;
 
