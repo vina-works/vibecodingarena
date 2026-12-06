@@ -248,6 +248,27 @@ html, body { height: 100%; }
 .s-nav__item[aria-current="page"] .s-nav__pilule { background: var(--c-foret-profond); color: var(--c-sur-foret); }
 [data-theme="contraste"] .s-nav__item[aria-current="page"] .s-nav__pilule { outline: 2px solid #000; }
 .s-nav__item .icone { width: 26px; height: 26px; }
+/* Entrée centrale Cercle (app Famille) : le symbole Simone, plus grand, posé sur un dôme qui
+   dépasse de la barre. Flutter : une barre maison (CustomPainter pour le dôme),
+   NavigationBar ne sait pas le faire. */
+.s-nav { position: relative; z-index: 2; --dome: 96px; --dome-sortie: 36px; --dome-symbole: 60px; }
+.s-nav__item--centre { position: relative; justify-content: flex-end; padding-bottom: 10px; }
+/* Le dôme est un cercle coupé au ras du trait de la barre : son bord rejoint le trait,
+   son fond efface le trait dessous. */
+.s-nav__dome {
+  position: absolute; left: 50%; top: calc(-1 * var(--dome-sortie));
+  width: var(--dome); height: var(--dome); margin-left: calc(var(--dome) / -2);
+  border-radius: 50%; background: var(--c-carte); border: var(--bordure) solid var(--c-encre);
+  clip-path: inset(-4px -4px calc(var(--dome) - var(--dome-sortie) - var(--bordure)) -4px);
+}
+.s-nav__item--centre .s-nav__symbole {
+  position: absolute; left: 50%; top: calc(var(--dome) / 2 - var(--dome-sortie) - var(--dome-symbole) / 2 - 4px);
+  width: var(--dome-symbole); height: var(--dome-symbole); margin-left: calc(var(--dome-symbole) / -2);
+}
+.s-nav__libelle { position: relative; }
+.s-nav__item--centre[aria-current="page"] .s-nav__dome { background: var(--c-sauge-fond); border-color: var(--c-foret-profond); }
+.s-nav__item--centre[aria-current="page"] { font-weight: 800; color: var(--c-foret-profond); }
+
 [data-cible="senior"] .s-nav__item .icone { width: 30px; height: 30px; }
 
 /* ---------- Feuille du bas : showModalBottomSheet ---------- */

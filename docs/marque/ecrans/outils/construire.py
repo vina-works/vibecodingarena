@@ -42,8 +42,8 @@ NAV_SENIOR = [("journee", "Journée", "soleil", "robert-journee.html"),
               ("appeler", "Appeler", "telephone", "robert-appeler.html")]
 NAV_FAMILLE = [("accueil", "Accueil", "accueil", "aidant-accueil.html"),
                ("planning", "Planning", "calendrier", "aidant-planning.html"),
+               ("cercle", "Cercle", "symbole", "aidant-cercle.html"),
                ("activites", "Activités", "sortie", "aidant-activites.html"),
-               ("cercle", "Cercle", "groupe", "aidant-cercle.html"),
                ("equite", "Équité", "equite", "aidant-equite.html")]
 
 
@@ -51,6 +51,11 @@ def nav(items, actif):
     h = ['<nav class="s-nav" aria-label="Menu principal">']
     for cle, lib, ico, href in items:
         cur = ' aria-current="page"' if cle == actif else ""
+        if ico == "symbole":
+            # Entrée centrale : le symbole Simone dans un dôme qui dépasse de la barre.
+            h.append(f'<a class="s-nav__item s-nav__item--centre" href="{href}"{cur}>'
+                     f'<span class="s-nav__dome"></span>{I("symbole", "s-nav__symbole")}<span class="s-nav__libelle">{lib}</span></a>')
+            continue
         h.append(f'<a class="s-nav__item" href="{href}"{cur}><span class="s-nav__pilule">{I(ico + "-plein" if cle == actif else ico)}</span>{lib}</a>')
     h.append("</nav>")
     return "".join(h)

@@ -72,6 +72,8 @@
   --c-aidant-eteint: #ECE6DA;      /* part des autres quand on choisit un prénom */
 
   --bordure-carte: var(--c-encre);
+  /* Symbole Simone, couleurs actées du cercle. */
+  --logo-arc-1: #2F6B4F; --logo-arc-2: #A8C3A0; --logo-arc-3: #C8643B; --logo-point: #1F2A2E;
 }
 
 [data-theme="sombre"] {
@@ -106,6 +108,8 @@
   --c-aidant-7: #B8AF9F;
   --c-aidant-eteint: #2F3A37;
   --bordure-carte: var(--c-trait-fort);
+  /* Symbole en monochrome papier sur fond sombre (règles du logo, section 9). */
+  --logo-arc-1: #F6F1E7; --logo-arc-2: #F6F1E7; --logo-arc-3: #F6F1E7; --logo-point: #F6F1E7;
 }
 
 [data-theme="contraste"] {
@@ -133,6 +137,7 @@
   --c-statut-ok-fond: #FFFFFF;
   --c-aidant-eteint: #FFFFFF;
   --bordure-carte: #000000;
+  --logo-arc-1: #2F6B4F; --logo-arc-2: #A8C3A0; --logo-arc-3: #C8643B; --logo-point: #000000;
 }
 
 :root {
