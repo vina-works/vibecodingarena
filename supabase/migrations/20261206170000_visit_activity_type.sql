@@ -36,6 +36,9 @@ alter table public.activities alter column location drop not null;
 --    Une visite vise une personne aidée, a un auteur et un thème fixe. Une
 --    contrainte posée not valid puis validée : les lignes existantes sont toutes
 --    des activités ordinaires, la validation passe.
+-- La contrainte naît dans cette migration : le drop ne retire aucune garantie
+-- qu'un client connaîtrait, il rend seulement le fichier rejouable.
+-- squawk-ignore ban-drop-constraint
 alter table public.activities drop constraint if exists activities_type_shape;
 alter table public.activities
   add constraint activities_type_shape check (
@@ -52,6 +55,10 @@ alter table public.activities
       and theme = 'Visite'
     )
   ) not valid;
+-- La table compte quelques centaines de lignes et la migration passe hors trafic
+-- sur la pile tenkko (voir .squawk.toml) : la validation dans la même transaction
+-- ne bloque rien de réel.
+-- squawk-ignore constraint-missing-not-valid
 alter table public.activities validate constraint activities_type_shape;
 
 -- 4. La lecture. Une activité ordinaire reste lisible par tous les comptes
