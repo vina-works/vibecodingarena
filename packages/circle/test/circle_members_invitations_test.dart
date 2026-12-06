@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/circle_invitation.dart';
 import 'package:vca_circle/src/domain/entities/circle_member.dart';
+import 'package:vca_circle/src/domain/usecases/create_circle_invitation.dart';
 import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_pending_invitations.dart';
 import 'package:vca_circle/src/domain/usecases/revoke_circle_invitation.dart';
 import 'package:vca_circle/src/presentation/circle_members_section.dart';
+import 'package:vca_circle/src/presentation/invite_member_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_care_recipient_repository.dart';
@@ -15,6 +17,7 @@ import 'fake_circle_invitation_repository.dart';
 
 final _now = DateTime.utc(2026, 12, 6, 12);
 const _cancel = "Annuler l'invitation";
+const _invite = 'Inviter un membre';
 
 /// Le cercle de Simone : p1 est son principal, p2 un simple membre, et lea@exemple.fr est invitée.
 /// [list] et [revoke] remplacent le faux repository d'invitations.
@@ -48,6 +51,8 @@ Future<FakeCircleInvitationRepository> _section(WidgetTester tester,
           currentProfileId: currentProfileId,
           listPendingInvitations: list ?? makeListPendingInvitations(repository: invitations, now: () => _now),
           revokeCircleInvitation: revoke ?? makeRevokeCircleInvitation(repository: invitations),
+          createCircleInvitation: makeCreateCircleInvitation(repository: invitations),
+          invitationLinkBase: Uri.parse('https://vca.tenkko.fr'),
         ),
       ]),
     ),
@@ -131,19 +136,34 @@ void main() {
     expect(_statusOf(tester, 'Yann'), 'Principal');
   });
 
-  testWidgets("un simple membre voit l'invitation, mais pas le bouton pour l'annuler", (tester) async {
+  testWidgets("le principal invite un membre, et l'invitation apparaît au retour", (tester) async {
+    final invitations = await _section(tester, currentProfileId: 'p1');
+    await tester.tap(find.text(_invite));
+    await tester.pumpAndSettle();
+    expect(find.byType(InviteMemberPage), findsOneWidget);
+
+    invitations.invitations.add(CircleInvitation(id: 'inv-2', careRecipientId: 'proche-1', email: 'max@exemple.fr',
+        invitedBy: 'p1', createdAt: _now, expiresAt: _now.add(const Duration(days: 7))));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(_statusOf(tester, 'max@exemple.fr'), 'Invité');
+  });
+
+  testWidgets("un simple membre voit l'invitation, mais pas les boutons pour inviter ou annuler", (tester) async {
     await _section(tester, currentProfileId: 'p2');
 
     expect(_statusOf(tester, 'lea@exemple.fr'), 'Invité');
     expect(find.text(_cancel), findsNothing);
+    expect(find.text(_invite), findsNothing);
   });
 
-  testWidgets("un principal encore invité ne voit pas le bouton pour annuler", (tester) async {
+  testWidgets("un principal encore invité ne voit pas les boutons pour inviter ou annuler", (tester) async {
     await _section(tester, currentProfileId: 'p1', members: [
       const CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: null, displayName: 'Yann'),
     ]);
 
     expect(_statusOf(tester, 'lea@exemple.fr'), 'Invité');
     expect(find.text(_cancel), findsNothing);
+    expect(find.text(_invite), findsNothing);
   });
 }
