@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -309,12 +311,21 @@ class _FakeSubscriptionServer extends http.BaseClient {
 
   /// La ligne de `subscriptions` rendue, ou null pour une erreur serveur.
   Map<String, Object?>? row;
+
+  /// Les prochaines réponses, dans l'ordre, avant de revenir à [row] (null : erreur serveur).
+  final queue = <Map<String, Object?>?>[];
+
+  /// Quand il est posé, la prochaine réponse attend qu'il se termine (sa ligne est choisie à l'envoi).
+  Completer<void>? holdNext;
   final requests = <Uri>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request.url);
-    final body = row;
+    final body = queue.isNotEmpty ? queue.removeAt(0) : row;
+    final hold = holdNext;
+    holdNext = null;
+    if (hold != null) await hold.future;
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body ?? {'message': 'boom'}))),
       body == null ? 500 : 200,
@@ -465,6 +476,58 @@ Future<_FakeBackend> _launch(
   );
   await tester.pumpAndSettle();
   return backend;
+}
+
+/// L'accueil seul, avec la police Roboto du dépôt. Les tests écrivent en
+/// Ahem, dont chaque lettre est aussi large que haute : les phrases y passent sur
+/// deux fois plus de lignes que sur un téléphone, et un test de hauteur mentirait.
+Future<void> _pumpHomeWithRealFont(
+  WidgetTester tester, {
+  _FakeProposalRepository? proposalRepo,
+}) async {
+  // Police Roboto (licence Apache 2.0, voir test/fonts/LICENSE.txt) : elle n'est pas
+  // présente dans tous les SDK Flutter, par exemple celui de la CI.
+  final bytes = File('test/fonts/Roboto-Regular.ttf').readAsBytesSync();
+  final loader = FontLoader('Roboto')
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
+  await loader.load();
+
+  final backend = _FakeBackend();
+  final controller = AuthController(
+    AuthUseCases.fromRepository(backend, texts: elderAuthTexts),
+  );
+  await controller.init();
+  final proposals = ProposalUseCases.fromRepository(
+    proposalRepo ?? _FakeProposalRepository(),
+  );
+  final recaps = _FakeRecaps();
+  final base = buildSimoneTheme(taille: SimoneTaille.senior);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: base.copyWith(
+        textTheme: base.textTheme.apply(fontFamily: 'Roboto'),
+      ),
+      home: HomePage(
+        controller: controller,
+        getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
+        loadProposal: proposals.loadProposal,
+        answerProposal: proposals.answerProposal,
+        listUpcomingVisits: _noVisits,
+        loadElderJournal: _defaultElderJournalLoader,
+        getSosContact: () async => const Result.ok(_defaultSosContact),
+        placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listMonthlyRecaps: recaps.list,
+        getRecapDownloadUrl: recaps.url,
+        openPdf: recaps.open,
+        subscription: _subscriptionFeature(
+          _FakeSubscriptionServer(row: _activeSubscription),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -946,7 +1009,7 @@ void main() {
           ]);
         },
       );
-      expect(find.text('Aucune visite prévue pour le moment.'), findsOneWidget);
+      expect(find.text('Prochaines visites'), findsNothing);
       expect(reads, 1);
 
       await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
@@ -954,8 +1017,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(reads, 2);
+      expect(find.text('Prochaines visites'), findsOneWidget);
       expect(find.text('Visite de Bob'), findsOneWidget);
-      expect(find.text('Aucune visite prévue pour le moment.'), findsNothing);
     },
   );
 
@@ -1128,15 +1191,120 @@ void main() {
     expect(find.text('Votre carnet du mois'), findsNothing);
   });
 
-  testWidgets("sans carnet encore, l'accueil l'annonce en une phrase", (
-    tester,
-  ) async {
-    await _launch(tester);
+  testWidgets(
+    "sans carnet encore, l'accueil n'affiche aucun message de Carnet",
+    (tester) async {
+      await _launch(tester);
 
-    expect(
-      find.text('Votre premier carnet arrivera au début du mois prochain.'),
-      findsOneWidget,
+      expect(find.textContaining('carnet'), findsNothing);
+      expect(find.text('Votre carnet du mois'), findsNothing);
+    },
+  );
+
+  group('un jour sans rien de prévu, sur 375 x 667 (#310)', () {
+    void smallPhone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(375, 667);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets("l'accueil ne défile pas et tous les boutons sont visibles", (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _pumpHomeWithRealFont(tester);
+
+      final scrollables = tester.stateList<ScrollableState>(
+        find.descendant(
+          of: find.byType(HomePage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollables, isNotEmpty);
+      for (final scrollable in scrollables) {
+        expect(scrollable.position.maxScrollExtent, 0);
+      }
+      const screen = Rect.fromLTWH(0, 0, 375, 667);
+      for (final label in [
+        'Écouter',
+        'Les nouvelles',
+        sosButtonLabel,
+        'Se déconnecter',
+      ]) {
+        final rect = tester.getRect(find.text(label));
+        expect(screen.contains(rect.topLeft), isTrue, reason: label);
+        expect(screen.contains(rect.bottomRight), isTrue, reason: label);
+      }
+    });
+
+    testWidgets("« Écouter » a la hauteur d'un bouton senior (84 px)", (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _launch(tester);
+
+      final button = find.ancestor(
+        of: find.text('Écouter'),
+        matching: find.byType(FilledButton),
+      );
+      expect(tester.getSize(button).height, SimoneTaille.senior.cible);
+    });
+
+    testWidgets('sans proposition, le cadre ne réserve pas 340 px', (
+      tester,
+    ) async {
+      smallPhone(tester);
+      await _launch(tester);
+
+      expect(
+        find.text('Aucune activité proposée pour le moment.'),
+        findsOneWidget,
+      );
+      expect(tester.getSize(find.byType(ProposalPanel)).height, lessThan(200));
+    });
+
+    testWidgets(
+      'avec une proposition, le cadre garde 340 px et le SOS reste visible',
+      (tester) async {
+        smallPhone(tester);
+        await _launch(
+          tester,
+          proposalRepo: _FakeProposalRepository(
+            pendingResult: Result.ok(_sampleProposal),
+          ),
+        );
+
+        expect(tester.getSize(find.byType(ProposalPanel)).height, 340);
+        expect(
+          tester.getRect(find.text(sosButtonLabel)).bottom,
+          lessThanOrEqualTo(667),
+        );
+        final oui = find.widgetWithText(FilledButton, 'Oui');
+        expect(
+          tester.getSize(oui).height,
+          greaterThanOrEqualTo(SimoneTaille.senior.cible),
+        );
+      },
     );
+
+    testWidgets('texte agrandi : le haut défile et une barre le montre', (
+      tester,
+    ) async {
+      smallPhone(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await _launch(tester);
+
+      final bar = tester.widget<Scrollbar>(find.byType(Scrollbar));
+      expect(bar.thumbVisibility, isTrue);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(Scrollbar),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    });
   });
 
   testWidgets(
@@ -1732,6 +1900,100 @@ void main() {
         expect(find.textContaining("pas pu vérifier"), findsNothing);
         // Deux lectures : celle de l'accueil, puis celle du paywall recréé.
         expect(server.requests.length - reads, 2);
+      },
+    );
+
+    testWidgets(
+      "« Réessayer » de l'écran d'abonnement rouvre l'accueil quand l'accès est devenu actif (#317)",
+      (tester) async {
+        _tallScreen(tester);
+        // L'accueil lit « arrêté », puis la lecture de l'écran d'abonnement échoue.
+        final server = _FakeSubscriptionServer(row: _activeSubscription)
+          ..queue.addAll([_subscriptionRow(), null]);
+        await _launch(tester, subscriptionServer: server);
+        expect(
+          find.text(
+            "L'abonnement n'a pas pu être lu. Réessayez dans un instant.",
+          ),
+          findsOneWidget,
+        );
+
+        // Le paiement est arrivé : « Réessayer » le lit, et l'accueil revient sans « Vérifier à nouveau ».
+        await tester.tap(find.text('Réessayer'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.text(eldersText), findsNothing);
+      },
+    );
+
+    testWidgets(
+      "l'écran d'abonnement qui lit un accès actif avant l'accueil le rouvre (#317)",
+      (tester) async {
+        _tallScreen(tester);
+        // L'accueil lit « arrêté », le webhook écrit, l'écran d'abonnement lit « actif ».
+        final server = _FakeSubscriptionServer(row: _activeSubscription)
+          ..queue.add(_subscriptionRow());
+        await _launch(tester, subscriptionServer: server);
+
+        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.text(eldersText), findsNothing);
+      },
+    );
+
+    testWidgets(
+      "une lecture de l'accueil plus ancienne ne referme pas l'accueil rouvert (#317)",
+      (tester) async {
+        _tallScreen(tester);
+        final server = _FakeSubscriptionServer(row: _subscriptionRow());
+        await _launch(tester, subscriptionServer: server);
+        expect(find.text(eldersText), findsOneWidget);
+
+        // Retour dans l'app : la lecture de l'accueil part la première, « arrêté », et reste en vol.
+        // Celle de l'écran d'abonnement lit « actif » et rouvre l'accueil.
+        final late = Completer<void>();
+        server.holdNext = late;
+        server.queue.addAll([_subscriptionRow(), _activeSubscription]);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+
+        late.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+        expect(find.text(eldersText), findsNothing);
+      },
+    );
+
+    testWidgets(
+      "une lecture de l'écran d'abonnement qui échoue ne rouvre pas l'accueil (#317)",
+      (tester) async {
+        _tallScreen(tester);
+        final server = _FakeSubscriptionServer(row: null)
+          ..queue.add(_subscriptionRow());
+        await _launch(tester, subscriptionServer: server);
+
+        await tester.tap(find.text('Réessayer'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            "L'abonnement n'a pas pu être lu. Réessayez dans un instant.",
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Bonjour Jeanne Martin'), findsNothing);
       },
     );
 

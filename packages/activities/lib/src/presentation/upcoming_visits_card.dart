@@ -43,6 +43,10 @@ String formatVisitSlot(DateTime startsAt) {
 
 enum _Phase { loading, ready, failed }
 
+/// L'espace au-dessus de la carte : il disparaît avec elle quand il n'y a aucune visite,
+/// pour que l'accueil tienne sur l'écran sans rien de prévu.
+const _gap = EdgeInsets.only(top: 24);
+
 /// Les prochaines visites acceptées de la personne aidée (AIN-06, #36), en
 /// lecture seule : le jour, l'heure et le prénom du visiteur. La réponse à une
 /// proposition se fait dans le panneau des propositions, pas ici.
@@ -112,50 +116,52 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
 
     switch (_phase) {
       case _Phase.loading:
-        return Semantics(
-          label: 'Chargement de vos visites',
-          child: const Center(child: CircularProgressIndicator()),
+        return Padding(
+          padding: _gap,
+          child: Semantics(
+            label: 'Chargement de vos visites',
+            child: const Center(child: CircularProgressIndicator()),
+          ),
         );
       case _Phase.failed:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error,
-                textAlign: TextAlign.center,
-                style: body?.copyWith(color: theme.colorScheme.error),
+        return Padding(
+          padding: _gap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error,
+                  textAlign: TextAlign.center,
+                  style: body?.copyWith(color: theme.colorScheme.error),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh, size: 32),
-              label: const Text('Réessayer'),
-            ),
-          ],
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh, size: 32),
+                label: const Text('Réessayer'),
+              ),
+            ],
+          ),
         );
       case _Phase.ready:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Prochaines visites',
-                textAlign: TextAlign.center,
-                style: body?.copyWith(fontWeight: FontWeight.bold),
+        // Rien de prévu : la carte disparaît, comme celle du Carnet du mois.
+        if (_visits.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: _gap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Prochaines visites',
+                  textAlign: TextAlign.center,
+                  style: body?.copyWith(fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            if (_visits.isEmpty)
-              Text(
-                'Aucune visite prévue pour le moment.',
-                textAlign: TextAlign.center,
-                style: body,
-              )
-            else
               for (final visit in _visits)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -183,7 +189,8 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
                     ),
                   ),
                 ),
-          ],
+            ],
+          ),
         );
     }
   }

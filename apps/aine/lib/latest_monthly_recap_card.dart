@@ -13,10 +13,11 @@ const _unavailableMessage =
     'Réessayez dans un instant.';
 const _openFailedMessage =
     "Votre carnet n'a pas pu s'ouvrir. Réessayez dans un instant.";
-const _noRecapMessage =
-    'Votre premier carnet arrivera au début du mois prochain.';
 
 enum _Phase { loading, ready, empty, failed }
+
+/// L'espace au-dessus de la carte : il disparaît avec elle quand il n'y a pas de carnet.
+const _gap = EdgeInsets.only(top: 24);
 
 /// Accès de la personne aidée à son dernier Carnet du mois : le mois couvert et
 /// un grand bouton qui ouvre le PDF en un appui. Aucune génération, aucun
@@ -140,12 +141,17 @@ class _LatestMonthlyRecapCardState extends State<LatestMonthlyRecapCard> {
 
     switch (_phase) {
       case _Phase.loading:
-        return Semantics(
-          label: 'Chargement de votre carnet',
-          child: const Center(child: CircularProgressIndicator()),
+        return Padding(
+          padding: _gap,
+          child: Semantics(
+            label: 'Chargement de votre carnet',
+            child: const Center(child: CircularProgressIndicator()),
+          ),
         );
       case _Phase.failed:
-        return Column(
+        return Padding(
+          padding: _gap,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             message(_unavailableMessage, style: errorStyle),
@@ -156,12 +162,16 @@ class _LatestMonthlyRecapCardState extends State<LatestMonthlyRecapCard> {
               label: const Text('Réessayer'),
             ),
           ],
+          ),
         );
       case _Phase.empty:
-        return message(_noRecapMessage);
+        // Rien à montrer tant qu'aucun carnet n'existe : l'accueil garde sa place.
+        return const SizedBox.shrink();
       case _Phase.ready:
         final recap = _latest!;
-        return Column(
+        return Padding(
+          padding: _gap,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Semantics(
@@ -189,6 +199,7 @@ class _LatestMonthlyRecapCardState extends State<LatestMonthlyRecapCard> {
               message(error, style: errorStyle),
             ],
           ],
+          ),
         );
     }
   }

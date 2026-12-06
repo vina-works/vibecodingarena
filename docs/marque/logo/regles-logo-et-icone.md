@@ -23,6 +23,18 @@ Le cercle validé, sans retouche : trois arcs de même longueur (rayons 31 à 44
 
 On utilise l'icône seule **quand le logotype ferait moins de 20 px de haut**, ou dans un format carré (appli, favicon, avatar). Jamais l'icône **et** le logotype côte à côte : le cercle est déjà dans le o.
 
+### Une icône par appli
+
+Le cercle reste le même ; seul le fond distingue l'appli. Fichiers dans `icones-apps/`.
+
+| Appli | Icône | Pourquoi |
+|---|---|---|
+| Famille | Couleurs sur papier | L'icône officielle, pour les aidants |
+| Aîné | Papier sur forêt profond | Contraste 7,7:1, lisible avec une vue basse |
+| Partenaires | Papier sur encre | Plus sobre, pour communes, CCAS et associations |
+
+On n'ajoute ni lettre, ni pictogramme, ni pastille au cercle pour distinguer les applis : c'est le nom de l'appli, sous l'icône, qui le fait.
+
 ## 3. Construction
 
 - Le mot est dessiné à partir de Garet Heavy, angles arrondis (rayon 32 sur un corps de 1 000). Ne jamais le retaper avec la police.

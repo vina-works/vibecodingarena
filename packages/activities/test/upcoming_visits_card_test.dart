@@ -121,14 +121,17 @@ void main() {
     expect(ada, lessThan(bob));
   });
 
-  testWidgets('aucune visite : une phrase, au vouvoiement', (tester) async {
+  testWidgets('aucune visite : la carte disparait, sans titre ni phrase', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _harness(({required careRecipientId}) async => const Result.ok([])),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Prochaines visites'), findsOneWidget);
-    expect(find.text('Aucune visite prévue pour le moment.'), findsOneWidget);
+    expect(find.text('Prochaines visites'), findsNothing);
+    expect(find.textContaining('Aucune visite'), findsNothing);
+    expect(tester.getSize(find.byType(UpcomingVisitsCard)).height, 0);
   });
 
   testWidgets(

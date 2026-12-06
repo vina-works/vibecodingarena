@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 
 import 'elder_error_message.dart';
@@ -166,9 +167,9 @@ class _RecapPlayerState extends State<RecapPlayer> {
             child: const CircularProgressIndicator(),
           ),
           const SizedBox(height: 24),
-          const SizedBox(
+          SizedBox(
             width: double.infinity,
-            height: 180,
+            height: SimoneTaille.senior.cible,
             child: FilledButton(onPressed: null, child: Text('Préparation')),
           ),
         ],
@@ -210,7 +211,7 @@ class _RecapPlayerState extends State<RecapPlayer> {
         : Icons.volume_up;
     final button = SizedBox(
       width: double.infinity,
-      height: 180,
+      height: SimoneTaille.senior.cible,
       child: FilledButton.icon(
         onPressed: _playing ? _stop : _play,
         icon: Icon(icon, size: 64),
