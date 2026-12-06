@@ -17,6 +17,27 @@ Tout tourne sur le serveur Scaleway `tenkko` (alias SSH `tenkko`), derrière Cad
 - `vca.tenkko.fr` est supprimé. `simone.tenkko.fr` sert la landing page (`landing/`, statique) depuis le conteneur `vca-landing`, sur `127.0.0.1:8087` (section 3 bis).
 - Reste à faire : SMTP.
 
+## Mettre à jour en une commande
+
+`tool/deploy-tenkko.ps1` fait les étapes décrites plus bas, pour la partie que tu choisis. Il déploie une révision de git (par défaut `origin/main`), jamais ton dossier de travail : ce qui n'est pas commité ne part pas.
+
+```powershell
+.\tool\deploy-tenkko.ps1                              # menu : tu choisis quoi mettre à jour
+.\tool\deploy-tenkko.ps1 -Cible famille              # une app
+.\tool\deploy-tenkko.ps1 -Cible aine,partenaire      # plusieurs
+.\tool\deploy-tenkko.ps1 -Cible tout                 # migrations, fonctions, les trois apps, landing
+.\tool\deploy-tenkko.ps1 -Cible migrations -DryRun   # montre sans rien écrire
+```
+
+| Cible | Ce qui se passe |
+|---|---|
+| `famille`, `aine`, `partenaire` | Construit l'image sur le serveur, relance le conteneur, attend qu'il soit sain. S'il ne l'est pas, le script remet l'image `:previous`. |
+| `landing` | Copie `landing/` et rétablit les droits de lecture (section 3 bis). |
+| `fonctions` | Copie les Edge Functions, sans les tests. Les fonctions Stripe n'y vont qu'avec `-AvecStripe`, une fois les clés `STRIPE_*` posées sur le serveur. |
+| `migrations` | Liste celles que la base n'a pas encore, demande confirmation (`-Oui` pour s'en passer), sauvegarde la base dans `~/backups`, puis les applique une par une et s'arrête à la première erreur. |
+
+Quand tu en cites plusieurs, l'ordre est toujours : migrations, fonctions, apps, landing. Les autres options : `-Ref` (une autre révision que `origin/main`) et `-Serveur` (un autre alias SSH). Le script vérifie ensuite les adresses publiques (`/healthz`, landing, fonctions). Une migration `risk:high` se déploie après la fusion de sa PR et l'accord de Terence, comme le reste.
+
 ## Prérequis sur le serveur
 
 L'utilisateur `terence` doit pouvoir lancer Docker (groupe `docker`, déjà fait). Les ports 8080 à 8083 de 127.0.0.1 sont pris par d'autres services : ne pas les réutiliser. Vérifier `ss -tlnp` avant d'en choisir un nouveau. Les trois apps prennent `127.0.0.1:8084`, `8085` et `8086`.
