@@ -7,3 +7,5 @@ export 'src/domain/url_opener.dart';
 export 'src/domain/usecases/get_subscription.dart' show GetSubscription;
 export 'src/domain/usecases/open_billing_portal.dart' show OpenBillingPortal;
 export 'src/domain/usecases/start_checkout.dart' show StartCheckout;
+export 'src/presentation/paywall_page.dart' show PaywallAudience;
+export 'src/presentation/trial_banner.dart' show TrialBanner;

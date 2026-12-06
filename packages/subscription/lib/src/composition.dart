@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_subscription_repository.dart';
@@ -6,6 +7,7 @@ import 'domain/url_opener.dart';
 import 'domain/usecases/get_subscription.dart';
 import 'domain/usecases/open_billing_portal.dart';
 import 'domain/usecases/start_checkout.dart';
+import 'presentation/paywall_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 /// [opener] ouvre le navigateur : une app ou un test peut en injecter un autre.
@@ -33,4 +35,15 @@ class SubscriptionFeature {
   final GetSubscription getSubscription;
   final StartCheckout startCheckout;
   final OpenBillingPortal openBillingPortal;
+
+  /// L'écran de l'abonnement de la personne aidée, avec le texte de [audience].
+  Widget paywallPage({required String careRecipientId, required PaywallAudience audience, String? careRecipientName}) =>
+      PaywallPage(
+        careRecipientId: careRecipientId,
+        audience: audience,
+        careRecipientName: careRecipientName,
+        getSubscription: getSubscription,
+        startCheckout: startCheckout,
+        openBillingPortal: openBillingPortal,
+      );
 }
