@@ -5,11 +5,10 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 
 import 'recap_player.dart';
-import 'speech.dart';
-
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
+import 'speech.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -17,9 +16,9 @@ const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
 
-/// Accueil de la personne aidée, en une colonne : la salutation, le récap vocal,
-/// la proposition d'activité en cours, l'accès aux nouvelles, le bouton d'appel
-/// de l'aidant toujours en bas, puis de quoi se déconnecter.
+/// Accueil de la personne aidée, en une colonne : la salutation, la proposition
+/// d'activité en cours, l'accès aux nouvelles, le bouton d'appel de l'aidant
+/// toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -172,41 +171,48 @@ class _HomePageState extends State<HomePage> {
 
     if (!_loading && _loadError == null && _careRecipient != null) {
       final name = _careRecipient!.fullName.trim();
-      // L'appel et la déconnexion restent ancrés en bas ; le reste défile si le
-      // récap, la proposition et les nouvelles dépassent la hauteur disponible.
-      final content = ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _linkedContent(theme, name),
-                ),
-              ),
-            ),
-            ..._sos(theme),
-            if (_sosError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: FilledButton.icon(
-                  onPressed: _loadSos,
-                  icon: const Icon(Icons.refresh, size: 32),
-                  label: const Text('Réessayer'),
-                ),
-              ),
-            const SizedBox(height: 16),
-            ..._signOut(theme, controller),
-          ],
-        ),
-      );
+      // Au-delà de 160 % de taille de texte, la salutation, l'appel et les deux
+      // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
+      // que de couper. Au plancher de 130 %, rien ne défile.
+      final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
+      final stack = _stack(theme, name);
+      final bottom = _bottom(theme, controller);
       return Scaffold(
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(child: content),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              // Le SOS reste en bas, toujours visible (AIN-03) ; la proposition,
+              // le récap et les nouvelles s'empilent au-dessus et défilent si
+              // l'écran est trop petit. Au-delà de 160 % de taille de texte,
+              // tout défile ensemble plutôt que de couper.
+              child: bounded
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: stack,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ...bottom,
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [...stack, const SizedBox(height: 16), ...bottom],
+                      ),
+                    ),
+            ),
           ),
         ),
       );
@@ -246,15 +252,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Le contenu défilant de l'accueil quand la fiche est liée : la salutation,
-  /// le récap, la proposition en cours et l'accès aux nouvelles. L'appel et la
-  /// déconnexion restent ancrés sous ce bloc.
-  List<Widget> _linkedContent(ThemeData theme, String name) {
-    final panel = ProposalPanel(
-      careRecipientId: _careRecipient!.id,
-      loadProposal: widget.loadProposal,
-      answerProposal: widget.answerProposal,
-    );
+  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
+  /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
+  List<Widget> _stack(ThemeData theme, String name) {
     return [
       Semantics(
         header: true,
@@ -267,14 +267,23 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 16),
+      // La proposition occupe une hauteur fixe dans la zone qui défile : ses
+      // deux boutons Oui et Non gardent leur taille sur tous les écrans.
+      SizedBox(
+        height: 340,
+        child: ProposalPanel(
+          careRecipientId: _careRecipient!.id,
+          loadProposal: widget.loadProposal,
+          answerProposal: widget.answerProposal,
+        ),
+      ),
+      const SizedBox(height: 16),
       RecapPlayer(
         careRecipientId: _careRecipient!.id,
         getDailyRecap: widget.getDailyRecap,
         speech: widget.speech,
       ),
-      const SizedBox(height: 8),
-      SizedBox(height: 340, child: panel),
-      const SizedBox(height: 8),
+      const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: () {
           Navigator.of(context).push(
@@ -291,6 +300,24 @@ class _HomePageState extends State<HomePage> {
       ),
     ];
   }
+
+  /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
+  List<Widget> _bottom(ThemeData theme, AuthController controller) => [
+        ..._sos(theme),
+        // L'appel reste joignable même si la proposition ne se charge pas ;
+        // seul le numéro est relu ici.
+        if (_sosError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: FilledButton.icon(
+              onPressed: _loadSos,
+              icon: const Icon(Icons.refresh, size: 32),
+              label: const Text('Réessayer'),
+            ),
+          ),
+        const SizedBox(height: 16),
+        ..._signOut(theme, controller),
+      ];
 
   /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,
   /// l'absence de numéro partagé, les deux erreurs possibles.

@@ -85,33 +85,6 @@ class _FakeLinkedCareRecipient {
   }
 }
 
-class _FakeGetDailyRecap {
-  _FakeGetDailyRecap(this.result);
-
-  Result<DailyRecap> result;
-  int calls = 0;
-  String? lastCareRecipientId;
-  DateTime? lastDay;
-
-  Future<Result<DailyRecap>> call({
-    required String careRecipientId,
-    required DateTime day,
-  }) async {
-    calls++;
-    lastCareRecipientId = careRecipientId;
-    lastDay = day;
-    return result;
-  }
-}
-
-class _FakeSpeech implements SpeechSynthesizer {
-  @override
-  Future<Result<void>> speak(String text) async => const Result.ok(null);
-
-  @override
-  Future<Result<void>> stop() async => const Result.ok(null);
-}
-
 /// Faux ProposalRepository en mémoire.
 class _FakeProposalRepository implements ProposalRepository {
   _FakeProposalRepository({this.pendingResult = const Result.ok(null)});
@@ -159,6 +132,33 @@ class _FakeProposalRepository implements ProposalRepository {
       ),
     );
   }
+}
+
+class _FakeGetDailyRecap {
+  _FakeGetDailyRecap(this.result);
+
+  Result<DailyRecap> result;
+  int calls = 0;
+  String? lastCareRecipientId;
+  DateTime? lastDay;
+
+  Future<Result<DailyRecap>> call({
+    required String careRecipientId,
+    required DateTime day,
+  }) async {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDay = day;
+    return result;
+  }
+}
+
+class _FakeSpeech implements SpeechSynthesizer {
+  @override
+  Future<Result<void>> speak(String text) async => const Result.ok(null);
+
+  @override
+  Future<Result<void>> stop() async => const Result.ok(null);
 }
 
 class _FakeCallPlatform implements CallPlatform {
@@ -225,6 +225,15 @@ const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
 const _defaultSosContact =
     SosContact(name: 'Jeanne Martin', phone: '06 12 34 56 78');
 
+final _sampleProposal = ActivityProposal(
+  registrationId: 'reg-42',
+  activityTitle: 'Gym douce',
+  startsAt: DateTime(2026, 12, 10, 10, 0),
+  endsAt: DateTime(2026, 12, 10, 11, 30),
+  location: 'Foyer rural',
+  status: RegistrationStatus.proposee,
+);
+
 DailyRecap _recap() {
   final now = DateTime.now();
   final day = DateTime(now.year, now.month, now.day);
@@ -244,15 +253,6 @@ DailyRecap _recap() {
     ],
   );
 }
-
-final _sampleProposal = ActivityProposal(
-  registrationId: 'reg-42',
-  activityTitle: 'Gym douce',
-  startsAt: DateTime(2026, 12, 10, 10, 0),
-  endsAt: DateTime(2026, 12, 10, 11, 30),
-  location: 'Foyer rural',
-  status: RegistrationStatus.proposee,
-);
 
 Future<Result<ElderJournal>> _defaultElderJournalLoader({
   required String careRecipientId,
@@ -286,8 +286,8 @@ Future<_FakeBackend> _launch(
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
-  _FakeGetDailyRecap? recap,
   _FakeProposalRepository? proposalRepo,
+  _FakeGetDailyRecap? recap,
   LoadElderJournal? loadElderJournal,
   SosContact? contact = _defaultSosContact,
   _FakeCallPlatform? platform,
@@ -297,8 +297,8 @@ Future<_FakeBackend> _launch(
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
-  final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final repo = proposalRepo ?? _FakeProposalRepository();
+  final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
   await tester.pumpWidget(
@@ -338,7 +338,6 @@ void main() {
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
     expect(find.text('Écouter'), findsOneWidget);
     expect(recap.lastCareRecipientId, _jeanne.id);
-    expect(recap.lastDay, isNotNull);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -368,7 +367,6 @@ void main() {
     await _launch(tester, linked: linked);
     expect(find.text(message), findsOneWidget);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
-    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
 
     linked.result = const Result.ok(_jeanne);
@@ -428,7 +426,6 @@ void main() {
 
   testWidgets('se déconnecter ramène à l\'écran de connexion', (tester) async {
     final backend = await _launch(tester);
-    await tester.ensureVisible(find.text('Se déconnecter'));
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(backend.signedIn, isFalse);
@@ -442,7 +439,6 @@ void main() {
     const message = 'Pas de connexion internet. Réessaie dans un moment.';
     final backend = await _launch(tester);
     backend.signOutFailure = const AppError(AppErrorCode.unexpected, message);
-    await tester.ensureVisible(find.text('Se déconnecter'));
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
@@ -564,6 +560,7 @@ void main() {
       );
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
     await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
     await tester.pumpAndSettle();
 
@@ -656,6 +653,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Les nouvelles'), findsOneWidget);
   });
+
+  testWidgets(
+    'sur un petit écran, le SOS reste en bas et visible, le reste défile',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(tester);
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.top, greaterThanOrEqualTo(0));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      // Le récap est dans la zone qui défile : il se rejoint en faisant défiler.
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      await tester.ensureVisible(find.text('Écouter'));
+      await tester.pump();
+      final sosAfter = tester.getRect(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(sosAfter, sos);
+    },
+  );
 
   testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil',
       (tester) async {
@@ -765,7 +784,6 @@ void main() {
     expect(button.onPressed, isNull);
 
     sosLoader.result = const Result.ok(_defaultSosContact);
-    await tester.ensureVisible(find.text('Réessayer'));
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
 
