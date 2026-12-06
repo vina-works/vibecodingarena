@@ -622,7 +622,7 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
       if (!select.includes("cancelled_at")) {
         return jsonRes(400, {
           code: "42703",
-          message: "column activities.cancelled_at does not exist",
+          message: "select registrations sans cancelled_at",
         });
       }
       return jsonRes(200, [
