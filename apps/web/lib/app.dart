@@ -227,7 +227,9 @@ class _WebHomeShellState extends State<WebHomeShell> {
 
             return Scaffold(
               appBar: AppBar(
-                title: const Text('Simone - Espace partenaire'),
+                titleSpacing: 16,
+                toolbarHeight: 64,
+                title: _HeaderTitle(compact: !showGreeting),
                 actions: [
                   if (showGreeting)
                     Center(
@@ -286,6 +288,8 @@ class _WebHomeShellState extends State<WebHomeShell> {
               ),
               body: isDesktop
                   ? Row(
+                      // Sans stretch, une page courte se centre en hauteur.
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         NavigationRail(
                           selectedIndex: activeIndex,
@@ -313,7 +317,11 @@ class _WebHomeShellState extends State<WebHomeShell> {
                             ),
                           ],
                         ),
-                        const VerticalDivider(width: 1),
+                        VerticalDivider(
+                          width: 3,
+                          thickness: 3,
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                         Expanded(child: pages[activeIndex]),
                       ],
                     )
@@ -349,6 +357,45 @@ class _WebHomeShellState extends State<WebHomeShell> {
           },
         );
       },
+    );
+  }
+}
+
+/// Titre de l'en-tête : le logo, le nom de l'app et l'espace où l'on se trouve.
+class _HeaderTitle extends StatelessWidget {
+  const _HeaderTitle({required this.compact});
+
+  /// Sur un écran étroit, le nom de l'espace laisse la place aux actions.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      header: true,
+      label: 'Simone - Espace partenaire',
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppLogo(size: 36),
+            const SizedBox(width: 12),
+            Text('Simone', style: theme.appBarTheme.titleTextStyle),
+            if (!compact) ...[
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'Espace partenaire',
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
