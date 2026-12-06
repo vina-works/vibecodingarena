@@ -92,6 +92,7 @@ Si votre code fait échouer ces tests, c'est votre code qui a tort : corrigez la
 ## Langue et style
 
 - Texte visible, docstrings, commentaires, messages à l'utilisateur : en français, tutoiement, sans jargon.
+- Exception, actée par Terence : un texte que lit un aîné (l'app Aîné, et tout écran d'un package qu'elle affiche) se dit à « vous ». Les aidants, les structures et le reste du produit restent au tutoiement. Docstrings et commentaires restent au tutoiement.
 - Identifiants en anglais.
 - Une erreur montrée à l'utilisateur est une phrase (`AppError.message`), jamais une trace.
 - Un commentaire explique un *pourquoi*, il ne répète pas le code.
