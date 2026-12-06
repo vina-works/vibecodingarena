@@ -1,3 +1,4 @@
+import 'package:vca_activities/src/domain/entities/pending_visit.dart';
 import 'package:vca_activities/src/domain/repositories/visit_repository.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -17,6 +18,8 @@ class FakeVisitRepository implements VisitRepository {
 
   final AppError? failure;
   final List<ProposedVisit> proposed = [];
+  final List<PendingVisit> pending = [];
+  final List<String> withdrawn = [];
 
   @override
   Future<Result<void>> proposeVisit({
@@ -34,6 +37,22 @@ class FakeVisitRepository implements VisitRepository {
       message: message,
       location: location,
     ));
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<Result<List<PendingVisit>>> listMyPendingVisits({
+    required String careRecipientId,
+  }) async {
+    if (failure != null) return Result.err(failure!);
+    return Result.ok([...pending]);
+  }
+
+  @override
+  Future<Result<void>> withdrawVisit({required String activityId}) async {
+    if (failure != null) return Result.err(failure!);
+    withdrawn.add(activityId);
+    pending.removeWhere((v) => v.activityId == activityId);
     return const Result.ok(null);
   }
 }
