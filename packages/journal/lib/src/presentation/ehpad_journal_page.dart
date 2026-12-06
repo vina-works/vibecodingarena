@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 
 import 'ehpad_journal_controller.dart';
 import 'journal_dates.dart';
+import 'photo_picker.dart';
 
 /// Espace de publication de nouvelles pour une structure de type EHPAD.
 class EhpadJournalPage extends StatefulWidget {
@@ -10,11 +12,15 @@ class EhpadJournalPage extends StatefulWidget {
     required this.ehpadId,
     required this.ehpadName,
     required this.controller,
+    this.ocrController,
+    this.pickOcrImage,
   });
 
   final String ehpadId;
   final String ehpadName;
   final EhpadJournalController controller;
+  final OcrController? ocrController;
+  final Future<OcrImageInput?> Function()? pickOcrImage;
 
   @override
   State<EhpadJournalPage> createState() => _EhpadJournalPageState();
@@ -50,6 +56,31 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
     if (_loadedEhpadId != widget.ehpadId) {
       _loadedEhpadId = widget.ehpadId;
       widget.controller.loadResidents(widget.ehpadId);
+    }
+  }
+
+  Future<void> _scanDocument() async {
+    final ocrCtrl = widget.ocrController;
+    if (ocrCtrl == null) return;
+    final extracted = await showDialog<String>(
+      context: context,
+      builder: (_) => OcrScanDialog(
+        controller: ocrCtrl,
+        pickImage: widget.pickOcrImage ?? pickPhotoFromDevice,
+        title: 'Lire un document (OCR)',
+        description:
+            'Choisis une photo ou un document pour pré-remplir la nouvelle.',
+        progressLabel: 'Lecture du document en cours...',
+      ),
+    );
+    if (extracted == null || !mounted) return;
+    final clean = extracted.trim();
+    if (clean.isEmpty) return;
+    final current = _contentCtrl.text;
+    if (current.trim().isEmpty) {
+      _contentCtrl.text = clean;
+    } else {
+      _contentCtrl.text = '$current\n\n$clean';
     }
   }
 
@@ -147,6 +178,19 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                                   },
                           ),
                           const SizedBox(height: 12),
+                          if (widget.ocrController != null) ...[
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedButton.icon(
+                                onPressed: ctrl.busy ? null : _scanDocument,
+                                icon: const Icon(
+                                  Icons.document_scanner_outlined,
+                                ),
+                                label: const Text('Lire un document (OCR)'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
                           TextField(
                             controller: _contentCtrl,
                             enabled: !ctrl.busy,
@@ -187,7 +231,9 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                                 liveRegion: true,
                                 child: Text(
                                   ctrl.error!,
-                                  style: TextStyle(color: theme.colorScheme.error),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.error,
+                                  ),
                                 ),
                               ),
                             ),
@@ -198,8 +244,9 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                                 liveRegion: true,
                                 child: Text(
                                   ctrl.info!,
-                                  style:
-                                      TextStyle(color: theme.colorScheme.primary),
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                  ),
                                 ),
                               ),
                             ),

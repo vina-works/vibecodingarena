@@ -7,11 +7,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_journal_repository.dart';
 
-JournalEntry _entry(
-  String id,
-  DateTime entryDate,
-  DateTime createdAt,
-) =>
+JournalEntry _entry(String id, DateTime entryDate, DateTime createdAt) =>
     JournalEntry(
       id: id,
       careRecipientId: 'proche-1',
@@ -24,20 +20,22 @@ Future<Result<DailyRecap>> _get(
   FakeJournalRepository repo,
   DateTime day, {
   String careRecipientId = 'proche-1',
-}) =>
-    makeGetDailyRecap(
-      listEntries: makeListJournalEntries(repository: repo),
-    )(careRecipientId: careRecipientId, day: day);
+}) => makeGetDailyRecap(listEntries: makeListJournalEntries(repository: repo))(
+  careRecipientId: careRecipientId,
+  day: day,
+);
 
 void main() {
   test('ne garde que le jour demandé, dans l\'ordre du journal', () async {
     final day = DateTime(2026, 12, 6, 18, 30);
-    final repo = FakeJournalRepository(Result.ok([
-      _entry('hier', DateTime(2026, 12, 5), DateTime.utc(2026, 12, 5, 12)),
-      _entry('matin', DateTime(2026, 12, 6), DateTime.utc(2026, 12, 6, 8)),
-      _entry('soir', DateTime(2026, 12, 6), DateTime.utc(2026, 12, 6, 18)),
-      _entry('demain', DateTime(2026, 12, 7), DateTime.utc(2026, 12, 7, 8)),
-    ]));
+    final repo = FakeJournalRepository(
+      Result.ok([
+        _entry('hier', DateTime(2026, 12, 5), DateTime.utc(2026, 12, 5, 12)),
+        _entry('matin', DateTime(2026, 12, 6), DateTime.utc(2026, 12, 6, 8)),
+        _entry('soir', DateTime(2026, 12, 6), DateTime.utc(2026, 12, 6, 18)),
+        _entry('demain', DateTime(2026, 12, 7), DateTime.utc(2026, 12, 7, 8)),
+      ]),
+    );
 
     final recap = (await _get(repo, day)).when(
       ok: (value) => value,
@@ -51,9 +49,11 @@ void main() {
   });
 
   test('rend un récap vide et normalise le jour à minuit', () async {
-    final repo = FakeJournalRepository(Result.ok([
-      _entry('hier', DateTime(2026, 12, 5), DateTime.utc(2026, 12, 5, 12)),
-    ]));
+    final repo = FakeJournalRepository(
+      Result.ok([
+        _entry('hier', DateTime(2026, 12, 5), DateTime.utc(2026, 12, 5, 12)),
+      ]),
+    );
 
     final recap = (await _get(repo, DateTime(2026, 12, 6, 23, 59))).when(
       ok: (value) => value,

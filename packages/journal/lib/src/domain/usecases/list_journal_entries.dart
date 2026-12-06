@@ -10,19 +10,27 @@ const noCareRecipientError = AppError(
 );
 
 typedef ListJournalEntries =
-    Future<Result<List<JournalEntry>>> Function({required String careRecipientId});
+    Future<Result<List<JournalEntry>>> Function({
+      required String careRecipientId,
+    });
 
 /// Le journal EHPAD d'une personne aidée, la plus récente en haut.
 ///
 /// Le tri est refait ici pour que l'ordre du journal ne dépende pas de la data.
-ListJournalEntries makeListJournalEntries({required JournalRepository repository}) =>
-    ({required String careRecipientId}) async {
-      if (careRecipientId.trim().isEmpty) {
-        return const Result.err(noCareRecipientError);
-      }
-      final res = await repository.listJournalEntries(careRecipientId: careRecipientId);
-      return res.when(ok: (entries) => Result.ok(sortNewestFirst(entries)), err: Result.err);
-    };
+ListJournalEntries makeListJournalEntries({
+  required JournalRepository repository,
+}) => ({required String careRecipientId}) async {
+  if (careRecipientId.trim().isEmpty) {
+    return const Result.err(noCareRecipientError);
+  }
+  final res = await repository.listJournalEntries(
+    careRecipientId: careRecipientId,
+  );
+  return res.when(
+    ok: (entries) => Result.ok(sortNewestFirst(entries)),
+    err: Result.err,
+  );
+};
 
 /// Tri stable : le jour le plus récent d'abord, puis la publication la plus récente.
 List<JournalEntry> sortNewestFirst(List<JournalEntry> entries) {
