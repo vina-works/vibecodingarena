@@ -6,9 +6,21 @@ const path = require('path');
 
 const cfg = JSON.parse(fs.readFileSync(process.argv[2] || path.join(__dirname, '../../../config/e2e.json'), 'utf8'));
 const APP = process.env.APP_URL || 'http://127.0.0.1:3000/';
-const OUT = path.join(__dirname, 'shots');
+const OUT = path.resolve(__dirname, 'shots');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
+
+function safeOutPath(file) {
+  const name = path.basename(String(file));
+  if (!name || name !== file || name.includes('..')) {
+    throw new Error(`Nom de fichier de sortie invalide : ${file}`);
+  }
+  const resolved = path.resolve(OUT, name);
+  if (!resolved.startsWith(OUT + path.sep)) {
+    throw new Error(`Chemin de sortie hors dossier : ${file}`);
+  }
+  return resolved;
+}
 const P = cfg.E2E_CARE_RECIPIENT;
 const V = cfg.E2E_EMPTY_CARE_RECIPIENT;
 const prefix = 'e2e-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-';
@@ -22,7 +34,7 @@ let page;
 async function shot(name) {
   n += 1;
   const file = `${String(n).padStart(2, '0')}-${name}.png`;
-  await page.screenshot({ path: path.join(OUT, file) });
+  await page.screenshot({ path: safeOutPath(file) });
   return file;
 }
 
@@ -35,7 +47,7 @@ async function step(name, fn) {
     note = String(e.message || e).split('\n')[0].slice(0, 300);
     if (status === 'KO') {
       const aria = await page.locator('body').ariaSnapshot().catch(() => '');
-      fs.writeFileSync(path.join(OUT, `${String(n + 1).padStart(2, '0')}-${name}.aria.txt`), aria);
+      fs.writeFileSync(safeOutPath(`${String(n + 1).padStart(2, '0')}-${name}.aria.txt`), aria);
     }
   }
   await page.waitForTimeout(400);
