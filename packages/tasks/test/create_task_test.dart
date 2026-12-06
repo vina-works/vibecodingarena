@@ -42,6 +42,10 @@ void main() {
       (() => create(type: null), missingTypeError),
       (() => create(careRecipientId: ' '), noCareRecipientError),
       (() => create(type: TaskType.depense, amount: double.nan), invalidAmountError),
+      (() => create(type: TaskType.depense, amount: double.infinity), invalidAmountError),
+      (() => create(type: TaskType.depense, amount: -5), invalidAmountError),
+      (() => create(type: TaskType.depense, amount: 0), invalidAmountError),
+      (() => create(type: TaskType.depense, amount: -0.01), invalidAmountError),
       (() => create(me: null), notSignedInToCreateError),
     ]) {
       expect([await call(), repo.creations], [expected, 0]);
@@ -57,7 +61,7 @@ void main() {
     Object? parse(String text) => parseAmount(text).when(ok: (a) => a, err: (e) => e);
     expect([parse(''), parse('  '), parse('12,50'), parse('1 234,5 €'), parse('8')],
         [null, null, 12.5, 1234.5, 8]);
-    for (final text in ['douze', '12,5,0', '1e3', 'NaN', '12.']) {
+    for (final text in ['douze', '12,5,0', '1e3', 'NaN', '12.', '-5', '-12,50', '0', '0,00']) {
       expect(parse(text), invalidAmountError, reason: text);
     }
   });

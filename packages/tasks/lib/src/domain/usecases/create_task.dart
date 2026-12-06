@@ -38,7 +38,9 @@ CreateTask makeCreateTask({
       if (trimmedTitle.length > maxTitleLength) return const Result.err(titleTooLongError);
       if (type == null) return const Result.err(missingTypeError);
       final keptAmount = type == TaskType.depense ? amount : null;
-      if (keptAmount != null && !keptAmount.isFinite) return const Result.err(invalidAmountError);
+      if (keptAmount != null && (!keptAmount.isFinite || keptAmount <= 0)) {
+        return const Result.err(invalidAmountError);
+      }
       final userId = currentUserId();
       if (userId == null || userId.isEmpty) return const Result.err(notSignedInToCreateError);
       return repository.createTask(careRecipientId: careRecipientId, title: trimmedTitle,
@@ -50,7 +52,9 @@ CreateTask makeCreateTask({
 Result<double?> parseAmount(String text) {
   final cleaned = text.replaceAll(RegExp(r'[\s  €]'), '').replaceAll(',', '.');
   if (cleaned.isEmpty) return const Result.ok(null);
-  final amount = RegExp(r'^-?\d+(\.\d+)?$').hasMatch(cleaned) ? double.tryParse(cleaned) : null;
-  if (amount == null || !amount.isFinite) return const Result.err(invalidAmountError);
+  final amount = RegExp(r'^\d+(\.\d+)?$').hasMatch(cleaned) ? double.tryParse(cleaned) : null;
+  if (amount == null || !amount.isFinite || amount <= 0) {
+    return const Result.err(invalidAmountError);
+  }
   return Result.ok(amount);
 }
