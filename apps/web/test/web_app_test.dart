@@ -425,7 +425,6 @@ void main() {
     (tester) async {
       await _pumpWebApp(tester, const Size(1280, 800));
 
-      expect(find.text('Simone - Espace partenaire'), findsOneWidget);
       expect(find.text('Bienvenue Sarah'), findsOneWidget);
       expect(find.text('Suivi proche'), findsNothing);
       expect(find.text('Inscrire ma structure'), findsWidgets);
@@ -475,6 +474,42 @@ void main() {
       await tester.tap(find.byTooltip('Se déconnecter'));
       await tester.pumpAndSettle();
       expect(find.text('Connexion'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'grand écran (1440 px) : en-tête sur papier avec le logo, contenu calé en haut',
+    (tester) async {
+      await _pumpWebApp(tester, const Size(1440, 900));
+
+      final appBar = find.byType(AppBar);
+      expect(
+        find.descendant(of: appBar, matching: find.byType(AppLogo)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('Simone')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: appBar, matching: find.text('Espace partenaire')),
+        findsOneWidget,
+      );
+      // L'en-tête est posé sur le papier, pas sur une bande verte.
+      final cs = Theme.of(tester.element(appBar)).colorScheme;
+      final barMaterial = tester.widget<Material>(
+        find.descendant(of: appBar, matching: find.byType(Material)).first,
+      );
+      expect(barMaterial.color, cs.surface);
+
+      // Une page courte commence sous l'en-tête, elle ne flotte pas au milieu.
+      await tester.tap(find.text('Notifications'));
+      await tester.pumpAndSettle();
+      final headerBottom = tester.getBottomLeft(appBar).dy;
+      expect(
+        tester.getTopLeft(find.text('Rappel atelier')).dy,
+        lessThan(headerBottom + 160),
+      );
     },
   );
 
