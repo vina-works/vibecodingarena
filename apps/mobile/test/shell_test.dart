@@ -195,4 +195,53 @@ void main() {
     expect(find.text('planning'), findsOneWidget);
     expect(mounts, hasLength(2));
   });
+
+  testWidgets(
+      'sans recapsPage, l\'action Carnets du mois n\'existe pas, même après le choix d\'un proche',
+      (tester) async {
+    await tester.pumpWidget(_shell());
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Carnets du mois'), findsNothing);
+    expect(find.byIcon(Icons.auto_stories_outlined), findsNothing);
+  });
+
+  testWidgets(
+      'avec recapsPage, l\'action Carnets du mois apparaît après le choix d\'un proche, ouvre l\'écran et ne recharge pas le planning au retour',
+      (tester) async {
+    final mounts = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: FamilyShell(
+        circlePage: (onSelected) => TextButton(
+          onPressed: () => onSelected('proche-1'),
+          child: const Text('Choisir Mamie'),
+        ),
+        tasksPage: (id) => _CountingPlanning(mounts),
+        activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
+        dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        recapsPage: (id) => Scaffold(appBar: AppBar(), body: Text('carnets pour $id')),
+        onSignOut: () {},
+      ),
+    ));
+    expect(find.byTooltip('Carnets du mois'), findsNothing);
+    expect(find.byIcon(Icons.auto_stories_outlined), findsNothing);
+
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Carnets du mois'), findsOneWidget);
+
+    await tester.tap(find.text('Planning'));
+    await tester.pumpAndSettle();
+    expect(mounts, hasLength(1));
+
+    await tester.tap(find.byTooltip('Carnets du mois'));
+    await tester.pumpAndSettle();
+    expect(find.text('carnets pour proche-1'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('planning'), findsOneWidget);
+    expect(mounts, hasLength(1));
+  });
 }

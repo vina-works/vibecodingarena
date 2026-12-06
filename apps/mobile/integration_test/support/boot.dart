@@ -7,7 +7,9 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_mobile/app.dart';
+import 'package:vca_mobile/recap_opener.dart';
 import 'package:vca_mobile/shell.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
@@ -49,6 +51,8 @@ Future<Widget> buildE2eApp({
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
       dictation: makeDictation(client, tasks.createTask),
+      recap: composeRecap(client),
+      openRecapUrl: openRecapInBrowser,
     ),
   );
 }

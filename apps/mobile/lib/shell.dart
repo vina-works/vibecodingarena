@@ -4,7 +4,10 @@ import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_tasks/vca_tasks.dart';
+
+import 'family_recaps_page.dart';
 
 /// Les features branchées dans l'app Famille. Chaque feature est tenue par son package.
 class FamilyFeatures {
@@ -14,6 +17,8 @@ class FamilyFeatures {
     required this.activities,
     required this.journal,
     required this.dictation,
+    this.recap,
+    this.openRecapUrl,
   });
 
   final CircleFeature circle;
@@ -21,6 +26,8 @@ class FamilyFeatures {
   final ActivitiesFeature activities;
   final JournalFeature journal;
   final DictationFeature dictation;
+  final RecapUseCases? recap;
+  final RecapUrlOpener? openRecapUrl;
 }
 
 /// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
@@ -36,6 +43,7 @@ class FamilyShell extends StatefulWidget {
     required this.journalPage,
     required this.dictationPage,
     this.documentPage,
+    this.recapsPage,
     required this.onSignOut,
   });
 
@@ -50,6 +58,13 @@ class FamilyShell extends StatefulWidget {
           documentPage: features.dictation.canScanDocument
               ? (id) => features.dictation.documentPage(careRecipientId: id)!
               : null,
+          recapsPage: features.recap == null
+              ? null
+              : (id) => FamilyRecapsPage(
+                    careRecipientId: id,
+                    useCases: features.recap!,
+                    onOpenUrl: features.openRecapUrl,
+                  ),
           onSignOut: onSignOut,
         );
 
@@ -63,6 +78,9 @@ class FamilyShell extends StatefulWidget {
 
   /// Écran plein, ouvert depuis Planning par le bouton « Lire un document ». Null quand la lecture OCR n'est pas configurée.
   final Widget Function(String careRecipientId)? documentPage;
+
+  /// Écran plein affichant les Carnets du mois du proche choisi.
+  final Widget Function(String careRecipientId)? recapsPage;
 
   /// Null pendant une opération en cours : le bouton est alors désactivé.
   final VoidCallback? onSignOut;
@@ -90,6 +108,14 @@ class _FamilyShellState extends State<FamilyShell> {
 
   Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
 
+  void _openRecaps(String id) {
+    final page = widget.recapsPage;
+    if (page == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page(id)),
+    );
+  }
+
   Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
     if (page == null) return;
     await Navigator.of(context)
@@ -114,6 +140,12 @@ class _FamilyShellState extends State<FamilyShell> {
       appBar: AppBar(
         title: const Text('Vibe Coding Arena'),
         actions: [
+          if (id != null && widget.recapsPage != null)
+            IconButton(
+              tooltip: 'Carnets du mois',
+              onPressed: () => _openRecaps(id),
+              icon: const Icon(Icons.auto_stories_outlined),
+            ),
           if (_tab == _planningTab && id != null && widget.documentPage != null)
             IconButton(
               tooltip: 'Lire un document',
