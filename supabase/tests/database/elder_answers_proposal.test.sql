@@ -1,5 +1,5 @@
 -- Tests pgTAP de la réponse de la personne aidée à une proposition d'activité
--- (migration 20261206120000_elder_answers_activity_proposal.sql, AIN-04, #34).
+-- (migration 20261206122000_elder_answers_activity_proposal.sql, AIN-04, #34).
 -- Le compte Aîné lié lit les inscriptions de sa fiche et répond à une proposition
 -- en attente (statut `proposee`), ce qui déclenche la création de la tâche
 -- d'accompagnement pour sa famille.
