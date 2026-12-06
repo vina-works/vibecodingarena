@@ -29,6 +29,9 @@ Result<List<String>> addCareRecipientInterest(List<String> current, String raw) 
   // Même clé que le thème des suggestions d'activités (`suggestActivities` dans
   // vca_activities) : deux centres d'intérêt distincts ici n'y retombent jamais sur le même thème.
   final key = comparisonKey(interest);
+  // Une saisie faite seulement de séparateurs n'a pas de clé, donc pas de sens à retenir ;
+  // les suggestions d'activités ne sauraient pas la lire.
+  if (key.isEmpty) return const Result.err(emptyInterestError);
   if (current.any((i) => comparisonKey(i) == key)) return Result.err(duplicateInterestError(interest));
   if (current.length >= careRecipientInterestsMaxCount) return const Result.err(tooManyInterestsError);
   return Result.ok([...current, interest]);
