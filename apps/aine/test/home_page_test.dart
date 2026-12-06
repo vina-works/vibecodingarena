@@ -348,6 +348,7 @@ Future<_FakeBackend> _launch(
   final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
+  final fakeRecaps = recaps ?? _FakeRecaps();
   await tester.pumpWidget(
     App(
       auth: controller,
@@ -359,9 +360,9 @@ Future<_FakeBackend> _launch(
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
-      listMonthlyRecaps: (recaps ?? _FakeRecaps()).list,
-      getRecapDownloadUrl: (recaps ?? _FakeRecaps()).url,
-      openPdf: (recaps ?? _FakeRecaps()).open,
+      listMonthlyRecaps: fakeRecaps.list,
+      getRecapDownloadUrl: fakeRecaps.url,
+      openPdf: fakeRecaps.open,
       extractDocumentText: extractDocumentText,
       pickDocument: pickDocument,
     ),

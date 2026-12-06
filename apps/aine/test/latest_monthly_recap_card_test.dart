@@ -308,6 +308,41 @@ void main() {
     expect(labelStyle.fontSize, greaterThanOrEqualTo(18));
   });
 
+  testWidgets("une réponse tardive de l'ancienne personne est ignorée", (
+    tester,
+  ) async {
+    final late = Completer<Result<List<MonthlyRecap>>>();
+    final backend = _FakeBackend(
+      recaps: [_recap('2026-11', careRecipientId: 'proche-2')],
+    );
+    Future<Result<List<MonthlyRecap>>> list({required String careRecipientId}) {
+      if (careRecipientId == _careRecipientId) return late.future;
+      return backend.list(careRecipientId: careRecipientId);
+    }
+
+    Widget card(String id) => MaterialApp(
+      home: Scaffold(
+        body: LatestMonthlyRecapCard(
+          careRecipientId: id,
+          listMonthlyRecaps: list,
+          getRecapDownloadUrl: backend.url,
+          openUrl: backend.open,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(card(_careRecipientId));
+    await tester.pumpWidget(card('proche-2'));
+    await tester.pumpAndSettle();
+    expect(find.text('novembre 2026'), findsOneWidget);
+
+    late.complete(Result.ok([_recap('2026-12')]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('novembre 2026'), findsOneWidget);
+    expect(find.text('décembre 2026'), findsNothing);
+  });
+
   testWidgets('une autre personne liée recharge le carnet', (tester) async {
     final backend = _FakeBackend(recaps: [_recap('2026-11')]);
     await _show(tester, backend);
