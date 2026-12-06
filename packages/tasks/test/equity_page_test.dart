@@ -43,7 +43,7 @@ void main() {
   ) async {
     String? asked;
     await tester.pumpWidget(
-      _app((id) async {
+      _app((id, {period}) async {
         asked = id;
         return const Result.ok(_counter);
       }),
@@ -61,7 +61,7 @@ void main() {
   testWidgets(
     'liste chaque membre, le plus présent en premier, « Toi » pour soi',
     (tester) async {
-      await tester.pumpWidget(_app((_) async => const Result.ok(_counter)));
+      await tester.pumpWidget(_app((_, {period}) async => const Result.ok(_counter)));
       await tester.pumpAndSettle();
 
       expect(find.text('Toi : 3'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
   ) async {
     final theme = buildSimoneTheme();
     await tester.pumpWidget(
-      _app((_) async => const Result.ok(_counter), theme: theme),
+      _app((_, {period}) async => const Result.ok(_counter), theme: theme),
     );
     await tester.pumpAndSettle();
 
@@ -106,7 +106,7 @@ void main() {
   testWidgets('dit quand rien n\'est encore fait ni payé', (tester) async {
     await tester.pumpWidget(
       _app(
-        (_) async => const Result.ok(
+        (_, {period}) async => const Result.ok(
           EquityCounter([
             EquityShare(profileId: 'moi', displayName: 'Antoine'),
           ]),
@@ -131,7 +131,7 @@ void main() {
     var fail = true;
     await tester.pumpWidget(
       _app(
-        (_) async => fail ? const Result.err(error) : const Result.ok(_counter),
+        (_, {period}) async => fail ? const Result.err(error) : const Result.ok(_counter),
       ),
     );
     await tester.pumpAndSettle();
@@ -156,7 +156,7 @@ void main() {
 
   testWidgets('montre un indicateur pendant le chargement', (tester) async {
     final gate = Completer<Result<EquityCounter?>>();
-    await tester.pumpWidget(_app((_) => gate.future));
+    await tester.pumpWidget(_app((_, {period}) => gate.future));
     await tester.pump();
 
     expect(
@@ -172,7 +172,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(
-      _app((_) async => const Result.ok(_counter), theme: buildSimoneTheme()),
+      _app((_, {period}) async => const Result.ok(_counter), theme: buildSimoneTheme()),
     );
     await tester.pumpAndSettle();
 
