@@ -115,9 +115,11 @@ function clean(name: string | null): string | null {
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/@/g, "[at]")
     .replace(/:\/\//g, "[:]//")
-    // Un point entre deux lettres ou chiffres : domaine, `www.`, adresse IP.
+    // Un point suivi d'une lettre ou d'un chiffre, et précédé de tout sauf une espace
+    // ou une ponctuation (un symbole ou un accent seul suffit à un détecteur de
+    // liens) : domaine, `www.`, adresse IP.
     // « M. Martin » et « J. Dupont » gardent leur point, suivi d'une espace.
-    .replace(/(?<=[\p{L}\p{N}])[.\u3002](?=[\p{L}\p{N}])/gu, "[.]")
+    .replace(/(?<=[^\s\p{P}])[.\u3002](?=[\p{L}\p{N}])/gu, "[.]")
     .trim();
   return value || null;
 }

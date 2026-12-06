@@ -326,6 +326,8 @@ for (
     ["un point et une arobase pleine chasse", { inviterName: "ameli\uFF0Efr \uFF20moi" }, "ameli[.]fr [at]moi"],
     ["un point idéographique", { careRecipientName: "ameli\u3002fr" }, "ameli[.]fr"],
     ["une espace invisible avant le point", { careRecipientName: "ameli\u200B.fr" }, "ameli[.]fr"],
+    ["un caractère combinant avant le point", { careRecipientName: "ameli\u0332.fr" }, "ameli\u0332[.]fr"],
+    ["un symbole avant le point", { inviterName: "ameli\u{1F600}.fr" }, "ameli\u{1F600}[.]fr"],
   ] as [string, Partial<Invitation>, string][]
 ) {
   Deno.test(`e-mail : ${label} ressort neutralisé`, () => {
