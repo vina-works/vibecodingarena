@@ -16,6 +16,7 @@ import 'domain/usecases/create_circle_invitation.dart';
 import 'domain/usecases/create_elder_account.dart';
 import 'domain/usecases/get_linked_care_recipient.dart';
 import 'domain/usecases/get_my_phone_sharing.dart';
+import 'domain/usecases/is_principal.dart';
 import 'domain/usecases/list_circle_members.dart';
 import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_pending_invitations.dart';
@@ -43,6 +44,11 @@ class CircleFeature {
       makeUpdateCareRecipientInterests(repository: _repository);
 
   late final ListCircleMembers _listCircleMembers = makeListCircleMembers(repository: _repository);
+
+  /// Vrai quand l'utilisateur connecté est l'aidant principal de [careRecipientId]. Pour les apps qui
+  /// montrent ou cachent une action réservée à l'aidant principal (l'abonnement, #261) ; la base reste la barrière.
+  late final IsPrincipal isPrincipal =
+      makeIsPrincipal(repository: _repository, currentUserId: () => client.auth.currentUser?.id);
   late final CreateElderAccount _createElderAccount =
       makeCreateElderAccount(repository: SupabaseElderAccountRepository(client));
 
