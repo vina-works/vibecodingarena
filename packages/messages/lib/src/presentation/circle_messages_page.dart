@@ -41,14 +41,27 @@ class _CircleMessagesPageState extends State<CircleMessagesPage> {
   }
 
   @override
+  void didUpdateWidget(CircleMessagesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Le cadre garde cet écran quand on change de proche : le fil affiché doit suivre.
+    if (oldWidget.careRecipientId != widget.careRecipientId) {
+      _messages = null;
+      _sendError = null;
+      _load();
+    }
+  }
+
+  @override
   void dispose() {
     _text.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final result = await widget.listMessages(careRecipientId: widget.careRecipientId);
-    if (mounted) setState(() => _messages = result);
+    final id = widget.careRecipientId;
+    final result = await widget.listMessages(careRecipientId: id);
+    // Une lecture lancée pour un autre proche ne remplace pas le fil affiché.
+    if (mounted && id == widget.careRecipientId) setState(() => _messages = result);
   }
 
   Future<void> _send() async {
