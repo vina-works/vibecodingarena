@@ -32,23 +32,43 @@ Widget _shell() => MaterialApp(
         tasksPage: (id) => Text('planning de $id'),
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
+        weekPage: (id) => Text('semaine de $id'),
+        equityPage: (id) => Text('équité de $id'),
         dictationPage: (id) => Scaffold(body: Text('dictée pour $id')),
         onSignOut: () {},
       ),
     );
 
 void main() {
-  testWidgets('la barre a trois entrées, Cercle au centre sur le dôme, choisi au départ', (tester) async {
+  testWidgets('la barre a cinq entrées, Cercle au centre sur le dôme, choisi au départ', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(_shell());
     final barre = find.byType(SimoneBarre);
     expect(barre, findsOneWidget);
     final libelles = tester.widget<SimoneBarre>(barre).destinations.map((d) => d.label);
-    expect(libelles, ['Planning', 'Cercle', 'Activités']);
-    expect(tester.widget<SimoneBarre>(barre).centre, 1);
+    expect(libelles, ['Accueil', 'Planning', 'Cercle', 'Activités', 'Équité']);
+    expect(tester.widget<SimoneBarre>(barre).centre, 2);
     expect(find.descendant(of: barre, matching: find.byType(SimoneSymbole)), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel('Cercle')), isSemantics(isSelected: true));
     handle.dispose();
+  });
+
+  testWidgets('Accueil et Équité reçoivent le proche choisi dans Cercle', (tester) async {
+    await tester.pumpWidget(_shell());
+    for (final tab in ['Accueil', 'Équité']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(find.text('Crée ou choisis d\'abord un proche dans l\'onglet Cercle.'), findsOneWidget);
+    }
+    await tester.tap(find.text('Cercle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.tap(find.text('Accueil'));
+    await tester.pumpAndSettle();
+    expect(find.text('semaine de proche-1'), findsOneWidget);
+    await tester.tap(find.text('Équité'));
+    await tester.pumpAndSettle();
+    expect(find.text('équité de proche-1'), findsOneWidget);
   });
 
   testWidgets('Activités a deux onglets, À venir et Journal', (tester) async {
@@ -139,6 +159,8 @@ void main() {
         tasksPage: (id) => _CountingPlanning(mounts),
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
+        weekPage: (id) => Text('semaine de $id'),
+        equityPage: (id) => Text('équité de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
         onSignOut: () {},
       ),
@@ -178,6 +200,8 @@ void main() {
         tasksPage: (id) => _CountingPlanning(mounts),
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
+        weekPage: (id) => Text('semaine de $id'),
+        equityPage: (id) => Text('équité de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
         documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
         onSignOut: () {},

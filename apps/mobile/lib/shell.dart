@@ -23,8 +23,9 @@ class FamilyFeatures {
   final DictationFeature dictation;
 }
 
-/// Écran principal une fois connecté : Planning, Cercle au centre sur le dôme, et Activités,
-/// qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant et après).
+/// Écran principal une fois connecté : Accueil (la semaine), Planning, Cercle au centre sur le dôme,
+/// Activités, qui garde le Journal en second onglet (À venir, puis Journal : la même activité, avant
+/// et après), et Équité.
 ///
 /// Il reçoit des fonctions qui construisent les pages, pour se tester sans client Supabase.
 class FamilyShell extends StatefulWidget {
@@ -34,6 +35,8 @@ class FamilyShell extends StatefulWidget {
     required this.tasksPage,
     required this.activitiesPage,
     required this.journalPage,
+    required this.weekPage,
+    required this.equityPage,
     required this.dictationPage,
     this.documentPage,
     required this.onSignOut,
@@ -46,6 +49,8 @@ class FamilyShell extends StatefulWidget {
           tasksPage: (id) => features.tasks.page(careRecipientId: id),
           activitiesPage: (id) => features.activities.page(careRecipientId: id),
           journalPage: (id) => features.journal.page(careRecipientId: id),
+          weekPage: (id) => features.tasks.weekPage(careRecipientId: id),
+          equityPage: (id) => features.tasks.equityPage(careRecipientId: id),
           dictationPage: (id) => features.dictation.page(careRecipientId: id),
           documentPage: features.dictation.canScanDocument
               ? (id) => features.dictation.documentPage(careRecipientId: id)!
@@ -57,6 +62,8 @@ class FamilyShell extends StatefulWidget {
   final Widget Function(String careRecipientId) tasksPage;
   final Widget Function(String careRecipientId) activitiesPage;
   final Widget Function(String careRecipientId) journalPage;
+  final Widget Function(String careRecipientId) weekPage;
+  final Widget Function(String careRecipientId) equityPage;
 
   /// Écran plein, ouvert depuis Planning par le bouton « Dicter ».
   final Widget Function(String careRecipientId) dictationPage;
@@ -72,13 +79,13 @@ class FamilyShell extends StatefulWidget {
 }
 
 class _FamilyShellState extends State<FamilyShell> {
-  static const _planningTab = 0;
-  static const _cercleTab = 1;
+  static const _planningTab = 1;
+  static const _cercleTab = 2;
 
   // On arrive sur Cercle : Planning et Activités attendent qu'un proche y soit choisi.
   int _tab = _cercleTab;
 
-  /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
+  /// La personne aidée choisie dans l'onglet Cercle. Tous les autres onglets en dépendent.
   String? _careRecipientId;
 
   /// Change au retour de la dictée : le planning se recharge et montre les
@@ -101,6 +108,7 @@ class _FamilyShellState extends State<FamilyShell> {
   Widget build(BuildContext context) {
     final id = _careRecipientId;
     final pages = [
+      id == null ? const _NoCareRecipient() : widget.weekPage(id),
       id == null
           ? const _NoCareRecipient()
           : KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id)),
@@ -109,6 +117,7 @@ class _FamilyShellState extends State<FamilyShell> {
         upcoming: id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
         journal: id == null ? const _NoCareRecipient() : widget.journalPage(id),
       ),
+      id == null ? const _NoCareRecipient() : widget.equityPage(id),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -139,6 +148,7 @@ class _FamilyShellState extends State<FamilyShell> {
         centre: _cercleTab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
+          SimoneDestination(icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Accueil'),
           SimoneDestination(
             icon: Icons.calendar_month_outlined,
             selectedIcon: Icons.calendar_month,
@@ -150,6 +160,7 @@ class _FamilyShellState extends State<FamilyShell> {
             selectedIcon: Icons.local_activity,
             label: 'Activités',
           ),
+          SimoneDestination(icon: Icons.balance_outlined, selectedIcon: Icons.balance, label: 'Équité'),
         ],
       ),
     );
