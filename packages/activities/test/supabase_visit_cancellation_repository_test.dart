@@ -115,20 +115,51 @@ void main() {
     );
   });
 
-  test("sans droit sur la fonction : une phrase, jamais le message technique", () async {
+  test(
+    "sans droit sur la fonction : une phrase, jamais le message technique",
+    () async {
+      final (r, _) = await repo([
+        (403, dbError('42501', 'permission denied for function cancel_visit')),
+      ]);
+
+      final res = await r.cancelVisit(registrationId: 'reg-1');
+
+      expect(
+        res.when(ok: (_) => null, err: (e) => e.code),
+        AppErrorCode.unauthenticated,
+      );
+      expect(
+        res.when(ok: (_) => null, err: (e) => e.message),
+        "Votre session a pris fin. Reconnectez-vous puis réessayez.",
+      );
+    },
+  );
+
+  test('un accès suspendu rend sa phrase, pas « reconnectez-vous »', () async {
     final (r, _) = await repo([
-      (403, dbError('42501', 'permission denied for function cancel_visit')),
+      (403, dbError('42501', 'Votre accès est suspendu.')),
     ]);
 
     final res = await r.cancelVisit(registrationId: 'reg-1');
 
     expect(
       res.when(ok: (_) => null, err: (e) => e.code),
-      AppErrorCode.unauthenticated,
+      AppErrorCode.forbidden,
     );
     expect(
       res.when(ok: (_) => null, err: (e) => e.message),
-      "Votre session a pris fin. Reconnectez-vous puis réessayez.",
+      'Votre accès est suspendu.',
+    );
+  });
+
+  test('une session expirée demande de se reconnecter', () async {
+    final (r, _) = await repo([(401, dbError('PGRST301', 'JWT expired'))]);
+
+    final res = await r.cancelVisit(registrationId: 'reg-1');
+
+    expect(
+      res.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.unauthenticated,
     );
   });
 

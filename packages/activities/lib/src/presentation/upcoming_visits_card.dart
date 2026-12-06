@@ -126,18 +126,25 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     if (cancelVisit == null || _cancelling) return;
     final confirmed = await showDialog<bool>(
       context: context,
+      // Une question courte : un texte agrandi défile au lieu de déborder, et
+      // « Oui, annuler » reste atteignable.
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(
-          'Voulez-vous annuler ${visit.title}, '
-          '${formatVisitSlot(visit.startsAt)} ?',
+          'Annuler cette visite ?',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
+        content: Text(
+          '${visit.title}, ${formatVisitSlot(visit.startsAt)}.',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        // Garder la visite est le geste sûr : c'est le bouton le plus visible.
         actions: [
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Garder la visite'),
           ),
-          FilledButton(
+          OutlinedButton(
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Oui, annuler'),
           ),
@@ -151,7 +158,13 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
       _cancelError = null;
     });
     final res = await cancelVisit(registrationId: visit.registrationId);
-    if (!mounted || generation != _generation) return;
+    if (!mounted) return;
+    // La personne liée a changé pendant l'envoi : `_load` a déjà repris la
+    // main, mais les boutons ne doivent pas rester bloqués.
+    if (generation != _generation) {
+      setState(() => _cancelling = false);
+      return;
+    }
     switch (res) {
       case Ok():
         setState(() => _cancelling = false);
@@ -161,6 +174,12 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
           _cancelling = false;
           _cancelError = error.message;
         });
+        // « N'existe plus » ou « déjà passée » : la liste affichée est périmée.
+        // Sans relecture, la visite resterait avec le même refus à chaque essai.
+        if (error.code == AppErrorCode.notFound ||
+            error.code == AppErrorCode.validation) {
+          await _load();
+        }
     }
   }
 
@@ -243,11 +262,20 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
                         if (widget.cancelVisit != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: FilledButton(
-                              onPressed: _cancelling
-                                  ? null
-                                  : () => _cancel(visit),
-                              child: const Text('Annuler la visite'),
+                            child: Semantics(
+                              // Deux visites, deux boutons : le lecteur d'écran
+                              // dit laquelle chacun annule.
+                              label:
+                                  'Annuler la visite, ${visit.title}, '
+                                  '${formatVisitSlot(visit.startsAt)}',
+                              button: true,
+                              excludeSemantics: true,
+                              child: FilledButton(
+                                onPressed: _cancelling
+                                    ? null
+                                    : () => _cancel(visit),
+                                child: const Text('Annuler la visite'),
+                              ),
                             ),
                           ),
                       ],
