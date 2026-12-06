@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Le cercle de Robert</title>
+<meta name="description" content="Aidant : le fil de tout le cercle, avec Robert, ses photos et le carnet du mois">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--colonne s-tete--compacte">
+  <div class="s-tete__ligne">
+    <div class="s-tete__textes"><h1 class="s-tete__titre">Le cercle de <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
+    <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
+  </div>
+  <div class="s-segments s-segments--fin" role="group" aria-label="Choisir la conversation">
+    <button type="button" class="s-segment" aria-pressed="true">Tout le cercle</button>
+    <button type="button" class="s-segment" aria-pressed="false">Les enfants</button>
+  </div>
+</header>
+<main class="ecran-corps s-fil-corps" data-fil>
+  <p class="s-fil__info"><svg class="icone icone--petite" aria-hidden="true"><use href="../icones/icones.svg#groupe"/></svg>Robert lit cette conversation</p>
+  <ol class="s-fil" role="list">
+    <li class="s-fil__jour"><span>Mardi 1er décembre</span></li>
+    <li class="s-fil__evenement" id="carnet">
+      <a class="s-carnet" href="aidant-carnet.html">
+        <span class="s-carnet__images" aria-hidden="true">
+          <img src="../img/activites/atelier-jardin.jpg" alt=""><img src="../img/activites/the-dansant.jpg" alt=""><img src="../img/activites/belote.jpg" alt="">
+        </span>
+        <span class="s-carnet__texte"><span class="t-surtitre">Fin du mois</span>
+          <b class="s-carnet__titre">Le carnet de novembre est prêt</b>
+          <span class="t-note">6 activités, 14 visites, 23 messages et 9 photos de ce fil.</span></span>
+        <span class="s-carnet__ouvrir"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#journal"/></svg>Ouvrir le carnet</span>
+      </a>
+    </li>
+    <li class="s-fil__jour"><span>Jeudi 3 décembre</span></li>
+    <li class="s-msg"><img class="s-avatar s-msg__avatar" src="../img/portraits/maxime.jpg" alt=""><div class="s-bulle"><span class="s-bulle__tete"><span class="s-bulle__auteur"><button type="button" class="s-prenom" data-personne="maxime">Maxime</button></span><span class="s-bulle__heure">16 h 20</span></span><span class="s-bulle__photos s-bulle__photos--1"><img src="../img/activites/atelier-jardin.jpg" alt="L’atelier jardin de jeudi"></span><span class="s-bulle__texte">Il a planté les tulipes, il était ravi.</span><span class="s-bulle__carnet"><svg class="icone icone--petite" aria-hidden="true"><use href="../icones/icones.svg#journal"/></svg>Dans le carnet de décembre</span></div></li>
+    <li class="s-fil__jour"><span>Aujourd'hui</span></li>
+    <li class="s-msg"><img class="s-avatar s-msg__avatar" src="../img/portraits/kate.jpg" alt=""><div class="s-bulle"><span class="s-bulle__tete"><span class="s-bulle__auteur"><button type="button" class="s-prenom" data-personne="kate">Kate</button></span><span class="s-bulle__heure">10 h 02</span></span><span class="s-bulle__texte">Papa, tu as aimé le jardin ?</span></div></li>
+    <li class="s-msg"><img class="s-avatar s-msg__avatar" src="../img/portraits/robert.jpg" alt=""><div class="s-bulle"><span class="s-bulle__tete"><span class="s-bulle__auteur"><button type="button" class="s-prenom" data-personne="robert">Robert</button></span><span class="s-bulle__heure">10 h 15</span></span><span class="s-vocal"><button type="button" class="s-vocal__lire" aria-label="Écouter le message vocal de Robert, 24 secondes"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lire-plein"/></svg></button><span class="s-vocal__onde" aria-hidden="true"></span><b>0:24</b></span></div></li>
+    <li class="s-msg"><img class="s-avatar s-msg__avatar" src="../img/portraits/maxime.jpg" alt=""><div class="s-bulle"><span class="s-bulle__tete"><span class="s-bulle__auteur"><button type="button" class="s-prenom" data-personne="maxime">Maxime</button></span><span class="s-bulle__heure">10 h 40</span></span><span class="s-bulle__texte">Je l'emmène jeudi prochain aussi !</span></div></li>
+    <li class="s-msg s-msg--moi"><div class="s-bulle"><span class="s-bulle__tete"><span class="s-bulle__auteur">Moi</span><span class="s-bulle__heure">10 h 41</span></span><span class="s-bulle__texte">Super. Je prends les courses mardi.</span></div></li>
+    <li class="s-msg s-msg--moi s-msg--suite"><div class="s-bulle"><span class="s-bulle__photos s-bulle__photos--2"><img src="../img/activites/belote.jpg" alt="La belote du mardi au club"><img src="../img/activites/peche.jpg" alt="Robert à la pêche, l'été dernier"></span><span class="s-bulle__texte">Deux photos pour le carnet.</span><span class="s-bulle__carnet"><svg class="icone icone--petite" aria-hidden="true"><use href="../icones/icones.svg#journal"/></svg>Dans le carnet de décembre</span></div></li>
+  </ol>
+</main>
+<form class="ecran-pied s-saisie" onsubmit="return false">
+  <div class="s-saisie__champ">
+    <button type="button" class="s-saisie__outil"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#photo"/></svg>Photo</button>
+    <label class="sr-only" for="msg">Écrire au cercle</label>
+    <input id="msg" type="text" placeholder="Écrire au cercle…" autocomplete="off">
+  </div>
+  <button type="button" class="s-saisie__rond s-saisie__dicter"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#micro"/></svg>Dicter</button>
+  <button type="submit" class="s-saisie__rond s-saisie__envoyer"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#envoyer"/></svg>Envoyer</button>
+</form>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-planning.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span>Planning</a><a class="s-nav__item s-nav__item--centre" href="aidant-cercle.html" aria-current="page"><svg class="s-nav__dome" width="130.76" height="41" viewBox="0 0 130.76 41" aria-hidden="true" style="margin-left:-65.38px;top:-40px"><path class="s-nav__dome-fond" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76 V41 H0 Z"/><path class="s-nav__dome-trait" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76"/></svg><span class="s-nav__pilule"></span><svg class="icone s-nav__symbole" aria-hidden="true"><use href="../icones/icones.svg#symbole"/></svg><span class="s-nav__libelle">Cercle</span></a><a class="s-nav__item" href="aidant-activites.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg></span>Activités</a><a class="s-nav__item" href="aidant-equite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
+</body>
+</html>
