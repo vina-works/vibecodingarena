@@ -437,10 +437,10 @@ void main() {
   });
 
   testWidgets('un appel impossible est expliqué', (tester) async {
-    const message = "L'appel a échoué.";
+    const message = "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.";
     final fake = _FakeCallPlatform(
       hasPermission: true,
-      shouldFailWith: const SosCallException(message),
+      shouldFailWith: const SosCallException("L'appel a échoué."),
     );
     await _launch(tester, platform: fake);
     await tester.tap(find.text('Appeler'));
@@ -534,6 +534,88 @@ void main() {
 
     pending.complete(const Result.ok(_defaultSosContact));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'au retour au premier plan, le contact SOS est relu sans masquer l\'existant',
+      (tester) async {
+    const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
+    const contactB = SosContact(name: 'Bernard', phone: '06 22 22 22 22');
+    final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
+
+    await _launch(
+      tester,
+      getSosContact: sosLoader.call,
+    );
+
+    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+    expect(sosLoader.calls, 1);
+
+    sosLoader.result = const Result.ok(contactB);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(sosLoader.calls, 2);
+    expect(find.text('Tu appelles Bernard'), findsOneWidget);
+  });
+
+  testWidgets(
+      'si la relecture au retour au premier plan échoue, l\'ancien contact reste affiché avec l\'erreur',
+      (tester) async {
+    const contactA = SosContact(name: 'Jeanne', phone: '06 11 11 11 11');
+    const errorMessage =
+        "Le numéro de ta famille n'a pas pu se charger. Réessaie.";
+    final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
+
+    await _launch(
+      tester,
+      getSosContact: sosLoader.call,
+    );
+
+    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+
+    sosLoader.result = const Result.err(
+      AppError(AppErrorCode.unexpected, errorMessage),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(sosLoader.calls, 2);
+    expect(find.text('Tu appelles Jeanne'), findsOneWidget);
+    expect(find.text(errorMessage), findsOneWidget);
+    final button =
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Appeler'));
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets(
+      'libellé long avec grand agrandissement : maxLines 2, ellipse et pas de débordement',
+      (tester) async {
+    final longName = 'A' * 80;
+    final longContact = SosContact(name: longName, phone: '06 12 34 56 78');
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _launch(tester, contact: longContact);
+
+    expect(tester.takeException(), isNull);
+    final textFinder = find.textContaining('Tu appelles');
+    expect(textFinder, findsOneWidget);
+
+    final textWidget = tester.widget<Text>(textFinder);
+    expect(textWidget.maxLines, 2);
+    expect(textWidget.overflow, TextOverflow.ellipsis);
   });
 
   testWidgets('deux appuis rapides ne lancent qu\'un appel', (tester) async {
