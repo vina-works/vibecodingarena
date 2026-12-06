@@ -19,9 +19,14 @@ create table if not exists public.circle_messages (
   care_recipient_id uuid not null references public.care_recipients (id) on delete cascade,
   -- Un compte supprimé emporte ses messages : on ne garde pas d'écrit sans auteur.
   author_id         uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  -- Au moins un caractère hors blancs, avec les espaces Unicode que trim() de
+  -- Dart retire (même jeu que care_recipient_interests_valid, #168).
   body              text not null
     constraint circle_messages_body_length_check
-    check (char_length(body) <= 2000 and char_length(btrim(body)) >= 1),
+    check (
+      char_length(body) <= 2000
+      and btrim(body, U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000') <> ''
+    ),
   created_at        timestamptz not null default now()
 );
 

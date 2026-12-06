@@ -5,7 +5,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(48);
+select plan(50);
 
 -- Alice : aidante principale de Marcel (créatrice et rejointe).
 -- Bob : membre du cercle de Marcel (rejoint).
@@ -115,6 +115,18 @@ select throws_ok(
     values ('49000000-0000-0000-0000-000000000001', '   ')$$,
   '23514', null,
   'Un message vide est refusé'
+);
+select throws_ok(
+  $$insert into public.circle_messages (care_recipient_id, body)
+    values ('49000000-0000-0000-0000-000000000001', E'\n\t \n')$$,
+  '23514', null,
+  'Un message fait de retours à la ligne et de tabulations est refusé'
+);
+select throws_ok(
+  $$insert into public.circle_messages (care_recipient_id, body)
+    values ('49000000-0000-0000-0000-000000000001', U&'\00A0\202F')$$,
+  '23514', null,
+  'Un message fait d''espaces insécables est refusé'
 );
 select throws_ok(
   $$insert into public.circle_messages (care_recipient_id, body)
