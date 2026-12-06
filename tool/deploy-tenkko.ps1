@@ -67,7 +67,7 @@ function Assert-Natif([string]$Quoi) {
 # Une commande shell sur le serveur. -Lecture : sans effet, exécutée même en simulation.
 function Invoke-Distant([string]$Commande, [switch]$Lecture) {
   if ($DryRun -and -not $Lecture) { Write-Simule "ssh ${Serveur}: $Commande"; return }
-  ssh $Serveur $Commande
+  ssh -o ServerAliveInterval=30 $Serveur $Commande
   Assert-Natif "ssh $Commande"
 }
 
@@ -85,7 +85,8 @@ function Invoke-Script([string]$Nom, [string]$Contenu, [string]$Arguments = '', 
   [System.IO.File]::WriteAllText($fichier, $Contenu.Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
   scp -q $fichier "${Serveur}:/tmp/deploy-$Nom.sh"
   Assert-Natif "scp du script $Nom"
-  ssh $Serveur "sh /tmp/deploy-$Nom.sh $Arguments"
+  # ServerAliveInterval : un build de plusieurs minutes sans sortie ne doit pas couper la liaison.
+  ssh -o ServerAliveInterval=30 $Serveur "sh /tmp/deploy-$Nom.sh $Arguments"
   Assert-Natif "script distant $Nom"
 }
 
@@ -141,6 +142,22 @@ Assert-Natif 'git archive'
 Assert-Natif 'tar -xf'
 
 $resume = @()
+$erreurs = 0
+
+# Les noms de fichiers finissent dans des commandes sh et du SQL : on les valide avant tout effet.
+if ($Cible -contains 'migrations') {
+  $mal = @(Get-ChildItem (Join-Path $source 'supabase/migrations') -Filter '*.sql' | Where-Object { $_.Name -cnotmatch '^\d{14}_[a-z0-9_]+\.sql$' })
+  if ($mal.Count -gt 0) { throw "Nom de migration inattendu : $($mal[0].Name)" }
+  # Une migration est irréversible : seule une révision déjà fusionnée dans main peut la porter.
+  git fetch --quiet origin main
+  Assert-Natif 'git fetch origin main'
+  git merge-base --is-ancestor $Ref origin/main
+  if ($LASTEXITCODE -ne 0) { throw "$Ref n'est pas dans origin/main : les migrations ne se déploient que depuis du code fusionné." }
+}
+if ($Cible -contains 'fonctions') {
+  $mal = @(Get-ChildItem (Join-Path $source 'supabase/functions') -Directory | Where-Object { $_.Name -cnotmatch '^[a-z0-9_-]+$' })
+  if ($mal.Count -gt 0) { throw "Nom de fonction inattendu : $($mal[0].Name)" }
+}
 
 # ---------------------------------------------------------------- migrations
 
@@ -163,6 +180,9 @@ docker exec supabase-db psql -U postgres -d postgres -At -c "select version from
     $horsOrdre = @($enAttente | Where-Object { ($_.Name -split '_')[0] -lt $derniere })
     if ($horsOrdre.Count -gt 0) {
       Write-Host "    Attention : $($horsOrdre.Count) migration(s) plus ancienne(s) que la dernière appliquée ($derniere)." -ForegroundColor Yellow
+      # Signe typique d'une migration passée à la main et jamais inscrite : la rejouer
+      # referait ses UPDATE et ses INSERT.
+      if ($Oui) { throw 'Migration plus ancienne que la dernière appliquée : -Oui est refusé, relance sans -Oui pour confirmer à la main.' }
     }
     $continuer = $true
     if (-not $Oui -and -not $DryRun) {
@@ -172,29 +192,38 @@ docker exec supabase-db psql -U postgres -d postgres -At -c "select version from
       Write-Host '    Migrations ignorées.'
       $resume += 'migrations : ignorées'
     } else {
+      # Le dump passe par un fichier : sans pipefail en sh, un pg_dump en échec derrière un
+      # pipe laisserait un .gz valide mais vide, pris pour une sauvegarde. Le dump contient
+      # toutes les données (e-mails, empreintes de mots de passe) : lisible par nous seuls.
       $sauvegarde = @'
 set -e
+umask 077
 mkdir -p ~/backups
-F=~/backups/pre-deploy-$(date +%Y%m%d-%H%M%S).sql.gz
-docker exec supabase-db pg_dump -U postgres -d postgres --no-owner | gzip > "$F"
-echo "Sauvegarde : $F ($(du -h "$F" | cut -f1))"
+F=~/backups/pre-deploy-$(date +%Y%m%d-%H%M%S).sql
+docker exec supabase-db pg_dump -U postgres -d postgres --no-owner > "$F"
+[ "$(stat -c%s "$F")" -gt 1000 ] || { echo "Sauvegarde vide ou trop petite : $F"; exit 1; }
+gzip "$F"
+gzip -t "$F.gz"
+echo "Sauvegarde : $F.gz ($(du -h "$F.gz" | cut -f1))"
 '@
       Invoke-Script 'sauvegarde' $sauvegarde
+      # La migration et son inscription dans l'historique partent dans la même transaction :
+      # sinon une coupure entre les deux la ferait rejouer au prochain lancement. Le saut de
+      # ligne protège d'un fichier qui finirait par un commentaire.
       $appliquer = @'
 set -e
 v=$1; n=$2
-docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 -q < /tmp/deploy-migration.sql
-docker exec supabase-db psql -U postgres -d postgres -q -c "insert into supabase_migrations.schema_migrations (version, name) values ('$v', '$n')"
+{ cat /tmp/deploy-migration.sql; printf '\n'; echo "insert into supabase_migrations.schema_migrations (version, name) values ('$v', '$n');"; } \
+  | docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 -q
 '@
       foreach ($f in $enAttente) {
         $version, $nom = $f.BaseName -split '_', 2
-        if ($nom -notmatch '^[a-z0-9_]+$') { throw "Nom de migration inattendu : $($f.Name)" }
         Write-Host "    $($f.Name) ... " -NoNewline
         Copy-Vers $f.FullName '/tmp/deploy-migration.sql'
         try {
           Invoke-Script 'migration' $appliquer "$version $nom"
         } catch {
-          throw "La migration $($f.Name) a échoué : la base est restée dans l'état d'avant cette migration (transaction annulée), les précédentes sont appliquées. La sauvegarde est dans ~/backups. $_"
+          throw "La migration $($f.Name) a échoué. Si le SQL est en cause, la base est restée dans l'état d'avant cette migration (transaction annulée) ; si la liaison a été coupée, vérifie avec `select version from supabase_migrations.schema_migrations` avant de relancer. Les migrations précédentes sont appliquées. Sauvegarde dans ~/backups. $_"
         }
         Write-Host 'ok' -ForegroundColor Green
       }
@@ -213,13 +242,18 @@ if ($Cible -contains 'fonctions') {
   $fonctions = @(Get-ChildItem $racine -Directory | Select-Object -ExpandProperty Name)
   if (-not $AvecStripe) { $fonctions = @($fonctions | Where-Object { $FonctionsStripe -notcontains $_ }) }
   $cibleDistante = '~/vibecodingarena/supabase/volumes/functions'
+  # _shared part toujours : les fonctions Stripe sont les seules à l'importer aujourd'hui,
+  # et elles ne sont pas sur le serveur sans -AvecStripe.
   foreach ($f in $fonctions) {
     Write-Host "    $f"
-    Invoke-Distant "rm -rf $cibleDistante/$f"
-    Copy-Vers (Join-Path $racine $f) "$cibleDistante/" -Recursif
+    # Copie à côté puis échange : une coupure pendant le scp ne laisse pas une fonction à moitié copiée.
+    Invoke-Distant "rm -rf $cibleDistante/.$f.new"
+    Copy-Vers (Join-Path $racine $f) "$cibleDistante/.$f.new" -Recursif
+    # scp crée des dossiers en 700 : le runtime des fonctions doit pouvoir les lire.
+    Invoke-Distant "chmod -R a+rX $cibleDistante/.$f.new && rm -rf $cibleDistante/$f && mv $cibleDistante/.$f.new $cibleDistante/$f"
   }
-  # scp crée des dossiers en 700 : le runtime des fonctions doit pouvoir les lire.
-  Invoke-Distant "chmod -R a+rX $cibleDistante"
+  # Le runtime garde l'ancien code et les anciennes variables tant qu'il n'est pas relancé.
+  Invoke-Distant 'cd ~/vibecodingarena/supabase && docker compose up -d functions'
   if (-not $AvecStripe) { Write-Host "    Stripe non déployé : $($FonctionsStripe -join ', ') (option -AvecStripe)." }
   $resume += "fonctions : $($fonctions.Count) déployée(s)"
 }
@@ -238,7 +272,6 @@ n=$1; d=$2; p=$3; site=$4; medias=$5
 cd ~/build-vca
 KEY=$(grep '^SUPABASE_PUBLISHABLE_KEY=' ~/vibecodingarena/supabase/.env | head -1 | cut -d= -f2-)
 [ -n "$KEY" ] || { echo "Clé publishable introuvable dans supabase/.env"; exit 1; }
-docker tag vca-$n:latest vca-$n:previous 2>/dev/null || true
 echo "Construction de vca-$n (quelques minutes, l'ancienne version reste en ligne)"
 docker build -q -t vca-$n:new \
   --build-arg APP_DIR=$d \
@@ -247,12 +280,18 @@ docker build -q -t vca-$n:new \
   --build-arg SITE_URL=$site \
   --build-arg OCR_API_URL=$medias \
   --build-arg STT_API_URL=$medias .
-docker tag vca-$n:new vca-$n:latest
 lancer() {
   docker rm -f vca-$n >/dev/null 2>&1 || true
   docker run -d --name vca-$n --restart unless-stopped -p 127.0.0.1:$p:8080 vca-$n:$1 >/dev/null
 }
-lancer latest
+# :latest et :previous ne bougent qu'une fois la nouvelle image saine : un échec ne doit
+# jamais faire d'une image cassée la « version précédente » du déploiement suivant.
+revenir() {
+  echo "vca-$n : retour à la version précédente"
+  if docker image inspect vca-$n:latest >/dev/null 2>&1; then lancer latest; fi
+  exit 1
+}
+lancer new || revenir
 i=0; s=none
 while [ $i -lt 30 ]; do
   s=$(docker inspect -f '{{.State.Health.Status}}' vca-$n 2>/dev/null || echo none)
@@ -260,10 +299,11 @@ while [ $i -lt 30 ]; do
   i=$((i + 1)); sleep 2
 done
 if [ "$s" != healthy ]; then
-  echo "vca-$n n'est pas sain ($s) : retour à la version précédente"
-  if docker image inspect vca-$n:previous >/dev/null 2>&1; then lancer previous; fi
-  exit 1
+  echo "vca-$n n'est pas sain ($s)"
+  revenir
 fi
+docker tag vca-$n:latest vca-$n:previous 2>/dev/null || true
+docker tag vca-$n:new vca-$n:latest
 echo "vca-$n est sain"
 '@
   foreach ($app in $appsACibler) {
@@ -288,7 +328,6 @@ if ($Cible -contains 'landing') {
 
 if (-not $DryRun) {
   Write-Etape 'Vérifications'
-  $erreurs = 0
   foreach ($app in $appsACibler) {
     $code = Get-CodeHttp "https://$app.tenkko.fr/healthz"
     if ($code -eq '200') { Write-Ok "$app.tenkko.fr/healthz : 200" } else { Write-Host "    $app.tenkko.fr/healthz : $code (attendu 200)" -ForegroundColor Red; $erreurs++ }
@@ -303,8 +342,11 @@ if (-not $DryRun) {
       if ($code -eq '401') { Write-Ok "$f sans jeton : 401" } else { Write-Host "    $f sans jeton : $code (attendu 401)" -ForegroundColor Red; $erreurs++ }
     }
   }
-  if ($erreurs -gt 0) { Write-Host "`n$erreurs vérification(s) en échec." -ForegroundColor Red }
 }
 
 Write-Host "`nRésumé ($commit)" -ForegroundColor White
 foreach ($ligne in $resume) { Write-Host "  - $ligne" }
+if ($erreurs -gt 0) {
+  Write-Host "`n$erreurs vérification(s) en échec." -ForegroundColor Red
+  exit 1
+}

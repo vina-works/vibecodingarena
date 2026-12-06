@@ -26,15 +26,15 @@ Tout tourne sur le serveur Scaleway `tenkko` (alias SSH `tenkko`), derrière Cad
 .\tool\deploy-tenkko.ps1 -Cible famille              # une app
 .\tool\deploy-tenkko.ps1 -Cible aine,partenaire      # plusieurs
 .\tool\deploy-tenkko.ps1 -Cible tout                 # migrations, fonctions, les trois apps, landing
-.\tool\deploy-tenkko.ps1 -Cible migrations -DryRun   # montre sans rien écrire
+.\tool\deploy-tenkko.ps1 -Cible migrations -DryRun   # montre sans rien modifier (les lectures sur le serveur ont lieu)
 ```
 
 | Cible | Ce qui se passe |
 |---|---|
 | `famille`, `aine`, `partenaire` | Construit l'image sur le serveur, relance le conteneur, attend qu'il soit sain. S'il ne l'est pas, le script remet l'image `:previous`. |
-| `landing` | Copie `landing/` et rétablit les droits de lecture (section 3 bis). |
-| `fonctions` | Copie les Edge Functions, sans les tests. Les fonctions Stripe n'y vont qu'avec `-AvecStripe`, une fois les clés `STRIPE_*` posées sur le serveur. |
-| `migrations` | Liste celles que la base n'a pas encore, demande confirmation (`-Oui` pour s'en passer), sauvegarde la base dans `~/backups`, puis les applique une par une et s'arrête à la première erreur. |
+| `landing` | Copie `landing/` et rétablit les droits de lecture (section 3 bis). Une page retirée du dépôt reste sur le serveur : la supprimer à la main. |
+| `fonctions` | Copie les Edge Functions, sans les tests, puis relance le service `functions`. Les fonctions Stripe n'y vont qu'avec `-AvecStripe`, une fois les clés `STRIPE_*` posées sur le serveur. |
+| `migrations` | Liste celles que la base n'a pas encore, demande confirmation (`-Oui` pour s'en passer, refusé si l'une est plus ancienne que la dernière appliquée), sauvegarde la base dans `~/backups`, puis applique chaque migration et son inscription dans une même transaction. S'arrête à la première erreur. Refusée si la révision n'est pas dans `origin/main`. |
 
 Quand tu en cites plusieurs, l'ordre est toujours : migrations, fonctions, apps, landing. Les autres options : `-Ref` (une autre révision que `origin/main`) et `-Serveur` (un autre alias SSH). Le script vérifie ensuite les adresses publiques (`/healthz`, landing, fonctions). Une migration `risk:high` se déploie après la fusion de sa PR et l'accord de Terence, comme le reste.
 
