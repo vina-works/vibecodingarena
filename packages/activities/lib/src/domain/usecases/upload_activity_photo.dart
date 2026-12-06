@@ -12,6 +12,10 @@ typedef UploadActivityPhoto = Future<Result<ManagedActivity>> Function({
 
 const int _maxPhotoBytes = 5 * 1024 * 1024;
 
+/// Les types que le bucket `activity-photos` accepte (`allowed_mime_types`) : un
+/// autre type d'image serait refusé par Storage, sans phrase claire pour l'utilisateur.
+const _allowedPhotoTypes = {'image/jpeg', 'image/png', 'image/webp'};
+
 UploadActivityPhoto makeUploadActivityPhoto({
   required ActivityManagementRepository repository,
 }) {
@@ -35,7 +39,7 @@ UploadActivityPhoto makeUploadActivityPhoto({
       );
     }
     final cleanType = contentType.trim().toLowerCase();
-    if (!cleanType.startsWith('image/')) {
+    if (!_allowedPhotoTypes.contains(cleanType)) {
       return const Result.err(
         AppError(
           AppErrorCode.validation,

@@ -425,6 +425,45 @@ void main() {
       expect(repo.photoCalls, 0);
     });
 
+    // Le bucket activity-photos n'accepte que ces trois types : un autre type
+    // d'image doit être refusé ici, avec une phrase, plutôt que par Storage.
+    for (final type in ['image/gif', 'image/svg+xml', 'image/heic', 'image/avif']) {
+      test('refuse $type, que le bucket ne prend pas', () async {
+        final repo = FakeActivityRepository();
+        final res = await makeUploadActivityPhoto(repository: repo)(
+          activityId: 'act-1',
+          bytes: const [1, 2, 3],
+          fileName: 'photo',
+          contentType: type,
+        );
+        expect(_code(res), AppErrorCode.validation);
+        expect(repo.photoCalls, 0);
+      });
+    }
+
+    for (final type in ['image/jpeg', 'image/png', 'image/webp', ' IMAGE/WebP ']) {
+      test('accepte $type', () async {
+        final repo = FakeActivityRepository();
+        await makeCreateActivity(repository: repo)(
+          organizationId: 'org-1',
+          title: 'Atelier chant',
+          description: '',
+          startsAt: start,
+          endsAt: end,
+          location: 'Salle A',
+          capacity: 10,
+          theme: 'Chant',
+        );
+        final res = await makeUploadActivityPhoto(repository: repo)(
+          activityId: 'act-1',
+          bytes: const [1, 2, 3],
+          fileName: 'photo',
+          contentType: type,
+        );
+        expect(res.isOk, isTrue);
+      });
+    }
+
     test('téléverse une image valide et met à jour les photos', () async {
       final repo = FakeActivityRepository();
       await makeCreateActivity(repository: repo)(
