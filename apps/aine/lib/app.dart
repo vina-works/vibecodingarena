@@ -16,6 +16,7 @@ class App extends StatelessWidget {
     required this.getLinkedCareRecipient,
     required this.getDailyRecap,
     required this.speech,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
@@ -24,6 +25,7 @@ class App extends StatelessWidget {
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final GetDailyRecap getDailyRecap;
   final SpeechSynthesizer speech;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -42,6 +44,7 @@ class App extends StatelessWidget {
           getLinkedCareRecipient: getLinkedCareRecipient,
           getDailyRecap: getDailyRecap,
           speech: speech,
+          loadElderJournal: loadElderJournal,
           getSosContact: getSosContact,
           placeSosCall: placeSosCall,
         ),

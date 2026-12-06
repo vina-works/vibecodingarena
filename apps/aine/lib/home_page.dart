@@ -25,6 +25,7 @@ class HomePage extends StatefulWidget {
     required this.getLinkedCareRecipient,
     required this.getDailyRecap,
     required this.speech,
+    required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
   });
@@ -33,6 +34,7 @@ class HomePage extends StatefulWidget {
   final GetLinkedCareRecipient getLinkedCareRecipient;
   final GetDailyRecap getDailyRecap;
   final SpeechSynthesizer speech;
+  final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
 
@@ -256,6 +258,23 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   const SizedBox(height: 48),
+                  if (!_loading && _loadError == null && _careRecipient != null) ...[
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ElderJournalPage(
+                              careRecipientId: _careRecipient!.id,
+                              loadElderJournal: widget.loadElderJournal,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.newspaper, size: 32),
+                      label: const Text('Les nouvelles'),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                   OutlinedButton.icon(
                     onPressed: controller.busy ? null : controller.signOut,
                     icon: const Icon(Icons.logout, size: 32),

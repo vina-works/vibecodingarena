@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ehpad_journal_controller.dart';
-import 'journal_page.dart';
+import 'journal_dates.dart';
 
 /// Espace de publication de nouvelles pour une structure de type EHPAD.
 class EhpadJournalPage extends StatefulWidget {
@@ -21,6 +21,7 @@ class EhpadJournalPage extends StatefulWidget {
 }
 
 class _EhpadJournalPageState extends State<EhpadJournalPage> {
+  final _titleCtrl = TextEditingController();
   final _contentCtrl = TextEditingController();
   final _moodCtrl = TextEditingController();
   final _mealCtrl = TextEditingController();
@@ -40,6 +41,7 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
 
   @override
   void dispose() {
+    _titleCtrl.dispose();
     _contentCtrl.dispose();
     _moodCtrl.dispose();
     _mealCtrl.dispose();
@@ -56,11 +58,13 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
   Future<void> _submit() async {
     final ok = await widget.controller.publishEntry(
       ehpadId: widget.ehpadId,
+      title: _titleCtrl.text,
       content: _contentCtrl.text,
       mood: _moodCtrl.text,
       meal: _mealCtrl.text,
     );
     if (ok && mounted) {
+      _titleCtrl.clear();
       _contentCtrl.clear();
       _moodCtrl.clear();
       _mealCtrl.clear();
@@ -145,6 +149,14 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                                 : (v) {
                                     if (v != null) ctrl.selectResident(v);
                                   },
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _titleCtrl,
+                            enabled: !ctrl.busy,
+                            decoration: const InputDecoration(
+                              labelText: 'Titre (optionnel)',
+                            ),
                           ),
                           const SizedBox(height: 12),
                           TextField(
@@ -242,11 +254,13 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                         child: Card(
                           child: ListTile(
                             contentPadding: const EdgeInsets.all(16),
-                            title: Text(entryDateLabel(entry.entryDate)),
+                            title: Text(entry.title ?? entryDateLabel(entry.entryDate)),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const SizedBox(height: 4),
+                                if (entry.title != null)
+                                  Text(entryDateLabel(entry.entryDate)),
                                 Text(entry.content),
                                 if (entry.mood != null)
                                   Text('Humeur : ${entry.mood}'),

@@ -36,6 +36,8 @@ Future<void> main() async {
           composeGetLinkedCareRecipient(Supabase.instance.client),
       getDailyRecap: composeGetDailyRecap(Supabase.instance.client),
       speech: FlutterTtsSpeechSynthesizer(),
+      loadElderJournal:
+          composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),
