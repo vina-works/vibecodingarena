@@ -18,6 +18,7 @@ class _FakeHttp extends http.BaseClient {
     final body = await request.finalize().bytesToString();
     requests.add((request.method, request.url, body));
     final (status, payload) = responses.removeAt(0);
+    if (payload is Exception) throw payload;
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(payload))),
       status,
@@ -42,6 +43,10 @@ const _sessionPayload = {
     'created_at': '2026-12-05T00:00:00Z',
   },
 };
+
+const _oneRow = [
+  {'id': 'user-1'},
+];
 
 Future<(MyPhoneUseCases, _FakeHttp)> _signedIn(List<(int, Object?)> responses) async {
   final server = _FakeHttp([(200, _sessionPayload), ...responses]);
@@ -69,7 +74,7 @@ void main() {
   });
 
   test('enregistre le numéro nettoyé sur sa propre ligne de profiles', () async {
-    final (phone, server) = await _signedIn([(204, null)]);
+    final (phone, server) = await _signedIn([(200, _oneRow)]);
 
     final res = await phone.updateMyPhone('06 12 34 56 78');
 
@@ -79,10 +84,11 @@ void main() {
     expect(url.path, '/rest/v1/profiles');
     expect(url.queryParameters['id'], 'eq.user-1');
     expect(jsonDecode(body), {'phone': '0612345678'});
+    expect(url.queryParameters['select'], 'id');
   });
 
   test('un champ vide envoie un null explicite pour effacer le numéro', () async {
-    final (phone, server) = await _signedIn([(204, null)]);
+    final (phone, server) = await _signedIn([(200, _oneRow)]);
 
     expect((await phone.updateMyPhone('  ')).isOk, isTrue);
     expect(jsonDecode(server.requests.single.$3), {'phone': null});
@@ -99,6 +105,37 @@ void main() {
       res.when(ok: (_) => fail('succès inattendu'), err: (e) => e.message),
       "Ton numéro n'a pas pu être enregistré. Réessaie.",
     );
+  });
+
+  test("une mise à jour qui ne touche aucune ligne n'est pas un succès", () async {
+    final (phone, _) = await _signedIn([(200, <Object>[])]);
+
+    final res = await phone.updateMyPhone('0612345678');
+
+    expect(
+      res.when(ok: (_) => fail('succès inattendu'), err: (e) => e.message),
+      "Ton numéro n'a pas pu être enregistré. Réessaie.",
+    );
+  });
+
+  test('une session expirée côté base dit de se reconnecter', () async {
+    final (phone, _) = await _signedIn([
+      (401, {'message': 'JWT expired', 'code': 'PGRST303'}),
+      (401, {'message': 'JWT expired', 'code': 'PGRST303'}),
+    ]);
+
+    for (final res in [await phone.updateMyPhone('0612345678'), await phone.getMyPhone()]) {
+      expect(res.when(ok: (_) => null, err: (e) => e.code), AppErrorCode.unauthenticated);
+      expect(res.when(ok: (_) => null, err: (e) => e.message), contains('Reconnecte-toi'));
+    }
+  });
+
+  test('une AuthException dit de se reconnecter', () async {
+    final (phone, _) = await _signedIn([(0, const AuthException('refresh impossible'))]);
+
+    final res = await phone.updateMyPhone('0612345678');
+
+    expect(res.when(ok: (_) => null, err: (e) => e.code), AppErrorCode.unauthenticated);
   });
 
   test('sans session, rien ne part et la phrase dit de se reconnecter', () async {
