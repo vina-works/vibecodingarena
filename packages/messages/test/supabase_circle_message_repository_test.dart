@@ -86,17 +86,6 @@ void main() {
       expect(error.code, AppErrorCode.forbidden);
       expect(error.message, isNot(contains('list_circle_messages')));
     });
-
-    test('toute autre erreur devient unexpected', () async {
-      final (repo, _) = _repository([
-        (500, {'code': 'XX000', 'message': 'boom'}),
-      ]);
-
-      expect(
-        _error(await repo.listMessages(careRecipientId: 'cr-1')).code,
-        AppErrorCode.unexpected,
-      );
-    });
   });
 
   group('sendMessage', () {

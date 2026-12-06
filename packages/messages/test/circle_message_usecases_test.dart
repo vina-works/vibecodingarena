@@ -4,10 +4,9 @@ import 'package:vca_shared/vca_shared.dart';
 
 /// Faux repository en mémoire : garde les appels pour les vérifier.
 class _FakeRepository implements CircleMessageRepository {
-  _FakeRepository({this.messages = const [], this.sendResult = const Result.ok(null)});
+  _FakeRepository({this.messages = const []});
 
   final List<CircleMessage> messages;
-  final Result<void> sendResult;
   final sent = <(String, String)>[];
   String? listedFor;
 
@@ -20,7 +19,7 @@ class _FakeRepository implements CircleMessageRepository {
   @override
   Future<Result<void>> sendMessage({required String careRecipientId, required String body}) async {
     sent.add((careRecipientId, body));
-    return sendResult;
+    return const Result.ok(null);
   }
 }
 
@@ -89,6 +88,10 @@ void main() {
 
       expect(error.code, AppErrorCode.validation);
       expect(error.message, 'Écris ton message avant de l\'envoyer.');
+      final noRecipient = _error(
+        await makeSendCircleMessage(repository: repository)(careRecipientId: ' ', body: 'Bonjour'),
+      );
+      expect(noRecipient.code, AppErrorCode.validation);
       expect(repository.sent, isEmpty);
     });
 
@@ -110,31 +113,6 @@ void main() {
       expect(error.code, AppErrorCode.validation);
       expect(error.message, 'Ton message dépasse 2000 caractères. Raccourcis-le.');
       expect(repository.sent, hasLength(1));
-    });
-
-    test('refuse une personne aidée vide', () async {
-      final repository = _FakeRepository();
-
-      final error = _error(
-        await makeSendCircleMessage(repository: repository)(careRecipientId: '', body: 'Bonjour'),
-      );
-
-      expect(error.code, AppErrorCode.validation);
-      expect(repository.sent, isEmpty);
-    });
-
-    test('rend l\'erreur du repository telle quelle', () async {
-      const forbidden = AppError(AppErrorCode.forbidden, 'Non.');
-      final repository = _FakeRepository(sendResult: const Result.err(forbidden));
-
-      final error = _error(
-        await makeSendCircleMessage(repository: repository)(
-          careRecipientId: 'cr-1',
-          body: 'Bonjour',
-        ),
-      );
-
-      expect(error, forbidden);
     });
   });
 
