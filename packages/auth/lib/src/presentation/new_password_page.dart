@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'auth_brand.dart';
 import 'auth_controller.dart';
 import 'auth_form_shell.dart';
 
 /// Affiché après un clic sur le lien de récupération reçu par e-mail.
 class NewPasswordPage extends StatefulWidget {
-  const NewPasswordPage({super.key, required this.controller});
+  const NewPasswordPage({super.key, required this.controller, this.brand});
 
   final AuthController controller;
+
+  /// Voir `AuthGate.brand`.
+  final AuthBrand? brand;
 
   @override
   State<NewPasswordPage> createState() => _NewPasswordPageState();
@@ -34,6 +38,7 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
       builder: (context, _) {
         final c = widget.controller;
         return AuthFormShell(
+          brand: widget.brand,
           title: 'Nouveau mot de passe',
           error: c.error,
           info: c.info,

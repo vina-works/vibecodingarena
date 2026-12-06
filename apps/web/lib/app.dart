@@ -9,6 +9,8 @@ import 'package:vca_recap/vca_recap.dart';
 
 import 'package:vca_dsm/vca_dsm.dart';
 
+import 'app_logo.dart';
+
 class WebApp extends StatefulWidget {
   const WebApp({
     super.key,
@@ -52,7 +54,13 @@ class _WebAppState extends State<WebApp> {
           if (!widget.auth.ready ||
               widget.auth.recovering ||
               widget.auth.profile == null) {
-            return AuthGate(controller: widget.auth);
+            return AuthGate(
+              controller: widget.auth,
+              brand: const AuthBrand(
+                name: 'Simone - Espace partenaire',
+                logo: AppLogo(),
+              ),
+            );
           }
           return WebHomeShell(
             auth: widget.auth,
