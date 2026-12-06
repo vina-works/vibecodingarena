@@ -147,6 +147,12 @@ class _DocumentScanPageState extends State<DocumentScanPage> {
                 icon: const Icon(Icons.refresh),
                 label: const Text('Réessayer'),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _reset,
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('Choisir un autre document'),
+              ),
             ],
           ),
         ),

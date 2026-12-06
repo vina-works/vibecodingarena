@@ -81,14 +81,12 @@ class _FamilyShellState extends State<FamilyShell> {
   /// tâches que l'aidant vient d'enregistrer.
   int _planningVersion = 0;
 
-  Future<void> _openDictation(String id) async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => widget.dictationPage(id)));
-    if (mounted) setState(() => _planningVersion++);
-  }
+  Future<void> _openDictation(String id) =>
+      _openFullScreen((id) => widget.dictationPage(id), id);
 
-  Future<void> _openDocument(String id) async {
-    final page = widget.documentPage;
+  Future<void> _openDocument(String id) => _openFullScreen(widget.documentPage, id);
+
+  Future<void> _openFullScreen(Widget Function(String id)? page, String id) async {
     if (page == null) return;
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page(id)));

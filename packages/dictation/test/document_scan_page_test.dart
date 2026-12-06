@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dictation/src/domain/usecases/add_proposals.dart';
+import 'package:vca_dictation/src/domain/usecases/extract_proposals_from_text.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
@@ -214,6 +215,42 @@ void main() {
     expect(extract.calls, hasLength(2));
     expect(extract.calls.last, ('proche-1', 'Ordonnance Dr Martin\n12/12/2026'));
     expect(find.widgetWithText(TextField, 'Dentiste'), findsOneWidget);
+  });
+
+  testWidgets('une erreur d\'extraction permet de reprendre un autre document', (tester) async {
+    final ocrRepo = _FakeOcrRepository();
+    final ocrController = OcrController(OcrUseCases.fromRepository(ocrRepo));
+    final picker = _FakePicker();
+    final extract = _FakeExtract()
+      ..nextResult = const Result.err(documentTextTooLongError);
+    final add = _FakeAdd();
+
+    await tester.pumpWidget(_page(
+      ocrController: ocrController,
+      picker: picker,
+      extract: extract,
+      add: add,
+    ));
+
+    await tester.tap(find.text('Prendre une photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prendre la photo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Utiliser ce texte'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(documentTextTooLongError.message), findsOneWidget);
+    final otherDoc = find.text('Choisir un autre document');
+    expect(otherDoc, findsOneWidget);
+
+    await tester.ensureVisible(otherDoc);
+    await tester.tap(otherDoc);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Prendre une photo'), findsOneWidget);
+    expect(find.text('Choisir un document'), findsOneWidget);
+    expect(find.text(documentTextTooLongError.message), findsNothing);
+    expect(extract.calls, hasLength(1));
   });
 
   testWidgets('aucune proposition : affiche le message et cache Enregistrer', (tester) async {

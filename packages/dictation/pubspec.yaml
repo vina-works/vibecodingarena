@@ -1,5 +1,5 @@
 name: vca_dictation
-description: "Dictée : transcription sur le téléphone, puis propositions de tâches et de dépenses (FAM-09)."
+description: "Dictée et lecture de document : transcription ou photo, puis propositions de tâches et de dépenses (FAM-09, OCR-02)."
 publish_to: none
 resolution: workspace
 
