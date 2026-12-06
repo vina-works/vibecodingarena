@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Formules</title>
+<meta name="description" content="Aidant : choisir sa formule, Simone ou Famille+">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--colonne">
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-journal.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#gauche"/></svg>Retour</a><button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button></div>
+  <div class="s-tete__textes"><p class="t-surtitre">Abonnement pour Robert</p><h1 class="s-tete__titre">Choisir une formule</h1></div>
+</header>
+<main class="ecran-corps">
+  <section class="s-carte" aria-labelledby="f-simone">
+    <div class="rangee rangee--entre"><h2 class="t-titre-2" id="f-simone">Simone</h2><span class="s-statut s-statut--ok"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche-pleine"/></svg>Votre formule</span></div>
+    <p class="s-formule__prix">6,99 € <small>/ mois</small></p>
+    <p class="t-note" style="color:var(--c-encre)">ou 69 € par an. Par aîné. 30 jours d'essai.</p>
+    <ul class="s-coches" role="list">
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Membres illimités</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Planning partagé, « Je m'en occupe »</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Équité : temps et argent</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Dictée et récap vocal pour Robert</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Inscription aux activités</li>
+    </ul>
+    <p class="t-note" style="color:var(--c-encre)">Partagé à trois frères et sœurs : environ 2,30 € chacun.</p>
+  </section>
+  <section class="s-carte s-carte--jour" aria-labelledby="f-plus">
+    <span class="s-etiquette">Le cœur de l'offre</span>
+    <h2 class="t-titre-2" id="f-plus">Famille+</h2>
+    <p class="s-formule__prix">11,99 € <small>/ mois</small></p>
+    <p class="t-note" style="color:var(--c-encre)">ou 119 € par an. Tout Simone, et en plus :</p>
+    <ul class="s-coches" role="list">
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Le journal du mois imprimé, posté chez Robert et chez tout son cercle</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Activités Made by Simone incluses</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Plusieurs parents suivis</li>
+      <li><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Photos gardées sans limite</li>
+    </ul>
+    <button type="button" class="s-btn s-btn--principal s-btn--plein">Passer à Famille+</button>
+  </section>
+  <p class="t-doux">Votre mairie participe ? Les habitants ont 30 % de réduction sur Simone.</p>
+</main>
+</body>
+</html>

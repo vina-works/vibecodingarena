@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr" data-cible="senior" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Ma semaine</title>
+<meta name="description" content="Robert : la semaine en liste, aujourd'hui encadré">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete">
+  <div class="s-tete__textes"><h1 class="s-tete__titre">Ma semaine</h1></div>
+  <button type="button" class="s-ecouter" data-ecouter="main" aria-pressed="false"><span class="s-ecouter__rond"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></span>Écouter</button>
+</header>
+<main class="ecran-corps">
+  <ol class="s-agenda" role="list">
+    <li class="s-agenda__ligne s-agenda__ligne--jour" aria-current="date">
+      <span class="s-agenda__jour">Aujourd'hui, sam. 5</span><span class="s-agenda__heure">15 h</span>
+      <span class="s-agenda__quoi"><button type="button" class="s-prenom" data-personne="massi">Massi</button> passe pour le café</span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Dimanche 6</span><span class="s-agenda__heure">12 h</span>
+      <span class="s-agenda__quoi">Déjeuner chez <button type="button" class="s-prenom" data-personne="antoine">Antoine</button></span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Lundi 7</span><span class="s-agenda__heure"></span>
+      <span class="s-agenda__quoi t-doux">Rien de prévu</span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Mardi 8</span><span class="s-agenda__heure">14 h</span>
+      <span class="s-agenda__quoi">Belote avec <button type="button" class="s-prenom" data-personne="pierre">Pierre</button></span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Mercredi 9</span><span class="s-agenda__heure">18 h</span>
+      <span class="s-agenda__quoi"><button type="button" class="s-prenom" data-personne="alyah">Alyah</button> vous appelle</span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Jeudi 10</span><span class="s-agenda__heure">14 h</span>
+      <span class="s-agenda__quoi">Atelier jardin avec <button type="button" class="s-prenom" data-personne="maxime">Maxime</button></span></li>
+    <li class="s-agenda__ligne">
+      <span class="s-agenda__jour">Vendredi 11</span><span class="s-agenda__heure">10 h</span>
+      <span class="s-agenda__quoi">Cardiologue avec <button type="button" class="s-prenom" data-personne="kate">Kate</button></span></li>
+  </ol>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="robert-journee.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#soleil"/></svg></span>Journée</a><a class="s-nav__item" href="robert-sortie.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lieu"/></svg></span>Sorties</a><a class="s-nav__item" href="robert-messages.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Messages</a><a class="s-nav__item" href="robert-appeler.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg></span>Appeler</a></nav>
+</body>
+</html>

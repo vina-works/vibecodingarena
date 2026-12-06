@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : J'ai payé pour Robert</title>
+<meta name="description" content="Aidant : saisir une dépense, gros clavier, quatre choix">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--colonne">
+  <div class="s-tete__haut"><a class="s-retour" href="aidant-accueil.html"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#gauche"/></svg>Retour</a><button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button></div>
+  <h1 class="s-tete__titre">J'ai payé pour <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1>
+</header>
+<main class="ecran-corps">
+  <div class="s-champ">
+    <label for="montant">Combien ?</label>
+    <input id="montant" type="text" inputmode="decimal" value="35,00 €" autocomplete="off">
+  </div>
+  <div class="s-champ">
+    <p class="s-champ__libelle" id="t-pourquoi">Pour quoi ?</p>
+    <div class="s-choix" data-choix role="group" aria-labelledby="t-pourquoi">
+      <button type="button" aria-pressed="true"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#pharmacie"/></svg>Pharmacie</button>
+      <button type="button" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#courses"/></svg>Courses</button>
+      <button type="button" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#transport"/></svg>Transport</button>
+      <button type="button" aria-pressed="false"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg>Sortie</button>
+    </div>
+  </div>
+  <button type="button" class="s-btn s-btn--secondaire s-btn--plein"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#photo"/></svg>Photographier le ticket</button>
+  <p class="t-doux">Tout le cercle voit le montant. Robert aussi.</p>
+</main>
+<div class="ecran-pied">
+  <button type="button" class="s-btn s-btn--principal s-btn--plein"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche"/></svg>Enregistrer 35 €</button>
+</div>
+</body>
+</html>

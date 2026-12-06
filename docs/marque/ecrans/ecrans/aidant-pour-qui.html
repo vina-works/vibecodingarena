@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Pour qui ?</title>
+<meta name="description" content="Aidant : choisir le proche avant le tableau de bord">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete s-tete--colonne" style="border-bottom:0">
+  <img class="logo logo--clair" src="../logo/simone-logotype-A6-nom-foret.svg" alt="Simone">
+  <img class="logo logo--sombre" src="../logo/simone-logotype-mono-papier-transparent.svg" alt="Simone">
+  <div class="s-tete__ligne">
+    <div class="s-tete__textes"><p class="t-surtitre">Bonjour Antoine</p><h1 class="s-tete__titre">Pour qui, aujourd'hui ?</h1></div>
+    <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
+  </div>
+</header>
+<main class="ecran-corps">
+  <a class="s-carte s-proche" href="aidant-accueil.html">
+    <img class="s-avatar s-avatar--carre" src="../img/portraits/robert.jpg" alt="">
+    <span class="pile-2"><span class="s-proche__nom">Robert</span><span class="t-doux">Mon père, Lyon 3e</span>
+      <span class="s-statut s-statut--personne"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#cercle-vide"/></svg>2 sans personne</span></span>
+    <svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg>
+  </a>
+  <a class="s-carte s-proche" href="#">
+    <img class="s-avatar s-avatar--carre" src="../img/portraits/jeanne.jpg" alt="">
+    <span class="pile-2"><span class="s-proche__nom">Jeanne</span><span class="t-doux">La mère de Camille, Villeurbanne</span>
+      <span class="s-statut s-statut--ok"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche-pleine"/></svg>Tout est prévu</span></span>
+    <svg class="icone icone-fleche" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg>
+  </a>
+  <p class="t-doux">Chaque proche a son cercle, son agenda et ses comptes. On ne mélange jamais deux parents.</p>
+</main>
+<div class="ecran-pied" style="border-top:0">
+  <a class="s-btn s-btn--secondaire s-btn--plein" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#plus"/></svg>Ajouter un proche</a>
+</div>
+</body>
+</html>

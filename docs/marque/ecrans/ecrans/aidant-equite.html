@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Équité ce mois-ci</title>
+<meta name="description" content="Aidant : deux jauges, une part par personne">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete">
+  <div class="s-tete__textes"><p class="t-surtitre">Équité, ce mois-ci</p><h1 class="s-tete__titre">Décembre, pour <button type="button" class="s-prenom" data-personne="robert">Robert</button></h1></div>
+  <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
+</header>
+<main class="ecran-corps" data-jauges>
+  <nav class="s-segments" aria-label="Période">
+    <a class="s-segment" href="aidant-equite.html" aria-current="page">Ce mois-ci</a>
+    <a class="s-segment" href="aidant-equite-annee.html">Sur 1 an</a>
+  </nav>
+  <section class="s-carte" aria-labelledby="t-temps">
+    <h2 class="rangee t-fort" id="t-temps" style="gap:var(--espace-2)"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#horloge"/></svg>Temps donné</h2>
+    <p class="s-chiffre" data-valeur="h" aria-live="polite">50 h</p>
+    <div class="s-jauge" data-jauge="h" role="img" aria-label="Temps donné : Antoine 14 h, Kate 4 h, Maxime 6 h, Alyah 5 h, Camille 7 h, Pierre 6 h, Massi 8 h"><span class="s-jauge__part" data-aidant="antoine" style="--part:14;--couleur:var(--c-aidant-1)"></span><span class="s-jauge__part" data-aidant="kate" style="--part:4;--couleur:var(--c-aidant-2)"></span><span class="s-jauge__part" data-aidant="maxime" style="--part:6;--couleur:var(--c-aidant-3)"></span><span class="s-jauge__part" data-aidant="alyah" style="--part:5;--couleur:var(--c-aidant-4)"></span><span class="s-jauge__part" data-aidant="camille" style="--part:7;--couleur:var(--c-aidant-5)"></span><span class="s-jauge__part" data-aidant="pierre" style="--part:6;--couleur:var(--c-aidant-6)"></span><span class="s-jauge__part" data-aidant="massi" style="--part:8;--couleur:var(--c-aidant-7)"></span></div>
+    <p class="t-note" data-sous="h" style="color:var(--c-encre)">Les plus présents : Antoine 14 h, Massi 8 h, Camille 7 h.</p>
+  </section>
+  <section class="s-carte" aria-labelledby="t-argent">
+    <h2 class="rangee t-fort" id="t-argent" style="gap:var(--espace-2)"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#euro"/></svg>Argent avancé</h2>
+    <p class="s-chiffre" data-valeur="e" aria-live="polite">425 €</p>
+    <div class="s-jauge" data-jauge="e" role="img" aria-label="Argent avancé : Antoine 180 €, Kate 140 €, Maxime 25 €, Alyah 20 €, Camille 60 €"><span class="s-jauge__part" data-aidant="antoine" style="--part:180;--couleur:var(--c-aidant-1)"></span><span class="s-jauge__part" data-aidant="kate" style="--part:140;--couleur:var(--c-aidant-2)"></span><span class="s-jauge__part" data-aidant="maxime" style="--part:25;--couleur:var(--c-aidant-3)"></span><span class="s-jauge__part" data-aidant="alyah" style="--part:20;--couleur:var(--c-aidant-4)"></span><span class="s-jauge__part" data-aidant="camille" style="--part:60;--couleur:var(--c-aidant-5)"></span></div>
+    <p class="t-note" data-sous="e" style="color:var(--c-encre)">Les plus gros montants : Antoine 180 €, Kate 140 €, Camille 60 €.</p>
+  </section>
+  <div class="s-puces" role="group" aria-label="Voir la part d'une personne"><button type="button" class="s-puce" data-equite="" aria-pressed="true">Tout le cercle</button><button type="button" class="s-puce" data-equite="antoine" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-1)" aria-hidden="true"></span><span class="s-puce__nom">Antoine</span></button><button type="button" class="s-puce" data-equite="kate" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-2)" aria-hidden="true"></span><span class="s-puce__nom">Kate</span></button><button type="button" class="s-puce" data-equite="maxime" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-3)" aria-hidden="true"></span><span class="s-puce__nom">Maxime</span></button><button type="button" class="s-puce" data-equite="alyah" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-4)" aria-hidden="true"></span><span class="s-puce__nom">Alyah</span></button><button type="button" class="s-puce" data-equite="camille" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-5)" aria-hidden="true"></span><span class="s-puce__nom">Camille</span></button><button type="button" class="s-puce" data-equite="pierre" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-6)" aria-hidden="true"></span><span class="s-puce__nom">Pierre</span></button><button type="button" class="s-puce" data-equite="massi" aria-pressed="false"><span class="s-puce__pastille" style="--pastille:var(--c-aidant-7)" aria-hidden="true"></span><span class="s-puce__nom">Massi</span></button></div>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-agenda.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier"/></svg></span>Agenda</a><a class="s-nav__item" href="aidant-sorties.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lieu"/></svg></span>Sorties</a><a class="s-nav__item" href="aidant-cercle.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Cercle</a><a class="s-nav__item" href="aidant-equite.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
+</body>
+</html>

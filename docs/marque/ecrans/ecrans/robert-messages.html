@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr" data-cible="senior" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Mes messages</title>
+<meta name="description" content="Robert : lire, écouter, répondre en parlant, envoyer une photo">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete">
+  <div class="s-tete__textes"><p class="t-surtitre">Mes messages</p><h1 class="s-tete__titre">Kate vous a écrit</h1></div>
+</header>
+<main class="ecran-corps">
+  <article class="s-carte s-carte--grande" id="message">
+    <div class="rangee"><img class="s-avatar s-avatar--l" src="../img/portraits/kate.jpg" alt=""><p><button type="button" class="s-prenom" data-personne="kate">Kate</button>, votre fille</p></div>
+    <p style="font-size:1.75rem;line-height:2.375rem">« Papa, tu as aimé le jardin ? »</p>
+    <button type="button" class="s-ecouter" data-ecouter="#message" aria-pressed="false"><span class="s-ecouter__rond"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></span>Écouter</button>
+  </article>
+  <div class="pile">
+    <button type="button" class="s-btn s-btn--principal s-btn--plein"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#micro"/></svg>Répondre en parlant</button>
+    <button type="button" class="s-btn s-btn--secondaire s-btn--plein"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#photo"/></svg>Envoyer une photo</button>
+    <button type="button" class="s-btn s-btn--secondaire s-btn--plein"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg>Donner des nouvelles</button>
+  </div>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="robert-journee.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#soleil"/></svg></span>Journée</a><a class="s-nav__item" href="robert-sortie.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lieu"/></svg></span>Sorties</a><a class="s-nav__item" href="robert-messages.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#message"/></svg></span>Messages</a><a class="s-nav__item" href="robert-appeler.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#telephone"/></svg></span>Appeler</a></nav>
+</body>
+</html>

@@ -1,0 +1,218 @@
+/* ==========================================================================
+   Simone, tokens
+   Source : design system v4 (marque/simone-design-system.md, section Tokens).
+   Chaque variable porte le nom du token du DS et, en commentaire, le rôle
+   Material 3 qui le reçoit côté Flutter (ColorScheme ou ThemeExtension).
+   Trois thèmes : clair (défaut), sombre, contraste élevé.
+   Trois tailles : famille (défaut), senior, grand texte.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Garet";
+  src: url("../fonts/Garet-Heavy.woff2") format("woff2");
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "Garet";
+  src: url("../fonts/Garet-Book.woff2") format("woff2");
+  font-weight: 200 500;
+  font-display: swap;
+  size-adjust: 92%;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../fonts/AtkinsonHyperlegibleNext-var.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root,
+[data-theme="clair"] {
+  color-scheme: light;
+
+  /* Fonds */
+  --c-papier: #F6F1E7;             /* surface, surfaceContainer */
+  --c-carte: #FFFCF6;              /* surfaceContainerLowest / Low */
+  --c-sauge-fond: #DCE7D6;         /* primaryContainer, surfaceContainerHigh */
+
+  /* Texte et traits */
+  --c-encre: #1F2A2E;              /* onSurface, inverseSurface */
+  --c-encre-douce: #4F5A55;        /* onSurfaceVariant */
+  --c-trait: #D8CFBE;              /* outlineVariant */
+  --c-trait-fort: #7C7466;         /* outline */
+
+  /* Marque */
+  --c-foret: #2F6B4F;              /* secondary, surfaceTint */
+  --c-foret-profond: #24543E;      /* primary, secondaryContainer */
+  --c-sur-foret: #FFFFFF;          /* onPrimary, onSecondaryContainer */
+  --c-sauge: #A8C3A0;              /* inversePrimary (décoratif, jamais du texte) */
+  --c-terracotta: #C8643B;         /* décoratif, grands chiffres 24 px et plus */
+  --c-action: #A84B26;             /* tertiary : « Je m'en occupe » */
+  --c-sur-action: #FFFFFF;         /* onTertiary */
+  --c-focus: #1F2A2E;
+
+  /* Statuts (forme + mot + couleur) */
+  --c-statut-personne: #9A2F22;        /* error */
+  --c-statut-personne-fond: #F9E3DE;   /* errorContainer */
+  --c-statut-attente: #7A4E00;         /* onTertiaryContainer */
+  --c-statut-attente-fond: #FBEFD6;    /* tertiaryContainer */
+  --c-statut-ok: #24543E;
+  --c-statut-ok-fond: #E3EEDD;
+
+  /* Aidants : ThemeExtension<SimoneCouleurs>, dans l'ordre d'arrivée */
+  --c-aidant-1: #24543E;
+  --c-aidant-2: #A84B26;
+  --c-aidant-3: #A8C3A0;
+  --c-aidant-4: #6B4E2E;
+  --c-aidant-5: #3C5A73;
+  --c-aidant-6: #D9A441;
+  --c-aidant-7: #7C7466;
+  --c-aidant-eteint: #ECE6DA;      /* part des autres quand on choisit un prénom */
+
+  --bordure-carte: var(--c-encre);
+}
+
+[data-theme="sombre"] {
+  color-scheme: dark;
+  --c-papier: #1A2321;
+  --c-carte: #232E2B;
+  --c-sauge-fond: #2A3A33;
+  --c-encre: #EDE6D8;
+  --c-encre-douce: #A9B5AE;
+  --c-trait: #3A4844;
+  --c-trait-fort: #6F7D77;
+  --c-foret: #9CCBB1;
+  --c-foret-profond: #9CCBB1;
+  --c-sur-foret: #13201B;
+  --c-sauge: #5E7D5A;
+  --c-terracotta: #E08A62;
+  --c-action: #E9A584;
+  --c-sur-action: #1A2321;
+  --c-focus: #F2C977;
+  --c-statut-personne: #F4A79B;
+  --c-statut-personne-fond: #3A2421;
+  --c-statut-attente: #F2C977;
+  --c-statut-attente-fond: #3A3120;
+  --c-statut-ok: #9CCBB1;
+  --c-statut-ok-fond: #213329;
+  --c-aidant-1: #9CCBB1;
+  --c-aidant-2: #E08A62;
+  --c-aidant-3: #5E7D5A;
+  --c-aidant-4: #C9A57E;
+  --c-aidant-5: #8FB0CC;
+  --c-aidant-6: #E6BC6A;
+  --c-aidant-7: #B8AF9F;
+  --c-aidant-eteint: #2F3A37;
+  --bordure-carte: var(--c-trait-fort);
+}
+
+[data-theme="contraste"] {
+  color-scheme: light;
+  --c-papier: #FFFDF7;
+  --c-carte: #FFFFFF;
+  --c-sauge-fond: #EEF4EA;
+  --c-encre: #000000;
+  --c-encre-douce: #2A3030;
+  --c-trait: #000000;
+  --c-trait-fort: #000000;
+  --c-foret: #1B4A35;
+  --c-foret-profond: #1B4A35;
+  --c-sur-foret: #FFFFFF;
+  --c-sauge: #A8C3A0;
+  --c-terracotta: #8A3A1A;
+  --c-action: #8A3A1A;
+  --c-sur-action: #FFFFFF;
+  --c-focus: #000000;
+  --c-statut-personne: #7A1F15;
+  --c-statut-personne-fond: #FFFFFF;
+  --c-statut-attente: #5C3A00;
+  --c-statut-attente-fond: #FFFFFF;
+  --c-statut-ok: #1B4A35;
+  --c-statut-ok-fond: #FFFFFF;
+  --c-aidant-eteint: #FFFFFF;
+  --bordure-carte: #000000;
+}
+
+:root {
+  /* Familles */
+  --f-titre: "Garet", "Atkinson Hyperlegible Next", Verdana, sans-serif;
+  --f-texte: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+
+  /* Styles de titre (fixes) : M3 displaySmall, headlineMedium, titleLarge */
+  --t-affiche: 2.75rem;     /* 44 / 48 */
+  --l-affiche: 3rem;
+  --t-titre-1: 2rem;        /* 32 / 38 */
+  --l-titre-1: 2.375rem;
+  --t-titre-2: 1.5rem;      /* 24 / 30 */
+  --l-titre-2: 1.875rem;
+  --t-note: 0.875rem;       /* 14 / 20 : taille plancher, métadonnées seulement */
+  --l-note: 1.25rem;
+
+  /* Espacements */
+  --espace-1: 4px;
+  --espace-2: 8px;
+  --espace-3: 12px;
+  --espace-4: 16px;
+  --espace-6: 24px;
+  --espace-8: 32px;
+  --espace-12: 48px;
+
+  /* Rayons : M3 small, medium, large, full */
+  --rayon-s: 8px;
+  --rayon-m: 12px;
+  --rayon-l: 16px;
+  --rayon-pilule: 999px;
+
+  /* Bordures (aucune ombre dans Simone) */
+  --bordure: 3px;
+  --bordure-forte: 4px;
+
+  /* Taille : famille par défaut (SimoneTaille.famille) */
+  --cible: 56px;            /* cible-famille */
+  --t-corps: 1.25rem;       /* corps 20 / 28 */
+  --l-corps: 1.75rem;
+  --t-libelle: 1rem;        /* libelle 16 / 20 */
+  --l-libelle: 1.25rem;
+  --t-titre-ecran: var(--t-titre-1);
+  --l-titre-ecran: var(--l-titre-1);
+  --nav-h: 80px;
+  --t-nav: 1rem;
+  --icone: 24px;
+  --marge-ecran: var(--espace-4);
+  --pad-carte: var(--espace-4);
+}
+
+/* SimoneTaille.senior : texte 26 px, boutons 84 px, nav 96 px */
+[data-cible="senior"] {
+  --cible: 84px;
+  --t-corps: 1.625rem;      /* senior-corps 26 / 34 */
+  --l-corps: 2.125rem;
+  --t-libelle: 1.625rem;    /* senior-bouton 26 / 34 */
+  --l-libelle: 2.125rem;
+  --t-titre-ecran: 2.5rem;  /* senior-titre 40 / 46 */
+  --l-titre-ecran: 2.875rem;
+  --nav-h: 96px;
+  --t-nav: 1.25rem;         /* 4 entrées sur 390 px : 20 px gras, voir README */
+  --icone: 32px;
+  --pad-carte: var(--espace-6);
+}
+
+/* SimoneTaille.grand : texte 32 px, boutons 96 px */
+[data-cible="grand"] {
+  --cible: 96px;
+  --t-corps: 2rem;          /* grand-corps 32 / 44 */
+  --l-corps: 2.75rem;
+  --t-libelle: 2rem;        /* grand-bouton 32 / 44 */
+  --l-libelle: 2.75rem;
+  --t-titre-ecran: 2.5rem;
+  --l-titre-ecran: 2.875rem;
+  --nav-h: 112px;
+  --t-nav: 1.25rem;
+  --icone: 36px;
+  --pad-carte: var(--espace-6);
+}
+
+/* En contraste élevé, toutes les bordures passent en noir (DS, Accessibilité) */
+[data-theme="contraste"] { --bordure: 3px; }
