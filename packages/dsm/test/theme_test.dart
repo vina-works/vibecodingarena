@@ -110,4 +110,21 @@ void main() {
       });
     }
   });
+
+  group('formulaires et titres', () {
+    test('titleLarge utilise la police de titre Garet pour les cartes', () {
+      final theme = buildSimoneTheme(taille: SimoneTaille.famille);
+      expect(theme.textTheme.titleLarge?.fontFamily, contains('Garet'));
+      expect(theme.textTheme.titleLarge?.fontWeight, FontWeight.w800);
+    });
+
+    test('inputDecorationTheme définit les bordures erreur et la marge interne', () {
+      final theme = buildSimoneTheme(taille: SimoneTaille.famille);
+      final input = theme.inputDecorationTheme;
+      expect(input.border, isA<OutlineInputBorder>());
+      expect(input.errorBorder, isA<OutlineInputBorder>());
+      expect(input.focusedErrorBorder, isA<OutlineInputBorder>());
+      expect(input.contentPadding, isNotNull);
+    });
+  });
 }

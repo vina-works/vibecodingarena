@@ -101,4 +101,26 @@ void main() {
     expect(find.textContaining("Si un compte existe avec cette adresse"), findsOneWidget);
     expect(_text(tester, 'E-mail'), 'a@b.fr');
   });
+
+  testWidgets("l'inscription affiche une carte et permet d'afficher le mot de passe", (
+    tester,
+  ) async {
+    await _launch(tester);
+    await tester.tap(find.text("Pas encore de compte ? S'inscrire"));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Card), findsOneWidget);
+    expect(find.text('8 caractères minimum'), findsOneWidget);
+
+    final passwordFinder = find.widgetWithText(TextField, 'Mot de passe');
+    expect(tester.widget<TextField>(passwordFinder).obscureText, isTrue);
+
+    await tester.tap(find.byTooltip('Afficher le mot de passe'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(passwordFinder).obscureText, isFalse);
+
+    await tester.tap(find.byTooltip('Masquer le mot de passe'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(passwordFinder).obscureText, isTrue);
+  });
 }

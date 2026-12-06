@@ -20,6 +20,7 @@ class NewPasswordPage extends StatefulWidget {
 class _NewPasswordPageState extends State<NewPasswordPage> {
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -42,30 +43,50 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
           title: 'Nouveau mot de passe',
           error: c.error,
           info: c.info,
+          footer: OutlinedButton(
+            onPressed: c.busy ? null : c.cancelRecovery,
+            child: const Text('Annuler'),
+          ),
           children: [
             TextField(
               controller: _password,
-              obscureText: true,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
-              decoration:
-                  const InputDecoration(labelText: 'Nouveau mot de passe'),
+              decoration: InputDecoration(
+                labelText: 'Nouveau mot de passe',
+                helperText: '8 caractères minimum',
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword
+                      ? 'Afficher le mot de passe'
+                      : 'Masquer le mot de passe',
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: _confirmation,
-              obscureText: true,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.newPassword],
-              decoration: const InputDecoration(labelText: 'Confirmation'),
+              decoration: const InputDecoration(
+                labelText: 'Confirmation',
+                prefixIcon: Icon(Icons.lock_outline),
+              ),
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: c.busy ? null : _submit,
               child: const Text('Enregistrer'),
-            ),
-            TextButton(
-              onPressed: c.busy ? null : c.cancelRecovery,
-              child: const Text('Annuler'),
             ),
           ],
         );
