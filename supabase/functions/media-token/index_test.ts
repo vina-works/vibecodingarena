@@ -4,6 +4,7 @@ import {
   createHandler,
   type Deps,
   ExpiredSessionError,
+  MAX_BODY_BYTES,
   MEDIA_TOKEN_AUDIENCE,
   signMediaToken,
   TOKEN_TTL_SECONDS,
@@ -131,6 +132,53 @@ for (const [label, body] of invalidBodies) {
   });
 }
 
+Deno.test("refuse un corps de requête dépassant MAX_BODY_BYTES (400)", async () => {
+  const { d, authCalls } = deps();
+  const oversized = JSON.stringify({ scope: "ocr", padding: "x".repeat(MAX_BODY_BYTES) });
+  assert(new TextEncoder().encode(oversized).byteLength > MAX_BODY_BYTES);
+
+  const req = new Request("http://local/media-token", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer jeton-session",
+    },
+    body: oversized,
+  });
+  const res = await createHandler(d)(req);
+  assertEquals(res.status, 400);
+  assertEquals(res.headers.get("cache-control"), "no-store");
+  await errorOf(res);
+  assertEquals(authCalls.length, 0);
+});
+
+Deno.test("retourne cache-control no-store sur toutes les réponses d'erreur", async () => {
+  const { d } = deps({
+    verifyUser: () => Promise.reject(new ExpiredSessionError()),
+  });
+
+  const res405 = await createHandler(d)(new Request("http://local/media-token"));
+  assertEquals(res405.status, 405);
+  assertEquals(res405.headers.get("cache-control"), "no-store");
+
+  const res401 = await createHandler(d)(post({ scope: "ocr" }, null));
+  assertEquals(res401.status, 401);
+  assertEquals(res401.headers.get("cache-control"), "no-store");
+
+  const res400 = await createHandler(d)(post({ scope: "inconnu" }));
+  assertEquals(res400.status, 400);
+  assertEquals(res400.headers.get("cache-control"), "no-store");
+
+  const resExpired = await createHandler(d)(post({ scope: "ocr" }));
+  assertEquals(resExpired.status, 401);
+  assertEquals(resExpired.headers.get("cache-control"), "no-store");
+
+  const { d: d500 } = deps({ secret: "" });
+  const res500 = await createHandler(d500)(post({ scope: "ocr" }));
+  assertEquals(res500.status, 500);
+  assertEquals(res500.headers.get("cache-control"), "no-store");
+});
+
 Deno.test("retourne 401 si la session Supabase est expirée ou invalide", async () => {
   const { d } = deps({
     verifyUser: () => Promise.reject(new ExpiredSessionError()),
@@ -206,10 +254,14 @@ Deno.test("signMediaToken produit des jetons distincts et vérifiables", async (
   assertEquals(await verifyHs256Signature(t1, "x".repeat(40)), false);
 });
 
-Deno.test("verifyUserViaAuth appelle /auth/v1/user avec anonKey et Bearer appelant", async () => {
-  const calls: { url: string; headers: Headers }[] = [];
+Deno.test("verifyUserViaAuth appelle /auth/v1/user avec anonKey, Bearer appelant et redirect error", async () => {
+  const calls: { url: string; headers: Headers; redirect?: RequestRedirect }[] = [];
   const fn = verifyUserViaAuth("https://vca.tenkko.fr", "anon-pub", (input: string | URL | Request, init?: RequestInit) => {
-    calls.push({ url: String(input), headers: new Headers(init?.headers) });
+    calls.push({
+      url: String(input),
+      headers: new Headers(init?.headers),
+      redirect: init?.redirect,
+    });
     return Promise.resolve(new Response(JSON.stringify({ id: USER_ID }), { status: 200 }));
   });
 
@@ -217,6 +269,7 @@ Deno.test("verifyUserViaAuth appelle /auth/v1/user avec anonKey et Bearer appela
   assertEquals(id, USER_ID);
   assertEquals(calls.length, 1);
   assertEquals(calls[0].url, "https://vca.tenkko.fr/auth/v1/user");
+  assertEquals(calls[0].redirect, "error");
   assertEquals(calls[0].headers.get("apikey"), "anon-pub");
   assertEquals(calls[0].headers.get("authorization"), "Bearer jwt-appelant");
 });
