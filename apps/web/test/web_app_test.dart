@@ -49,8 +49,7 @@ class _FakeAuthRepo implements AuthRepository {
     required String email,
     required String password,
     String? displayName,
-  }) async =>
-      const Result.ok(null);
+  }) async => const Result.ok(null);
 
   @override
   Future<Result<void>> updatePassword(String newPassword) async =>
@@ -86,14 +85,13 @@ class _FakeOrgRepo implements OrganizationRepository {
   @override
   Future<Result<OrganizationMember>> addOrganizationStaff({
     required String email,
-  }) async =>
-      Result.ok(
-        OrganizationMember(
-          profileId: 'u-2',
-          email: email,
-          createdAt: DateTime.utc(2026, 12, 5),
-        ),
-      );
+  }) async => Result.ok(
+    OrganizationMember(
+      profileId: 'u-2',
+      email: email,
+      createdAt: DateTime.utc(2026, 12, 5),
+    ),
+  );
 }
 
 class _FakeActivityRepo implements ActivityManagementRepository {
@@ -120,8 +118,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
   Future<Result<ManagedActivity>> addActivityPhoto({
     required String activityId,
     required String photoUrl,
-  }) async =>
-      Result.ok(_activities.first);
+  }) async => Result.ok(_activities.first);
 
   @override
   Future<Result<ManagedActivity>> uploadActivityPhoto({
@@ -129,8 +126,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required List<int> bytes,
     required String fileName,
     required String contentType,
-  }) async =>
-      Result.ok(_activities.first);
+  }) async => Result.ok(_activities.first);
 
   @override
   Future<Result<ManagedActivity>> createActivity({
@@ -144,8 +140,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required String theme,
     bool stepFree = false,
     bool companionWelcome = true,
-  }) async =>
-      Result.ok(_activities.first);
+  }) async => Result.ok(_activities.first);
 
   @override
   Future<Result<ManagedActivity>> updateActivity({
@@ -159,8 +154,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
     required String theme,
     required bool stepFree,
     required bool companionWelcome,
-  }) async =>
-      Result.ok(_activities.first);
+  }) async => Result.ok(_activities.first);
 
   @override
   Future<Result<ManagedActivity>> cancelActivity(String activityId) async =>
@@ -169,8 +163,7 @@ class _FakeActivityRepo implements ActivityManagementRepository {
   @override
   Future<Result<CareRecipientSummary>> createQuickCareRecipient({
     required String fullName,
-  }) async =>
-      Result.ok(CareRecipientSummary(id: 'cr-1', fullName: fullName));
+  }) async => Result.ok(CareRecipientSummary(id: 'cr-1', fullName: fullName));
 
   @override
   Future<Result<void>> deleteActivity(String activityId) async =>
@@ -179,15 +172,13 @@ class _FakeActivityRepo implements ActivityManagementRepository {
   @override
   Future<Result<List<ManagedActivity>>> listByOrganization(
     String organizationId,
-  ) async =>
-      Result.ok(_activities);
+  ) async => Result.ok(_activities);
 
   @override
   Future<Result<List<ManagedActivity>>> listCatalog({
     String? search,
     String? theme,
-  }) async =>
-      Result.ok(_activities);
+  }) async => Result.ok(_activities);
 
   @override
   Future<Result<List<CareRecipientSummary>>> listMyCareRecipients() async =>
@@ -200,44 +191,40 @@ class _FakeActivityRepo implements ActivityManagementRepository {
   @override
   Future<Result<List<RegistrationRecord>>> listRegistrationsForActivity(
     String activityId,
-  ) async =>
-      const Result.ok([]);
+  ) async => const Result.ok([]);
 
   @override
   Future<Result<RegistrationRecord>> proposeActivity({
     required String activityId,
     required String careRecipientId,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<Result<RegistrationRecord>> respondToProposal({
     required RegistrationRecord registration,
     required bool accepted,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 
   @override
   Future<Result<RegistrationRecord>> markAttendance({
     required String registrationId,
     required AttendanceStatus attendance,
     String? note,
-  }) async =>
-      throw UnimplementedError();
+  }) async => throw UnimplementedError();
 }
 
 class _FakeNotifRepo implements NotificationRepository {
   @override
   Future<Result<List<AppNotification>>> listNotifications() async => Result.ok([
-        AppNotification(
-          id: 'n1',
-          title: 'Rappel atelier',
-          message: 'Atelier chant demain.',
-          severity: NotificationSeverity.info,
-          audience: NotificationAudience.family,
-          createdAt: DateTime.utc(2026, 12, 5),
-        ),
-      ]);
+    AppNotification(
+      id: 'n1',
+      title: 'Rappel atelier',
+      message: 'Atelier chant demain.',
+      severity: NotificationSeverity.info,
+      audience: NotificationAudience.family,
+      createdAt: DateTime.utc(2026, 12, 5),
+    ),
+  ]);
 }
 
 class _FakeJournalRepo implements JournalRepository {
@@ -249,30 +236,27 @@ class _FakeJournalRepo implements JournalRepository {
     String? mood,
     String? meal,
     required DateTime entryDate,
-  }) async =>
-      Result.ok(
-        JournalEntry(
-          id: 'e1',
-          careRecipientId: careRecipientId,
-          content: content,
-          mood: mood,
-          meal: meal,
-          entryDate: entryDate,
-          createdAt: DateTime.utc(2026, 12, 5),
-        ),
-      );
+  }) async => Result.ok(
+    JournalEntry(
+      id: 'e1',
+      careRecipientId: careRecipientId,
+      content: content,
+      mood: mood,
+      meal: meal,
+      entryDate: entryDate,
+      createdAt: DateTime.utc(2026, 12, 5),
+    ),
+  );
 
   @override
   Future<Result<List<EhpadResident>>> listEhpadResidents({
     required String ehpadId,
-  }) async =>
-      const Result.ok([EhpadResident(id: 'cr-1', fullName: 'Robert')]);
+  }) async => const Result.ok([EhpadResident(id: 'cr-1', fullName: 'Robert')]);
 
   @override
   Future<Result<List<JournalEntry>>> listJournalEntries({
     required String careRecipientId,
-  }) async =>
-      const Result.ok([]);
+  }) async => const Result.ok([]);
 }
 
 class _FakeOcrRepo implements OcrRepository {
@@ -289,7 +273,10 @@ class _FakeRecapRepo implements RecapRepository {
       periodMonth: '2026-11',
       storagePath: 'cr-1/2026-11.pdf',
       title: 'Carnet du mois de novembre 2026 : Simone',
-      summaryStats: const RecapSummaryStats(activitiesCount: 2, attendedCount: 2),
+      summaryStats: const RecapSummaryStats(
+        activitiesCount: 2,
+        attendedCount: 2,
+      ),
       generatedAt: DateTime.utc(2026, 12, 1, 6),
     ),
   ];
@@ -297,20 +284,17 @@ class _FakeRecapRepo implements RecapRepository {
   @override
   Future<Result<List<RecapResident>>> listEhpadResidents({
     required String ehpadId,
-  }) async =>
-      const Result.ok([RecapResident(id: 'cr-1', fullName: 'Simone')]);
+  }) async => const Result.ok([RecapResident(id: 'cr-1', fullName: 'Simone')]);
 
   @override
   Future<Result<List<MonthlyRecap>>> listMonthlyRecaps({
     required String careRecipientId,
-  }) async =>
-      Result.ok(List.of(recaps));
+  }) async => Result.ok(List.of(recaps));
 
   @override
   Future<Result<String>> getRecapDownloadUrl({
     required String storagePath,
-  }) async =>
-      Result.ok('https://storage.test/$storagePath');
+  }) async => Result.ok('https://storage.test/$storagePath');
 
   @override
   Future<Result<MonthlyRecap>> generateMonthlyRecap({
@@ -322,12 +306,37 @@ class _FakeRecapRepo implements RecapRepository {
       careRecipientId: careRecipientId,
       periodMonth: periodMonth,
       storagePath: '$careRecipientId/$periodMonth.pdf',
-      title: 'Carnet du mois de ${formatFrenchPeriodMonth(periodMonth)} : Simone',
+      title:
+          'Carnet du mois de ${formatFrenchPeriodMonth(periodMonth)} : Simone',
       summaryStats: const RecapSummaryStats(activitiesCount: 3),
       generatedAt: DateTime.utc(2026, 12, 6, 9),
     );
     recaps.insert(0, created);
     return Result.ok(created);
+  }
+}
+
+class _FakePhoneRepo implements PhoneRepository {
+  _FakePhoneRepo({this.savedPhone});
+
+  String? savedPhone;
+  bool failNextSave = false;
+
+  @override
+  Future<Result<String?>> myPhone() async => Result.ok(savedPhone);
+
+  @override
+  Future<Result<void>> updateMyPhone(String? phone) async {
+    if (failNextSave) {
+      return const Result.err(
+        AppError(
+          AppErrorCode.unexpected,
+          'Impossible d\'enregistrer le numéro. Vérifie ta connexion.',
+        ),
+      );
+    }
+    savedPhone = phone;
+    return const Result.ok(null);
   }
 }
 
@@ -337,6 +346,7 @@ Future<void> _pumpWebApp(
   Organization? initialOrg,
   OcrController? ocr,
   RecapController? recap,
+  MyPhoneUseCases? myPhone,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -369,6 +379,7 @@ Future<void> _pumpWebApp(
       journal: journal,
       recap: recap,
       ocr: ocr,
+      myPhone: myPhone,
     ),
   );
   await tester.pumpAndSettle();
@@ -388,91 +399,105 @@ Future<void> _pumpWebApp(
 
 void main() {
   testWidgets(
-      'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
-      (tester) async {
-    await _pumpWebApp(tester, const Size(1280, 800));
+    'parcours partenaire desktop (1280 px), thème Simone et bascule des thèmes',
+    (tester) async {
+      await _pumpWebApp(tester, const Size(1280, 800));
 
-    expect(find.text('Simone - Espace partenaire'), findsOneWidget);
-    expect(find.text('Bienvenue Sarah'), findsOneWidget);
-    expect(find.text('Suivi proche'), findsNothing);
-    expect(find.text('Inscrire ma structure'), findsWidgets);
+      expect(find.text('Simone - Espace partenaire'), findsOneWidget);
+      expect(find.text('Bienvenue Sarah'), findsOneWidget);
+      expect(find.text('Suivi proche'), findsNothing);
+      expect(find.text('Inscrire ma structure'), findsWidgets);
 
-    Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
-    expect(Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
-        const Color(0xFFF6F1E7));
-    expect(scaffold.body, isNotNull);
-    // Le thème vient du design system partagé, en gabarit partenaire.
-    final theme = Theme.of(tester.element(find.byType(Scaffold).last));
-    expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
-    expect(
-      theme.filledButtonTheme.style?.minimumSize?.resolve({}),
-      Size(0, SimoneTaille.partenaire.cible),
-    );
+      Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold).last);
+      expect(
+        Theme.of(
+          tester.element(find.byType(Scaffold).last),
+        ).scaffoldBackgroundColor,
+        const Color(0xFFF6F1E7),
+      );
+      expect(scaffold.body, isNotNull);
+      // Le thème vient du design system partagé, en gabarit partenaire.
+      final theme = Theme.of(tester.element(find.byType(Scaffold).last));
+      expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
+      expect(
+        theme.filledButtonTheme.style?.minimumSize?.resolve({}),
+        Size(0, SimoneTaille.partenaire.cible),
+      );
 
-    await tester.tap(find.byTooltip('Changer le thème'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Thème sombre'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
-      const Color(0xFF1A2321),
-    );
+      await tester.tap(find.byTooltip('Changer le thème'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thème sombre'));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(
+          tester.element(find.byType(Scaffold).last),
+        ).scaffoldBackgroundColor,
+        const Color(0xFF1A2321),
+      );
 
-    await tester.tap(find.byTooltip('Changer le thème'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Contraste élevé'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
-      const Color(0xFFFFFDF7),
-    );
+      await tester.tap(find.byTooltip('Changer le thème'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Contraste élevé'));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(
+          tester.element(find.byType(Scaffold).last),
+        ).scaffoldBackgroundColor,
+        const Color(0xFFFFFDF7),
+      );
 
-    await tester.tap(find.text('Notifications'));
-    await tester.pumpAndSettle();
-    expect(find.text('Rappel atelier'), findsOneWidget);
+      await tester.tap(find.text('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rappel atelier'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Se déconnecter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Connexion'), findsOneWidget);
-  });
+      await tester.tap(find.byTooltip('Se déconnecter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Connexion'), findsOneWidget);
+    },
+  );
 
-  testWidgets('rendu mobile navigateur (375 px) sans onglets famille ni débordement',
-      (tester) async {
-    await _pumpWebApp(tester, const Size(375, 812));
+  testWidgets(
+    'rendu mobile navigateur (375 px) sans onglets famille ni débordement',
+    (tester) async {
+      await _pumpWebApp(tester, const Size(375, 812));
 
-    expect(tester.takeException(), isNull);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Suivi proche'), findsNothing);
-    expect(find.text('Inscrire ma structure'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Suivi proche'), findsNothing);
+      expect(find.text('Inscrire ma structure'), findsWidgets);
 
-    await tester.tap(find.text('Notifications'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('Rappel atelier'), findsOneWidget);
-  });
+      await tester.tap(find.text('Notifications'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Rappel atelier'), findsOneWidget);
+    },
+  );
 
-  testWidgets('affiche onglet Journal EHPAD uniquement pour une structure EHPAD',
-      (tester) async {
-    await _pumpWebApp(
-      tester,
-      const Size(1280, 800),
-      initialOrg: Organization(
-        id: 'ehpad-1',
-        name: 'EHPAD des Ormes',
-        type: OrganizationType.ehpad,
-        address: '3 rue des Ormes, Lens',
-        createdAt: DateTime.utc(2026, 12, 5),
-      ),
-    );
+  testWidgets(
+    'affiche onglet Journal EHPAD uniquement pour une structure EHPAD',
+    (tester) async {
+      await _pumpWebApp(
+        tester,
+        const Size(1280, 800),
+        initialOrg: Organization(
+          id: 'ehpad-1',
+          name: 'EHPAD des Ormes',
+          type: OrganizationType.ehpad,
+          address: '3 rue des Ormes, Lens',
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      );
 
-    expect(find.text('Journal EHPAD'), findsOneWidget);
-    await tester.tap(find.text('Journal EHPAD'));
-    await tester.pumpAndSettle();
-    expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
-  });
+      expect(find.text('Journal EHPAD'), findsOneWidget);
+      await tester.tap(find.text('Journal EHPAD'));
+      await tester.pumpAndSettle();
+      expect(find.text('Journal EHPAD : EHPAD des Ormes'), findsOneWidget);
+    },
+  );
 
-  testWidgets('affiche Importer une affiche (OCR) quand OCR est configuré',
-      (tester) async {
+  testWidgets('affiche Importer une affiche (OCR) quand OCR est configuré', (
+    tester,
+  ) async {
     final ocr = OcrController(OcrUseCases.fromRepository(_FakeOcrRepo()));
     await _pumpWebApp(
       tester,
@@ -490,8 +515,9 @@ void main() {
     expect(find.text('Importer une affiche (OCR)'), findsOneWidget);
   });
 
-  testWidgets('affiche Carnets du mois pour un EHPAD et permet la génération',
-      (tester) async {
+  testWidgets('affiche Carnets du mois pour un EHPAD et permet la génération', (
+    tester,
+  ) async {
     final recapRepo = _FakeRecapRepo();
     final recap = RecapController(
       RecapUseCases(
@@ -520,9 +546,150 @@ void main() {
     await tester.tap(find.text('Carnets du mois'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Carnet du mois de novembre 2026 : Simone'), findsOneWidget);
+    expect(
+      find.text('Carnet du mois de novembre 2026 : Simone'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Générer le carnet'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Carnet du mois généré'), findsOneWidget);
   });
+
+  testWidgets('absence du bouton Mon profil quand myPhone est null', (
+    tester,
+  ) async {
+    await _pumpWebApp(tester, const Size(1280, 800), myPhone: null);
+    expect(find.text('Mon profil'), findsNothing);
+  });
+
+  testWidgets('affichage du numéro enregistré dans le dialogue Mon profil', (
+    tester,
+  ) async {
+    final phoneRepo = _FakePhoneRepo(savedPhone: '0612345678');
+    final myPhone = MyPhoneUseCases.fromRepository(phoneRepo);
+
+    await _pumpWebApp(tester, const Size(1280, 800), myPhone: myPhone);
+
+    expect(find.text('Mon profil'), findsOneWidget);
+    await tester.tap(find.text('Mon profil'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Numéro actuel : 0612345678'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '0612345678'), findsOneWidget);
+    expect(find.text('Enregistrer'), findsOneWidget);
+    expect(find.text('Effacer'), findsOneWidget);
+  });
+
+  testWidgets(
+    'enregistrement valide : le use case reçoit la valeur saisie et confirme',
+    (tester) async {
+      final phoneRepo = _FakePhoneRepo();
+      final myPhone = MyPhoneUseCases.fromRepository(phoneRepo);
+
+      await _pumpWebApp(tester, const Size(1280, 800), myPhone: myPhone);
+
+      await tester.tap(find.text('Mon profil'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aucun numéro enregistré.'), findsOneWidget);
+
+      final phoneField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+
+      await tester.enterText(phoneField, '06 12 34 56 78');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ton numéro est enregistré.'), findsOneWidget);
+      expect(phoneRepo.savedPhone, '0612345678');
+      expect(find.text('Numéro actuel : 0612345678'), findsOneWidget);
+    },
+  );
+
+  testWidgets('numéro invalide : message affiché et rien n\'est enregistré', (
+    tester,
+  ) async {
+    final phoneRepo = _FakePhoneRepo(savedPhone: '0612345678');
+    final myPhone = MyPhoneUseCases.fromRepository(phoneRepo);
+
+    await _pumpWebApp(tester, const Size(1280, 800), myPhone: myPhone);
+
+    await tester.tap(find.text('Mon profil'));
+    await tester.pumpAndSettle();
+
+    final phoneField = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+
+    await tester.enterText(phoneField, '1234');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Écris un numéro de téléphone valide, par exemple 06 12 34 56 78 ou +33 6 12 34 56 78.',
+      ),
+      findsOneWidget,
+    );
+    expect(phoneRepo.savedPhone, '0612345678');
+    expect(find.text('Numéro actuel : 0612345678'), findsOneWidget);
+  });
+
+  testWidgets('effacement : le use case reçoit la suppression et confirme', (
+    tester,
+  ) async {
+    final phoneRepo = _FakePhoneRepo(savedPhone: '0612345678');
+    final myPhone = MyPhoneUseCases.fromRepository(phoneRepo);
+
+    await _pumpWebApp(tester, const Size(1280, 800), myPhone: myPhone);
+
+    await tester.tap(find.text('Mon profil'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Effacer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ton numéro est effacé.'), findsOneWidget);
+    expect(phoneRepo.savedPhone, isNull);
+    expect(find.text('Aucun numéro enregistré.'), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.controller?.text, isEmpty);
+  });
+
+  testWidgets(
+    'erreur réseau lors de l\'enregistrement : message clair sans trace technique',
+    (tester) async {
+      final phoneRepo = _FakePhoneRepo(savedPhone: '0612345678')
+        ..failNextSave = true;
+      final myPhone = MyPhoneUseCases.fromRepository(phoneRepo);
+
+      await _pumpWebApp(tester, const Size(1280, 800), myPhone: myPhone);
+
+      await tester.tap(find.text('Mon profil'));
+      await tester.pumpAndSettle();
+
+      final phoneField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+
+      await tester.enterText(phoneField, '06 99 88 77 66');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Impossible d\'enregistrer le numéro. Vérifie ta connexion.'),
+        findsOneWidget,
+      );
+      expect(phoneRepo.savedPhone, '0612345678');
+    },
+  );
 }
