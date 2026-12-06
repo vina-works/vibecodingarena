@@ -20,14 +20,18 @@
 
 -- 1. Le type, la personne aidée visitée et l'auteur de la proposition. Les
 --    colonnes ne sont pas dans les droits d'insertion et de mise à jour de
---    authenticated : l'API ne les pose pas.
+--    authenticated : l'API ne les pose pas. Si le compte du visiteur est supprimé,
+--    la visite reste dans l'agenda et le journal de la personne aidée, sans
+--    auteur (décision de Terence, 6 décembre) : created_by passe à null. La
+--    contrainte de forme ne l'exige donc pas ; propose_visit, seul chemin
+--    d'écriture, le pose toujours.
 alter table public.activities
   add column if not exists type text not null default 'activite'
     check (type in ('activite', 'visite')),
   add column if not exists care_recipient_id uuid
     references public.care_recipients (id) on delete cascade,
   add column if not exists created_by uuid
-    references public.profiles (id) on delete cascade;
+    references public.profiles (id) on delete set null;
 
 -- 2. Une visite de la famille n'a ni structure ni lieu. La contrainte de forme
 --    ci-dessous garde ces deux champs obligatoires pour une activité ordinaire.
@@ -55,7 +59,6 @@ alter table public.activities
     or (
       type = 'visite'
       and care_recipient_id is not null
-      and created_by is not null
       and theme = 'Visite'
     )
   ) not valid;
@@ -83,7 +86,7 @@ create policy "activities_select_authenticated"
 
 -- 4 bis. L'écriture. Le personnel d'une structure modifie et supprime les
 --    activités de sa structure, pas ses visites : une visite ne se déplace pas,
---    ne perd pas son lieu ni le prénom de son visiteur, et ne disparaît pas en
+--    ne perd pas son lieu ni le pseudo de son visiteur, et ne disparaît pas en
 --    emportant son inscription. Les anciennes politiques sont remplacées, pas
 --    doublées. L'insertion garde sa forme : le type ne se pose pas par l'API.
 drop policy if exists "activities_update_staff" on public.activities;
@@ -183,15 +186,15 @@ create policy "registrations_insert_visit_care_recipient"
   for insert to authenticated
   with check (public.activity_fits_care_recipient(activity_id, care_recipient_id));
 
--- 5 bis. Qui répond à une visite. Seule la personne aidée accepte, refuse ou
---    annule une visite (décision de Terence, 6 décembre) : ni le visiteur ni le
+-- 5 bis. Qui répond à une visite. Seule la personne aidée accepte ou refuse une
+--    visite (décision de Terence, 6 décembre) : ni le visiteur ni le
 --    cercle ne répondent à sa place, et personne ne défait sa réponse. Sans
 --    compte Aîné lié, elle ne peut pas répondre : son cercle le fait pour elle,
 --    comme pour une activité. Une activité ordinaire garde ses règles. Les deux
 --    politiques sont restrictives : elles s'ajoutent à registrations_update,
 --    registrations_update_own_account et registrations_delete, sans les remplacer.
---    Le visiteur ne retire donc pas sa proposition : l'annulation est l'affaire de
---    la personne aidée (PR à part, #36).
+--    Le visiteur ne retire donc pas sa proposition. L'annulation d'une visite
+--    acceptée par la personne aidée est une PR à part (#36).
 create or replace function public.registration_answerable_by_me(
   target_activity uuid,
   target_care_recipient uuid
@@ -304,7 +307,7 @@ revoke all on function public.create_accompaniment_task() from public, anon, aut
 -- 7. Proposer une visite. Un membre du cercle la propose en son nom, sans
 --    structure. Le personnel d'une structure la propose à l'une de ses résidentes,
 --    avec un lieu. La visite et son inscription `proposee` naissent ensemble.
---    Le titre porte le prénom du visiteur, qui s'affiche toujours à la personne
+--    Le titre porte le pseudo du visiteur, qui s'affiche toujours à la personne
 --    aidée (décision de Terence, 6 décembre).
 create or replace function public.propose_visit(
   p_care_recipient_id uuid,

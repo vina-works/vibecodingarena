@@ -4,7 +4,7 @@
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(48);
+select plan(50);
 
 -- Bob, aidant principal de Lucien ; Carl, membre du cercle de Marthe et, en plus,
 -- membre du cercle de Lucien ; Dora, aidante principale de Marthe ; Alice,
@@ -105,14 +105,6 @@ select throws_ok(
   'le thème d''une visite est toujours « Visite »'
 );
 
-select throws_ok(
-  $$insert into public.activities (title, starts_at, ends_at, theme, type, care_recipient_id)
-    values ('Visite sans auteur', now() + interval '1 day', now() + interval '1 day 1 hour',
-            'Visite', 'visite', '46000000-0000-0000-0000-000000000001')$$,
-  '23514', null,
-  'une visite sans auteur est refusée par la base'
-);
-
 -- 2. Bob propose une visite à Lucien.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
@@ -135,7 +127,7 @@ select is(
 select is(
   (select title from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'bob'),
   'Visite de Bob',
-  'le titre de la visite porte le prénom du visiteur'
+  'le titre de la visite porte le pseudo du visiteur'
 );
 
 select is(
@@ -254,7 +246,7 @@ select is(
   'Bob n''accepte pas la visite qu''il a proposée à une personne qui a un compte'
 );
 
--- Il ne la retire pas non plus : l'annulation est l'affaire de la personne aidée.
+-- Il ne la retire pas non plus : la personne aidée seule y répond.
 delete from public.registrations r using visit_ids v
   where v.label = 'bob-blanc' and r.activity_id = v.activity_id;
 select is(
@@ -340,6 +332,24 @@ select is(
   'un visiteur sorti du cercle ne lit plus sa visite'
 );
 
+-- Quand le compte du visiteur est supprimé, la visite reste dans l'agenda et le
+-- journal de la personne aidée, sans auteur (décision de Terence, 6 décembre).
+reset role;
+delete from auth.users where id = '16000000-0000-0000-0000-0000000000c3';
+select is(
+  (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id
+    where v.label = 'carl' and a.created_by is null),
+  1,
+  'la visite survit à la suppression du compte du visiteur, sans auteur'
+);
+select is(
+  (select count(*)::int from public.registrations r join visit_ids v on v.activity_id = r.activity_id
+    where v.label = 'carl' and r.registered_by is null and r.care_recipient_id = '46000000-0000-0000-0000-000000000001'),
+  1,
+  'son inscription survit aussi'
+);
+set local role authenticated;
+
 -- 7. La structure propose une visite à l'une de ses résidentes.
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select throws_ok(
@@ -409,10 +419,17 @@ insert into storage.objects (bucket_id, name)
   select 'activity-photos', activity_id::text || '/' || n from visit_ids, (values ('a.png'), ('b.png')) as f(n)
   where label = 'alice';
 set local role authenticated;
+-- Une visite de structure a un lieu : sans le saut du trigger, elle créerait une tâche.
+select is(
+  (select count(*)::int from public.tasks
+    where care_recipient_id = '46000000-0000-0000-0000-000000000002' and type = 'accompagnement'),
+  0,
+  'aucune tâche d''accompagnement pour une visite de structure acceptée'
+);
+
 set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
 -- Gina est du personnel de la structure sans être du cercle de Marthe : seule la
 -- branche « structure » de la politique de lecture lui ouvre la visite d'Alice.
-set local request.jwt.claims = '{"sub":"16000000-0000-0000-0000-0000000000a8","role":"authenticated"}';
 select is(
   (select count(*)::int from public.activities a join visit_ids v on v.activity_id = a.id where v.label = 'alice'),
   1,
