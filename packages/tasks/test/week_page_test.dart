@@ -196,6 +196,27 @@ void main() {
     expect(find.text('Dépense enregistrée.'), findsOneWidget);
   });
 
+  testWidgets("changer le type d'une dépense conserve la nouvelle tâche à faire", (tester) async {
+    final repo = _repo();
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text("J'ai payé"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<TaskType>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Course').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Titre'), 'Courses demain');
+    await tester.tap(find.text('Ajouter'));
+    await tester.pumpAndSettle();
+
+    final created = (repo.result as Ok<List<Task>>).value.last;
+    expect((created.type, created.status), (TaskType.course, TaskStatus.aFaire));
+    expect(repo.updates, 0);
+    expect(find.text('Tâche ajoutée au planning.'), findsOneWidget);
+  });
+
   testWidgets("une dépense ajoutée mais pas marquée faite le dit, sans la perdre", (tester) async {
     final repo = _repo()..updateError = alreadyTakenError;
     await tester.pumpWidget(_app(repo));

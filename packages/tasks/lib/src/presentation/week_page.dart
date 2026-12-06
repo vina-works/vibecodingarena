@@ -105,15 +105,24 @@ class _WeekPageState extends State<WeekPage> {
   /// Option retenue par Terence : rien de nouveau en base, la dépense naît
   /// par l'ajout habituel puis passe en `fait`, payée par celui qui la saisit.
   Future<void> _openPaid(CreateTask createTask, CompleteTask completeTask) async {
+    final id = widget.careRecipientId;
     final created = await Navigator.of(context).push<Task>(MaterialPageRoute(
       builder: (_) => CreateTaskPage(
-          careRecipientId: widget.careRecipientId,
+          careRecipientId: id,
           createTask: createTask,
           initialType: TaskType.depense),
     ));
     if (created == null || !mounted) return;
+    if (created.type != TaskType.depense) {
+      if (id != widget.careRecipientId) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Tâche ajoutée au planning.')),
+      );
+      await _load();
+      return;
+    }
     final done = await completeTask(created);
-    if (!mounted) return;
+    if (!mounted || id != widget.careRecipientId) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       content: Text(done is Ok
           ? 'Dépense enregistrée.'
