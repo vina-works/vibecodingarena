@@ -4,6 +4,10 @@ import 'couleurs.dart';
 import 'extension.dart';
 import 'taille.dart';
 
+/// Polices déclarées dans le pubspec de vca_dsm, d'où le préfixe `packages/`.
+const _texte = 'packages/vca_dsm/Atkinson Hyperlegible Next';
+const _titre = 'packages/vca_dsm/Garet';
+
 /// Thème Material 3 de Simone, pour un [mode] de couleur et une [taille].
 ///
 /// Le design system thématise les widgets Material, il ne les redessine pas :
@@ -23,40 +27,46 @@ ThemeData buildSimoneTheme({
   const r16 = BorderRadius.all(Radius.circular(16));
   final cible = Size(0, taille.cible);
   final libelle = TextStyle(
+    fontFamily: _texte,
     fontSize: taille.libelle,
     fontWeight: FontWeight.w700,
     height: 1.25,
   );
 
-  final base = ThemeData(useMaterial3: true, colorScheme: cs);
+  final base = ThemeData(useMaterial3: true, colorScheme: cs, fontFamily: _texte);
+  // Titres en Garet Heavy, tout le reste en Atkinson Hyperlegible Next.
+  TextStyle titre(double taillePx) => TextStyle(
+    fontFamily: _titre,
+    fontSize: taillePx,
+    fontWeight: FontWeight.w800,
+    height: 1.2,
+  );
   final texte = base.textTheme
+      .apply(fontFamily: _texte)
       .copyWith(
-        headlineMedium: TextStyle(
-          fontSize: taille.titre,
-          fontWeight: FontWeight.w800,
-          height: 1.2,
-        ),
-        titleLarge: TextStyle(
-          fontSize: taille.corps + 4,
-          fontWeight: FontWeight.w700,
-          height: 1.25,
-        ),
-        bodyLarge: TextStyle(fontSize: taille.corps, height: 1.4),
-        bodyMedium: TextStyle(fontSize: taille.corps, height: 1.4),
+        headlineMedium: titre(taille.titre),
+        titleLarge: titre(taille.corps + 4),
+        bodyLarge: TextStyle(fontFamily: _texte, fontSize: taille.corps, height: 1.4),
+        bodyMedium: TextStyle(fontFamily: _texte, fontSize: taille.corps, height: 1.4),
         labelLarge: libelle,
       )
       .apply(bodyColor: cs.onSurface, displayColor: cs.onSurface);
+  final texteCale = _interligne(texte);
 
   return base.copyWith(
     scaffoldBackgroundColor: cs.surface,
-    textTheme: texte,
+    textTheme: texteCale,
     extensions: [couleurs],
     iconTheme: IconThemeData(color: cs.onSurface, size: taille.icone),
+    // Les écrans poussés gardent une AppBar, posée sur le papier comme SimoneEnTete.
     appBarTheme: AppBarTheme(
-      backgroundColor: cs.primary,
-      foregroundColor: cs.onPrimary,
+      backgroundColor: cs.surface,
+      foregroundColor: cs.onSurface,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
+      titleTextStyle: titre(taille.corps + 4).copyWith(color: cs.onSurface),
+      shape: Border(bottom: BorderSide(color: cs.outlineVariant, width: 3)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -146,5 +156,31 @@ ThemeData buildSimoneTheme({
         side: BorderSide(color: cs.onSurface, width: 3),
       ),
     ),
+  );
+}
+
+/// Donne un interligne fixe (1,25) aux styles qui n'en ont pas.
+///
+/// Sans lui, la hauteur d'une ligne vient des métriques de la police : 1,3 pour
+/// Atkinson, 1,45 pour Garet, contre 1,17 pour Roboto. Les écrans calibrés au
+/// pixel (l'accueil de l'app Aîné sur 375 x 667) débordaient.
+TextTheme _interligne(TextTheme t) {
+  TextStyle? cale(TextStyle? s) => s?.height == null ? s?.copyWith(height: 1.25) : s;
+  return t.copyWith(
+    displayLarge: cale(t.displayLarge),
+    displayMedium: cale(t.displayMedium),
+    displaySmall: cale(t.displaySmall),
+    headlineLarge: cale(t.headlineLarge),
+    headlineMedium: cale(t.headlineMedium),
+    headlineSmall: cale(t.headlineSmall),
+    titleLarge: cale(t.titleLarge),
+    titleMedium: cale(t.titleMedium),
+    titleSmall: cale(t.titleSmall),
+    bodyLarge: cale(t.bodyLarge),
+    bodyMedium: cale(t.bodyMedium),
+    bodySmall: cale(t.bodySmall),
+    labelLarge: cale(t.labelLarge),
+    labelMedium: cale(t.labelMedium),
+    labelSmall: cale(t.labelSmall),
   );
 }

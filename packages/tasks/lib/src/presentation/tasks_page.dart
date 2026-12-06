@@ -12,6 +12,7 @@ import '../domain/usecases/list_tasks.dart';
 import '../domain/usecases/list_tasks_of_type.dart';
 import '../domain/usecases/take_task.dart';
 import 'create_task_page.dart';
+import 'month_calendar.dart';
 import 'task_detail_page.dart';
 import 'task_labels.dart';
 import 'task_status_badge.dart';
@@ -36,6 +37,7 @@ class TasksPage extends StatefulWidget {
     this.createTask,
     this.getEquityCounter,
     this.canSeeEquityCounter,
+    this.now = DateTime.now,
   });
 
   /// La personne aidée choisie dans l'onglet Cercle, null tant qu'aucune ne l'est.
@@ -66,12 +68,19 @@ class TasksPage extends StatefulWidget {
   /// l'écran n'affiche pas la vue Équité.
   final CanSeeEquityCounter? canSeeEquityCounter;
 
+  /// L'heure qui fixe aujourd'hui dans le calendrier. Les tests la figent.
+  final DateTime Function() now;
+
   @override
   State<TasksPage> createState() => _TasksPageState();
 }
 
 class _TasksPageState extends State<TasksPage> {
   _View _view = _View.planning;
+
+  /// Le mois affiché (son premier jour) et le jour choisi, dont la liste suit.
+  late DateTime _month;
+  late DateTime _selectedDay;
 
   /// Null pendant le chargement.
   Result<List<Task>>? _result;
@@ -97,6 +106,8 @@ class _TasksPageState extends State<TasksPage> {
   @override
   void initState() {
     super.initState();
+    _selectedDay = DateUtils.dateOnly(widget.now());
+    _month = DateTime(_selectedDay.year, _selectedDay.month);
     _fetch();
     _checkEquity();
   }
@@ -225,10 +236,12 @@ class _TasksPageState extends State<TasksPage> {
                   ? "Aucune dépense n'est prévue pour ce proche."
                   : "Aucune tâche n'est prévue pour ce proche.",
             )
+          : !expenses
+          ? _planning(tasks)
           : ListView.separated(
               itemCount: tasks.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) => expenses ? _expenseTile(tasks[i]) : _taskTile(tasks[i]),
+              itemBuilder: (_, i) => _expenseTile(tasks[i]),
             ),
       err: (error) => _Message(
         text: error.message,
@@ -236,6 +249,93 @@ class _TasksPageState extends State<TasksPage> {
         action: TextButton(onPressed: _retry, child: const Text('Réessayer')),
       ),
     );
+  }
+
+  /// Le mois en haut, puis les tâches du jour choisi. Les tâches sans échéance
+  /// n'ont pas de jour : elles restent visibles à part, sous le jour.
+  Widget _planning(List<Task> tasks) {
+    final byDay = <DateTime, List<Task>>{};
+    final undated = <Task>[];
+    for (final task in tasks) {
+      final dueAt = task.dueAt;
+      if (dueAt == null) {
+        undated.add(task);
+      } else {
+        byDay.putIfAbsent(DateUtils.dateOnly(dueAt.toLocal()), () => []).add(task);
+      }
+    }
+    final dayTasks = byDay[_selectedDay] ?? const <Task>[];
+    final textTheme = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        MonthCalendar(
+          month: _month,
+          selectedDay: _selectedDay,
+          today: DateUtils.dateOnly(widget.now()),
+          marks: {
+            for (final entry in byDay.entries)
+              entry.key: ?dayMarkOf(entry.value),
+          },
+          onSelectDay: (day) => setState(() => _selectedDay = day),
+          onChangeMonth: _showMonth,
+        ),
+        const SizedBox(height: 12),
+        const CalendarLegend(),
+        const SizedBox(height: 16),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Semantics(
+                    header: true,
+                    child: Text(_dayTitle(_selectedDay), style: textTheme.titleLarge),
+                  ),
+                ),
+                if (dayTasks.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text("Rien n'est prévu ce jour."),
+                  )
+                else
+                  ..._separated(dayTasks),
+              ],
+            ),
+          ),
+        ),
+        if (undated.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
+            child: Semantics(
+              header: true,
+              child: Text('Sans échéance', style: textTheme.titleMedium),
+            ),
+          ),
+          ..._separated(undated),
+        ],
+      ],
+    );
+  }
+
+  Iterable<Widget> _separated(List<Task> tasks) sync* {
+    for (var i = 0; i < tasks.length; i++) {
+      if (i > 0) yield const Divider(height: 1);
+      yield _taskTile(tasks[i]);
+    }
+  }
+
+  /// Le mois en cours rouvre sur aujourd'hui, un autre mois sur son premier jour.
+  void _showMonth(DateTime month) {
+    final today = DateUtils.dateOnly(widget.now());
+    setState(() {
+      _month = month;
+      _selectedDay = DateUtils.isSameMonth(month, today) ? today : month;
+    });
   }
 
   Widget _equityContent() {
@@ -325,8 +425,8 @@ class _TasksPageState extends State<TasksPage> {
     );
   }
 
-  /// Au retour du formulaire, le planning se recharge : la nouvelle tâche s'y
-  /// range par échéance, comme la base l'a enregistrée.
+  /// Au retour du formulaire, le planning se recharge et s'ouvre sur le jour
+  /// de la nouvelle tâche, pour qu'on la voie à sa place.
   Future<void> _openCreate() async {
     final created = await Navigator.of(context).push<Task>(
       MaterialPageRoute(
@@ -337,6 +437,10 @@ class _TasksPageState extends State<TasksPage> {
       ),
     );
     if (created == null || !mounted) return;
+    if (created.dueAt case final dueAt?) {
+      _selectedDay = DateUtils.dateOnly(dueAt.toLocal());
+      _month = DateTime(_selectedDay.year, _selectedDay.month);
+    }
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Tâche ajoutée.')));
     _retry();
   }
@@ -349,6 +453,12 @@ class _TasksPageState extends State<TasksPage> {
     }
   }
 }
+
+const _dayNames = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+/// Par exemple « Jeudi 10 décembre ».
+String _dayTitle(DateTime day) =>
+    '${_dayNames[day.weekday - 1]} ${day.day} ${monthNames[day.month - 1]}';
 
 class _Message extends StatelessWidget {
   const _Message({required this.text, this.liveRegion = false, this.action});
