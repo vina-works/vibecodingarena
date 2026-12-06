@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 
@@ -10,10 +11,14 @@ class App extends StatelessWidget {
     super.key,
     required this.auth,
     required this.getLinkedCareRecipient,
+    required this.loadProposal,
+    required this.answerProposal,
   });
 
   final AuthController auth;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final LoadProposal loadProposal;
+  final AnswerProposal answerProposal;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +33,8 @@ class App extends StatelessWidget {
         homeBuilder: (context, controller) => HomePage(
           controller: controller,
           getLinkedCareRecipient: getLinkedCareRecipient,
+          loadProposal: loadProposal,
+          answerProposal: answerProposal,
         ),
       ),
     );

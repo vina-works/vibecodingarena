@@ -1,0 +1,344 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/src/presentation/date_format.dart';
+import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+final _testProposal = ActivityProposal(
+  registrationId: 'reg-1',
+  activityTitle: 'Atelier poterie',
+  startsAt: DateTime(2026, 12, 10, 14, 0),
+  endsAt: DateTime(2026, 12, 10, 16, 0),
+  location: 'Maison de quartier',
+  status: RegistrationStatus.proposee,
+);
+
+Widget _testHarness({
+  required LoadProposal loadProposal,
+  required AnswerProposal answerProposal,
+  double width = 400,
+  double height = 700,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: SizedBox(
+        width: width,
+        height: height,
+        child: ProposalPanel(
+          careRecipientId: 'cr-1',
+          loadProposal: loadProposal,
+          answerProposal: answerProposal,
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('chargement : indicateur et aucun bouton', (tester) async {
+    final completer = Completer<Result<ActivityProposal?>>();
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) => completer.future,
+        answerProposal: ({required registrationId, required accepted}) async =>
+            Result.ok(_testProposal),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+  });
+
+  testWidgets(
+    'proposition : titre, créneau, textes, aucun TextField ni ListView',
+    (tester) async {
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal:
+              ({required registrationId, required accepted}) async =>
+                  Result.ok(_testProposal),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('On te propose'), findsOneWidget);
+      expect(find.text('Atelier poterie'), findsOneWidget);
+      expect(
+        find.text(
+          formatActivitySlot(_testProposal.startsAt, _testProposal.endsAt),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('À Maison de quartier'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Non'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(ListView), findsNothing);
+      expect(find.byType(Scrollable), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'les deux boutons font au moins 96 px de haut et toute la largeur disponible',
+    (tester) async {
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal:
+              ({required registrationId, required accepted}) async =>
+                  Result.ok(_testProposal),
+          width: 400,
+          height: 700,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ouiSize = tester.getSize(find.widgetWithText(FilledButton, 'Oui'));
+      final nonSize = tester.getSize(
+        find.widgetWithText(OutlinedButton, 'Non'),
+      );
+
+      expect(ouiSize.height, greaterThanOrEqualTo(96));
+      expect(ouiSize.width, 400);
+      expect(nonSize.height, greaterThanOrEqualTo(96));
+      expect(nonSize.width, 400);
+    },
+  );
+
+  testWidgets(
+    'Oui : un seul appel, message de confirmation, boutons disparus',
+    (tester) async {
+      var answerCalls = 0;
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal: ({required registrationId, required accepted}) async {
+            answerCalls++;
+            return Result.ok(
+              ActivityProposal(
+                registrationId: registrationId,
+                activityTitle: _testProposal.activityTitle,
+                startsAt: _testProposal.startsAt,
+                endsAt: _testProposal.endsAt,
+                location: _testProposal.location,
+                status: RegistrationStatus.acceptee,
+              ),
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(answerCalls, 1);
+      expect(
+        find.text("C'est noté. Tu participeras à Atelier poterie."),
+        findsOneWidget,
+      );
+      expect(find.text('Ta famille verra ta réponse.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'double tap : deux taps sur Oui -> un seul appel, boutons désactivés pendant attente',
+    (tester) async {
+      var answerCalls = 0;
+      final answerCompleter = Completer<Result<ActivityProposal>>();
+
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal: ({required registrationId, required accepted}) {
+            answerCalls++;
+            return answerCompleter.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pump();
+
+      // Second tap while busy
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Oui'),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+
+      expect(answerCalls, 1);
+      final ouiButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Oui'),
+      );
+      final nonButton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Non'),
+      );
+      expect(ouiButton.onPressed, isNull);
+      expect(nonButton.onPressed, isNull);
+      expect(find.text('On enregistre ta réponse.'), findsOneWidget);
+
+      answerCompleter.complete(
+        Result.ok(
+          ActivityProposal(
+            registrationId: 'reg-1',
+            activityTitle: _testProposal.activityTitle,
+            startsAt: _testProposal.startsAt,
+            endsAt: _testProposal.endsAt,
+            location: _testProposal.location,
+            status: RegistrationStatus.acceptee,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("C'est noté. Tu participeras à Atelier poterie."),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'échec de chargement : message puis Réessayer recharge et affiche la proposition',
+    (tester) async {
+      var loadCalls = 0;
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async {
+            loadCalls++;
+            if (loadCalls == 1) {
+              return const Result.err(
+                AppError(
+                  AppErrorCode.unexpected,
+                  "Ta proposition n'a pas pu se charger. Réessaie.",
+                ),
+              );
+            }
+            return Result.ok(_testProposal);
+          },
+          answerProposal:
+              ({required registrationId, required accepted}) async =>
+                  Result.ok(_testProposal),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Ta proposition n'a pas pu se charger. Réessaie."),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Réessayer'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Réessayer'));
+      await tester.pumpAndSettle();
+
+      expect(loadCalls, 2);
+      expect(find.text('Atelier poterie'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'échec de réponse : message d\'erreur, proposition toujours affichée, boutons actifs',
+    (tester) async {
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal:
+              ({required registrationId, required accepted}) async =>
+                  const Result.err(
+                    AppError(
+                      AppErrorCode.unexpected,
+                      "Ta réponse n'a pas pu être enregistrée. Réessaie.",
+                    ),
+                  ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Ta réponse n'a pas pu être enregistrée. Réessaie."),
+        findsOneWidget,
+      );
+      expect(find.text('Atelier poterie'), findsOneWidget);
+      final ouiButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Oui'),
+      );
+      final nonButton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Non'),
+      );
+      expect(ouiButton.onPressed, isNotNull);
+      expect(nonButton.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('aucune proposition : phrase d\'attente, aucun bouton', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) async =>
+            const Result.ok(null),
+        answerProposal: ({required registrationId, required accepted}) async =>
+            Result.ok(_testProposal),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Aucune activité proposée pour le moment.'),
+      findsOneWidget,
+    );
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+  });
+
+  testWidgets(
+    'réponse déjà donnée : le repository rend refusee alors qu\'on a tapé Oui -> état réel affiché',
+    (tester) async {
+      await tester.pumpWidget(
+        _testHarness(
+          loadProposal: ({required careRecipientId}) async =>
+              Result.ok(_testProposal),
+          answerProposal:
+              ({required registrationId, required accepted}) async => Result.ok(
+                ActivityProposal(
+                  registrationId: registrationId,
+                  activityTitle: _testProposal.activityTitle,
+                  startsAt: _testProposal.startsAt,
+                  endsAt: _testProposal.endsAt,
+                  location: _testProposal.location,
+                  status: RegistrationStatus.refusee,
+                ),
+              ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("C'est noté. Tu ne participeras pas à Atelier poterie."),
+        findsOneWidget,
+      );
+    },
+  );
+}

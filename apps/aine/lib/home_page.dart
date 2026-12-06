@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 
@@ -15,10 +16,14 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.loadProposal,
+    required this.answerProposal,
   });
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final LoadProposal loadProposal;
+  final AnswerProposal answerProposal;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -57,6 +62,48 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final controller = widget.controller;
+
+    if (!_loading && _loadError == null && _careRecipient != null) {
+      final name = _careRecipient!.fullName.trim();
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        name.isEmpty ? 'Bonjour' : 'Bonjour $name',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: ProposalPanel(
+                        careRecipientId: _careRecipient!.id,
+                        loadProposal: widget.loadProposal,
+                        answerProposal: widget.answerProposal,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ..._signOut(theme, controller),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -70,27 +117,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   ..._greeting(theme),
                   const SizedBox(height: 48),
-                  OutlinedButton.icon(
-                    onPressed: controller.busy ? null : controller.signOut,
-                    icon: const Icon(Icons.logout, size: 32),
-                    label: const Text('Se déconnecter'),
-                  ),
-                  // Sans réseau, la déconnexion échoue : sans ce message,
-                  // le bouton semblerait ne rien faire.
-                  if (controller.error case final error?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    ),
+                  ..._signOut(theme, controller),
                 ],
               ),
             ),
@@ -99,6 +126,32 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  /// Le bouton de déconnexion et son message d'échec. Les deux écrans de
+  /// l'accueil le portent : sans lui, la personne aidée resterait bloquée.
+  List<Widget> _signOut(ThemeData theme, AuthController controller) => [
+        OutlinedButton.icon(
+          onPressed: controller.busy ? null : controller.signOut,
+          icon: const Icon(Icons.logout, size: 32),
+          label: const Text('Se déconnecter'),
+        ),
+        // Sans réseau, la déconnexion échoue : sans ce message, le bouton
+        // semblerait ne rien faire.
+        if (controller.error case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+          ),
+      ];
 
   List<Widget> _greeting(ThemeData theme) {
     if (_loading) {

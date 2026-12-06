@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
 import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/theme.dart';
@@ -79,20 +80,86 @@ class _FakeLinkedCareRecipient {
   }
 }
 
+/// Faux ProposalRepository en mémoire.
+class _FakeProposalRepository implements ProposalRepository {
+  _FakeProposalRepository({this.pendingResult = const Result.ok(null)});
+
+  Result<ActivityProposal?> pendingResult;
+  AppError? answerFailure;
+  int pendingCalls = 0;
+  int answerCalls = 0;
+  String? lastRegistrationId;
+  bool? lastAccepted;
+
+  @override
+  Future<Result<ActivityProposal?>> pendingProposal({
+    required String careRecipientId,
+  }) async {
+    pendingCalls++;
+    return pendingResult;
+  }
+
+  @override
+  Future<Result<ActivityProposal>> answerProposal({
+    required String registrationId,
+    required bool accepted,
+  }) async {
+    answerCalls++;
+    lastRegistrationId = registrationId;
+    lastAccepted = accepted;
+    final failure = answerFailure;
+    if (failure != null) return Result.err(failure);
+
+    final proposal = pendingResult.when(
+      ok: (p) => p,
+      err: (_) => null,
+    );
+    return Result.ok(
+      ActivityProposal(
+        registrationId: registrationId,
+        activityTitle: proposal?.activityTitle ?? 'Activité',
+        startsAt: proposal?.startsAt ?? DateTime(2026, 12, 10, 14),
+        endsAt: proposal?.endsAt ?? DateTime(2026, 12, 10, 16),
+        location: proposal?.location ?? '',
+        status: accepted
+            ? RegistrationStatus.acceptee
+            : RegistrationStatus.refusee,
+      ),
+    );
+  }
+}
+
 const _jeanne = CareRecipient(id: 'proche-1', fullName: 'Jeanne Martin');
+
+final _sampleProposal = ActivityProposal(
+  registrationId: 'reg-42',
+  activityTitle: 'Gym douce',
+  startsAt: DateTime(2026, 12, 10, 10, 0),
+  endsAt: DateTime(2026, 12, 10, 11, 30),
+  location: 'Foyer rural',
+  status: RegistrationStatus.proposee,
+);
 
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
+  _FakeProposalRepository? proposalRepo,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
+  final repo = proposalRepo ?? _FakeProposalRepository();
+  final proposalUseCases = ProposalUseCases.fromRepository(repo);
   await tester.pumpWidget(
-    App(auth: controller, getLinkedCareRecipient: loader.call),
+    App(
+      auth: controller,
+      getLinkedCareRecipient: loader.call,
+      loadProposal: proposalUseCases.loadProposal,
+      answerProposal: proposalUseCases.answerProposal,
+    ),
   );
   await tester.pumpAndSettle();
   return backend;
@@ -156,8 +223,15 @@ void main() {
     final backend = _FakeBackend();
     final controller = AuthController(AuthUseCases.fromRepository(backend));
     await controller.init();
+    final repo = _FakeProposalRepository();
+    final proposalUseCases = ProposalUseCases.fromRepository(repo);
     await tester.pumpWidget(
-      App(auth: controller, getLinkedCareRecipient: () => pending.future),
+      App(
+        auth: controller,
+        getLinkedCareRecipient: () => pending.future,
+        loadProposal: proposalUseCases.loadProposal,
+        answerProposal: proposalUseCases.answerProposal,
+      ),
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -216,5 +290,121 @@ void main() {
     await _launch(tester);
     final context = tester.element(find.text('Bonjour Jeanne Martin'));
     expect(MediaQuery.textScalerOf(context).scale(10), 20);
+  });
+
+  testWidgets(
+      'une proposition en attente affiche titre, créneau et deux boutons Oui / Non',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(find.text('Gym douce'), findsOneWidget);
+    expect(find.textContaining('10/12/2026'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Non'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ListView), findsNothing);
+  });
+
+  testWidgets(
+      'Oui enregistre accepted: true une seule fois et confirme la participation',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(repo.answerCalls, 1);
+    expect(repo.lastAccepted, isTrue);
+    expect(
+      find.text("C'est noté. Tu participeras à Gym douce."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'Non enregistre accepted: false et confirme le refus de participation',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+    await tester.pumpAndSettle();
+
+    expect(repo.answerCalls, 1);
+    expect(repo.lastAccepted, isFalse);
+    expect(
+      find.text("C'est noté. Tu ne participeras pas à Gym douce."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'un échec d\'enregistrement affiche le message et laisse les deux boutons actifs',
+      (tester) async {
+    final repo = _FakeProposalRepository(
+      pendingResult: Result.ok(_sampleProposal),
+    )..answerFailure = const AppError(
+        AppErrorCode.unexpected,
+        "Ta réponse n'a pas pu être enregistrée. Réessaie.",
+      );
+    await _launch(tester, proposalRepo: repo);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Ta réponse n'a pas pu être enregistrée. Réessaie."),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Oui'))
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Non'))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets(
+      'sans proposition, phrase d\'attente affichée et salutation visible',
+      (tester) async {
+    final repo = _FakeProposalRepository(pendingResult: const Result.ok(null));
+    await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+    expect(
+      find.text('Aucune activité proposée pour le moment.'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Oui'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Non'), findsNothing);
+  });
+
+  testWidgets(
+      'le bouton Se déconnecter reste présent et fonctionne quand une proposition est affichée',
+      (tester) async {
+    final repo =
+        _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
+    final backend = await _launch(tester, proposalRepo: repo);
+
+    expect(find.text('Gym douce'), findsOneWidget);
+    expect(find.text('Se déconnecter'), findsOneWidget);
+
+    await tester.tap(find.text('Se déconnecter'));
+    await tester.pumpAndSettle();
+
+    expect(backend.signedIn, isFalse);
+    expect(find.text('Connexion'), findsOneWidget);
   });
 }
