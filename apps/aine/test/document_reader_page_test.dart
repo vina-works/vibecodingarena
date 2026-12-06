@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_aine/document_picker.dart';
 import 'package:vca_aine/document_reader_page.dart';
 import 'package:vca_aine/speech.dart';
-import 'package:vca_aine/theme.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -74,7 +74,7 @@ Future<void> _open(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: readableTheme(),
+      theme: buildSimoneTheme(taille: SimoneTaille.senior),
       home: DocumentReaderPage(
         extractText: ocr.call,
         pickImage: (picker ?? _FakePicker()).call,
@@ -106,7 +106,7 @@ void main() {
     final size = tester.getSize(
       find.widgetWithText(FilledButton, 'Prendre une photo'),
     );
-    expect(size.height, greaterThanOrEqualTo(minTapTarget));
+    expect(size.height, greaterThanOrEqualTo(SimoneTaille.senior.cible));
   });
 
   testWidgets('la photo est lue puis le texte s\'affiche en très grand', (

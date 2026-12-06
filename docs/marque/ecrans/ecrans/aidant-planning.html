@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simone : Planning</title>
+<meta name="description" content="Aidant : le mois, et les jours où il manque quelqu'un">
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/composants.css">
+<script src="../scripts/simone.js" defer></script>
+</head>
+<body class="ecran">
+<div class="barre-etat" aria-hidden="true"><span>9:41</span><span class="barre-etat__icones"><i style="width:18px;height:11px"></i><i style="width:15px;height:11px;border-radius:50% 50% 2px 2px"></i><i style="width:27px;height:13px;border-radius:4px"></i></span></div>
+<header class="s-tete">
+  <div class="s-tete__textes"><p class="t-surtitre">Planning de Robert</p><h1 class="s-tete__titre">Décembre 2026</h1></div>
+  <button type="button" class="s-lecture" data-ecouter="main" aria-pressed="false" aria-label="Écouter cet écran"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#lecture"/></svg></button>
+</header>
+<main class="ecran-corps">
+  <div class="s-mois__entete">
+    <a class="s-retour" href="#"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#gauche"/></svg>Nov.</a>
+    <a class="s-retour" href="#" style="padding:0 var(--espace-1) 0 var(--espace-3)">Janv.<svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#droite"/></svg></a>
+  </div>
+  <div class="s-mois__grille" role="group" aria-label="Décembre 2026">
+      <span class="s-mois__jsem" aria-hidden="true">L</span><span class="s-mois__jsem" aria-hidden="true">M</span><span class="s-mois__jsem" aria-hidden="true">M</span><span class="s-mois__jsem" aria-hidden="true">J</span><span class="s-mois__jsem" aria-hidden="true">V</span><span class="s-mois__jsem" aria-hidden="true">S</span><span class="s-mois__jsem" aria-hidden="true">D</span>
+      <span aria-hidden="true"></span>
+      <button type="button" class="s-jour" aria-label="1 décembre, tout est pris en charge" aria-pressed="false">1<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="2 décembre, tout est pris en charge" aria-pressed="false">2<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="3 décembre, tout est pris en charge" aria-pressed="false">3<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="4 décembre" aria-pressed="false">4</button>
+      <button type="button" class="s-jour s-jour--aujourdhui" aria-label="5 décembre, aujourd'hui, tout est pris en charge" aria-pressed="false">5<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="6 décembre, tout est pris en charge" aria-pressed="false">6<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="7 décembre" aria-pressed="false">7</button>
+      <button type="button" class="s-jour" aria-label="8 décembre, tout est pris en charge" aria-pressed="false">8<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="9 décembre, tout est pris en charge" aria-pressed="false">9<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour s-jour--choisi" aria-label="10 décembre, il manque quelqu'un" aria-pressed="true">10<span class="s-jour__manque" aria-hidden="true">!</span></button>
+      <button type="button" class="s-jour" aria-label="11 décembre, tout est pris en charge" aria-pressed="false">11<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="12 décembre, il manque quelqu'un" aria-pressed="false">12<span class="s-jour__manque" aria-hidden="true">!</span></button>
+      <button type="button" class="s-jour" aria-label="13 décembre, tout est pris en charge" aria-pressed="false">13<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="14 décembre" aria-pressed="false">14</button>
+      <button type="button" class="s-jour" aria-label="15 décembre, tout est pris en charge" aria-pressed="false">15<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="16 décembre, tout est pris en charge" aria-pressed="false">16<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="17 décembre, tout est pris en charge" aria-pressed="false">17<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="18 décembre" aria-pressed="false">18</button>
+      <button type="button" class="s-jour" aria-label="19 décembre, il manque quelqu'un" aria-pressed="false">19<span class="s-jour__manque" aria-hidden="true">!</span></button>
+      <button type="button" class="s-jour" aria-label="20 décembre, tout est pris en charge" aria-pressed="false">20<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="21 décembre" aria-pressed="false">21</button>
+      <button type="button" class="s-jour" aria-label="22 décembre, tout est pris en charge" aria-pressed="false">22<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="23 décembre, tout est pris en charge" aria-pressed="false">23<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="24 décembre, tout est pris en charge" aria-pressed="false">24<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="25 décembre, tout est pris en charge" aria-pressed="false">25<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="26 décembre, tout est pris en charge" aria-pressed="false">26<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="27 décembre, tout est pris en charge" aria-pressed="false">27<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="28 décembre" aria-pressed="false">28</button>
+      <button type="button" class="s-jour" aria-label="29 décembre, tout est pris en charge" aria-pressed="false">29<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="30 décembre, tout est pris en charge" aria-pressed="false">30<span class="s-jour__marque" aria-hidden="true"></span></button>
+      <button type="button" class="s-jour" aria-label="31 décembre, il manque quelqu'un" aria-pressed="false">31<span class="s-jour__manque" aria-hidden="true">!</span></button>
+  </div>
+  <p class="s-legende"><span><span class="s-jour__marque" aria-hidden="true"></span>Tout est pris en charge</span><span><span class="s-jour__manque" aria-hidden="true" style="display:inline-block;text-align:center">!</span>Il manque quelqu'un</span></p>
+  <section class="s-carte" aria-labelledby="t-jour">
+    <h2 class="t-titre-2" id="t-jour">Jeudi 10 décembre</h2>
+    <ul class="pile-2" role="list">
+      <li class="s-pris"><span class="s-statut s-statut--personne" style="padding:2px;min-height:0"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#cercle-vide"/></svg><span class="sr-only">Personne</span></span><span><b>10 h</b>, Pharmacie, personne</span></li>
+      <li class="s-pris"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche-pleine"/></svg><span><b>13 h 30</b>, Atelier jardin, <button type="button" class="s-prenom" data-personne="maxime">Maxime</button></span></li>
+      <li class="s-pris"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#coche-pleine"/></svg><span><b>18 h</b>, Appel, <button type="button" class="s-prenom" data-personne="alyah">Alyah</button></span></li>
+    </ul>
+    <button type="button" class="s-btn s-btn--engagement s-btn--plein">Pharmacie : je m'en occupe</button>
+  </section>
+</main>
+<nav class="s-nav" aria-label="Menu principal"><a class="s-nav__item" href="aidant-accueil.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#accueil"/></svg></span>Accueil</a><a class="s-nav__item" href="aidant-planning.html" aria-current="page"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#calendrier-plein"/></svg></span>Planning</a><a class="s-nav__item s-nav__item--centre" href="aidant-cercle.html"><svg class="s-nav__dome" width="130.76" height="41" viewBox="0 0 130.76 41" aria-hidden="true" style="margin-left:-65.38px;top:-40px"><path class="s-nav__dome-fond" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76 V41 H0 Z"/><path class="s-nav__dome-trait" d="M0 38.5 H14.0 A10 10 0 0 0 23.09 32.66 A46.5 46.5 0 0 1 107.67 32.66 A10 10 0 0 0 116.76 38.5 H130.76"/></svg><span class="s-nav__pilule"></span><svg class="icone s-nav__symbole" aria-hidden="true"><use href="../icones/icones.svg#symbole"/></svg><span class="s-nav__libelle">Cercle</span></a><a class="s-nav__item" href="aidant-activites.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#sortie"/></svg></span>Activités</a><a class="s-nav__item" href="aidant-equite.html"><span class="s-nav__pilule"><svg class="icone" aria-hidden="true"><use href="../icones/icones.svg#equite"/></svg></span>Équité</a></nav>
+</body>
+</html>

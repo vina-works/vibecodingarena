@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr" data-cible="famille" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simone : écrans de l'app</title>
+<link rel="stylesheet" href="styles/tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E9E2D4; color: var(--c-encre); font-family: var(--f-texte); font-size: 18px; line-height: 1.5; }
+  .haut { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between;
+          padding: 16px 40px; background: var(--c-papier); border-bottom: 3px solid var(--c-encre); }
+  .haut img { height: 36px; display: block; }
+  .haut h1 { font: 800 26px/1.2 var(--f-titre); margin: 0; }
+  .themes { display: flex; gap: 8px; align-items: center; font-weight: 700; }
+  .themes button { min-height: 48px; padding: 0 18px; border: 3px solid var(--c-encre); border-radius: 12px; background: var(--c-carte); font: 700 17px var(--f-texte); color: var(--c-encre); cursor: pointer; }
+  .themes button[aria-pressed="true"] { background: var(--c-foret-profond); color: #fff; border-color: var(--c-foret-profond); }
+  .themes button:focus-visible { outline: 3px solid var(--c-encre); outline-offset: 2px; }
+  main { padding: 24px 40px 80px; }
+  .intro { max-width: 880px; margin: 8px 0 24px; }
+  .intro p { margin: 0 0 8px; }
+  h2 { font: 800 30px/1.2 var(--f-titre); margin: 40px 0 4px; }
+  h2 + p { margin: 0 0 24px; max-width: 880px; color: var(--c-encre-douce); }
+  .rang { display: flex; flex-wrap: wrap; gap: 40px 32px; align-items: flex-start; }
+  figure { margin: 0; width: 414px; }
+  .tel { position: relative; width: 414px; height: 868px; padding: 12px; border-radius: 60px; background: #1F2A2E; }
+  .tel::after { content: ""; position: absolute; top: 23px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 1; pointer-events: none; }
+  .tel iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 48px; background: var(--c-papier); }
+  figcaption { margin-top: 12px; font-size: 17px; line-height: 1.4; }
+  figcaption b { display: block; font-size: 18px; }
+  figcaption a { color: var(--c-foret-profond); font-weight: 700; }
+</style>
+</head>
+<body>
+<header class="haut">
+  <div style="display:flex;gap:20px;align-items:center">
+    <img src="../logo/simone-logotype-A6-nom-foret.svg" alt="Simone">
+    <h1>Les écrans de l'app, design figé</h1>
+  </div>
+  <div class="themes" role="group" aria-label="Thème des écrans">
+    <span>Thème :</span>
+    <button type="button" data-theme-choix="" aria-pressed="true">Celui de chaque écran</button>
+    <button type="button" data-theme-choix="clair" aria-pressed="false">Clair</button>
+    <button type="button" data-theme-choix="sombre" aria-pressed="false">Sombre</button>
+    <button type="button" data-theme-choix="contraste" aria-pressed="false">Contraste élevé</button>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <p>Chaque cadre est une vraie page HTML de 390 × 844 (iPhone 14 et suivants), ouverte dans un téléphone. Les écrans sont cliquables : menu du bas, prénoms soulignés (fiche « Qui est-ce ? »), bouton Écouter (lecture à voix haute), puces de l'équité, choix de la dépense.</p>
+    <p>Tout vient du design system v4 : <code>styles/tokens.css</code> (couleurs, typo, tailles, 3 thèmes) et <code>styles/composants.css</code> (un bloc par composant, avec le widget Flutter en tête). Le README donne la correspondance complète pour l'équipe Flutter.</p>
+  </div>
+
+  <h2>Robert, l'aîné</h2>
+  <p>Thème senior : texte 26 px, boutons de 84 px, un mot sous chaque icône, Écouter partout, une question par écran.</p>
+  <div class="rang">
+    <figure><div class="tel"><iframe src="ecrans/robert-journee.html" title="Robert, Ma journée"></iframe></div><figcaption><b>1. Ma journée</b>La date en grand, les prénoms soulignés. <a href="ecrans/robert-journee.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-activite.html" title="Robert, Une activité pour vous"></iframe></div><figcaption><b>2. Une activité pour vous</b>Tout s'écoute, deux grands choix, pas de menu. <a href="ecrans/robert-activite.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-activite.html?fiche=maxime" title="Robert, fiche Qui est-ce de Maxime"></iframe></div><figcaption><b>3. Qui est-ce ?</b>La fiche qui s'ouvre en touchant un prénom. <a href="ecrans/robert-activite.html?fiche=maxime">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-appeler.html" title="Robert, Appeler"></iframe></div><figcaption><b>4. Appeler</b>Le prénom pour la fiche, le bouton pour appeler. <a href="ecrans/robert-appeler.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-semaine.html" title="Robert, Ma semaine"></iframe></div><figcaption><b>5. Ma semaine</b>Une liste, pas une grille. Aujourd'hui encadré. <a href="ecrans/robert-semaine.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-messages.html" title="Robert, Mes messages"></iframe></div><figcaption><b>6. Mes messages</b>Lire, écouter, répondre en parlant, envoyer une photo. <a href="ecrans/robert-messages.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-jour-grand.html" title="Robert, grand texte et contraste élevé"></iframe></div><figcaption><b>7. Grand texte, contraste élevé</b>32 px, boutons de 96 px, un jour par écran. <a href="ecrans/robert-jour-grand.html">Ouvrir</a></figcaption></figure>
+  </div>
+
+  <h2>Les aidants</h2>
+  <p>Thème famille : texte 20 px, cibles de 56 px, menu à cinq entrées toujours visibles (Accueil, Planning, Cercle, Activités, Équité), Cercle au centre avec le symbole Simone sur un dôme. Statuts en trois signes : forme, mot, couleur.</p>
+  <div class="rang">
+    <figure><div class="tel"><iframe src="ecrans/aidant-pour-qui.html" title="Aidant, Pour qui"></iframe></div><figcaption><b>8. Pour qui ?</b>On choisit le parent avant le tableau de bord. <a href="ecrans/aidant-pour-qui.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-compte.html" title="Aidant, Mon compte"></iframe></div><figcaption><b>9. Mon compte</b>Ouvert par la roue Compte de « Pour qui ? » : profil et photo, proches, alertes, affichage, formule, sécurité. <a href="ecrans/aidant-compte.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-accueil.html" title="Aidant, Accueil"></iframe></div><figcaption><b>10. Accueil</b>Ce qui reste à prendre, en premier. Un seul bouton « Je m'en occupe » plein. <a href="ecrans/aidant-accueil.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-planning.html" title="Aidant, Planning"></iframe></div><figcaption><b>11. Planning</b>Le mois : un point quand tout est pris, « ! » quand il manque quelqu'un. <a href="ecrans/aidant-planning.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-activites.html" title="Aidant, Activités"></iframe></div><figcaption><b>12. Activités à venir</b>On propose, Robert choisit. <a href="ecrans/aidant-activites.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-depense.html" title="Aidant, J'ai payé pour Robert"></iframe></div><figcaption><b>13. J'ai payé pour Robert</b>Gros champ, quatre choix, le ticket en photo. <a href="ecrans/aidant-depense.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-equite.html" title="Aidant, Équité ce mois-ci"></iframe></div><figcaption><b>14. Équité, ce mois-ci</b>Deux jauges, une couleur par aidant. Touchez un prénom. <a href="ecrans/aidant-equite.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-equite.html?aidant=kate" title="Aidant, Équité, part de Kate"></iframe></div><figcaption><b>15. Équité, la part de Kate</b>Sa part garde sa couleur, les autres pâlissent. <a href="ecrans/aidant-equite.html?aidant=kate">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-equite-annee.html" title="Aidant, Équité sur 1 an"></iframe></div><figcaption><b>16. Équité, sur 1 an</b>Mois par mois, le mois en cours en noir. <a href="ecrans/aidant-equite-annee.html">Ouvrir</a></figcaption></figure>
+  </div>
+
+  <h2>Vie sociale</h2>
+  <p>L'inverse de Famileo : ce sont les activités qui envoient à la famille les photos de l'aîné, et disent s'il est venu. Le cercle discute avec Robert ; chaque mois, un carnet.</p>
+  <div class="rang">
+    <figure><div class="tel"><iframe src="ecrans/aidant-journal.html" title="Aidant, Journal de Robert"></iframe></div><figcaption><b>17. Journal de Robert</b>Présence (« est venu », « pas cette fois ») et photos des activités. <a href="ecrans/aidant-journal.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-cercle.html" title="Aidant, Tout le cercle"></iframe></div><figcaption><b>18. Tout le cercle</b>Un fil avec Robert, des photos qui rejoignent le carnet, et le carnet du mois posé dans le fil. <a href="ecrans/aidant-cercle.html">Ouvrir</a> ou <a href="ecrans/aidant-cercle.html?defiler=carnet">voir le carnet</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-carnet.html" title="Aidant, Carnet du mois"></iframe></div><figcaption><b>19. Carnet du mois</b>PDF, impression, ou papier par la poste (Famille+). <a href="ecrans/aidant-carnet.html">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/aidant-formules.html" title="Aidant, Formules"></iframe></div><figcaption><b>20. Formules</b>Simone ou Famille+, tarifs à tester. <a href="ecrans/aidant-formules.html">Ouvrir</a></figcaption></figure>
+  </div>
+
+  <h2>Thèmes</h2>
+  <p>Les mêmes écrans, sans une ligne de CSS en plus : seul l'attribut <code>data-theme</code> change. Le bouton en haut de page applique un thème à tous les écrans.</p>
+  <div class="rang">
+    <figure><div class="tel"><iframe src="ecrans/aidant-accueil.html?theme=sombre" title="Aidant, Accueil, thème sombre"></iframe></div><figcaption><b>Sombre</b>Accueil des aidants, pour le soir. <a href="ecrans/aidant-accueil.html?theme=sombre">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-activite.html?theme=contraste" title="Robert, activité, contraste élevé"></iframe></div><figcaption><b>Contraste élevé</b>L'activité proposée à Robert, noir sur blanc cassé. <a href="ecrans/robert-activite.html?theme=contraste">Ouvrir</a></figcaption></figure>
+    <figure><div class="tel"><iframe src="ecrans/robert-journee.html?theme=sombre" title="Robert, Ma journée, thème sombre"></iframe></div><figcaption><b>Sombre, côté Robert</b>Ma journée, le soir. <a href="ecrans/robert-journee.html?theme=sombre">Ouvrir</a></figcaption></figure>
+  </div>
+</main>
+<script>
+  // Le cadre ajoute la barre d'état ; le choix de thème s'applique à tous les écrans.
+  var frames = Array.prototype.slice.call(document.querySelectorAll("iframe"));
+  frames.forEach(function (f) { f.dataset.src = f.getAttribute("src"); });
+  function appliquer(theme) {
+    frames.forEach(function (f) {
+      var u = new URL(f.dataset.src, location.href);
+      u.searchParams.set("cadre", "1");
+      if (theme) u.searchParams.set("theme", theme);
+      f.src = u.pathname.split("/").slice(-2).join("/") + u.search;
+    });
+  }
+  document.querySelectorAll("[data-theme-choix]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("[data-theme-choix]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      appliquer(b.dataset.themeChoix);
+    });
+  });
+  appliquer("");
+</script>
+</body>
+</html>
