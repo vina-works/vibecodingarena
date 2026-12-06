@@ -446,17 +446,16 @@ Future<_FakeBackend> _launch(
   return backend;
 }
 
-/// L'accueil seul, avec la police Roboto du SDK Flutter. Les tests écrivent en
+/// L'accueil seul, avec la police Roboto du dépôt. Les tests écrivent en
 /// Ahem, dont chaque lettre est aussi large que haute : les phrases y passent sur
 /// deux fois plus de lignes que sur un téléphone, et un test de hauteur mentirait.
 Future<void> _pumpHomeWithRealFont(
   WidgetTester tester, {
   _FakeProposalRepository? proposalRepo,
 }) async {
-  final root = Platform.environment['FLUTTER_ROOT']!;
-  final bytes = File(
-    '$root/bin/cache/artifacts/material_fonts/roboto-regular.ttf',
-  ).readAsBytesSync();
+  // Police Roboto (licence Apache 2.0, voir test/fonts/LICENSE.txt) : elle n'est pas
+  // présente dans tous les SDK Flutter, par exemple celui de la CI.
+  final bytes = File('test/fonts/Roboto-Regular.ttf').readAsBytesSync();
   final loader = FontLoader('Roboto')
     ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
