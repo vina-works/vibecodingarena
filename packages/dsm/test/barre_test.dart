@@ -103,6 +103,9 @@ void main() {
       expect(find.byType(SimoneSymbole), findsOneWidget);
       expect(find.byIcon(Icons.groups_outlined), findsNothing);
       expect(tester.getSize(find.byType(SimoneSymbole)), const Size(60, 60));
+      // Le dôme dépasse de 36 px au-dessus de la barre.
+      final barre = tester.getSize(find.byType(SimoneBarre));
+      expect(barre.height, SimoneTaille.famille.barre + 36);
     },
   );
 
@@ -113,14 +116,6 @@ void main() {
     expect(
       tester.getSize(find.byType(SimoneBarre)).height,
       SimoneTaille.famille.barre,
-    );
-  });
-
-  testWidgets('le dôme dépasse de 36 px au-dessus de la barre', (tester) async {
-    await tester.pumpWidget(_app());
-    expect(
-      tester.getSize(find.byType(SimoneBarre)).height,
-      SimoneTaille.famille.barre + 36,
     );
   });
 

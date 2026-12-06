@@ -42,10 +42,9 @@ class SimoneBarre extends StatefulWidget {
   /// Index de l'entrée posée sur le dôme, avec le symbole à la place de son icône.
   final int? centre;
 
-  /// Hauteur dont le dôme dépasse au-dessus de la barre.
+  /// Le dôme dépasse de 36 px au-dessus de la barre, mesure 96 px de diamètre
+  /// et porte un symbole de 60 px.
   static const sortieDome = 36.0;
-
-  /// Diamètre extérieur du dôme et côté du symbole qu'il porte.
   static const diametreDome = 96.0;
   static const tailleSymbole = 60.0;
 

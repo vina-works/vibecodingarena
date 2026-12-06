@@ -4,19 +4,18 @@ import 'package:flutter/material.dart';
 
 import 'extension.dart';
 
-/// Le symbole Simone : trois arcs coupés dans l'axe du centre, écartés de 8°,
-/// autour d'un point. Ses couleurs viennent de [SimoneCouleurs] : en sombre,
-/// il passe en monochrome papier, comme le veulent les règles du logo.
+/// Le symbole Simone : trois arcs coupés dans l'axe du centre autour d'un point.
+/// Couleurs de [SimoneCouleurs] : en sombre, il passe en monochrome papier.
 class SimoneSymbole extends StatelessWidget {
   const SimoneSymbole({super.key, this.taille = 60});
 
-  /// Côté du carré qui contient le symbole, en pixels logiques.
+  /// Côté du carré qui le contient, en pixels logiques.
   final double taille;
 
   @override
   Widget build(BuildContext context) {
-    final couleurs =
-        Theme.of(context).extension<SimoneCouleurs>() ?? SimoneCouleurs.clair;
+    final theme = Theme.of(context);
+    final couleurs = theme.extension<SimoneCouleurs>() ?? SimoneCouleurs.clair;
     return ExcludeSemantics(
       child: CustomPaint(
         size: Size.square(taille),
@@ -35,7 +34,6 @@ class _SymbolePeintre extends CustomPainter {
   // Mesures du symbole validé, sur un rayon extérieur de 512 : anneau de 360,7 à 512, point de 128.
   static const _interieur = 360.7 / 512;
   static const _point = 128 / 512;
-
   // Chaque arc couvre 112°, séparé du suivant par 8°. Le premier part de -86° (0° = 3 h).
   static const _depart = -86.0;
   static const _ouverture = 112.0;
