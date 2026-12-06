@@ -1356,8 +1356,11 @@ void main() {
       await _launch(tester, subscriptionServer: server);
 
       server.row = null;
+      var reads = server.requests.length;
       await tester.tap(find.text('Vérifier à nouveau'));
       await tester.pumpAndSettle();
+      // Une seule lecture : le paywall n'est pas recréé, il ne relit pas.
+      expect(server.requests.length - reads, 1);
 
       expect(find.text("Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant."), findsOneWidget);
       expect(find.text(eldersText), findsOneWidget);
@@ -1365,9 +1368,12 @@ void main() {
 
       // La lecture suivante réussit : la phrase d'erreur disparaît.
       server.row = _subscriptionRow();
+      reads = server.requests.length;
       await tester.tap(find.text('Vérifier à nouveau'));
       await tester.pumpAndSettle();
       expect(find.textContaining("pas pu vérifier"), findsNothing);
+      // Deux lectures : celle de l'accueil, puis celle du paywall recréé.
+      expect(server.requests.length - reads, 2);
     });
 
     testWidgets("si l'accès s'arrête pendant que l'app est ouverte, le retour au premier plan affiche le paywall", (
