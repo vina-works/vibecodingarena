@@ -28,7 +28,7 @@ void main() {
   test("un récap vide annonce qu'il n'y a rien de nouveau", () {
     expect(
       buildRecapSpeech(_recap(const [])),
-      "Aujourd'hui, rien de nouveau n'a été publié. Repose-toi bien.",
+      "Aujourd'hui, rien de nouveau n'a été publié. Reposez-vous bien.",
     );
   });
 
@@ -44,8 +44,8 @@ void main() {
 
     expect(
       speech,
-      'Voici ta journée. Promenade au jardin. Ton humeur : Contente. '
-      'Ton repas : Purée et poulet.',
+      'Voici votre journée. Promenade au jardin. Votre humeur : Contente. '
+      'Votre repas : Purée et poulet.',
     );
   });
 
@@ -57,8 +57,8 @@ void main() {
 
     expect(
       speech,
-      'Voici ta journée. Atelier musique. Ton humeur : Joyeuse. '
-      'Promenade au jardin. Ton repas : Soupe.',
+      'Voici votre journée. Atelier musique. Votre humeur : Joyeuse. '
+      'Promenade au jardin. Votre repas : Soupe.',
     );
   });
 
@@ -74,8 +74,8 @@ void main() {
 
     expect(
       speech,
-      'Voici ta journée. Atelier terminé ! Ton humeur : Calme. '
-      'Ton repas : Soupe ?',
+      'Voici votre journée. Atelier terminé ! Votre humeur : Calme. '
+      'Votre repas : Soupe ?',
     );
   });
 }

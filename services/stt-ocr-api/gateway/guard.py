@@ -1,4 +1,4 @@
-"""Garde ASGI exécutée avant FastAPI : auth X-API-Key, taille réelle du corps, file d'attente."""
+"""Garde ASGI exécutée avant FastAPI : auth jeton/clé, taille réelle du corps, file d'attente."""
 
 from __future__ import annotations
 
@@ -6,6 +6,9 @@ import asyncio
 import json
 import secrets
 from typing import Any, Awaitable, Callable
+from urllib.parse import parse_qs
+
+from gateway.tokens import MediaTokenVerifier, parse_bearer_value
 
 ASGIApp = Callable[[dict[str, Any], Callable[[], Awaitable[dict[str, Any]]], Callable[[dict[str, Any]], Awaitable[None]]], Awaitable[None]]
 
@@ -22,9 +25,9 @@ def extract_header_bytes(headers: list[tuple[bytes, bytes]], name: bytes) -> byt
     return None
 
 
-def is_valid_api_key_bytes(candidate: bytes | None, expected_ascii: bytes) -> bool:
+def is_valid_api_key_bytes(candidate: bytes | None, expected_ascii: bytes | None) -> bool:
     """Compare la clé en temps constant sur des octets ASCII uniquement."""
-    if not candidate:
+    if not candidate or expected_ascii is None:
         return False
     # Rejette tout octet non-ASCII avant comparaison.
     if any(b > 127 for b in candidate):
@@ -32,14 +35,45 @@ def is_valid_api_key_bytes(candidate: bytes | None, expected_ascii: bytes) -> bo
     return secrets.compare_digest(candidate, expected_ascii)
 
 
-def is_valid_api_key_str(candidate: str | None, expected_ascii: bytes) -> bool:
-    if not candidate:
+def is_valid_api_key_str(candidate: str | None, expected_ascii: bytes | None) -> bool:
+    if not candidate or expected_ascii is None:
         return False
     try:
         raw = candidate.encode("ascii")
     except UnicodeEncodeError:
         return False
     return secrets.compare_digest(raw, expected_ascii)
+
+
+def extract_bearer_token(headers: list[tuple[bytes, bytes]]) -> str | None:
+    """Extrait le jeton Bearer depuis l'en-tête Authorization."""
+    raw = extract_header_bytes(headers, b"authorization")
+    if not raw:
+        return None
+    try:
+        header_str = raw.decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    return parse_bearer_value(header_str)
+
+
+def has_secret_query_param(query_string: bytes) -> bool:
+    """Détecte si un secret est passé dans les paramètres d'URL."""
+    if not query_string:
+        return False
+    try:
+        params = parse_qs(query_string.decode("ascii"), keep_blank_values=True)
+    except UnicodeDecodeError:
+        return False
+    return any(name in params for name in ("token", "api_key", "key"))
+
+
+def _scope_for_http_path(path: str) -> str | None:
+    if path == "/ocr":
+        return "ocr"
+    if path == "/stt":
+        return "stt"
+    return None
 
 
 async def _send_json(
@@ -66,14 +100,18 @@ class ApiGuardMiddleware:
         self,
         app: ASGIApp,
         *,
-        api_key_bytes: bytes,
+        api_key_bytes: bytes | None = None,
+        token_verifier: MediaTokenVerifier | None = None,
         max_upload_bytes: int,
         max_pending: int,
         retry_after_seconds: int = 5,
         cors_allow_origins: tuple[str, ...] = ("*",),
     ) -> None:
+        if api_key_bytes is None and token_verifier is None:
+            raise ValueError("Au moins api_key_bytes ou token_verifier est requis.")
         self.app = app
         self.api_key_bytes = api_key_bytes
+        self.token_verifier = token_verifier
         self.max_upload_bytes = max_upload_bytes
         self.max_pending = max_pending
         self.retry_after_seconds = retry_after_seconds
@@ -108,8 +146,8 @@ class ApiGuardMiddleware:
         scope_type = scope.get("type")
 
         if scope_type == "websocket":
-            # Si l'en-tête X-API-Key est fourni, on le valide ici. S'il est absent,
-            # la route WebSocket exige un premier message JSON d'authentification.
+            # Ne consomme pas le jeton Bearer ici pour éviter une double consommation
+            # du jti anti-rejeu : la route WebSocket gère l'authentification complète.
             headers = scope.get("headers", [])
             provided = extract_header_bytes(headers, b"x-api-key")
             if provided is not None and not is_valid_api_key_bytes(provided, self.api_key_bytes):
@@ -131,7 +169,7 @@ class ApiGuardMiddleware:
             preflight_headers: list[tuple[bytes, bytes]] = [
                 *cors_headers,
                 (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
-                (b"access-control-allow-headers", b"Content-Type, X-API-Key"),
+                (b"access-control-allow-headers", b"Content-Type, Authorization, X-API-Key"),
                 (b"access-control-max-age", b"600"),
                 (b"content-length", b"0"),
             ]
@@ -154,9 +192,25 @@ class ApiGuardMiddleware:
             await self.app(scope, receive, send_with_cors)
             return
 
-        provided = extract_header_bytes(headers, b"x-api-key")
-        if not is_valid_api_key_bytes(provided, self.api_key_bytes):
-            await _send_json(send_with_cors, 401, {"detail": "Clé API absente ou invalide."})
+        if has_secret_query_param(scope.get("query_string", b"")):
+            await _send_json(
+                send_with_cors,
+                401,
+                {"detail": "Aucun jeton ni clé ne doit passer dans l'URL."},
+            )
+            return
+
+        provided_key = extract_header_bytes(headers, b"x-api-key")
+        key_ok = is_valid_api_key_bytes(provided_key, self.api_key_bytes)
+
+        expected_scope = _scope_for_http_path(path)
+        token_ok = False
+        if not key_ok and self.token_verifier is not None and expected_scope is not None:
+            bearer = extract_bearer_token(headers)
+            token_ok, _ = self.token_verifier.verify(bearer, expected_scope=expected_scope)
+
+        if not key_ok and not token_ok:
+            await _send_json(send_with_cors, 401, {"detail": "Authentification absente ou invalide."})
             return
 
         # Rejet immédiat si Content-Length annonce déjà un dépassement.

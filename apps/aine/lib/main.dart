@@ -36,7 +36,10 @@ Future<void> main() async {
   final proposal = composeProposal(Supabase.instance.client);
   // Sans service OCR configuré, l'accueil n'affiche pas « Lire un document ».
   final ocr = Env.isOcrConfigured
-      ? composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey)
+      ? composeOcr(
+          baseUrl: Env.ocrApiUrl,
+          supabaseClient: Supabase.instance.client,
+        )
       : null;
   final recap = composeRecap(Supabase.instance.client);
   runApp(
@@ -75,7 +78,7 @@ class _MissingConfig extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Configuration manquante : lance avec '
+              'Configuration manquante : lancez avec '
               '--dart-define=SUPABASE_URL=... et --dart-define=SUPABASE_PUBLISHABLE_KEY=...',
               textAlign: TextAlign.center,
             ),

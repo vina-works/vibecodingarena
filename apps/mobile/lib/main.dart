@@ -33,7 +33,9 @@ Future<void> main() async {
   await auth.init();
   final tasks = TasksFeature(client);
   final ocr = Env.isOcrConfigured
-      ? OcrController(composeOcr(baseUrl: Env.ocrApiUrl, apiKey: Env.ocrApiKey))
+      ? OcrController(
+          composeOcr(baseUrl: Env.ocrApiUrl, supabaseClient: client),
+        )
       : null;
   runApp(App(
     auth: auth,

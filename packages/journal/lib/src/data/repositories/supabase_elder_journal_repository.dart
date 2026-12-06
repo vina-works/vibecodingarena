@@ -7,12 +7,12 @@ import 'supabase_journal_repository.dart';
 
 const _forbiddenElderJournal = AppError(
   AppErrorCode.forbidden,
-  "Tu n'as pas accès aux nouvelles de cet établissement.",
+  "Vous n'avez pas accès aux nouvelles de cet établissement.",
 );
 
 const _unexpectedElderJournal = AppError(
   AppErrorCode.unexpected,
-  "Les nouvelles n'ont pas pu se charger. Réessaie.",
+  "Les nouvelles n'ont pas pu se charger. Réessayez.",
 );
 
 /// Implémentation Supabase de la lecture des nouvelles pour le compte Aîné lié.

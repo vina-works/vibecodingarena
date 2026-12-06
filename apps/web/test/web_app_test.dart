@@ -515,6 +515,50 @@ void main() {
     expect(find.text('Importer une affiche (OCR)'), findsOneWidget);
   });
 
+  testWidgets('masque Importer une affiche (OCR) quand OCR est null', (
+    tester,
+  ) async {
+    await _pumpWebApp(
+      tester,
+      const Size(1280, 800),
+      initialOrg: Organization(
+        id: 'org-1',
+        name: 'CCAS Lille',
+        type: OrganizationType.ccas,
+        address: '1 place Augustin Laurent, Lille',
+        createdAt: DateTime.utc(2026, 12, 5),
+      ),
+      ocr: null,
+    );
+
+    expect(find.text('Importer une affiche (OCR)'), findsNothing);
+  });
+
+  testWidgets(
+    'affiche Lire un document (OCR) dans le Journal EHPAD quand OCR est configuré',
+    (tester) async {
+      final ocr = OcrController(OcrUseCases.fromRepository(_FakeOcrRepo()));
+      await _pumpWebApp(
+        tester,
+        const Size(1280, 800),
+        initialOrg: Organization(
+          id: 'ehpad-1',
+          name: 'EHPAD des Ormes',
+          type: OrganizationType.ehpad,
+          address: '3 rue des Ormes, Lens',
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+        ocr: ocr,
+      );
+
+      expect(find.text('Journal EHPAD'), findsOneWidget);
+      await tester.tap(find.text('Journal EHPAD'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lire un document (OCR)'), findsOneWidget);
+    },
+  );
+
   testWidgets('affiche Carnets du mois pour un EHPAD et permet la génération', (
     tester,
   ) async {
