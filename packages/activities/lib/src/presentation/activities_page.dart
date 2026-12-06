@@ -205,15 +205,19 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
           }
           // Pendant une recherche, on montre ce qui est cherché, pas les suggestions.
           final suggestions = past || _word.trim().isNotEmpty ? const <Widget>[] : _suggestions(all, now);
-          return ListView(
+          // Construit à la demande (#137) : les dizaines d'activités d'un
+          // écran ne doivent pas être bâties à l'ouverture. Les suggestions
+          // gardent leur place en tête de liste.
+          return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              ...suggestions,
-              for (final (i, a) in shown.indexed) ...[
-                if (i > 0) const Divider(height: 1),
-                past ? _pastTile(a) : _upcomingTile(a, now),
-              ],
-            ],
+            itemCount: suggestions.length + shown.length * 2 - 1,
+            itemBuilder: (context, index) {
+              if (index < suggestions.length) return suggestions[index];
+              final i = index - suggestions.length;
+              if (i.isOdd) return const Divider(height: 1);
+              final a = shown[i ~/ 2];
+              return past ? _pastTile(a) : _upcomingTile(a, now);
+            },
           );
         },
         err: (error) => _scrollable(

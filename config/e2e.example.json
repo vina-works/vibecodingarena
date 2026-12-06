@@ -1,0 +1,19 @@
+{
+  "SUPABASE_URL": "https://supabase.example.test",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_exemple",
+  "E2E_PRINCIPAL_EMAIL": "principal@example.test",
+  "E2E_PRINCIPAL_PASSWORD": "mot-de-passe-fictif",
+  "E2E_PRINCIPAL_NAME": "Recette Principal",
+  "E2E_MEMBER_EMAIL": "membre@example.test",
+  "E2E_MEMBER_PASSWORD": "mot-de-passe-fictif",
+  "E2E_MEMBER_NAME": "Recette Membre",
+  "E2E_CARE_RECIPIENT": "Recette Proche E2E",
+  "E2E_EMPTY_CARE_RECIPIENT": "Recette Proche vide E2E",
+  "E2E_UPCOMING_ACTIVITY": "Atelier fictif à venir",
+  "E2E_UPCOMING_THEME": "Musique",
+  "E2E_PAST_ACTIVITY": "Atelier fictif passé avec photo",
+  "E2E_PAST_ACTIVITY_NO_PHOTO": "Atelier fictif passé sans photo",
+  "E2E_JOURNAL_CONTENT": "Entrée de journal fictive",
+  "E2E_JOURNAL_MOOD": "Bonne humeur",
+  "E2E_JOURNAL_MEAL": "A bien mangé"
+}

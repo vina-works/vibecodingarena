@@ -30,6 +30,42 @@ void main() {
         AppErrorCode.validation);
   });
 
+  test('createJournalEntry valide et nettoie le titre', () async {
+    final repo = FakeJournalRepository(const Result.ok([]));
+    final create = makeCreateJournalEntry(repository: repo);
+
+    final tooLong = await create(
+      ehpadId: 'ehpad-1',
+      careRecipientId: 'cr-1',
+      content: 'Contenu valide',
+      title: 'a' * 121,
+    );
+    expect(
+      tooLong.when(ok: (_) => null, err: (e) => e.code),
+      AppErrorCode.validation,
+    );
+    expect(
+      tooLong.when(ok: (_) => null, err: (e) => e.message),
+      'Le titre doit faire 120 caractères au plus.',
+    );
+
+    final okEmptyTitle = await create(
+      ehpadId: 'ehpad-1',
+      careRecipientId: 'cr-1',
+      content: 'Contenu valide',
+      title: '   ',
+    );
+    expect(okEmptyTitle.when(ok: (entry) => entry.title, err: (_) => 'err'), isNull);
+
+    final okTrimmed = await create(
+      ehpadId: 'ehpad-1',
+      careRecipientId: 'cr-1',
+      content: 'Contenu valide',
+      title: '  Atelier poterie  ',
+    );
+    expect(okTrimmed.when(ok: (entry) => entry.title, err: (_) => null), 'Atelier poterie');
+  });
+
   test('listEhpadResidents refuse un identifiant vide', () async {
     final repo = FakeJournalRepository(const Result.ok([]));
     final res = await makeListEhpadResidents(repository: repo)(ehpadId: '  ');
@@ -66,6 +102,10 @@ void main() {
     expect(find.text('Robert'), findsOneWidget);
 
     await tester.enterText(
+      find.widgetWithText(TextField, 'Titre (optionnel)'),
+      'Atelier poterie',
+    );
+    await tester.enterText(
       find.widgetWithText(TextField, 'Nouvelle du jour'),
       'Atelier peinture très apprécié ce matin',
     );
@@ -77,6 +117,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Atelier peinture très apprécié ce matin'), findsOneWidget);
+    expect(find.text('Atelier poterie'), findsOneWidget);
     expect(find.text('Humeur : Joyeux'), findsOneWidget);
   });
 }

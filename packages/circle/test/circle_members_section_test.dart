@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_circle/src/domain/entities/care_recipient.dart';
+import 'package:vca_circle/src/domain/entities/circle_invitation.dart';
 import 'package:vca_circle/src/domain/entities/circle_member.dart';
 import 'package:vca_circle/src/domain/usecases/create_care_recipient.dart';
 import 'package:vca_circle/src/domain/usecases/list_circle_members.dart';
 import 'package:vca_circle/src/domain/usecases/list_my_care_recipients.dart';
+import 'package:vca_circle/src/domain/usecases/list_pending_invitations.dart';
 import 'package:vca_circle/src/presentation/circle_members_section.dart';
 import 'package:vca_circle/src/presentation/circle_page.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_care_recipient_repository.dart';
+import 'fake_circle_invitation_repository.dart';
 
 const _simone = CareRecipient(id: 'proche-1', fullName: 'Simone');
 const _marcel = CareRecipient(id: 'proche-2', fullName: 'Marcel');
@@ -130,5 +133,110 @@ void main() {
     ]));
     await tester.pumpAndSettle();
     expect(_roleOf(tester, 'Yann'), 'Principal');
+  });
+
+  testWidgets('annuler une invitation déjà acceptée affiche le message, retire la ligne et montre le nouveau membre',
+      (tester) async {
+    final people = FakeCareRecipientRepository();
+    people.circleMembers['proche-1'] = [
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
+    ];
+    final invitations = FakeCircleInvitationRepository()
+      ..invitations.add(CircleInvitation(
+        id: 'inv-1',
+        careRecipientId: 'proche-1',
+        email: 'lea@exemple.fr',
+        invitedBy: 'p1',
+        createdAt: _joined,
+        expiresAt: _joined.add(const Duration(days: 7)),
+      ));
+
+    Future<Result<void>> revoke({required String invitationId}) async {
+      invitations.invitations.clear();
+      people.circleMembers['proche-1'] = [
+        ...people.circleMembers['proche-1']!,
+        CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: _joined, displayName: 'Léa'),
+      ];
+      return const Result.err(AppError(AppErrorCode.conflict, 'Cette invitation a déjà été acceptée.'));
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(children: [
+          CircleMembersSection(
+            careRecipientId: 'proche-1',
+            careRecipientName: 'Simone',
+            currentProfileId: 'p1',
+            listCircleMembers: makeListCircleMembers(repository: people),
+            listPendingInvitations: makeListPendingInvitations(repository: invitations, now: () => _joined),
+            revokeCircleInvitation: revoke,
+          ),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('lea@exemple.fr'), findsOneWidget);
+    expect(people.listMembersCalls, 1);
+    expect(invitations.listCalls, 1);
+
+    await tester.tap(find.text("Annuler l'invitation"));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cette invitation a déjà été acceptée.'), findsOneWidget);
+    expect(find.text('lea@exemple.fr'), findsNothing);
+    expect(find.text('Léa'), findsOneWidget);
+    expect(_roleOf(tester, 'Léa'), 'Membre');
+    expect(invitations.listCalls, 2);
+    expect(people.listMembersCalls, 2);
+  });
+
+  testWidgets('annuler une invitation introuvable affiche le message et retire la ligne', (tester) async {
+    final people = FakeCareRecipientRepository();
+    people.circleMembers['proche-1'] = [
+      CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),
+    ];
+    final invitations = FakeCircleInvitationRepository()
+      ..invitations.add(CircleInvitation(
+        id: 'inv-1',
+        careRecipientId: 'proche-1',
+        email: 'lea@exemple.fr',
+        invitedBy: 'p1',
+        createdAt: _joined,
+        expiresAt: _joined.add(const Duration(days: 7)),
+      ));
+
+    Future<Result<void>> revoke({required String invitationId}) async {
+      invitations.invitations.clear();
+      return const Result.err(AppError(AppErrorCode.notFound, "Cette invitation n'existe plus."));
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(children: [
+          CircleMembersSection(
+            careRecipientId: 'proche-1',
+            careRecipientName: 'Simone',
+            currentProfileId: 'p1',
+            listCircleMembers: makeListCircleMembers(repository: people),
+            listPendingInvitations: makeListPendingInvitations(repository: invitations, now: () => _joined),
+            revokeCircleInvitation: revoke,
+          ),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('lea@exemple.fr'), findsOneWidget);
+    expect(people.listMembersCalls, 1);
+    expect(invitations.listCalls, 1);
+
+    await tester.tap(find.text("Annuler l'invitation"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Cette invitation n'existe plus."), findsOneWidget);
+    expect(find.text('lea@exemple.fr'), findsNothing);
+    expect(invitations.listCalls, 2);
+    expect(people.listMembersCalls, 2);
   });
 }

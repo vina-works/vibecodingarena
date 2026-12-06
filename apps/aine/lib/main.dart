@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
@@ -32,6 +33,8 @@ Future<void> main() async {
       auth: auth,
       getLinkedCareRecipient:
           composeGetLinkedCareRecipient(Supabase.instance.client),
+      loadElderJournal:
+          composeLoadElderJournal(Supabase.instance.client),
       getSosContact: () => fetchSosContact(Supabase.instance.client),
       placeSosCall: makePlaceSosCall(
         platform: const MethodChannelCallPlatform(),
