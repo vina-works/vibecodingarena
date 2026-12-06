@@ -560,7 +560,7 @@ page("aidant-formules.html", "Formules", "famille", description="Aidant : choisi
 </header>
 <main class="ecran-corps">
   <section class="s-carte" aria-labelledby="f-simone">
-    <div class="rangee rangee--entre"><h2 class="t-titre-2" id="f-simone">Simone</h2><span class="s-statut s-statut--ok">{I("coche-pleine")}Votre formule</span></div>
+    <div class="rangee rangee--entre"><h2 class="t-titre-2" id="f-simone">Simone</h2><span class="s-statut s-statut--ok">{I("coche-pleine")}Ta formule</span></div>
     <p class="s-formule__prix">6,99 € <small>/ mois</small></p>
     <p class="t-note" style="color:var(--c-encre)">ou 69 € par an. Par aîné. 30 jours d'essai.</p>
     <ul class="s-coches" role="list">
@@ -585,7 +585,7 @@ page("aidant-formules.html", "Formules", "famille", description="Aidant : choisi
     </ul>
     <button type="button" class="s-btn s-btn--principal s-btn--plein">Passer à Famille+</button>
   </section>
-  <p class="t-doux">Votre mairie participe ? Les habitants ont 30 % de réduction sur Simone.</p>
+  <p class="t-doux">Ta mairie participe ? Les habitants ont 30 % de réduction sur Simone.</p>
 </main>
 """)
 
