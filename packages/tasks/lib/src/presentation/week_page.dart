@@ -119,6 +119,8 @@ class _WeekPageState extends State<WeekPage> {
           ? 'Dépense enregistrée.'
           : 'Dépense ajoutée au planning, mais pas encore marquée faite : ouvre-la dans Planning.'),
     ));
+    // Restée à faire, elle peut tomber dans la semaine : on relit.
+    if (done is Err) await _load();
   }
 
   @override

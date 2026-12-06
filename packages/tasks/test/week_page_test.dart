@@ -208,6 +208,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.creations, 1);
+    // Restée à faire, la dépense peut tomber dans la semaine : l'Accueil se relit.
+    expect(repo.calls, 2);
     expect(
       find.text("Dépense ajoutée au planning, mais pas encore marquée faite : ouvre-la dans Planning."),
       findsOneWidget,
