@@ -48,17 +48,13 @@ SosContact? sosContactFromRows(List<Map<String, dynamic>> rows) {
 
 /// Le numéro tel qu'on le passe au composeur : sans espaces, points, tirets ni
 /// parenthèses, en gardant le `+` initial.
-String dialableSosNumber(String raw) =>
-    raw.replaceAll(RegExp(r'[^0-9+]'), '');
+String dialableSosNumber(String raw) => raw.replaceAll(RegExp(r'[^0-9+]'), '');
 
 /// Appelle `my_sos_contact()` et rend le contact, ou null.
 Future<Result<SosContact?>> fetchSosContact(SupabaseClient client) async {
   if (client.auth.currentUser == null) {
     return const Result.err(
-      AppError(
-        AppErrorCode.unauthenticated,
-        sessionExpiredMessage,
-      ),
+      AppError(AppErrorCode.unauthenticated, sessionExpiredMessage),
     );
   }
   try {
