@@ -49,6 +49,7 @@ THEMES = {
 
 PRICE_TYPES = ('gratuit', 'payant', 'a_preciser')
 NO_ADDRESS = 'Adresse non communiquée'
+MAX_ID = 120  # borne de external_id en base
 URL = re.compile(r'^https?://')
 HOUR = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
@@ -59,6 +60,24 @@ class ImportResult:
     organizations: list
     activities: list
     skipped: collections.Counter
+
+
+ESCAPE = re.compile(r'_x([0-9A-Fa-f]{4})_')
+
+
+def _si_text(element):
+    """Texte d'une chaîne Excel : `<t>` direct ou morceaux de texte riche `<r><t>`.
+
+    Les `<rPh>` (lecture phonétique) ne sont pas du texte affiché : on les saute.
+    Excel écrit aussi les caractères de contrôle en `_x000D_`.
+    """
+    parts = []
+    for child in element:
+        if child.tag == NS + 't':
+            parts.append(child.text or '')
+        elif child.tag == NS + 'r':
+            parts.extend(t.text or '' for t in child.findall(NS + 't'))
+    return ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), ''.join(parts))
 
 
 def _column_index(ref):
@@ -76,7 +95,7 @@ def read_workbook(path):
             with z.open('xl/sharedStrings.xml') as f:
                 for _, el in ET.iterparse(f):
                     if el.tag == NS + 'si':
-                        shared.append(''.join(t.text or '' for t in el.iter(NS + 't')))
+                        shared.append(_si_text(el))
                         el.clear()
         rels = {r.get('Id'): r.get('Target') for r in ET.fromstring(z.read('xl/_rels/workbook.xml.rels'))}
         workbook = {}
@@ -92,7 +111,7 @@ def read_workbook(path):
                     for c in el.findall(NS + 'c'):
                         kind, v = c.get('t'), c.find(NS + 'v')
                         if kind == 'inlineStr':
-                            value = ''.join(t.text or '' for t in c.iter(NS + 't'))
+                            value = _si_text(c.find(NS + 'is') if c.find(NS + 'is') is not None else c)
                         elif v is None:
                             continue
                         elif kind == 's':
@@ -114,6 +133,7 @@ def read_workbook(path):
 def _clean(value):
     if value is None:
         return None
+    value = value.replace('\r\n', '\n').replace('\r', '\n')
     value = CONTROL.sub('', value).strip()
     return value or None
 
@@ -139,11 +159,21 @@ def _address(row):
 
 
 def _location(row, org_name):
+    """Lieu de l'activité, borné comme la base (2 à 200 caractères).
+
+    Sans lieu exploitable, on prend le nom de la structure (ou son identifiant).
+    """
     place, town = row.get('lieu'), row.get('commune')
     parts = [place] if place else []
     if town and (not place or town.casefold() != place.casefold()):
         parts.append(town)
-    return (', '.join(parts) if parts else org_name)[:200]
+    text = ', '.join(parts)
+    return (text if len(text) >= 2 else org_name)[:200]
+
+
+def _org_name(org):
+    name = org.get('nom') or ''
+    return (name if len(name) >= 2 else org['id'])[:120]
 
 
 def _date(value):
@@ -162,6 +192,9 @@ def build_import(workbook, today, min_score=2):
         ident = row.get('id')
         if not ident:
             continue
+        if len(ident) > MAX_ID:
+            skipped['identifiant trop long'] += 1
+            continue
         # La source répète parfois la même ligne (même id) : la première fait foi.
         if ident in seen:
             skipped['doublon'] += 1
@@ -170,7 +203,11 @@ def build_import(workbook, today, min_score=2):
         if row.get('doublon_de') not in (None, ident):
             skipped['doublon'] += 1
             continue
-        if int(float(row.get('score_seniors') or 0)) < min_score:
+        raw_score = row.get('score_seniors') or '0'
+        if not re.fullmatch(r'\d+(?:\.0+)?', raw_score):
+            skipped['score illisible'] += 1
+            continue
+        if int(float(raw_score)) < min_score:
             skipped['pas pour les aînés'] += 1
             continue
         if row.get('statut') == 'modele_catalogue':
@@ -193,6 +230,9 @@ def build_import(workbook, today, min_score=2):
         org = orgs.get(row.get('organisation_id'))
         if org is None:
             skipped['structure inconnue'] += 1
+            continue
+        if len(org['id']) > MAX_ID:
+            skipped['identifiant trop long'] += 1
             continue
         if org.get('type') not in ORG_TYPES:
             skipped['structure ' + str(org.get('type'))] += 1
@@ -219,7 +259,7 @@ def build_import(workbook, today, min_score=2):
             'description': description,
             'starts_at': starts_at,
             'ends_at': ends_at,
-            'location': _location(row, org.get('nom') or ''),
+            'location': _location(row, _org_name(org)),
             'capacity': None,
             'theme': THEMES.get(row.get('theme'), 'Autre'),
             'step_free': row.get('accessible_pmr') == 'Oui',
@@ -234,7 +274,7 @@ def build_import(workbook, today, min_score=2):
         used[org['id']] = org
 
     organizations = [
-        {'external_id': o['id'], 'name': (o.get('nom') or o['id'])[:120],
+        {'external_id': o['id'], 'name': _org_name(o),
          'type': ORG_TYPES[o['type']], 'address': _address(o)}
         for o in used.values()
     ]
