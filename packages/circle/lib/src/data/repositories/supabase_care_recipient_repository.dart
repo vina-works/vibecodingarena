@@ -12,7 +12,7 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
 
   /// La RLS laisse aussi voir à une structure les personnes aidées qu'elle
   /// accueille : on ne garde que celles dont l'utilisateur est dans le cercle,
-  /// au sens de `is_in_circle` (créateur ou ligne de `circle_members`).
+  /// au sens de `is_in_circle` (créateur ou ligne acceptée de `circle_members`).
   @override
   Future<Result<List<CareRecipient>>> listMyCareRecipients() => _guard(_listError, (uid) async {
         final memberships = await _client.from('circle_members').select('care_recipient_id').eq('profile_id', uid);

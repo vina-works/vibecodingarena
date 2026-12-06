@@ -21,6 +21,7 @@ class TaskDetailPage extends StatefulWidget {
     this.completeTask,
     this.listPayers,
     this.onTaskChanged,
+    this.onTakeConflict,
   });
 
   final Task task;
@@ -38,6 +39,10 @@ class TaskDetailPage extends StatefulWidget {
   /// Reçoit la tâche enregistrée après chaque action réussie, pour le planning.
   final ValueChanged<Task>? onTaskChanged;
 
+  /// Appelé quand la prise en charge est refusée parce qu'un autre membre a
+  /// pris la tâche : le planning se recharge pour montrer l'état de la base.
+  final VoidCallback? onTakeConflict;
+
   @override
   State<TaskDetailPage> createState() => _TaskDetailPageState();
 }
@@ -46,10 +51,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   late Task _task = widget.task;
   final _note = TextEditingController();
   bool _sending = false;
+
+  /// Vrai après un refus de prise en charge : la tâche affichée est périmée.
+  bool _takenByOther = false;
   String? _error;
 
   bool get _canTake =>
-      widget.takeTask != null && _task.assignedTo == null && _task.status != TaskStatus.fait;
+      widget.takeTask != null &&
+      !_takenByOther &&
+      _task.assignedTo == null && _task.status != TaskStatus.fait;
 
   bool get _canComplete => widget.completeTask != null && _task.status != TaskStatus.fait;
 
@@ -59,7 +69,12 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     super.dispose();
   }
 
-  Future<void> _take() => _run(widget.takeTask!(_task), "C'est noté, tu t'en occupes.");
+  Future<void> _take() async {
+    final conflict = await _run(widget.takeTask!(_task), "C'est noté, tu t'en occupes.");
+    if (!conflict || !mounted) return;
+    setState(() => _takenByOther = true);
+    widget.onTakeConflict?.call();
+  }
 
   /// La note, et le payeur d'une dépense, se demandent dans une fenêtre :
   /// « Annuler » ne touche pas à la tâche.
@@ -81,13 +96,14 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
-  Future<void> _run(Future<Result<Task>> action, String success) async {
+  /// Rend vrai quand la base a refusé l'action pour cause de conflit.
+  Future<bool> _run(Future<Result<Task>> action, String success) async {
     setState(() {
       _sending = true;
       _error = null;
     });
     final res = await action;
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _sending = false);
     res.when(
       ok: (updated) {
@@ -97,6 +113,7 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
       },
       err: (error) => setState(() => _error = error.message),
     );
+    return res is Err<Task> && res.error.code == AppErrorCode.conflict;
   }
 
   @override

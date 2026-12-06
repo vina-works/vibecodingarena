@@ -5,6 +5,7 @@ import 'data/repositories/supabase_elder_journal_repository.dart';
 import 'data/repositories/supabase_journal_repository.dart';
 import 'domain/repositories/journal_repository.dart';
 import 'domain/usecases/create_journal_entry.dart';
+import 'domain/usecases/get_daily_recap.dart';
 import 'domain/usecases/list_ehpad_residents.dart';
 import 'domain/usecases/list_journal_entries.dart';
 import 'domain/usecases/load_elder_journal.dart';
@@ -47,6 +48,13 @@ class JournalUseCases {
 
 JournalUseCases composeJournal(SupabaseClient client) =>
     JournalUseCases.fromRepository(SupabaseJournalRepository(client));
+
+GetDailyRecap composeGetDailyRecap(SupabaseClient client) {
+  final repository = SupabaseJournalRepository(client);
+  return makeGetDailyRecap(
+    listEntries: makeListJournalEntries(repository: repository),
+  );
+}
 
 LoadElderJournal composeLoadElderJournal(SupabaseClient client) =>
     makeLoadElderJournal(repository: SupabaseElderJournalRepository(client));
