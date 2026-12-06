@@ -75,7 +75,7 @@ class _MissingConfig extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Configuration manquante : lance avec '
+              'Configuration manquante : lancez avec '
               '--dart-define=SUPABASE_URL=... et --dart-define=SUPABASE_PUBLISHABLE_KEY=...',
               textAlign: TextAlign.center,
             ),

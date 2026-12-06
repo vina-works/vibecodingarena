@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
@@ -126,12 +128,26 @@ class _AbsentChannelCallPlatform implements CallPlatform {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('dialableSosNumber', () {
     test('nettoie les espaces, points, tirets et parenthèses en gardant le +', () {
       expect(dialableSosNumber('06 12 34 56 78'), '0612345678');
       expect(dialableSosNumber('+33 6.12.34.56.78'), '+33612345678');
       expect(dialableSosNumber('(06) 12-34-56-78'), '0612345678');
     });
+  });
+
+  test('sans session, le numéro SOS demande de se reconnecter, à vous', () async {
+    final client = SupabaseClient('https://example.test', 'cle-publishable-de-test');
+    addTearDown(client.dispose);
+
+    final result = await fetchSosContact(client);
+
+    expect(result, isA<Err<SosContact?>>());
+    final error = (result as Err<SosContact?>).error;
+    expect(error.code, AppErrorCode.unauthenticated);
+    expect(error.message, 'Votre session a expiré. Reconnectez-vous.');
   });
 
   group('sosContactFromRows', () {
@@ -169,22 +185,22 @@ void main() {
       );
     });
 
-    test('rend "Ton aidant" si le nom est blanc, vide ou nul', () {
+    test('rend "votre aidant" si le nom est blanc, vide ou nul', () {
       final contactBlank = sosContactFromRows([
         {'name': '   ', 'phone': '06 12 34 56 78'},
       ]);
-      expect(contactBlank?.name, 'Ton aidant');
+      expect(contactBlank?.name, 'votre aidant');
       expect(contactBlank?.phone, '06 12 34 56 78');
 
       final contactEmpty = sosContactFromRows([
         {'name': '', 'phone': '06 12 34 56 78'},
       ]);
-      expect(contactEmpty?.name, 'Ton aidant');
+      expect(contactEmpty?.name, 'votre aidant');
 
       final contactNull = sosContactFromRows([
         {'name': null, 'phone': '06 12 34 56 78'},
       ]);
-      expect(contactNull?.name, 'Ton aidant');
+      expect(contactNull?.name, 'votre aidant');
     });
   });
 
@@ -250,7 +266,7 @@ void main() {
       // numéro, pour que l'appel reste possible en le composant à la main.
       expect(
         (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
+        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
       );
     });
 
@@ -263,7 +279,7 @@ void main() {
       expect(result, isA<Err<SosCallOutcome>>());
       expect(
         (result as Err<SosCallOutcome>).error.message,
-        "Ce numéro n'est pas valide. Demande à ta famille de le corriger.",
+        "Ce numéro n'est pas valide. Demandez à votre famille de le corriger.",
       );
       expect(platform.hasPermissionCalls, 0);
       expect(platform.requestPermissionCalls, 0);
@@ -297,7 +313,7 @@ void main() {
       expect(result, isA<Err<SosCallOutcome>>());
       expect(
         (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
+        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
       );
     });
 
@@ -312,8 +328,42 @@ void main() {
       expect(result, isA<Err<SosCallOutcome>>());
       final message = (result as Err<SosCallOutcome>).error.message;
       expect(message, contains('0612345678'));
-      expect(message, contains('Compose le 0612345678 à la main.'));
-      expect(message, isNot(contains('Réessaie')));
+      expect(message, contains('Composez le 0612345678 à la main.'));
+      expect(message, isNot(contains('Réessay')));
+    });
+
+    test('le canal natif absent ou muet : phrase de repli au vouvoiement', () async {
+      const absent = MethodChannelCallPlatform(MethodChannel('test/absent'));
+      await expectLater(
+        absent.openDialer('0612345678'),
+        throwsA(
+          isA<SosCallException>().having(
+            (e) => e.message,
+            'message',
+            "L'appel n'a pas pu se lancer. Réessayez.",
+          ),
+        ),
+      );
+
+      // Un échec natif sans texte : la phrase de repli prend le relais.
+      const channel = MethodChannel('test/muet');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => throw PlatformException(code: 'call_failed'),
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await expectLater(
+        const MethodChannelCallPlatform(channel).openDialer('0612345678'),
+        throwsA(
+          isA<SosCallException>().having(
+            (e) => e.message,
+            'message',
+            "L'appel n'a pas pu se lancer. Réessayez.",
+          ),
+        ),
+      );
     });
 
     test('canal absent dès la permission : le message donne quand même le numéro', () async {
@@ -325,7 +375,7 @@ void main() {
       expect(result, isA<Err<SosCallOutcome>>());
       expect(
         (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Compose le 0612345678 à la main.",
+        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
       );
     });
   });

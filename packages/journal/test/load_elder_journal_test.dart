@@ -114,7 +114,7 @@ void main() {
   test('propage l\'erreur du repository', () async {
     const error = AppError(
       AppErrorCode.forbidden,
-      "Tu n'as pas accès aux nouvelles.",
+      "Vous n'avez pas accès aux nouvelles.",
     );
     final repo = _FakeElderJournalRepo(const Result.err(error));
     final load = makeLoadElderJournal(repository: repo);

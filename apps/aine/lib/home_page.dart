@@ -8,6 +8,7 @@ import 'package:vca_recap/vca_recap.dart';
 
 import 'document_picker.dart';
 import 'document_reader_page.dart';
+import 'elder_error_message.dart';
 import 'latest_monthly_recap_card.dart';
 import 'recap_player.dart';
 import 'sos/place_sos_call.dart';
@@ -18,8 +19,8 @@ import 'speech.dart';
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
 const noLinkedCareRecipientMessage =
-    "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
-    'son application.';
+    "Votre compte n'est pas encore prêt. Demandez à votre famille de le relier "
+    'depuis son application.';
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
 /// d'activité en cours, l'accès aux nouvelles, le dernier Carnet du mois et la
@@ -109,7 +110,10 @@ class _HomePageState extends State<HomePage> {
       _loading = false;
       res.when(
         ok: (careRecipient) => _careRecipient = careRecipient,
-        err: (error) => _loadError = error.message,
+        err: (error) => _loadError = elderErrorMessage(
+          error,
+          fallback: "Votre accueil n'a pas pu se charger. Réessayez.",
+        ),
       );
     });
   }
@@ -375,7 +379,7 @@ class _HomePageState extends State<HomePage> {
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: Text(
-              'Tu appelles ${_sosContact!.name}',
+              'Vous appelez ${_sosContact!.name}',
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -437,13 +441,14 @@ class _HomePageState extends State<HomePage> {
         ),
         // Sans réseau, la déconnexion échoue : sans ce message, le bouton
         // semblerait ne rien faire.
-        if (controller.error case final error?)
+        if (controller.error != null)
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: Semantics(
               liveRegion: true,
               child: Text(
-                error,
+                // Le message d'auth est écrit pour les aidants (tutoiement).
+                "La déconnexion n'a pas abouti. Réessayez.",
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.error,
