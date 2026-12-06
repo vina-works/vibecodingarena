@@ -14,10 +14,14 @@ import argparse
 import collections
 import dataclasses
 import datetime
+import io
 import re
 import sys
 import zipfile
-import xml.etree.ElementTree as ET
+try:
+    import defusedxml.ElementTree as ET
+except ImportError:
+    import xml.etree.ElementTree as ET
 
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 REL_ID = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
@@ -53,6 +57,7 @@ MAX_ID = 120  # borne de external_id en base
 URL = re.compile(r'^https?://')
 HOUR = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
+DTD_OR_ENTITY = re.compile(r'<!\s*(?:DOCTYPE|ENTITY)\b', re.IGNORECASE)
 
 
 @dataclasses.dataclass
@@ -87,40 +92,50 @@ def _column_index(ref):
     return n - 1
 
 
+def _check_xml_safe(data):
+    """Refuse toute déclaration DTD ou entité XML avant parsing."""
+    encoding = 'utf-16' if data.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8'
+    if DTD_OR_ENTITY.search(data.decode(encoding, errors='ignore')):
+        raise ValueError('Déclaration DTD ou entité XML interdite dans le classeur')
+    return data
+
+
 def read_workbook(path):
     """Renvoie {nom de feuille: [ligne en dict]} ; une cellule vide vaut None."""
     with zipfile.ZipFile(path) as z:
         shared = []
         if 'xl/sharedStrings.xml' in z.namelist():
-            with z.open('xl/sharedStrings.xml') as f:
-                for _, el in ET.iterparse(f):
-                    if el.tag == NS + 'si':
-                        shared.append(_si_text(el))
-                        el.clear()
-        rels = {r.get('Id'): r.get('Target') for r in ET.fromstring(z.read('xl/_rels/workbook.xml.rels'))}
+            shared_xml = _check_xml_safe(z.read('xl/sharedStrings.xml'))
+            for _, el in ET.iterparse(io.BytesIO(shared_xml)):
+                if el.tag == NS + 'si':
+                    shared.append(_si_text(el))
+                    el.clear()
+        rels_xml = _check_xml_safe(z.read('xl/_rels/workbook.xml.rels'))
+        rels = {r.get('Id'): r.get('Target') for r in ET.fromstring(rels_xml)}
+        workbook_xml = _check_xml_safe(z.read('xl/workbook.xml'))
         workbook = {}
-        for sheet in ET.fromstring(z.read('xl/workbook.xml')).find(NS + 'sheets'):
+        for sheet in ET.fromstring(workbook_xml).find(NS + 'sheets'):
             target = rels[sheet.get(REL_ID)].lstrip('/')
             member = target if target.startswith('xl/') else 'xl/' + target
             rows = []
-            with z.open(member) as f:
-                for _, el in ET.iterparse(f):
-                    if el.tag != NS + 'row':
+            sheet_xml = _check_xml_safe(z.read(member))
+            for _, el in ET.iterparse(io.BytesIO(sheet_xml)):
+                if el.tag != NS + 'row':
+                    continue
+                cells = {}
+                for c in el.findall(NS + 'c'):
+                    kind, v = c.get('t'), c.find(NS + 'v')
+                    if kind == 'inlineStr':
+                        value = _si_text(c.find(NS + 'is') if c.find(NS + 'is') is not None else c)
+                    elif v is None:
                         continue
-                    cells = {}
-                    for c in el.findall(NS + 'c'):
-                        kind, v = c.get('t'), c.find(NS + 'v')
-                        if kind == 'inlineStr':
-                            value = _si_text(c.find(NS + 'is') if c.find(NS + 'is') is not None else c)
-                        elif v is None:
-                            continue
-                        elif kind == 's':
-                            value = shared[int(v.text)]
-                        else:
-                            value = v.text
-                        cells[_column_index(c.get('r'))] = value
-                    el.clear()
-                    rows.append(cells)
+                    elif kind == 's':
+                        value = shared[int(v.text)]
+                    else:
+                        value = v.text
+                    cells[_column_index(c.get('r'))] = value
+                el.clear()
+                rows.append(cells)
             header = rows[0] if rows else {}
             names = {i: name for i, name in header.items()}
             workbook[sheet.get('name')] = [
