@@ -4,6 +4,9 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
 
+import 'recap_player.dart';
+import 'speech.dart';
+
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
@@ -14,14 +17,16 @@ const noLinkedCareRecipientMessage =
     "Ton compte n'est pas encore prêt. Demande à ta famille de le relier depuis "
     'son application.';
 
-/// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, le bouton d'appel de l'aidant
-/// toujours en bas, puis de quoi se déconnecter.
+/// Accueil de la personne aidée, en une colonne : la salutation, le récap vocal,
+/// la proposition d'activité en cours, l'accès aux nouvelles, le bouton d'appel
+/// de l'aidant toujours en bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.getDailyRecap,
+    required this.speech,
     required this.loadProposal,
     required this.answerProposal,
     required this.loadElderJournal,
@@ -31,6 +36,8 @@ class HomePage extends StatefulWidget {
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetDailyRecap getDailyRecap;
+  final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
   final LoadElderJournal loadElderJournal;
@@ -165,32 +172,41 @@ class _HomePageState extends State<HomePage> {
 
     if (!_loading && _loadError == null && _careRecipient != null) {
       final name = _careRecipient!.fullName.trim();
-      // Au-delà de 160 % de taille de texte, la salutation, l'appel et les deux
-      // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
-      // que de couper. Au plancher de 130 %, rien ne défile.
-      final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
+      // L'appel et la déconnexion restent ancrés en bas ; le reste défile si le
+      // récap, la proposition et les nouvelles dépassent la hauteur disponible.
       final content = ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
-          mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _linkedContent(
-            theme,
-            controller,
-            name,
-            bounded: bounded,
-          ),
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _linkedContent(theme, name),
+                ),
+              ),
+            ),
+            ..._sos(theme),
+            if (_sosError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: FilledButton.icon(
+                  onPressed: _loadSos,
+                  icon: const Icon(Icons.refresh, size: 32),
+                  label: const Text('Réessayer'),
+                ),
+              ),
+            const SizedBox(height: 16),
+            ..._signOut(theme, controller),
+          ],
         ),
       );
       return Scaffold(
         body: SafeArea(
-          child: Center(
-            child: bounded
-                ? Padding(padding: const EdgeInsets.all(24), child: content)
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: content,
-                  ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: content),
           ),
         ),
       );
@@ -230,16 +246,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Le contenu de l'accueil quand la fiche est liée : la proposition en cours,
-  /// l'appel de l'aidant et la déconnexion. [bounded] laisse la proposition
-  /// prendre la hauteur restante ; sinon elle garde une hauteur fixe et la page
-  /// défile, pour ne jamais couper un texte système très agrandi.
-  List<Widget> _linkedContent(
-    ThemeData theme,
-    AuthController controller,
-    String name, {
-    required bool bounded,
-  }) {
+  /// Le contenu défilant de l'accueil quand la fiche est liée : la salutation,
+  /// le récap, la proposition en cours et l'accès aux nouvelles. L'appel et la
+  /// déconnexion restent ancrés sous ce bloc.
+  List<Widget> _linkedContent(ThemeData theme, String name) {
     final panel = ProposalPanel(
       careRecipientId: _careRecipient!.id,
       loadProposal: widget.loadProposal,
@@ -257,10 +267,13 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 16),
-      if (bounded)
-        Expanded(child: panel)
-      else
-        SizedBox(height: 340, child: panel),
+      RecapPlayer(
+        careRecipientId: _careRecipient!.id,
+        getDailyRecap: widget.getDailyRecap,
+        speech: widget.speech,
+      ),
+      const SizedBox(height: 8),
+      SizedBox(height: 340, child: panel),
       const SizedBox(height: 8),
       FilledButton.icon(
         onPressed: () {
@@ -276,21 +289,6 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
-      const SizedBox(height: 8),
-      ..._sos(theme),
-      // L'appel reste joignable même si la proposition ne se charge pas ;
-      // seul le numéro est relu ici.
-      if (_sosError != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: FilledButton.icon(
-            onPressed: _loadSos,
-            icon: const Icon(Icons.refresh, size: 32),
-            label: const Text('Réessayer'),
-          ),
-        ),
-      const SizedBox(height: 16),
-      ..._signOut(theme, controller),
     ];
   }
 
