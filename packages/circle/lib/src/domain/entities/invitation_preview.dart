@@ -21,10 +21,3 @@ class AcceptInvitationOutcome {
   final InvitationStatus status;
   final String? careRecipientId;
 }
-
-/// 32 octets en base64url sans `=` : la forme exacte des jetons créés par la base.
-final _token = RegExp(r'^[A-Za-z0-9_-]{43}$');
-
-/// Vrai si [token] a la forme d'un jeton d'invitation. Un jeton mal formé n'est
-/// jamais envoyé à la base : il ne peut correspondre à aucune invitation.
-bool isWellFormedInvitationToken(String token) => _token.hasMatch(token);

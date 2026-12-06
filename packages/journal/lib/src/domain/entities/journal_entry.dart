@@ -6,16 +6,12 @@ class JournalEntry {
     required this.content,
     required this.entryDate,
     required this.createdAt,
-    this.title,
     this.mood,
     this.meal,
   });
 
   final String id;
   final String careRecipientId;
-
-  /// Titre court publié par l'EHPAD, null pour une nouvelle d'avant la colonne.
-  final String? title;
 
   final String content;
 

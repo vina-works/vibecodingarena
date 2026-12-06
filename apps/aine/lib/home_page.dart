@@ -3,7 +3,10 @@ import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 
+import 'document_picker.dart';
+import 'document_reader_page.dart';
 import 'recap_player.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
@@ -17,8 +20,9 @@ const noLinkedCareRecipientMessage =
     'son application.';
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, le bouton d'appel de l'aidant
-/// toujours en bas, puis de quoi se déconnecter.
+/// d'activité en cours, l'accès aux nouvelles et à la lecture d'un document (si
+/// le service OCR est configuré), le bouton d'appel de l'aidant toujours en
+/// bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -31,6 +35,8 @@ class HomePage extends StatefulWidget {
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
+    this.extractDocumentText,
+    this.pickDocument,
   });
 
   final AuthController controller;
@@ -42,6 +48,10 @@ class HomePage extends StatefulWidget {
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
+
+  /// Les deux ensemble, ou aucun : sans eux, pas de bouton « Lire un document ».
+  final ExtractTextFromImage? extractDocumentText;
+  final PickDocumentImage? pickDocument;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -298,6 +308,24 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
+      if (widget.extractDocumentText != null && widget.pickDocument != null) ...[
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DocumentReaderPage(
+                  extractText: widget.extractDocumentText!,
+                  pickImage: widget.pickDocument!,
+                  speech: widget.speech,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.document_scanner, size: 32),
+          label: const Text('Lire un document'),
+        ),
+      ],
     ];
   }
 

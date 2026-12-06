@@ -134,7 +134,7 @@ class _Hidden implements Exception {
 }
 
 /// Les colonnes de `care_recipients` que lit [careRecipientFromRow].
-const _columns = 'id, full_name, city, interests';
+const _columns = 'id, full_name, city, interests, account_id';
 
 const _signedOut = AppError(AppErrorCode.unauthenticated, 'Ta session a expiré. Reconnecte-toi.');
 const _forbidden = AppError(AppErrorCode.forbidden, "Tu n'as pas le droit de faire ça.");
@@ -168,12 +168,13 @@ Map<String, Object?> careRecipientCityUpdate(String? city) => {'city': city};
 Map<String, Object?> careRecipientInterestsUpdate(List<String> interests) => {'interests': interests};
 
 /// Transforme une ligne de `public.care_recipients` en [CareRecipient].
-/// `city` et `interests` peuvent manquer : `linkedCareRecipient` ne les demande pas.
+/// `city`, `interests` et `account_id` peuvent manquer : `linkedCareRecipient` ne les demande pas.
 CareRecipient careRecipientFromRow(Map<String, dynamic> row) => CareRecipient(
       id: row['id'] as String,
       fullName: row['full_name'] as String,
       city: row['city'] as String?,
       interests: [for (final interest in (row['interests'] as List?) ?? const []) interest as String],
+      hasElderAccount: row['account_id'] != null,
     );
 
 /// Transforme une ligne de `public.circle_members`, avec son profil joint, en [CircleMember].
