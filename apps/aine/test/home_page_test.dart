@@ -13,6 +13,7 @@ import 'package:vca_aine/app.dart';
 import 'package:vca_aine/document_picker.dart';
 import 'package:vca_aine/elder_auth_texts.dart';
 import 'package:vca_aine/home_page.dart';
+import 'package:vca_aine/home_tabs.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
@@ -421,6 +422,14 @@ void _tallScreen(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+/// Ouvre un onglet de l'accueil par son entrée dans la barre du bas.
+Future<void> _openTab(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(of: find.byType(SimoneBarre), matching: find.text(label)),
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<_FakeBackend> _launch(
   WidgetTester tester, {
   String? displayName,
@@ -773,8 +782,8 @@ void main() {
         pendingResult: Result.ok(_sampleProposal),
       );
       await _launch(tester, proposalRepo: repo);
+      await _openTab(tester, 'Activités');
 
-      expect(find.byType(TodayDateHeader), findsOneWidget);
       expect(find.text('Gym douce'), findsOneWidget);
       expect(find.textContaining('10/12/2026'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
@@ -791,6 +800,7 @@ void main() {
         pendingResult: Result.ok(_sampleProposal),
       );
       await _launch(tester, proposalRepo: repo);
+      await _openTab(tester, 'Activités');
 
       await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
       await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
@@ -840,6 +850,7 @@ void main() {
         pendingResult: Result.ok(_sampleProposal),
       );
       await _launch(tester, proposalRepo: repo);
+      await _openTab(tester, 'Activités');
 
       await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
       await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
@@ -865,6 +876,7 @@ void main() {
               "Votre réponse n'a pas pu être enregistrée. Réessayez.",
             );
       await _launch(tester, proposalRepo: repo);
+      await _openTab(tester, 'Activités');
 
       await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
       await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
@@ -896,8 +908,9 @@ void main() {
         pendingResult: const Result.ok(null),
       );
       await _launch(tester, proposalRepo: repo);
-
       expect(find.byType(TodayDateHeader), findsOneWidget);
+      await _openTab(tester, 'Activités');
+
       expect(
         find.text('Aucune activité proposée pour le moment.'),
         findsOneWidget,
@@ -914,8 +927,9 @@ void main() {
         pendingResult: Result.ok(_sampleProposal),
       );
       final backend = await _launch(tester, proposalRepo: repo);
-
+      await _openTab(tester, 'Activités');
       expect(find.text('Gym douce'), findsOneWidget);
+      await _openTab(tester, 'Journée');
       expect(find.text('Se déconnecter'), findsOneWidget);
 
       await tester.tap(find.text('Se déconnecter'));
@@ -973,7 +987,7 @@ void main() {
   });
 
   testWidgets(
-    'les prochaines visites : sous les nouvelles, avec jour, heure et prénom',
+    'les prochaines visites : sous la proposition, avec jour, heure et prénom',
     (tester) async {
       _tallScreen(tester);
       await _launch(
@@ -983,13 +997,14 @@ void main() {
           _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
         ]),
       );
+      await _openTab(tester, 'Activités');
 
       expect(find.text('Prochaines visites'), findsOneWidget);
       expect(find.text('Visite de Bob'), findsOneWidget);
       expect(find.text('jeudi 10 décembre à 15 h'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Prochaines visites')).dy,
-        greaterThan(tester.getTopLeft(find.text('Les nouvelles')).dy),
+        greaterThan(tester.getTopLeft(find.byType(ProposalPanel)).dy),
       );
     },
   );
@@ -1015,6 +1030,7 @@ void main() {
           return const Result.ok(null);
         },
       );
+      await _openTab(tester, 'Activités');
 
       await tester.ensureVisible(find.text('Annuler la visite'));
       await tester.pumpAndSettle();
@@ -1048,6 +1064,7 @@ void main() {
           ]);
         },
       );
+      await _openTab(tester, 'Activités');
       expect(find.text('Prochaines visites'), findsNothing);
       expect(reads, 1);
 
@@ -1077,6 +1094,7 @@ void main() {
           return const Result.ok([]);
         },
       );
+      await _openTab(tester, 'Activités');
 
       await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
       await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
@@ -1101,17 +1119,20 @@ void main() {
         ),
       );
 
+      await _openTab(tester, 'Activités');
       expect(
         find.text("Vos visites n'ont pas pu se charger. Réessayez."),
         findsOneWidget,
       );
+      await _openTab(tester, 'Appeler');
       expect(find.widgetWithText(FilledButton, 'Appeler'), findsOneWidget);
+      await _openTab(tester, 'Journée');
       expect(find.text('Les nouvelles'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'avec trois visites sur 320 x 568, le SOS reste en bas et visible',
+    "avec trois visites sur 320 x 568, l'entrée Appeler reste en bas et visible",
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -1125,33 +1146,40 @@ void main() {
         ]),
       );
 
-      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
-      expect(sos.bottom, lessThanOrEqualTo(568));
+      await _openTab(tester, 'Activités');
+
+      final call = find.descendant(
+        of: find.byType(SimoneBarre),
+        matching: find.text('Appeler'),
+      );
+      final entry = tester.getRect(call);
+      expect(entry.bottom, lessThanOrEqualTo(568));
       await tester.ensureVisible(find.text('Visite de Cléo'));
       await tester.pump();
-      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')), sos);
+      expect(tester.getRect(call), entry);
     },
   );
 
   testWidgets(
-    'sur un petit écran, le SOS reste en bas et visible, le reste défile',
+    "sur un petit écran, l'entrée Appeler reste en bas et visible, le reste défile",
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await _launch(tester);
 
-      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
-      expect(sos.top, greaterThanOrEqualTo(0));
-      expect(sos.bottom, lessThanOrEqualTo(568));
-      // Le récap est dans la zone qui défile : il se rejoint en faisant défiler.
-      expect(find.byType(SingleChildScrollView), findsWidgets);
-      await tester.ensureVisible(find.text('Écouter'));
-      await tester.pump();
-      final sosAfter = tester.getRect(
-        find.widgetWithText(FilledButton, 'Appeler'),
+      final call = find.descendant(
+        of: find.byType(SimoneBarre),
+        matching: find.text('Appeler'),
       );
-      expect(sosAfter, sos);
+      final entry = tester.getRect(call);
+      expect(entry.top, greaterThanOrEqualTo(0));
+      expect(entry.bottom, lessThanOrEqualTo(568));
+      // La journée est dans la zone qui défile : elle se rejoint en faisant défiler.
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      await tester.ensureVisible(find.text('Se déconnecter'));
+      await tester.pump();
+      expect(tester.getRect(call), entry);
     },
   );
 
@@ -1258,12 +1286,14 @@ void main() {
     expect(find.text('23 h 30'), findsOneWidget);
     final readsBefore = agendaReads;
 
+    await _openTab(tester, 'Activités');
     await tester.ensureVisible(find.text('Annuler la visite'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Annuler la visite'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Oui, annuler'));
     await tester.pumpAndSettle();
+    await _openTab(tester, 'Journée');
 
     expect(agendaReads, greaterThan(readsBefore));
     expect(find.text('23 h 30'), findsNothing);
@@ -1321,6 +1351,137 @@ void main() {
     },
   );
 
+  // Décision d'Antoine du 6 décembre : l'app Aîné passe en quatre onglets, comme les maquettes
+  // robert-journee, robert-activite, robert-messages et robert-appeler.
+  group('quatre onglets, comme les maquettes', () {
+    Finder entry(String label) => find.descendant(
+      of: find.byType(SimoneBarre),
+      matching: find.text(label),
+    );
+
+    testWidgets('la barre du bas : Journée, Activités, Messages, Appeler', (
+      tester,
+    ) async {
+      await _launch(tester);
+
+      final labels = ['Journée', 'Activités', 'Messages', 'Appeler'];
+      final lefts = [for (final l in labels) tester.getRect(entry(l)).left];
+      expect(lefts, [...lefts]..sort());
+      expect(
+        tester.widget<SimoneBarre>(find.byType(SimoneBarre)).selectedIndex,
+        0,
+      );
+      expect(
+        tester.getSize(find.byType(SimoneBarre)).height,
+        SimoneTaille.senior.barre,
+      );
+    });
+
+    testWidgets(
+      'les libellés du menu sont en 20 px gras, pour tenir à quatre',
+      (tester) async {
+        await _launch(tester);
+
+        for (final label in ['Journée', 'Activités', 'Messages', 'Appeler']) {
+          final style = tester.widget<Text>(entry(label)).style!;
+          expect(style.fontSize, 20, reason: label);
+          expect(
+            style.fontWeight!.value,
+            greaterThanOrEqualTo(700),
+            reason: label,
+          );
+        }
+      },
+    );
+
+    testWidgets('Journée ne montre ni la proposition ni le bouton SOS', (
+      tester,
+    ) async {
+      await _launch(
+        tester,
+        proposalRepo: _FakeProposalRepository(
+          pendingResult: Result.ok(_sampleProposal),
+        ),
+      );
+
+      expect(find.byType(TodayDateHeader), findsOneWidget);
+      expect(find.text('Gym douce'), findsNothing);
+      expect(find.byType(SosButton), findsNothing);
+    });
+
+    testWidgets('Activités montre la proposition et les prochaines visites', (
+      tester,
+    ) async {
+      _tallScreen(tester);
+      await _launch(
+        tester,
+        proposalRepo: _FakeProposalRepository(
+          pendingResult: Result.ok(_sampleProposal),
+        ),
+        upcomingVisits: ({required careRecipientId}) async => Result.ok([
+          _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+        ]),
+      );
+      await _openTab(tester, 'Activités');
+
+      expect(
+        tester.widget<SimoneBarre>(find.byType(SimoneBarre)).selectedIndex,
+        1,
+      );
+      expect(find.text('Gym douce'), findsOneWidget);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+      expect(find.byType(TodayDateHeader), findsNothing);
+    });
+
+    testWidgets("un onglet commence en haut de l'écran, comme les maquettes", (
+      tester,
+    ) async {
+      await _launch(tester);
+
+      expect(tester.getTopLeft(find.byType(TodayDateHeader)).dy, 24);
+      await _openTab(tester, 'Appeler');
+      expect(tester.getTopLeft(find.byType(SosButton)).dy, 24);
+    });
+
+    testWidgets(
+      'Messages : une phrase au vouvoiement tant que rien n\'arrive',
+      (tester) async {
+        await _launch(tester);
+        await _openTab(tester, 'Messages');
+
+        expect(
+          noCircleMessagesMessage,
+          'Pas encore de message de vos proches.',
+        );
+        expect(find.text(noCircleMessagesMessage), findsOneWidget);
+      },
+    );
+
+    testWidgets('Appeler montre le bouton SOS et le nom appelé', (
+      tester,
+    ) async {
+      await _launch(tester);
+      await _openTab(tester, 'Appeler');
+
+      expect(find.byType(SosButton), findsOneWidget);
+      expect(find.text('Vous appelez Jeanne Martin'), findsOneWidget);
+    });
+
+    testWidgets('texte deux fois plus grand : la barre ne déborde pas', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _launch(tester);
+
+      expect(entry('Activités'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  // #310 voulait tout l'accueil sur un seul écran. Antoine a tranché le 6 décembre : l'app Aîné
+  // passe en quatre onglets, comme les maquettes. L'exigence devient : chaque onglet tient sur
+  // 375 x 667 sans défiler, et la barre du bas reste visible.
   group('un jour sans rien de prévu, sur 375 x 667 (#310)', () {
     void smallPhone(WidgetTester tester) {
       tester.view.physicalSize = const Size(375, 667);
@@ -1328,34 +1489,54 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    testWidgets("l'accueil ne défile pas et tous les boutons sont visibles", (
-      tester,
-    ) async {
-      smallPhone(tester);
-      await _pumpHomeWithRealFont(tester);
+    final tabs = <String, List<Finder>>{
+      'Journée': [
+        find.text('Écouter'),
+        find.text('Les nouvelles'),
+        find.text('Se déconnecter'),
+      ],
+      'Activités': [find.text('Aucune activité proposée pour le moment.')],
+      'Messages': [find.text(noCircleMessagesMessage)],
+      'Appeler': [
+        find.widgetWithText(FilledButton, sosButtonLabel),
+        find.text('Vous appelez Jeanne Martin'),
+      ],
+    };
+    for (final MapEntry(key: tab, value: shown) in tabs.entries) {
+      testWidgets(
+        "l'onglet $tab ne défile pas et tient au-dessus de la barre",
+        (tester) async {
+          smallPhone(tester);
+          await _pumpHomeWithRealFont(tester);
+          await _openTab(tester, tab);
 
-      final scrollables = tester.stateList<ScrollableState>(
-        find.descendant(
-          of: find.byType(HomePage),
-          matching: find.byType(Scrollable),
-        ),
+          final bar = tester.getRect(find.byType(SimoneBarre));
+          expect(bar.top, greaterThan(0));
+          expect(bar.bottom, lessThanOrEqualTo(667));
+          final scrollables = tester.stateList<ScrollableState>(
+            find.descendant(
+              of: find.byType(HomePage),
+              matching: find.byType(Scrollable),
+            ),
+          );
+          expect(scrollables, isNotEmpty);
+          for (final scrollable in scrollables) {
+            expect(scrollable.position.maxScrollExtent, 0);
+          }
+          final screen = Rect.fromLTRB(0, 0, 375, bar.top);
+          for (final finder in shown) {
+            final rect = tester.getRect(finder);
+            expect(screen.contains(rect.topLeft), isTrue, reason: '$finder');
+            expect(
+              screen.contains(rect.bottomRight),
+              isTrue,
+              reason: '$finder',
+            );
+          }
+          expect(tester.takeException(), isNull);
+        },
       );
-      expect(scrollables, isNotEmpty);
-      for (final scrollable in scrollables) {
-        expect(scrollable.position.maxScrollExtent, 0);
-      }
-      const screen = Rect.fromLTWH(0, 0, 375, 667);
-      for (final label in [
-        'Écouter',
-        'Les nouvelles',
-        sosButtonLabel,
-        'Se déconnecter',
-      ]) {
-        final rect = tester.getRect(find.text(label));
-        expect(screen.contains(rect.topLeft), isTrue, reason: label);
-        expect(screen.contains(rect.bottomRight), isTrue, reason: label);
-      }
-    });
+    }
 
     testWidgets("« Écouter » a la hauteur d'un bouton senior (84 px)", (
       tester,
@@ -1375,6 +1556,7 @@ void main() {
     ) async {
       smallPhone(tester);
       await _launch(tester);
+      await _openTab(tester, 'Activités');
 
       expect(
         find.text('Aucune activité proposée pour le moment.'),
@@ -1384,7 +1566,7 @@ void main() {
     });
 
     testWidgets(
-      'avec une proposition, le cadre garde 340 px et le SOS reste visible',
+      'avec une proposition, le cadre garde 340 px et la barre reste visible',
       (tester) async {
         smallPhone(tester);
         await _launch(
@@ -1393,13 +1575,13 @@ void main() {
             pendingResult: Result.ok(_sampleProposal),
           ),
         );
+        await _openTab(tester, 'Activités');
 
         expect(tester.getSize(find.byType(ProposalPanel)).height, 340);
-        expect(
-          tester.getRect(find.text(sosButtonLabel)).bottom,
-          lessThanOrEqualTo(667),
-        );
+        final bar = tester.getRect(find.byType(SimoneBarre));
+        expect(bar.bottom, lessThanOrEqualTo(667));
         final oui = find.widgetWithText(FilledButton, 'Oui');
+        expect(tester.getRect(oui).bottom, lessThanOrEqualTo(bar.top));
         expect(
           tester.getSize(oui).height,
           greaterThanOrEqualTo(SimoneTaille.senior.cible),
@@ -1407,11 +1589,11 @@ void main() {
       },
     );
 
-    testWidgets('texte agrandi : le haut défile et une barre le montre', (
+    testWidgets("texte agrandi : l'onglet défile, une barre le montre", (
       tester,
     ) async {
       smallPhone(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await _launch(tester);
 
@@ -1424,11 +1606,13 @@ void main() {
         ),
       );
       expect(scrollable.position.maxScrollExtent, greaterThan(0));
+      expect(tester.getRect(find.byType(SimoneBarre)).bottom, 667);
+      expect(tester.takeException(), isNull);
     });
   });
 
   testWidgets(
-    'petit écran avec un carnet : le SOS reste en bas et visible, le carnet se rejoint',
+    "petit écran avec un carnet : l'entrée Appeler reste en bas et visible, le carnet se rejoint",
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -1438,13 +1622,18 @@ void main() {
         recaps: _FakeRecaps(items: [_monthlyRecap('2026-11')]),
       );
 
-      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
-      expect(sos.bottom, lessThanOrEqualTo(568));
+      final call = find.descendant(
+        of: find.byType(SimoneBarre),
+        matching: find.text('Appeler'),
+      );
+      final bar = tester.getRect(find.byType(SimoneBarre));
+      final entry = tester.getRect(call);
+      expect(bar.bottom, lessThanOrEqualTo(568));
       final open = find.widgetWithText(FilledButton, 'Ouvrir mon carnet');
       await tester.ensureVisible(open);
       await tester.pump();
-      expect(tester.getRect(open).bottom, lessThanOrEqualTo(sos.top));
-      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')), sos);
+      expect(tester.getRect(open).bottom, lessThanOrEqualTo(bar.top));
+      expect(tester.getRect(call), entry);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1478,7 +1667,7 @@ void main() {
   });
 
   testWidgets(
-    'petit écran avec lecture de document : le SOS reste en bas et visible',
+    "petit écran avec lecture de document : l'entrée Appeler reste en bas et visible",
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
@@ -1489,20 +1678,25 @@ void main() {
         pickDocument: (_) async => null,
       );
 
-      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
-      expect(sos.bottom, lessThanOrEqualTo(568));
+      final call = find.descendant(
+        of: find.byType(SimoneBarre),
+        matching: find.text('Appeler'),
+      );
+      final entry = tester.getRect(call);
+      expect(entry.bottom, lessThanOrEqualTo(568));
       await tester.ensureVisible(find.text('Lire un document'));
       await tester.pump();
-      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')), sos);
+      expect(tester.getRect(call), entry);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil', (
+  testWidgets('le bouton Appeler est visible, rouge et grand dans l\'onglet Appeler', (
     tester,
   ) async {
     await _launch(tester);
-    expect(find.text('Appeler'), findsOneWidget);
+    await _openTab(tester, 'Appeler');
+    expect(find.byType(SosButton), findsOneWidget);
     expect(find.text('Vous appelez Jeanne Martin'), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Appeler'),
@@ -1524,7 +1718,8 @@ void main() {
   ) async {
     final fake = _FakeCallPlatform(hasPermission: true);
     await _launch(tester, platform: fake);
-    await tester.tap(find.text('Appeler'));
+    await _openTab(tester, 'Appeler');
+    await tester.tap(find.byType(SosButton));
     await tester.pumpAndSettle();
     expect(fake.directCalls, ['0612345678']);
     expect(fake.dialerCalls, isEmpty);
@@ -1539,7 +1734,8 @@ void main() {
       permissionGrantedOnRequest: false,
     );
     await _launch(tester, platform: fake);
-    await tester.tap(find.text('Appeler'));
+    await _openTab(tester, 'Appeler');
+    await tester.tap(find.byType(SosButton));
     await tester.pumpAndSettle();
     expect(fake.directCalls, isEmpty);
     expect(fake.dialerCalls, ['0612345678']);
@@ -1553,10 +1749,11 @@ void main() {
       shouldFailWith: const SosCallException("L'appel a échoué."),
     );
     await _launch(tester, platform: fake);
-    await tester.tap(find.text('Appeler'));
+    await _openTab(tester, 'Appeler');
+    await tester.tap(find.byType(SosButton));
     await tester.pumpAndSettle();
     expect(find.text(message), findsOneWidget);
-    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.byType(SosButton), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Appeler'),
     );
@@ -1569,13 +1766,14 @@ void main() {
       _tallScreen(tester);
       final fake = _FakeCallPlatform();
       await _launch(tester, contact: null, platform: fake);
+      await _openTab(tester, 'Appeler');
       expect(find.text(sosNoSharedNumberMessage), findsOneWidget);
-      expect(find.text('Appeler'), findsOneWidget);
+      expect(find.byType(SosButton), findsOneWidget);
       final button = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Appeler'),
       );
       expect(button.onPressed, isNull);
-      await tester.tap(find.text('Appeler'), warnIfMissed: false);
+      await tester.tap(find.byType(SosButton), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(fake.directCalls, isEmpty);
       expect(fake.dialerCalls, isEmpty);
@@ -1587,6 +1785,7 @@ void main() {
   ) async {
     _tallScreen(tester);
     await _launch(tester, contact: null);
+    await _openTab(tester, 'Appeler');
     final paragraph = tester.renderObject<RenderParagraph>(
       find.text(sosNoSharedNumberMessage),
     );
@@ -1631,7 +1830,7 @@ void main() {
     );
     expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
     expect(find.text(sosNoSharedNumberMessage), findsNothing);
-    expect(find.text('Appeler'), findsOneWidget);
+    expect(find.byType(SosButton), findsOneWidget);
   });
 
   testWidgets(
@@ -1644,6 +1843,7 @@ void main() {
         const Result.err(AppError(AppErrorCode.unexpected, errorMessage)),
       );
       await _launch(tester, getSosContact: sosLoader.call, platform: fake);
+      await _openTab(tester, 'Appeler');
 
       expect(find.text(errorMessage), findsOneWidget);
       var button = tester.widget<FilledButton>(
@@ -1662,7 +1862,7 @@ void main() {
       expect(find.text(errorMessage), findsNothing);
       expect(find.text('Vous appelez Jeanne Martin'), findsOneWidget);
 
-      await tester.tap(find.text('Appeler'));
+      await tester.tap(find.byType(SosButton));
       await tester.pumpAndSettle();
       expect(fake.directCalls, ['0612345678']);
     },
@@ -1699,7 +1899,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Appeler'), findsOneWidget);
+    await _openTab(tester, 'Appeler');
+    expect(find.byType(SosButton), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Appeler'),
     );
@@ -1717,6 +1918,7 @@ void main() {
       final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
 
       await _launch(tester, getSosContact: sosLoader.call);
+      await _openTab(tester, 'Appeler');
 
       expect(find.text('Vous appelez Jeanne'), findsOneWidget);
       expect(sosLoader.calls, 1);
@@ -1745,6 +1947,7 @@ void main() {
       final sosLoader = _FakeSosContactLoader(const Result.ok(contactA));
 
       await _launch(tester, getSosContact: sosLoader.call);
+      await _openTab(tester, 'Appeler');
 
       expect(find.text('Vous appelez Jeanne'), findsOneWidget);
 
@@ -1779,6 +1982,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       await _launch(tester, contact: longContact);
+      await _openTab(tester, 'Appeler');
 
       expect(tester.takeException(), isNull);
       final textFinder = find.textContaining('Vous appelez');
@@ -1794,10 +1998,11 @@ void main() {
     final gate = Completer<void>();
     final fake = _FakeCallPlatform(hasPermission: true);
     await _launch(tester, platform: fake);
+    await _openTab(tester, 'Appeler');
     fake.gate = gate;
-    await tester.tap(find.text('Appeler'));
+    await tester.tap(find.byType(SosButton));
     await tester.pump();
-    await tester.tap(find.text('Appeler'), warnIfMissed: false);
+    await tester.tap(find.byType(SosButton), warnIfMissed: false);
     await tester.pump();
     gate.complete();
     await tester.pumpAndSettle();
