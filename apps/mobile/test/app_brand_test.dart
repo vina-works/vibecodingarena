@@ -30,5 +30,7 @@ void main() {
       tester.getTopLeft(find.byType(AppLogo)).dy,
       lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'E-mail')).dy),
     );
+    // Le logo ne repousse pas « Mot de passe oublié ? » hors d'un écran de 600 px.
+    expect(tester.getBottomLeft(find.text('Mot de passe oublié ?')).dy, lessThan(600));
   });
 }
