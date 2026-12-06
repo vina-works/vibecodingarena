@@ -91,14 +91,15 @@ alter table public.registrations add constraint registrations_registered_by_fkey
   foreign key (registered_by) references public.profiles (id) on delete set null;
 
 -- La personne aidée et son cercle survivent à la suppression du compte de son
--- créateur. La fiche peut ainsi subsister sans créateur et sans membre sans
--- être effacée par la suppression d'un compte. Le compte Aîné lié peut toujours
--- lire sa fiche (care_recipients_select_own_account), et la structure qui
--- l'héberge (ehpad_id = my_organization_id()) ou qui a une inscription
--- non refusée (is_registered_in_my_org) garde la lecture via
--- care_recipients_select. En revanche, le cercle disparaît avec le créateur :
--- plus de membre pour lire, modifier ou supprimer la fiche par les politiques
--- qui passent par is_in_circle(id) ou created_by = auth.uid(). Choix assumé du
+-- créateur. La fiche peut ainsi subsister sans créateur, et sans membre si le
+-- créateur était le seul. Le compte Aîné lié garde la lecture
+-- (care_recipients_select_own_account), et la structure qui héberge
+-- (ehpad_id = my_organization_id()) ou qui a une inscription non refusée
+-- (is_registered_in_my_org) garde la lecture via care_recipients_select.
+-- Seule la ligne circle_members du créateur disparaît avec son profil ; les
+-- autres membres restent et gardent la lecture, l'écriture et la suppression
+-- par is_in_circle(id). Si le créateur était le seul membre, la fiche reste
+-- orpheline, et plus personne n'y accède par le cercle. Choix assumé du
 -- ticket : mieux vaut une fiche orpheline qu'une fiche effacée avec le compte.
 -- La politique d'insertion exige toujours auth.uid() : la colonne devient
 -- nullable sans ouvrir les droits.
