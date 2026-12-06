@@ -120,6 +120,29 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     });
   }
 
+  @override
+  Future<Result<void>> removeOrganizationStaff({
+    required String profileId,
+  }) {
+    return _guard(
+      () async {
+        final user = _client.auth.currentUser;
+        if (user == null) {
+          throw const _UnauthenticatedError();
+        }
+
+        await _client.rpc(
+          'remove_organization_staff',
+          params: {'p_profile_id': profileId},
+        );
+      },
+      p0002Error: const AppError(
+        AppErrorCode.notFound,
+        'Ce membre ne fait pas partie de ta structure.',
+      ),
+    );
+  }
+
   OrganizationMember _mapMember(Map<String, dynamic> row) {
     return OrganizationMember(
       profileId: row['profile_id'] as String,
@@ -148,7 +171,10 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     );
   }
 
-  Future<Result<T>> _guard<T>(Future<T> Function() action) async {
+  Future<Result<T>> _guard<T>(
+    Future<T> Function() action, {
+    AppError? p0002Error,
+  }) async {
     try {
       return Result.ok(await action());
     } on _UnauthenticatedError {
@@ -160,11 +186,12 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
       );
     } on PostgrestException catch (e) {
       if (e.code == 'P0002') {
-        return const Result.err(
-          AppError(
-            AppErrorCode.validation,
-            'Aucun compte inscrit trouvé avec cet e-mail.',
-          ),
+        return Result.err(
+          p0002Error ??
+              const AppError(
+                AppErrorCode.validation,
+                'Aucun compte inscrit trouvé avec cet e-mail.',
+              ),
         );
       }
       if (e.code == '23505') {
