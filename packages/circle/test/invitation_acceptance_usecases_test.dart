@@ -7,7 +7,7 @@ import 'package:vca_shared/vca_shared.dart';
 import 'fake_invitation_acceptance_repository.dart';
 
 /// Un jeton comme la base en produit : 32 octets en base64url, sans `=`.
-const _token = 'Ab9_-xYz0123456789abcdefghijklmnopqrstuvwxy';
+final _token = 'A' * 43;
 
 final _malformed = ['', 'court', '${_token}A', '${_token.substring(1)}=', '${_token.substring(1)}/'];
 
