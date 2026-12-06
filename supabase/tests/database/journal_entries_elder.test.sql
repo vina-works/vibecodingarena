@@ -1,12 +1,13 @@
--- Tests pgTAP du titre d'une nouvelle et de la lecture par le compte Aîné lié
--- (migration 20261206131000_journal_entry_title_elder_read.sql, #35) :
--- la colonne title est nullable et bornée à 120 caractères, le compte Aîné
--- lié lit les nouvelles de sa fiche dans son EHPAD actuel seulement, sans
--- aucun droit d'écriture, et le cercle et le personnel gardent leurs accès.
+-- Tests pgTAP de la lecture des nouvelles par le compte Aîné lié (#35)
+-- (migrations 20261206131000_journal_entry_title_elder_read.sql et
+-- 20261206141000_drop_journal_entry_title.sql) : une nouvelle n'a pas de titre,
+-- le compte Aîné lié lit les nouvelles de sa fiche dans son EHPAD actuel
+-- seulement, sans aucun droit d'écriture, et le cercle et le personnel gardent
+-- leurs accès.
 -- Lancer : npx supabase test db
 -- Chaque test ne compte que les lignes de ses propres comptes.
 begin;
-select plan(20);
+select plan(18);
 
 -- Éliane et Gaston, comptes Aînés ; Paula, aidante principale d'Éliane ;
 -- Nora, personnel de l'EHPAD A ; Oscar, compte extérieur sans lien.
@@ -38,42 +39,23 @@ insert into public.circle_members (care_recipient_id, profile_id, role, joined_a
   ('47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000c3', 'principal', now());
 
 -- Trois nouvelles :
--- e1 : pour Éliane dans A (titrée)
--- e2 : pour Éliane dans B (sans titre, simule un ancien établissement)
--- e3 : pour Gaston dans B (titrée)
-insert into public.journal_entries (id, ehpad_id, care_recipient_id, author_id, title, content, entry_date) values
-  ('77000000-0000-0000-0000-000000000001', '27000000-0000-0000-0000-000000000001', '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000d4', 'Atelier poterie', 'Éliane a façonné un joli vase ce matin.', '2026-12-06'),
-  ('77000000-0000-0000-0000-000000000002', '27000000-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000d4', null, 'Ancienne nouvelle dans un autre établissement.', '2026-11-15'),
-  ('77000000-0000-0000-0000-000000000003', '27000000-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000002', '17000000-0000-0000-0000-0000000000d4', 'Balade au parc', 'Gaston a profité du soleil d''automne.', '2026-12-06');
+-- e1 : pour Éliane dans A
+-- e2 : pour Éliane dans B (simule un ancien établissement)
+-- e3 : pour Gaston dans B
+insert into public.journal_entries (id, ehpad_id, care_recipient_id, author_id, content, entry_date) values
+  ('77000000-0000-0000-0000-000000000001', '27000000-0000-0000-0000-000000000001', '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000d4', 'Éliane a façonné un joli vase ce matin.', '2026-12-06'),
+  ('77000000-0000-0000-0000-000000000002', '27000000-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000001', '17000000-0000-0000-0000-0000000000d4', 'Ancienne nouvelle dans un autre établissement.', '2026-11-15'),
+  ('77000000-0000-0000-0000-000000000003', '27000000-0000-0000-0000-000000000002', '47000000-0000-0000-0000-000000000002', '17000000-0000-0000-0000-0000000000d4', 'Gaston a profité du soleil d''automne.', '2026-12-06');
 
--- 1. Le schéma et les droits sur title.
+-- 1. Une nouvelle n'a pas de titre : la colonne n'existe plus.
+select hasnt_column(
+  'public', 'journal_entries', 'title',
+  'journal_entries n''a pas de colonne title'
+);
+
 select has_column(
-  'public', 'journal_entries', 'title',
-  'journal_entries a une colonne title'
-);
-
-select col_is_null(
-  'public', 'journal_entries', 'title',
-  'title accepte les valeurs nulles'
-);
-
-select ok(
-  has_column_privilege('authenticated', 'public.journal_entries', 'title', 'UPDATE'),
-  'Un compte connecté peut mettre à jour title'
-);
-
--- Refus d'un titre de plus de 120 caractères.
-select throws_ok(
-  $$insert into public.journal_entries (ehpad_id, care_recipient_id, author_id, title, content)
-    values (
-      '27000000-0000-0000-0000-000000000001',
-      '47000000-0000-0000-0000-000000000001',
-      '17000000-0000-0000-0000-0000000000d4',
-      repeat('a', 121),
-      'Contenu valide'
-    )$$,
-  '23514', null,
-  'Un titre de 121 caractères est refusé par la contrainte check'
+  'public', 'journal_entries', 'content',
+  'journal_entries garde la colonne content'
 );
 
 -- 2. Visiteur anonyme.
@@ -113,10 +95,10 @@ select set_eq(
 );
 
 select results_eq(
-  $$select title, content from public.journal_entries
+  $$select content from public.journal_entries
     where id = '77000000-0000-0000-0000-000000000001'$$,
-  $$values ('Atelier poterie'::text, 'Éliane a façonné un joli vase ce matin.'::text)$$,
-  'Éliane lit le titre et le contenu de sa nouvelle'
+  $$values ('Éliane a façonné un joli vase ce matin.'::text)$$,
+  'Éliane lit le contenu de sa nouvelle'
 );
 
 select throws_ok(
@@ -180,12 +162,12 @@ select set_eq(
   'Nora (personnel A) ne voit que e1 (EHPAD A)'
 );
 
--- Nora peut modifier le titre d'une nouvelle de son EHPAD.
+-- Nora peut corriger le contenu d'une nouvelle de son EHPAD.
 select lives_ok(
   $$update public.journal_entries
-    set title = 'Atelier céramique'
+    set content = 'Éliane a façonné un beau vase ce matin.'
     where id = '77000000-0000-0000-0000-000000000001'$$,
-  'Nora peut modifier le titre d''une nouvelle de son EHPAD'
+  'Nora peut modifier le contenu d''une nouvelle de son EHPAD'
 );
 
 -- 6. Gaston, compte Aîné lié à sa fiche dans l'EHPAD B.

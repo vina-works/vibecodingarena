@@ -135,6 +135,17 @@
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 
+    // Portraits du jeu de démo (seed.sql) : la CLI dépose chaque fichier de
+    // objects_path sous son chemin relatif, <id>/photo.jpg.
+    "buckets": {
+      "profile-photos": {
+        "public": false,
+        "file_size_limit": "2MiB",
+        "allowed_mime_types": ["image/jpeg", "image/png", "image/webp"],
+        "objects_path": "./seed/profile-photos"
+      }
+    },
+
     // Uncomment to configure local storage buckets
     // "buckets": {
     //   "images": {

@@ -26,11 +26,9 @@ JournalEntry _entry({
   required String id,
   required DateTime date,
   required DateTime createdAt,
-  String? title,
 }) => JournalEntry(
   id: id,
   careRecipientId: 'cr-1',
-  title: title,
   content: 'Contenu $id',
   entryDate: date,
   createdAt: createdAt,
@@ -52,7 +50,7 @@ void main() {
         ok: (_) => fail('devrait échouer'),
         err: (e) {
           expect(e.code, AppErrorCode.validation);
-          expect(e.message, "Ton compte n'est pas encore relié à ta fiche.");
+          expect(e.message, "Votre compte n'est pas encore relié à votre fiche.");
         },
       );
     },
