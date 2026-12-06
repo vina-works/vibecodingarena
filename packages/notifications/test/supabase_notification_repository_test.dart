@@ -10,9 +10,11 @@ class _FakeHttp extends http.BaseClient {
   _FakeHttp(this.responses);
 
   final List<(int, Object?)> responses;
+  final requestedUrls = <Uri>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requestedUrls.add(request.url);
     await request.finalize().bytesToString();
     final (status, body) = responses.removeAt(0);
     return http.StreamedResponse(
@@ -42,15 +44,23 @@ const _sessionPayload = {
 };
 
 void main() {
-  Future<SupabaseClient> signedInClient(List<(int, Object?)> responses) async {
+  Future<(SupabaseClient, _FakeHttp)> signedInClientWithHttp(
+    List<(int, Object?)> responses,
+  ) async {
+    final fakeHttp = _FakeHttp([(200, _sessionPayload), ...responses]);
     final client = SupabaseClient(
       'https://example.test',
       'cle-publishable-de-test',
-      httpClient: _FakeHttp([(200, _sessionPayload), ...responses]),
+      httpClient: fakeHttp,
       authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
     addTearDown(client.dispose);
     await client.auth.signInWithPassword(email: 'a@b.fr', password: 'secret');
+    return (client, fakeHttp);
+  }
+
+  Future<SupabaseClient> signedInClient(List<(int, Object?)> responses) async {
+    final (client, _) = await signedInClientWithHttp(responses);
     return client;
   }
 
@@ -150,5 +160,23 @@ void main() {
       res.when(ok: (_) => null, err: (e) => e.code),
       AppErrorCode.unexpected,
     );
+  });
+
+  test('la requête circle_members ne lit que les adhésions acceptées', () async {
+    final (client, fakeHttp) = await signedInClientWithHttp([
+      // circle_members
+      (200, <Map<String, dynamic>>[]),
+      // care_recipients (created_by)
+      (200, <Map<String, dynamic>>[]),
+      // organization_staff
+      (200, null),
+    ]);
+
+    await composeNotifications(client).listNotifications();
+
+    final circleMembersUrl = fakeHttp.requestedUrls.firstWhere(
+      (u) => u.path.endsWith('/circle_members'),
+    );
+    expect(circleMembersUrl.queryParameters['joined_at'], 'not.is.null');
   });
 }

@@ -17,6 +17,7 @@ abstract interface class JournalRepository {
     required String ehpadId,
     required String careRecipientId,
     required String content,
+    String? title,
     String? mood,
     String? meal,
     required DateTime entryDate,
