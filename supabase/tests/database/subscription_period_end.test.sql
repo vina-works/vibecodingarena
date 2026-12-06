@@ -2,7 +2,7 @@
 -- (migration 20261207100400_has_active_access_period_end.sql).
 -- Lancer : npx supabase test db
 begin;
-select plan(7);
+select plan(10);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('16040000-0000-0000-0000-0000000000a1', 'aidant-period@example.test', '{"display_name":"Aidant"}');
@@ -28,16 +28,37 @@ begin
 end;
 $$;
 
+-- Délai de grâce d'un jour : Stripe renvoie la nouvelle current_period_end par
+-- webhook un peu après la limite de la période, sans que l'accès se ferme pour
+-- une famille à jour (migration 20261207120000_has_active_access_grace.sql).
 select is(
   pg_temp.access_for_period(now() - interval '1 day', 'active', now() - interval '1 minute'),
-  false,
-  'active avec current_period_end dépassée et essai expiré ferme l''accès'
+  true,
+  'active dont la période vient de finir garde l''accès pendant le délai de grâce'
 );
 
 select is(
   pg_temp.access_for_period(now() - interval '1 day', 'trialing', now() - interval '1 minute'),
+  true,
+  'trialing dont la période vient de finir garde l''accès pendant le délai de grâce'
+);
+
+select is(
+  pg_temp.access_for_period(now() - interval '1 day', 'active', now() - interval '23 hours'),
+  true,
+  'active reste ouvert juste avant la fin du délai de grâce'
+);
+
+select is(
+  pg_temp.access_for_period(now() - interval '1 day', 'active', now() - interval '2 days'),
   false,
-  'trialing avec current_period_end dépassée et essai expiré ferme l''accès'
+  'active avec current_period_end dépassée de 2 jours et essai expiré ferme l''accès'
+);
+
+select is(
+  pg_temp.access_for_period(now() - interval '1 day', 'trialing', now() - interval '2 days'),
+  false,
+  'trialing avec current_period_end dépassée de 2 jours et essai expiré ferme l''accès'
 );
 
 select is(
