@@ -20,6 +20,40 @@ const _timeoutError = AppError(
   'Le serveur de dictée ne répond pas. Réessaie.',
 );
 
+const _cancelledError = AppError(
+  AppErrorCode.unexpected,
+  'Dictée interrompue.',
+);
+
+/// Traduit un code d'erreur du protocole STT en phrase française sans dépendre du serveur.
+AppError _errorFromCode(String? code) => switch (code) {
+      'busy' => const AppError(
+          AppErrorCode.unexpected,
+          'Le serveur de dictée est occupé. Réessaie dans un instant.',
+        ),
+      'idle_timeout' => const AppError(
+          AppErrorCode.unexpected,
+          "Je n'ai rien entendu. Réessaie en parlant près du téléphone.",
+        ),
+      'audio_too_long' => const AppError(
+          AppErrorCode.unexpected,
+          'Ta dictée est trop longue. Coupe-la en plusieurs messages plus courts.',
+        ),
+      'invalid_config' => const AppError(
+          AppErrorCode.validation,
+          "La dictée n'est pas bien configurée. Signale-le à l'équipe.",
+        ),
+      'invalid_pcm' => const AppError(
+          AppErrorCode.unexpected,
+          "Le son n'a pas pu être lu. Réessaie.",
+        ),
+      'upstream_unavailable' => const AppError(
+          AppErrorCode.unexpected,
+          'Le serveur de dictée ne répond pas. Réessaie.',
+        ),
+      _ => _interruptedError,
+    };
+
 /// Convertit l'URL brute du serveur STT en URI WebSocket pointant sur `/stt/stream`.
 ///
 /// Accepte les adresses HTTP (`http://` converti en `ws://`) et HTTPS (`https://` converti en `wss://`),
@@ -86,10 +120,28 @@ class WsTranscriber implements Transcriber {
   Future<Result<String>> transcribeStream({
     required Stream<Uint8List> audio,
     void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
   }) async {
+    if (cancellation?.isCancelled ?? false) {
+      return const Result.err(_cancelledError);
+    }
+
     final Result<TranscriptionChannel> connected;
     try {
-      connected = await connect();
+      // Borne la connexion (y compris channel.ready) pour éviter d'attendre le délai TCP système.
+      final connectFuture = connect().timeout(
+        handshakeTimeout,
+        onTimeout: () => const Result.err(_timeoutError),
+      );
+      if (cancellation != null) {
+        connected = await Future.any([
+          connectFuture,
+          cancellation.whenCancelled
+              .then((_) => const Result<TranscriptionChannel>.err(_cancelledError)),
+        ]);
+      } else {
+        connected = await connectFuture;
+      }
     } catch (_) {
       return const Result.err(_interruptedError);
     }
@@ -100,6 +152,11 @@ class WsTranscriber implements Transcriber {
         return Result.err(error);
       case Ok(:final value):
         channel = value;
+    }
+
+    if (cancellation?.isCancelled ?? false) {
+      await channel.close();
+      return const Result.err(_cancelledError);
     }
 
     final authOkCompleter = Completer<void>();
@@ -118,6 +175,11 @@ class WsTranscriber implements Transcriber {
       finish(Result.err(err));
     }
 
+    // Réaction immédiate à l'annulation pour fermer le canal sans attendre le serveur.
+    cancellation?.whenCancelled.then((_) {
+      fail(_cancelledError);
+    });
+
     final sub = channel.messages.listen(
       (msg) {
         try {
@@ -126,12 +188,8 @@ class WsTranscriber implements Transcriber {
           if (decoded is! Map<String, dynamic>) return;
           final type = decoded['type'] as String?;
           if (type == 'error') {
-            final code = decoded['code'] as String? ?? '';
-            final message = decoded['message'] as String? ?? _interruptedError.message;
-            final errCode = code == 'invalid_config'
-                ? AppErrorCode.validation
-                : AppErrorCode.unexpected;
-            fail(AppError(errCode, message));
+            final code = decoded['code'] as String?;
+            fail(_errorFromCode(code));
             return;
           }
           if (type == 'auth_ok') {
@@ -154,7 +212,7 @@ class WsTranscriber implements Transcriber {
         fail(_interruptedError);
       },
       onDone: () {
-        if (!gotFinal) {
+        if (!gotFinal && !(cancellation?.isCancelled ?? false)) {
           fail(_interruptedError);
         }
       },
@@ -184,21 +242,35 @@ class WsTranscriber implements Transcriber {
 
       // 3. Découpage du flux audio en trames de 10 240 octets
       final builder = BytesBuilder(copy: false);
-      await for (final chunk in audio) {
-        if (resultCompleter.isCompleted) break;
-        builder.add(chunk);
-        while (builder.length >= _frameSize) {
-          if (resultCompleter.isCompleted) break;
-          final bytes = builder.takeBytes();
-          channel.send(Uint8List.sublistView(bytes, 0, _frameSize));
-          if (bytes.length > _frameSize) {
-            builder.add(Uint8List.sublistView(bytes, _frameSize));
+      final audioDone = Completer<void>();
+      final audioSub = audio.listen(
+        (chunk) {
+          if (resultCompleter.isCompleted || (cancellation?.isCancelled ?? false)) return;
+          builder.add(chunk);
+          while (builder.length >= _frameSize) {
+            if (resultCompleter.isCompleted || (cancellation?.isCancelled ?? false)) break;
+            final bytes = builder.takeBytes();
+            channel.send(Uint8List.sublistView(bytes, 0, _frameSize));
+            if (bytes.length > _frameSize) {
+              builder.add(Uint8List.sublistView(bytes, _frameSize));
+            }
           }
-        }
-      }
+        },
+        onError: (_) {
+          if (!audioDone.isCompleted) audioDone.complete();
+        },
+        onDone: () {
+          if (!audioDone.isCompleted) audioDone.complete();
+        },
+        cancelOnError: true,
+      );
 
-      // 4. Envoi des octets restants (toujours un nombre pair d'octets) puis end
-      if (!resultCompleter.isCompleted) {
+      await Future.any([audioDone.future, resultCompleter.future]);
+      await audioSub.cancel();
+      if (resultCompleter.isCompleted) return await resultCompleter.future;
+
+      // 4. Envoi des octets restants (toujours un nombre pair d'octets) puis end si non annulé.
+      if (!resultCompleter.isCompleted && !(cancellation?.isCancelled ?? false)) {
         final remaining = builder.takeBytes();
         final evenLength = remaining.length - (remaining.length % 2);
         if (evenLength > 0) {
@@ -216,6 +288,9 @@ class WsTranscriber implements Transcriber {
         },
       );
     } catch (_) {
+      if (cancellation?.isCancelled ?? false) {
+        return const Result.err(_cancelledError);
+      }
       return const Result.err(_interruptedError);
     } finally {
       await sub.cancel();

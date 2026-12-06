@@ -5,6 +5,7 @@ import 'package:vca_shared/vca_shared.dart';
 
 import '../domain/entities/proposals.dart';
 import '../domain/repositories/audio_recorder.dart';
+import '../domain/repositories/transcriber.dart';
 import '../domain/usecases/dictate_and_extract.dart';
 
 enum DictationStep { ready, recording, processing, done, failed }
@@ -34,6 +35,7 @@ class DictationController extends ChangeNotifier {
 
   bool _disposed = false;
   Future<Result<Dictation>>? _sessionFuture;
+  DictationCancellation? _cancellation;
 
   Future<void> start() async {
     if (step != DictationStep.ready) return;
@@ -42,10 +44,13 @@ class DictationController extends ChangeNotifier {
     final started = await recorder.start();
     if (started case Err(error: final e)) return _fail(e);
 
+    final cancellation = DictationCancellation();
+    _cancellation = cancellation;
     liveTranscript = '';
     final future = dictateAndExtract(
       careRecipientId: careRecipientId,
       audio: recorder.audio,
+      cancellation: cancellation,
       onPartial: (partial) {
         if (_disposed || step != DictationStep.recording) return;
         liveTranscript = partial;
@@ -108,6 +113,7 @@ class DictationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancellation?.cancel();
     // Quitter l'écran en pleine dictée ne doit pas laisser le micro ouvert.
     if (step == DictationStep.recording || step == DictationStep.processing) {
       recorder.stop();

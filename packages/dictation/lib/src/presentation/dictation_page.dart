@@ -56,9 +56,18 @@ class _DictationPageState extends State<DictationPage> {
           const Text('Dicte tes rendez-vous, courses et dépenses en un message.'),
           _button('Dicter', Icons.mic, c.start)),
       DictationStep.recording => _centered(
-          Semantics(
-            liveRegion: true,
-            child: Text(c.liveTranscript.isEmpty ? "Je t'écoute…" : c.liveTranscript),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Annonce unique au lecteur d'écran lors du passage à l'enregistrement
+              // pour ne pas couvrir la voix de l'aidant à chaque partiel reçu.
+              Semantics(
+                liveRegion: true,
+                child: const Text('Enregistrement en cours'),
+              ),
+              const SizedBox(height: 8),
+              Text(c.liveTranscript.isEmpty ? "Je t'écoute…" : c.liveTranscript),
+            ],
           ),
           _button('Arrêter', Icons.stop, c.stop)),
       DictationStep.processing => _centered(

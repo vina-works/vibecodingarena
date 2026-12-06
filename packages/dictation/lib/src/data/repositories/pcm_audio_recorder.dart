@@ -21,7 +21,6 @@ abstract interface class MicrophoneCapture {
   Future<bool> hasPermission();
   Future<Stream<Uint8List>> startStream();
   Future<void> stop();
-  Future<void> dispose();
 }
 
 /// Implémentation réelle de la capture micro avec le plugin record.
@@ -45,9 +44,6 @@ class RecordMicrophoneCapture implements MicrophoneCapture {
 
   @override
   Future<void> stop() => _recorder.stop();
-
-  @override
-  Future<void> dispose() => _recorder.dispose();
 }
 
 /// Enregistreur audio PCM 16 bits, 16 kHz, mono.

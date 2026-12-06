@@ -33,6 +33,7 @@ class _FakeTranscriber implements Transcriber {
   Future<Result<String>> transcribeStream({
     required Stream<Uint8List> audio,
     void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
   }) async {
     calls++;
     onPartial?.call('Dentiste mardi');

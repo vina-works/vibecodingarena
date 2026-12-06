@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dictation/src/data/repositories/ws_transcriber.dart';
+import 'package:vca_dictation/src/domain/repositories/transcriber.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 class _FakeTranscriptionChannel implements TranscriptionChannel {
@@ -127,7 +128,7 @@ void main() {
     expect(channel.closed, isTrue);
   });
 
-  test('erreur busy renvoie le message du serveur et ferme le canal', () async {
+  test('erreur busy traduit le code en constante française et ferme le canal', () async {
     final channel = _FakeTranscriptionChannel();
     final transcriber = WsTranscriber(
       connect: () async => Result.ok(channel),
@@ -142,14 +143,14 @@ void main() {
     channel.receive(jsonEncode({
       'type': 'error',
       'code': 'busy',
-      'message': 'Le serveur est occupé, réessaie dans un instant.',
+      'message': 'Server busy English message to be ignored',
     }));
 
     final result = await future;
     expect(result, isA<Err<String>>());
     final error = (result as Err<String>).error;
     expect(error.code, AppErrorCode.unexpected);
-    expect(error.message, 'Le serveur est occupé, réessaie dans un instant.');
+    expect(error.message, 'Le serveur de dictée est occupé. Réessaie dans un instant.');
     expect(channel.closed, isTrue);
   });
 
@@ -177,7 +178,7 @@ void main() {
     expect(channel.closed, isTrue);
   });
 
-  test('erreur invalid_config renvoie un code validation', () async {
+  test('erreur invalid_config renvoie un code validation traduit en français', () async {
     final channel = _FakeTranscriptionChannel();
     final transcriber = WsTranscriber(
       connect: () async => Result.ok(channel),
@@ -192,14 +193,61 @@ void main() {
     channel.receive(jsonEncode({
       'type': 'error',
       'code': 'invalid_config',
-      'message': 'Configuration invalide.',
+      'message': 'Invalid config in english',
     }));
 
     final result = await future;
     expect(result, isA<Err<String>>());
     final error = (result as Err<String>).error;
     expect(error.code, AppErrorCode.validation);
-    expect(error.message, 'Configuration invalide.');
+    expect(error.message, "La dictée n'est pas bien configurée. Signale-le à l'équipe.");
+  });
+
+  test('erreur avec code inconnu ou absent renvoie la phrase par défaut', () async {
+    final channel = _FakeTranscriptionChannel();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({
+      'type': 'error',
+      'code': 'unexpected_custom_code',
+      'message': 'Something broke',
+    }));
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, "La dictée s'est arrêtée avant la fin. Réessaie.");
+  });
+
+  test('un connect dont le futur ne se complète jamais échoue après le délai', () async {
+    final completer = Completer<Result<TranscriptionChannel>>();
+    final transcriber = WsTranscriber(
+      connect: () => completer.future,
+      apiKey: 'secret-key',
+      handshakeTimeout: const Duration(milliseconds: 50),
+    );
+
+    final future = transcriber.transcribeStream(
+      audio: const Stream<Uint8List>.empty(),
+    );
+
+    final result = await future.timeout(
+      const Duration(milliseconds: 200),
+      onTimeout: () => throw TimeoutException('Le connect ne se termine jamais sans borne.'),
+    );
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, 'Le serveur de dictée ne répond pas. Réessaie.');
   });
 
   test('une authentification sans réponse échoue après le délai', () async {
@@ -251,6 +299,46 @@ void main() {
     expect(error.code, AppErrorCode.unexpected);
     expect(error.message, 'Le serveur de dictée ne répond pas. Réessaie.');
     expect(channel.closed, isTrue);
+  });
+
+  test("annulation pendant l'attente du final : le canal est fermé, aucun end envoyé, Err rendu",
+      () async {
+    final channel = _FakeTranscriptionChannel();
+    final cancellation = DictationCancellation();
+    final transcriber = WsTranscriber(
+      connect: () async => Result.ok(channel),
+      apiKey: 'secret-key',
+      finalTimeout: const Duration(milliseconds: 50),
+    );
+
+    final audioController = StreamController<Uint8List>();
+    final future = transcriber.transcribeStream(
+      audio: audioController.stream,
+      cancellation: cancellation,
+    );
+
+    await pumpEventQueue();
+    channel.receive(jsonEncode({'type': 'auth_ok'}));
+    await pumpEventQueue();
+    channel.receive(jsonEncode({'type': 'ready'}));
+    await pumpEventQueue();
+
+    // L'aidant quitte l'écran : annulation déclenchée
+    cancellation.cancel();
+    await audioController.close();
+    await pumpEventQueue();
+
+    final result = await future;
+    expect(result, isA<Err<String>>());
+    final error = (result as Err<String>).error;
+    expect(error.code, AppErrorCode.unexpected);
+    expect(error.message, 'Dictée interrompue.');
+    expect(channel.closed, isTrue);
+    final sentTypes = channel.sent
+        .whereType<String>()
+        .map((s) => jsonDecode(s) as Map<String, dynamic>)
+        .map((m) => m['type']);
+    expect(sentTypes, isNot(contains('end')));
   });
 
   group('sttStreamUri', () {

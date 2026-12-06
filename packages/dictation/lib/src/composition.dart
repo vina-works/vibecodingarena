@@ -119,6 +119,7 @@ class _UnavailableTranscriber implements Transcriber {
   Future<Result<String>> transcribeStream({
     required Stream<Uint8List> audio,
     void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
   }) async =>
       const Result.err(_unavailable);
 }

@@ -28,11 +28,6 @@ class _FakeMicrophoneCapture implements MicrophoneCapture {
   Future<void> stop() async {
     stopped = true;
   }
-
-  @override
-  Future<void> dispose() async {
-    await streamController.close();
-  }
 }
 
 void main() {

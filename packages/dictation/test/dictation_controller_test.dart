@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dictation/src/domain/entities/proposals.dart';
 import 'package:vca_dictation/src/domain/repositories/audio_recorder.dart';
+import 'package:vca_dictation/src/domain/repositories/item_extractor.dart';
+import 'package:vca_dictation/src/domain/repositories/transcriber.dart';
+import 'package:vca_dictation/src/domain/usecases/dictate_and_extract.dart';
 import 'package:vca_dictation/src/presentation/dictation_controller.dart';
 import 'package:vca_shared/vca_shared.dart';
 
@@ -33,15 +36,40 @@ class _FakeDictateSession {
   final completer = Completer<Result<Dictation>>();
   void Function(String partial)? onPartial;
   Stream<Uint8List>? receivedAudio;
+  DictationCancellation? cancellation;
 
   Future<Result<Dictation>> call({
     required String careRecipientId,
     required Stream<Uint8List> audio,
     void Function(String partial)? onPartial,
+    DictationCancellation? cancellation,
   }) {
     receivedAudio = audio;
     this.onPartial = onPartial;
+    this.cancellation = cancellation;
     return completer.future;
+  }
+}
+
+class _PendingTranscriber implements Transcriber {
+  @override
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    await audio.drain<void>();
+    return const Result.ok('Dentiste demain');
+  }
+}
+
+class _RecordingExtractor implements ItemExtractor {
+  final calls = <(String, String)>[];
+
+  @override
+  Future<Result<Proposals>> extract({required String careRecipientId, required String text}) async {
+    calls.add((careRecipientId, text));
+    return const Result.ok(_proposals);
   }
 }
 
@@ -146,5 +174,28 @@ void main() {
 
     controller.dispose();
     expect(recorder.stops, 1);
+  });
+
+  test('quitter en pleine dictée (dispose) ferme le micro et n appelle jamais l extraction', () async {
+    final recorder = _FakeRecorder();
+    final extractor = _RecordingExtractor();
+    final dictate = makeDictateAndExtract(
+      transcriber: _PendingTranscriber(),
+      extractor: extractor,
+    );
+    final controller = DictationController(
+      careRecipientId: 'proche-1',
+      recorder: recorder,
+      dictateAndExtract: dictate,
+    );
+
+    await controller.start();
+    expect(controller.step, DictationStep.recording);
+
+    controller.dispose();
+    expect(recorder.stops, 1);
+
+    await pumpEventQueue();
+    expect(extractor.calls, isEmpty);
   });
 }

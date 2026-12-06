@@ -20,6 +20,7 @@ typedef DictateAndExtract = Future<Result<Dictation>> Function({
   required String careRecipientId,
   required Stream<Uint8List> audio,
   void Function(String partial)? onPartial,
+  DictationCancellation? cancellation,
 });
 
 /// « Dicter puis extraire » : transcrit l'enregistrement en streaming, puis
@@ -32,14 +33,23 @@ DictateAndExtract makeDictateAndExtract({
       required String careRecipientId,
       required Stream<Uint8List> audio,
       void Function(String partial)? onPartial,
+      DictationCancellation? cancellation,
     }) async {
       if (careRecipientId.trim().isEmpty) {
         return const Result.err(noCareRecipientToDictateError);
       }
+      if (cancellation?.isCancelled ?? false) {
+        return const Result.err(AppError(AppErrorCode.unexpected, 'Dictée interrompue.'));
+      }
       final transcribed = await transcriber.transcribeStream(
         audio: audio,
         onPartial: onPartial,
+        cancellation: cancellation,
       );
+      // Si l'aidant a abandonné la dictée pendant la transcription, ne pas extraire.
+      if (cancellation?.isCancelled ?? false) {
+        return const Result.err(AppError(AppErrorCode.unexpected, 'Dictée interrompue.'));
+      }
       final String text;
       switch (transcribed) {
         case Err(:final error):
