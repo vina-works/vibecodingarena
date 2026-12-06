@@ -249,7 +249,9 @@ class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
             ],
           ),
         _Blocked(:final audience) =>
-          _tab == tab ? widget.subscriptionGate.paywallPage(id, audience, (state) => _openIfActive(id, state)) : const SizedBox.shrink(),
+          _tab == tab
+              ? widget.subscriptionGate.paywallPage(id, audience, (state) => _openIfActive(id, state))
+              : const SizedBox.shrink(),
         _RoleUnknown(:final error) => _RoleError(
             error: error,
             onRetry: () {

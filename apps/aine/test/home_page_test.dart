@@ -294,12 +294,18 @@ class _FakeSubscriptionServer extends http.BaseClient {
 
   /// Les prochaines réponses, dans l'ordre, avant de revenir à [row] (null : erreur serveur).
   final queue = <Map<String, Object?>?>[];
+
+  /// Quand il est posé, la prochaine réponse attend qu'il se termine (sa ligne est choisie à l'envoi).
+  Completer<void>? holdNext;
   final requests = <Uri>[];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request.url);
     final body = queue.isNotEmpty ? queue.removeAt(0) : row;
+    final hold = holdNext;
+    holdNext = null;
+    if (hold != null) await hold.future;
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body ?? {'message': 'boom'}))),
       body == null ? 500 : 200,
@@ -1430,6 +1436,32 @@ void main() {
       final server = _FakeSubscriptionServer(row: _activeSubscription)..queue.add(_subscriptionRow());
       await _launch(tester, subscriptionServer: server);
 
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+      expect(find.text(eldersText), findsNothing);
+    });
+
+    testWidgets("une lecture de l'accueil plus ancienne ne referme pas l'accueil rouvert (#317)", (tester) async {
+      _tallScreen(tester);
+      final server = _FakeSubscriptionServer(row: _subscriptionRow());
+      await _launch(tester, subscriptionServer: server);
+      expect(find.text(eldersText), findsOneWidget);
+
+      // Retour dans l'app : la lecture de l'accueil part la première, « arrêté », et reste en vol.
+      // Celle de l'écran d'abonnement lit « actif » et rouvre l'accueil.
+      final late = Completer<void>();
+      server.holdNext = late;
+      server.queue.addAll([_subscriptionRow(), _activeSubscription]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
+
+      late.complete();
+      await tester.pumpAndSettle();
       expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
       expect(find.text(eldersText), findsNothing);
     });
