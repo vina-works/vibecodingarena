@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -347,6 +348,13 @@ void main() {
     expect(Theme.of(tester.element(find.byType(Scaffold).last)).scaffoldBackgroundColor,
         const Color(0xFFF6F1E7));
     expect(scaffold.body, isNotNull);
+    // Le thème vient du design system partagé, en gabarit partenaire.
+    final theme = Theme.of(tester.element(find.byType(Scaffold).last));
+    expect(theme.extension<SimoneCouleurs>(), SimoneCouleurs.clair);
+    expect(
+      theme.filledButtonTheme.style?.minimumSize?.resolve({}),
+      Size(0, SimoneTaille.partenaire.cible),
+    );
 
     await tester.tap(find.byTooltip('Changer le thème'));
     await tester.pumpAndSettle();

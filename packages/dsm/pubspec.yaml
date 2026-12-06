@@ -1,0 +1,16 @@
+name: vca_dsm
+description: "Design system Simone : thème Material 3 partagé par les trois apps (couleurs, tailles, composants)."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
