@@ -25,6 +25,7 @@ const serviceKey = "cle-secrete-de-test";
 const anonKey = "cle-publique-de-test";
 const now = new Date("2026-12-06T10:00:00.000Z");
 const sentAt = "2026-12-06T10:00:00+00:00";
+const claimedAt = "2026-12-06T10:00:00.000Z";
 
 function invitation(over: Partial<Invitation> = {}): Invitation {
   return {
@@ -42,10 +43,16 @@ function invitation(over: Partial<Invitation> = {}): Invitation {
   };
 }
 
-type Spy = { hashes: string[]; claims: string[]; releases: string[][]; mails: Mail[] };
+type Spy = {
+  hashes: string[];
+  claims: string[];
+  confirms: string[][];
+  releases: string[][];
+  mails: Mail[];
+};
 
 function deps(over: Partial<Deps> = {}, found: Invitation | null = invitation()) {
-  const spy: Spy = { hashes: [], claims: [], releases: [], mails: [] };
+  const spy: Spy = { hashes: [], claims: [], confirms: [], releases: [], mails: [] };
   const d: Deps = {
     callerId: (t) => Promise.resolve(t === "jeton-session" ? caller : null),
     findInvitation: (hash) => {
@@ -54,7 +61,11 @@ function deps(over: Partial<Deps> = {}, found: Invitation | null = invitation())
     },
     claimEmail: (id) => {
       spy.claims.push(id);
-      return Promise.resolve(sentAt);
+      return Promise.resolve(claimedAt);
+    },
+    confirmEmail: (id, at) => {
+      spy.confirms.push([id, at]);
+      return Promise.resolve();
     },
     releaseEmail: (id, at) => {
       spy.releases.push([id, at]);
@@ -116,6 +127,7 @@ Deno.test("202 : l'e-mail part avec le lien, les noms et la date d'expiration", 
   await messageOf(res);
   assertEquals(spy.hashes, [await sha256Hex(token)]);
   assertEquals(spy.claims, [invitationId]);
+  assertEquals(spy.confirms, [[invitationId, claimedAt]]);
   assertEquals(spy.mails.length, 1);
   const mail = spy.mails[0];
   assertEquals(mail.to, email);
@@ -188,24 +200,26 @@ for (const [label, over] of notPending) {
   });
 }
 
-Deno.test("409 : un e-mail déjà envoyé ne repart pas", async () => {
+Deno.test("une invitation déjà envoyée reste refusée en 409 sans réservation tentée", async () => {
   const { d, spy } = deps({}, invitation({ emailSentAt: sentAt }));
   const res = await createHandler(d)(post({ token }));
   assertEquals(res.status, 409);
   assertEquals(await messageOf(res), MESSAGES.alreadySent);
   assertEquals(spy.claims.length, 0);
+  assertEquals(spy.confirms.length, 0);
   assertEquals(spy.mails.length, 0);
 });
 
-Deno.test("409 : deux envois simultanés, un seul e-mail (la réservation échoue)", async () => {
-  const { d, spy } = deps({ claimEmail: () => Promise.resolve(null) });
+Deno.test("un envoi réussi appelle confirmEmail avec la réservation", async () => {
+  const { d, spy } = deps();
   const res = await createHandler(d)(post({ token }));
-  assertEquals(res.status, 409);
-  assertEquals(await messageOf(res), MESSAGES.alreadySent);
-  assertEquals(spy.mails.length, 0);
+  assertEquals(res.status, 202);
+  assertEquals(spy.claims, [invitationId]);
+  assertEquals(spy.confirms, [[invitationId, claimedAt]]);
+  assertEquals(spy.releases, []);
 });
 
-Deno.test("502 : l'envoi échoue, email_sent_at est remis à null", async () => {
+Deno.test("un envoi SMTP en échec appelle releaseEmail avec la réservation, et confirmEmail n'est pas appelé", async () => {
   const { d, spy } = deps({
     // Une erreur SMTP cite souvent l'adresse : elle ne doit pas finir dans les journaux.
     sendMail: () => Promise.reject(new Error(`550 mailbox ${email} unavailable`)),
@@ -213,7 +227,20 @@ Deno.test("502 : l'envoi échoue, email_sent_at est remis à null", async () => 
   const { result: res, logs } = await captureLogs(() => createHandler(d)(post({ token })));
   assertEquals(res.status, 502);
   assertEquals(await messageOf(res), MESSAGES.sendFailed);
-  assertEquals(spy.releases, [[invitationId, sentAt]]);
+  assertEquals(spy.releases, [[invitationId, claimedAt]]);
+  assertEquals(spy.confirms, []);
+  assertNoPersonalData(logs);
+});
+
+Deno.test("202 : si confirmEmail échoue après l'envoi, l'erreur est journalisée et le 202 est maintenu", async () => {
+  const { d, spy } = deps({
+    confirmEmail: () => Promise.reject(new Error("base inaccessible")),
+  });
+  const { result: res, logs } = await captureLogs(() => createHandler(d)(post({ token })));
+  assertEquals(res.status, 202);
+  assertEquals(spy.mails.length, 1);
+  assertEquals(spy.releases, []);
+  assert(logs.includes(`confirmation de l'envoi impossible pour ${invitationId}`));
   assertNoPersonalData(logs);
 });
 
@@ -457,31 +484,51 @@ Deno.test("http : aucune ligne, aucune invitation", async () => {
   assertEquals(await d.findInvitation("ab12"), null);
 });
 
-Deno.test("http : la réservation ne touche qu'une invitation en attente pas encore envoyée", async () => {
-  const { d, calls } = http(() => jsonRes(200, [{ email_sent_at: sentAt }]));
-  assertEquals(await d.claimEmail(invitationId, now), sentAt);
-  const { url, method, headers, body } = calls[0];
-  assertEquals(method, "PATCH");
-  assertEquals(url.searchParams.get("id"), `eq.${invitationId}`);
-  assertEquals(url.searchParams.get("email_sent_at"), "is.null");
-  assertEquals(url.searchParams.get("accepted_at"), "is.null");
-  assertEquals(url.searchParams.get("revoked_at"), "is.null");
-  assertEquals(url.searchParams.get("expires_at"), `gt.${now.toISOString()}`);
-  assertEquals(headers.get("prefer"), "return=representation");
-  assertEquals(body, { email_sent_at: now.toISOString() });
-});
+Deno.test(
+  "une réservation périmée est reprise : le PATCH de claimEmail porte bien le filtre or avec la date d'il y a deux minutes, et rend la nouvelle réservation",
+  async () => {
+    const { d, calls } = http(() => jsonRes(200, [{ email_claimed_at: claimedAt }]));
+    assertEquals(await d.claimEmail(invitationId, now), claimedAt);
+    const { url, method, headers, body } = calls[0];
+    assertEquals(method, "PATCH");
+    assertEquals(url.searchParams.get("select"), "email_claimed_at");
+    assertEquals(url.searchParams.get("id"), `eq.${invitationId}`);
+    assertEquals(url.searchParams.get("email_sent_at"), "is.null");
+    assertEquals(url.searchParams.get("accepted_at"), "is.null");
+    assertEquals(url.searchParams.get("revoked_at"), "is.null");
+    assertEquals(url.searchParams.get("expires_at"), `gt.${now.toISOString()}`);
+    assertEquals(
+      url.searchParams.get("or"),
+      "(email_claimed_at.is.null,email_claimed_at.lt.2026-12-06T09:58:00.000Z)",
+    );
+    assertEquals(headers.get("prefer"), "return=representation");
+    assertEquals(body, { email_claimed_at: now.toISOString() });
+  },
+);
 
 Deno.test("http : réservation perdue, aucune ligne touchée", async () => {
   const { d } = http(() => jsonRes(200, []));
   assertEquals(await d.claimEmail(invitationId, now), null);
 });
 
-Deno.test("http : la remise à null ne défait que sa propre réservation", async () => {
+Deno.test("http : confirmEmail marque email_sent_at pour la réservation correspondante", async () => {
   const { d, calls } = http(() => new Response(null, { status: 204 }));
-  await d.releaseEmail(invitationId, sentAt);
-  const { url, method, body } = calls[0];
+  await d.confirmEmail(invitationId, claimedAt);
+  const { url, method, headers, body } = calls[0];
   assertEquals(method, "PATCH");
   assertEquals(url.searchParams.get("id"), `eq.${invitationId}`);
-  assertEquals(url.searchParams.get("email_sent_at"), `eq.${sentAt}`);
-  assertEquals(body, { email_sent_at: null });
+  assertEquals(url.searchParams.get("email_claimed_at"), `eq.${claimedAt}`);
+  assertEquals(headers.get("prefer"), "return=minimal");
+  assertEquals(body, { email_sent_at: claimedAt });
+});
+
+Deno.test("http : la remise à null ne défait que sa propre réservation", async () => {
+  const { d, calls } = http(() => new Response(null, { status: 204 }));
+  await d.releaseEmail(invitationId, claimedAt);
+  const { url, method, headers, body } = calls[0];
+  assertEquals(method, "PATCH");
+  assertEquals(url.searchParams.get("id"), `eq.${invitationId}`);
+  assertEquals(url.searchParams.get("email_claimed_at"), `eq.${claimedAt}`);
+  assertEquals(headers.get("prefer"), "return=minimal");
+  assertEquals(body, { email_claimed_at: null });
 });
