@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 
 import '../domain/entities/managed_activity.dart';
+import '../domain/usecases/ocr_activity_parser.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 import 'import_csv_activities_dialog.dart';
 import 'organizer_activity_detail_dialog.dart';
+import 'photo_picker.dart';
 import 'publish_activity_dialog.dart';
 
 /// Espace association / mairie : inscription de structure, publication et suivi.
@@ -14,10 +17,14 @@ class OrganizerSpacePage extends StatefulWidget {
     super.key,
     required this.organizationController,
     required this.activitiesController,
+    this.ocrController,
+    this.pickOcrImage,
   });
 
   final OrganizationController organizationController;
   final ActivitiesController activitiesController;
+  final OcrController? ocrController;
+  final Future<OcrImageInput?> Function()? pickOcrImage;
 
   @override
   State<OrganizerSpacePage> createState() => _OrganizerSpacePageState();
@@ -64,6 +71,7 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
   Future<void> _openPublishDialog(
     Organization org, {
     ManagedActivity? initialActivity,
+    OcrActivityDraft? initialDraft,
   }) async {
     widget.activitiesController.error = null;
     widget.activitiesController.info = null;
@@ -73,8 +81,34 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
         controller: widget.activitiesController,
         organizationId: org.id,
         initialActivity: initialActivity,
+        initialDraft: initialDraft,
       ),
     );
+  }
+
+  Future<OcrImageInput?> _defaultPickOcrImage() async {
+    final photo = await pickPhotoFromDevice();
+    if (photo == null) return null;
+    return OcrImageInput(
+      bytes: photo.bytes,
+      fileName: photo.fileName,
+      contentType: photo.contentType,
+    );
+  }
+
+  Future<void> _openOcrImportDialog(Organization org) async {
+    final ocrCtrl = widget.ocrController;
+    if (ocrCtrl == null) return;
+    final extracted = await showDialog<String>(
+      context: context,
+      builder: (_) => OcrScanDialog(
+        controller: ocrCtrl,
+        pickImage: widget.pickOcrImage ?? _defaultPickOcrImage,
+      ),
+    );
+    if (extracted == null || !mounted) return;
+    final draft = parseActivityFromOcrText(extracted);
+    await _openPublishDialog(org, initialDraft: draft);
   }
 
   Future<void> _openActivityDetail(ManagedActivity activity) async {
@@ -225,6 +259,16 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                                 icon: const Icon(Icons.table_view_outlined),
                                 label: const Text('Importer CSV'),
                               ),
+                              if (widget.ocrController != null)
+                                OutlinedButton.icon(
+                                  onPressed: () => _openOcrImportDialog(org),
+                                  icon: const Icon(
+                                    Icons.document_scanner_outlined,
+                                  ),
+                                  label: const Text(
+                                    'Importer une affiche (OCR)',
+                                  ),
+                                ),
                               FilledButton.icon(
                                 onPressed: () => _openPublishDialog(org),
                                 icon: const Icon(Icons.add),
@@ -319,9 +363,13 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     final active = items.where((a) => !a.isCancelled).toList();
     final totalRegistered =
         active.fold<int>(0, (sum, a) => sum + a.registeredCount);
-    final totalCapacity = active.fold<int>(0, (sum, a) => sum + a.capacity);
+    // Le taux de remplissage ne porte que sur les activités dont on connaît les places.
+    final sized = active.where((a) => a.capacity != null);
+    final sizedRegistered =
+        sized.fold<int>(0, (sum, a) => sum + a.registeredCount);
+    final totalCapacity = sized.fold<int>(0, (sum, a) => sum + a.capacity!);
     final fillRatio = totalCapacity > 0
-        ? (totalRegistered / totalCapacity).clamp(0.0, 1.0)
+        ? (sizedRegistered / totalCapacity).clamp(0.0, 1.0)
         : 0.0;
     final fillPercent = (fillRatio * 100).round();
 
@@ -351,16 +399,20 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                 ),
                 _KpiPill(
                   label: 'Inscrits cumulés',
-                  value: '$totalRegistered sur $totalCapacity ($fillPercent %)',
+                  value: totalCapacity > 0
+                      ? '$totalRegistered ($sizedRegistered sur $totalCapacity places, $fillPercent %)'
+                      : '$totalRegistered',
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: fillRatio,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(4),
-            ),
+            if (totalCapacity > 0) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: fillRatio,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -428,9 +480,10 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
     }
 
     return filtered.map((activity) {
-      final fillRatio = activity.capacity > 0
-          ? (activity.registeredCount / activity.capacity).clamp(0.0, 1.0)
-          : 0.0;
+      final capacity = activity.capacity;
+      final fillRatio = capacity != null && capacity > 0
+          ? (activity.registeredCount / capacity).clamp(0.0, 1.0)
+          : null;
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Card(
@@ -454,15 +507,19 @@ class _OrganizerSpacePageState extends State<OrganizerSpacePage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${activity.registeredCount} inscrits sur ${activity.capacity}',
+                    activity.capacity == null
+                        ? '${activity.registeredCount} inscrits'
+                        : '${activity.registeredCount} inscrits sur ${activity.capacity}',
                     style: theme.textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(
-                    value: fillRatio,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+                  if (fillRatio != null) ...[
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: fillRatio,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,

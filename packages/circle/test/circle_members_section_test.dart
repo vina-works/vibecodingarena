@@ -49,7 +49,7 @@ final _joined = DateTime.utc(2026, 11);
 void main() {
   testWidgets('choisir un proche montre les membres de son cercle, nom et rôle, le principal en premier',
       (tester) async {
-    final repo = FakeCareRecipientRepository(careRecipients: [_simone]);
+    final repo = FakeCareRecipientRepository(careRecipients: [_simone, _marcel]);
     repo.circleMembers['proche-1'] = [
       CircleMember(id: 'm2', profileId: 'p2', role: CircleMemberRole.membre, joinedAt: _joined, displayName: 'Bruno'),
       CircleMember(id: 'm1', profileId: 'p1', role: CircleMemberRole.principal, joinedAt: _joined, displayName: 'Yann'),

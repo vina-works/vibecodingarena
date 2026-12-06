@@ -76,6 +76,27 @@ void main() {
       );
     });
 
+    test("une activité sans nombre de places ne déclenche pas d'alerte « complète »", () {
+      final alerts = buildNotificationsFromSnapshot(
+        now: now,
+        hasFamilyCircle: true,
+        familyRegistrations: const [],
+        organizerActivities: [
+          OrganizerActivityAlertInput(
+            activityId: 'a2',
+            title: 'Marché de Noël',
+            startsAt: now.add(const Duration(days: 3)),
+            capacity: null,
+            activeRegistrationsCount: 4,
+          ),
+        ],
+      );
+
+      expect(alerts.any((a) => a.title.contains('bientôt complète')), isFalse);
+      final registrations = alerts.singleWhere((a) => a.id == 'org-reg-a2');
+      expect(registrations.message, '4 participant(s) enregistré(s).');
+    });
+
     test("signale l'absence d'activité à venir pour un cercle actif", () {
       final alerts = buildNotificationsFromSnapshot(
         now: now,

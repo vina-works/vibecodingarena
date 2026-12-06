@@ -45,4 +45,11 @@ void main() {
       expect(invitationTokenFrom(link), isNull, reason: token);
     }
   });
+
+  test("la base du lien : le site web ouvert, sinon SITE_URL, sinon le site de production", () {
+    final web = Uri.parse('http://localhost:8080/app?x=1');
+    expect(invitationLinkBase(isWeb: true, current: web, siteUrl: 'https://autre.fr'), Uri.parse('http://localhost:8080'));
+    expect(invitationLinkBase(isWeb: false, current: web, siteUrl: 'https://autre.fr'), Uri.parse('https://autre.fr'));
+    expect(invitationLinkBase(isWeb: false, current: web, siteUrl: ''), Uri.parse('https://vca.tenkko.fr'));
+  });
 }

@@ -78,6 +78,6 @@ Activity activityFromRow(Map<String, dynamic> row) => Activity(
       startsAt: DateTime.parse(row['starts_at'] as String),
       endsAt: switch (row['ends_at']) { final String endsAt => DateTime.parse(endsAt), _ => null },
       location: row['location'] as String,
-      capacity: row['capacity'] as int,
+      capacity: row['capacity'] as int?,
       photos: [for (final photo in (row['photos'] as List?) ?? const []) photo as String],
     );

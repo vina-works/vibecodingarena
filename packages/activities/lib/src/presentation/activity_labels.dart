@@ -9,8 +9,12 @@ String startsAtLabel(DateTime startsAt) {
   return 'le ${local.day} ${_months[local.month - 1]} ${local.year} à ${local.hour} h $minutes';
 }
 
-/// « 1 place », « 12 places ».
-String capacityLabel(int capacity) => capacity > 1 ? '$capacity places' : '$capacity place';
+/// « 1 place », « 12 places », « places non communiquées » quand la source n'en donne pas.
+String capacityLabel(int? capacity) => switch (capacity) {
+      null => 'places non communiquées',
+      > 1 => '$capacity places',
+      _ => '$capacity place',
+    };
 
 /// « aucune photo », « 1 photo », « 3 photos ».
 String photoCountLabel(int count) => switch (count) {

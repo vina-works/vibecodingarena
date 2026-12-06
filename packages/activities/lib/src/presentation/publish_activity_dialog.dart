@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../domain/entities/managed_activity.dart';
+import '../domain/usecases/ocr_activity_parser.dart';
 import 'activities_controller.dart';
 import 'date_format.dart';
 
@@ -11,11 +12,13 @@ class PublishActivityDialog extends StatefulWidget {
     required this.controller,
     required this.organizationId,
     this.initialActivity,
+    this.initialDraft,
   });
 
   final ActivitiesController controller;
   final String organizationId;
   final ManagedActivity? initialActivity;
+  final OcrActivityDraft? initialDraft;
 
   @override
   State<PublishActivityDialog> createState() => _PublishActivityDialogState();
@@ -44,7 +47,7 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _titleCtrl.text = initial.title;
       _descriptionCtrl.text = initial.description;
       _locationCtrl.text = initial.location;
-      _capacityCtrl.text = '${initial.capacity}';
+      _capacityCtrl.text = initial.capacity?.toString() ?? '';
       _theme = activityThemes.contains(initial.theme)
           ? initial.theme
           : activityThemes.first;
@@ -57,6 +60,27 @@ class _PublishActivityDialogState extends State<PublishActivityDialog> {
       _endTime = TimeOfDay.fromDateTime(initial.endsAt);
       _stepFree = initial.stepFree;
       _companionWelcome = initial.companionWelcome;
+    } else if (widget.initialDraft != null) {
+      final draft = widget.initialDraft!;
+      _titleCtrl.text = draft.title;
+      _descriptionCtrl.text = draft.description;
+      _locationCtrl.text = draft.location;
+      if (draft.capacity != null && draft.capacity! > 0) {
+        _capacityCtrl.text = '${draft.capacity}';
+      }
+      if (draft.theme != null && activityThemes.contains(draft.theme)) {
+        _theme = draft.theme!;
+      }
+      if (draft.startsAt != null) {
+        final s = draft.startsAt!;
+        _date = DateTime(s.year, s.month, s.day);
+        _startTime = TimeOfDay.fromDateTime(s);
+        final e = draft.endsAt ?? s.add(const Duration(hours: 2));
+        _endTime = TimeOfDay.fromDateTime(e);
+      } else {
+        final tomorrow = DateTime.now().add(const Duration(days: 1));
+        _date = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+      }
     } else {
       final tomorrow = DateTime.now().add(const Duration(days: 1));
       _date = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
