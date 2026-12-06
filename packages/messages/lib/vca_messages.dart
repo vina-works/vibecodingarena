@@ -4,6 +4,7 @@ library;
 
 export 'src/composition.dart' show MessagesFeature, composeMessages;
 
+export 'src/presentation/circle_messages_page.dart' show CircleMessagesPage;
 export 'src/domain/entities/circle_message.dart'
     show CircleMessage, circleMessageAuthorName, circleMessageMaxLength;
 export 'src/domain/repositories/circle_message_repository.dart' show CircleMessageRepository;
