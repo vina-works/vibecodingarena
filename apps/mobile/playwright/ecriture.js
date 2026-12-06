@@ -10,8 +10,6 @@ const OUT = path.join(__dirname, 'shots-ecriture');
 const PHASE = process.argv[3];
 if (PHASE === 'inscription') fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-const P = cfg.E2E_CARE_RECIPIENT;
-const V = cfg.E2E_EMPTY_CARE_RECIPIENT;
 const prefix = 'e2e-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-';
 
 const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -56,11 +54,6 @@ async function see(t, timeout = 15000) {
   }
   throw new Error(`« ${t} » n'apparaît pas à l'écran`);
 }
-async function clickNamed(t) {
-  const b = page.getByRole('button', { name: new RegExp(esc(t)) });
-  if (await b.count()) return b.first().click({ force: true });
-  return text(t).first().click({ force: true });
-}
 async function fill(label, value) {
   for (let i = 0; i < 4; i++) {
     const box = role('textbox', label).first();
@@ -91,34 +84,6 @@ async function tap(name, r = 'button') {
   await loc.click({ force: true });
 }
 async function nav(label) { await page.getByRole('tab', { name: label }).first().click({ force: true }); await page.waitForTimeout(800); }
-
-async function api(email, password) {
-  const h = { apikey: cfg.SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' };
-  const res = await fetch(`${cfg.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST', headers: h, body: JSON.stringify({ email, password }),
-  });
-  const t = await res.json();
-  const auth = { ...h, Authorization: `Bearer ${t.access_token}` };
-  return (q, init = {}) => fetch(`${cfg.SUPABASE_URL}/rest/v1/${q}`, { ...init, headers: { ...auth, ...(init.headers || {}) } });
-}
-
-// Remet P et V dans leur état de référence et supprime les tâches e2e, sous RLS avec le compte A.
-async function resetData() {
-  const rest = await api(cfg.E2E_PRINCIPAL_EMAIL, cfg.E2E_PRINCIPAL_PASSWORD);
-  const names = encodeURIComponent(`("${P}","${V}")`);
-  const crs = await (await rest(`care_recipients?select=id,full_name&full_name=in.${names}`)).json();
-  const out = [];
-  for (const cr of crs) {
-    const del = await rest(`tasks?care_recipient_id=eq.${cr.id}&title=like.e2e-*`, {
-      method: 'DELETE', headers: { Prefer: 'return=representation' },
-    });
-    const gone = del.ok ? (await del.json()).length : `HTTP ${del.status}`;
-    const body = cr.full_name === P ? { city: 'Lille', interests: ['musique', 'jardinage'] } : { city: null, interests: [] };
-    const up = await rest(`care_recipients?id=eq.${cr.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-    out.push(`${cr.full_name} : ${gone} tâche(s) e2e supprimée(s), état remis (HTTP ${up.status})`);
-  }
-  return out;
-}
 
 async function cleanText() {
   const snap = await page.locator('body').ariaSnapshot();
