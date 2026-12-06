@@ -30,9 +30,6 @@ class HomeTabBar extends StatelessWidget {
   /// dans un quart de 390 px (maquettes, docs/marque/ecrans/README.md).
   static const labelSize = 20.0;
 
-  /// La barre garde sa hauteur : au-delà, un texte agrandi déborderait de l'entrée.
-  static const maxTextScale = 1.3;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -50,16 +47,13 @@ class HomeTabBar extends StatelessWidget {
           ),
         ),
       ),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: maxTextScale,
-        child: SimoneBarre(
-          selectedIndex: selected.index,
-          onDestinationSelected: (i) => onSelected(HomeTab.values[i]),
-          destinations: [
-            for (final tab in HomeTab.values)
-              SimoneDestination(icon: tab.icon, selectedIcon: tab.selectedIcon, label: tab.label),
-          ],
-        ),
+      child: SimoneBarre(
+        selectedIndex: selected.index,
+        onDestinationSelected: (i) => onSelected(HomeTab.values[i]),
+        destinations: [
+          for (final tab in HomeTab.values)
+            SimoneDestination(icon: tab.icon, selectedIcon: tab.selectedIcon, label: tab.label),
+        ],
       ),
     );
   }
