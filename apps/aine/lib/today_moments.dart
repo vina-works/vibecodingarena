@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 
@@ -9,10 +11,18 @@ import 'elder_error_message.dart';
 /// Un jour sans rien de prévu, le bloc ne prend aucune place : l'accueil ne défile toujours pas
 /// sur 375 x 667 (#310).
 class TodayMoments extends StatefulWidget {
-  const TodayMoments({super.key, required this.careRecipientId, required this.listTodayAgenda});
+  const TodayMoments({
+    super.key,
+    required this.careRecipientId,
+    required this.listTodayAgenda,
+    this.now = DateTime.now,
+  });
 
   final String careRecipientId;
   final ListTodayAgenda listTodayAgenda;
+
+  /// L'heure courante. Remplacée dans les tests pour passer minuit.
+  final DateTime Function() now;
 
   @override
   State<TodayMoments> createState() => _TodayMomentsState();
@@ -21,11 +31,33 @@ class TodayMoments extends StatefulWidget {
 class _TodayMomentsState extends State<TodayMoments> {
   List<AgendaEntry> _entries = const [];
   String? _error;
+  Timer? _midnight;
+  late final AppLifecycleListener _lifecycle;
 
+  // L'accueil reste souvent ouvert des jours entiers : la liste se relit au retour dans l'app
+  // (une visite acceptée entre-temps par la famille) et à minuit (le nouveau jour).
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _load);
     _load();
+    _scheduleMidnight();
+  }
+
+  void _scheduleMidnight() {
+    final now = widget.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now), () {
+      _load();
+      _scheduleMidnight();
+    });
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {

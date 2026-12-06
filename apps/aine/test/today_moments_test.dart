@@ -104,4 +104,55 @@ void main() {
     expect(find.text("Votre journée n'a pas pu se charger."), findsOneWidget);
     expect(find.text('Ta journée a planté.'), findsNothing);
   });
+
+  testWidgets("au retour dans l'app, la liste se relit", (tester) async {
+    var calls = 0;
+    await _pump(tester, ({required String careRecipientId}) async {
+      calls++;
+      return Result.ok(calls == 1 ? [_entry('Visite de Massi', 15)] : [_entry('Loto', 16)]);
+    });
+    expect(find.text('Visite de Massi'), findsOneWidget);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Loto'), findsOneWidget);
+    expect(find.text('Visite de Massi'), findsNothing);
+  });
+
+  testWidgets('à minuit, la liste se relit pour le nouveau jour', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSimoneTheme(taille: SimoneTaille.senior),
+        home: Scaffold(
+          body: TodayMoments(
+            careRecipientId: 'proche-1',
+            now: () => DateTime(2026, 12, 5, 23, 59),
+            listTodayAgenda: ({required String careRecipientId}) async {
+              calls++;
+              return Result.ok(calls == 1 ? [_entry('Visite de Massi', 15)] : const []);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Visite de Massi'), findsOneWidget);
+
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(find.text('Visite de Massi'), findsNothing);
+  });
 }
