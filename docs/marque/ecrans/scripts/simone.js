@@ -76,6 +76,21 @@
     var ec = e.target.closest("[data-ecouter]");
     if (ec) { e.preventDefault(); ecouter(ec); return; }
 
+    // Cercle, au centre de la barre : le symbole fait un tour, puis on change d'écran.
+    // Sans animation si le téléphone demande de les réduire.
+    var centre = e.target.closest(".s-nav__item--centre");
+    if (centre && !e.metaKey && !e.ctrlKey) {
+      var calme = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!calme) {
+        e.preventDefault();
+        centre.classList.remove("est-touche");
+        void centre.offsetWidth; // relance l'animation à chaque toucher
+        centre.classList.add("est-touche");
+        setTimeout(function () { window.location.href = centre.href; }, 450);
+      }
+      return;
+    }
+
     var ch = e.target.closest("[data-choix] > button");
     if (ch) {
       ch.parentElement.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b === ch ? "true" : "false"); });

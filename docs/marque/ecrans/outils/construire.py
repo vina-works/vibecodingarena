@@ -47,6 +47,30 @@ NAV_FAMILLE = [("accueil", "Accueil", "accueil", "aidant-accueil.html"),
                ("equite", "Équité", "equite", "aidant-equite.html")]
 
 
+def dome_svg(dome=96, sortie=36, bordure=3, f=10):
+    """Dôme de la barre Famille : un arc de cercle relié au trait de la barre par deux congés
+    arrondis, pour que le contour soit continu. Repère : haut du SVG à `sortie + 4` px au-dessus
+    du bas du trait."""
+    import math
+    T = sortie + 4
+    ly = T - bordure / 2                  # axe du trait de la barre
+    r = dome / 2 - bordure / 2            # rayon de l'arc, sur l'axe du trait
+    cy = 4 + bordure / 2 + r              # centre de l'arc
+    fy = ly - f                           # centre des congés, au-dessus du trait
+    fx = math.sqrt((r + f) ** 2 - (cy - fy) ** 2)
+    k = r / (r + f)                       # point de tangence entre congé et arc
+    tx, ty = fx * k, cy + (fy - cy) * k
+    w = fx + f + 4
+    W, H = 2 * w, T + 1
+    X = lambda x: round(x + w, 2)
+    Y = lambda y: round(y, 2)
+    d = (f"M0 {Y(ly)} H{X(-fx)} A{f} {f} 0 0 0 {X(-tx)} {Y(ty)} "
+         f"A{r} {r} 0 0 1 {X(tx)} {Y(ty)} A{f} {f} 0 0 0 {X(fx)} {Y(ly)} H{round(W, 2)}")
+    return (f'<svg class="s-nav__dome" width="{round(W, 2)}" height="{H}" viewBox="0 0 {round(W, 2)} {H}" '
+            f'aria-hidden="true" style="margin-left:-{round(w, 2)}px;top:-{T}px">'
+            f'<path class="s-nav__dome-fond" d="{d} V{H} H0 Z"/><path class="s-nav__dome-trait" d="{d}"/></svg>')
+
+
 def nav(items, actif):
     h = ['<nav class="s-nav" aria-label="Menu principal">']
     for cle, lib, ico, href in items:
@@ -54,7 +78,8 @@ def nav(items, actif):
         if ico == "symbole":
             # Entrée centrale : le symbole Simone dans un dôme qui dépasse de la barre.
             h.append(f'<a class="s-nav__item s-nav__item--centre" href="{href}"{cur}>'
-                     f'<span class="s-nav__dome"></span>{I("symbole", "s-nav__symbole")}<span class="s-nav__libelle">{lib}</span></a>')
+                     f'{dome_svg()}<span class="s-nav__pilule"></span>{I("symbole", "s-nav__symbole")}'
+                     f'<span class="s-nav__libelle">{lib}</span></a>')
             continue
         h.append(f'<a class="s-nav__item" href="{href}"{cur}><span class="s-nav__pilule">{I(ico + "-plein" if cle == actif else ico)}</span>{lib}</a>')
     h.append("</nav>")

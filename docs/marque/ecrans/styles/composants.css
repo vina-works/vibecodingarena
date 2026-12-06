@@ -249,25 +249,30 @@ html, body { height: 100%; }
 [data-theme="contraste"] .s-nav__item[aria-current="page"] .s-nav__pilule { outline: 2px solid #000; }
 .s-nav__item .icone { width: 26px; height: 26px; }
 /* Entrée centrale Cercle (app Famille) : le symbole Simone, plus grand, posé sur un dôme qui
-   dépasse de la barre. Flutter : une barre maison (CustomPainter pour le dôme),
-   NavigationBar ne sait pas le faire. */
-.s-nav { position: relative; z-index: 2; --dome: 96px; --dome-sortie: 36px; --dome-symbole: 60px; }
-.s-nav__item--centre { position: relative; justify-content: flex-end; padding-bottom: 10px; }
-/* Le dôme est un cercle coupé au ras du trait de la barre : son bord rejoint le trait,
-   son fond efface le trait dessous. */
-.s-nav__dome {
-  position: absolute; left: 50%; top: calc(-1 * var(--dome-sortie));
-  width: var(--dome); height: var(--dome); margin-left: calc(var(--dome) / -2);
-  border-radius: 50%; background: var(--c-carte); border: var(--bordure) solid var(--c-encre);
-  clip-path: inset(-4px -4px calc(var(--dome) - var(--dome-sortie) - var(--bordure)) -4px);
-}
+   dépasse de la barre. Le dôme est un SVG (outils/construire.py, dome_svg) : un arc relié au
+   trait de la barre par deux congés, d'un seul contour. Flutter : une barre maison
+   (CustomPainter pour le même tracé), NavigationBar ne sait pas le faire. */
+.s-nav { position: relative; z-index: 2; --dome-symbole: 60px; }
+.s-nav__item--centre { position: relative; }
+/* Même gabarit que les autres entrées (pilule vide puis libellé) : les libellés s'alignent. */
+.s-nav__item--centre .s-nav__pilule { visibility: hidden; }
+.s-nav__dome { position: absolute; left: 50%; overflow: visible; pointer-events: none; }
+.s-nav__dome-fond { fill: var(--c-carte); }
+.s-nav__dome-trait { fill: none; stroke: var(--c-encre); stroke-width: var(--bordure); }
 .s-nav__item--centre .s-nav__symbole {
-  position: absolute; left: 50%; top: calc(var(--dome) / 2 - var(--dome-sortie) - var(--dome-symbole) / 2 - 4px);
+  position: absolute; left: 50%; top: -24px;
   width: var(--dome-symbole); height: var(--dome-symbole); margin-left: calc(var(--dome-symbole) / -2);
 }
 .s-nav__libelle { position: relative; }
-.s-nav__item--centre[aria-current="page"] .s-nav__dome { background: var(--c-sauge-fond); border-color: var(--c-foret-profond); }
+/* Choisi : un disque sauge derrière le symbole, comme la pilule pleine des autres entrées. */
+.s-nav__item--centre[aria-current="page"] .s-nav__symbole { background: var(--c-sauge-fond); border-radius: 50%; box-shadow: 0 0 0 8px var(--c-sauge-fond); }
 .s-nav__item--centre[aria-current="page"] { font-weight: 800; color: var(--c-foret-profond); }
+/* Au toucher, le symbole fait un tour : l'utilisateur voit que son geste est pris. */
+@keyframes s-tour { to { transform: rotate(360deg); } }
+.s-nav__item--centre.est-touche .s-nav__symbole { animation: s-tour 450ms cubic-bezier(.3, 0, .2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .s-nav__item--centre.est-touche .s-nav__symbole { animation: none; }
+}
 
 [data-cible="senior"] .s-nav__item .icone { width: 30px; height: 30px; }
 
