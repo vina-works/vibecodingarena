@@ -134,7 +134,16 @@ class _ProposalPanelState extends State<ProposalPanel> {
 
     if (_answered != null) {
       final title = _answered!.activityTitle;
+      // « Vous participerez à Visite de Marie » ne se dit pas : une visite se
+      // reçoit, et son titre porte déjà « Visite de ».
+      final visit = _answered!.isVisit
+          ? 'la ${title.isEmpty ? 'visite' : '${title[0].toLowerCase()}${title.substring(1)}'}'
+          : null;
       final message = switch (_answered!.status) {
+        RegistrationStatus.acceptee when visit != null =>
+          "C'est noté. Vous recevrez $visit.",
+        RegistrationStatus.refusee when visit != null =>
+          "C'est noté. Vous ne recevrez pas $visit.",
         RegistrationStatus.acceptee =>
           "C'est noté. Vous participerez à $title.",
         RegistrationStatus.refusee =>
