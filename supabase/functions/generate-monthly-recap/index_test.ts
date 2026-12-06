@@ -612,6 +612,19 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
       return jsonRes(200, [{ profile: { display_name: "Camille", full_name: null } }]);
     }
     if (call.url.pathname === "/rest/v1/registrations") {
+      const select = call.url.searchParams.get("select") ?? "";
+      if (select.includes("is_cancelled")) {
+        return jsonRes(400, {
+          code: "42703",
+          message: "column activities.is_cancelled does not exist",
+        });
+      }
+      if (!select.includes("cancelled_at")) {
+        return jsonRes(400, {
+          code: "42703",
+          message: "column activities.cancelled_at does not exist",
+        });
+      }
       return jsonRes(200, [
         {
           id: "reg-in",
@@ -625,7 +638,7 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
             location: "Salle",
             starts_at: "2026-11-12T14:00:00.000Z",
             photos: ["act/1.png"],
-            is_cancelled: false,
+            cancelled_at: null,
           },
         },
         {
@@ -640,7 +653,7 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
             location: "Salle",
             starts_at: "2026-11-15T14:00:00.000Z",
             photos: [],
-            is_cancelled: true,
+            cancelled_at: "2026-11-14T10:00:00.000Z",
           },
         },
         {
@@ -655,7 +668,7 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
             location: "Salle",
             starts_at: "2026-12-01T00:00:00.000Z",
             photos: [],
-            is_cancelled: false,
+            cancelled_at: null,
           },
         },
       ]);
@@ -696,11 +709,17 @@ Deno.test("supabaseDeps : loadSourceData filtre le mois demandé, exclut les act
   assert(data !== null);
   assertEquals(data.circleMemberNames, ["Camille"]);
   assertEquals(data.activities.map((a) => a.id), ["act-in"]);
+  assert(!data.activities.some((a) => a.id === "act-cancel"));
   assertEquals(data.journalEntries.map((j) => j.id), ["j-1"]);
   assertEquals(data.tasks.map((t) => t.id), ["t-in"]);
 
   const membersCall = calls.find((c) => c.url.pathname === "/rest/v1/circle_members");
   assertEquals(membersCall?.url.searchParams.get("joined_at"), "not.is.null");
+
+  const registrationsCall = calls.find((c) => c.url.pathname === "/rest/v1/registrations");
+  const regSelect = registrationsCall?.url.searchParams.get("select") ?? "";
+  assert(regSelect.includes("cancelled_at"));
+  assert(!regSelect.includes("is_cancelled"));
 });
 
 Deno.test("supabaseDeps : fetchPhoto lit activity-photos ou https et bloque traversée / schémas non https", async () => {
