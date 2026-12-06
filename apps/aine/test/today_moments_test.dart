@@ -129,6 +129,34 @@ void main() {
     expect(find.text('Visite de Massi'), findsNothing);
   });
 
+  testWidgets('à minuit, une réponse de la veille ne remplace pas le nouveau jour', (tester) async {
+    final oldDay = Completer<Result<List<AgendaEntry>>>();
+    var now = DateTime(2026, 12, 5, 23, 59);
+    final nextDay = _entry('Loto', 16);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TodayMoments(
+            careRecipientId: 'proche-1',
+            now: () => now,
+            listTodayAgenda: ({required careRecipientId}) =>
+                now.day == 5 ? oldDay.future : Future.value(Result.ok([nextDay])),
+          ),
+        ),
+      ),
+    );
+
+    now = DateTime(2026, 12, 6);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Loto'), findsOneWidget);
+
+    oldDay.complete(Result.ok([_entry('Visite de Massi', 15)]));
+    await tester.pumpAndSettle();
+    expect(find.text('Loto'), findsOneWidget);
+    expect(find.text('Visite de Massi'), findsNothing);
+  });
+
   testWidgets('à minuit, la liste se relit pour le nouveau jour', (tester) async {
     var calls = 0;
     await tester.pumpWidget(

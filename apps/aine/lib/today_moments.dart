@@ -31,6 +31,8 @@ class TodayMoments extends StatefulWidget {
 class _TodayMomentsState extends State<TodayMoments> {
   List<AgendaEntry> _entries = const [];
   String? _error;
+  DateTime? _day;
+  int _loadVersion = 0;
   Timer? _midnight;
   late final AppLifecycleListener _lifecycle;
 
@@ -39,18 +41,21 @@ class _TodayMomentsState extends State<TodayMoments> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _load);
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
     _load();
     _scheduleMidnight();
   }
 
   void _scheduleMidnight() {
-    final now = widget.now();
+    _midnight?.cancel();
+    final now = widget.now().toLocal();
     final next = DateTime(now.year, now.month, now.day + 1);
-    _midnight = Timer(next.difference(now), () {
-      _load();
-      _scheduleMidnight();
-    });
+    _midnight = Timer(next.difference(now), _refresh);
+  }
+
+  void _refresh() {
+    _scheduleMidnight();
+    _load();
   }
 
   @override
@@ -61,8 +66,17 @@ class _TodayMomentsState extends State<TodayMoments> {
   }
 
   Future<void> _load() async {
+    final version = ++_loadVersion;
+    final day = DateUtils.dateOnly(widget.now().toLocal());
+    if (_day != day) {
+      setState(() {
+        _day = day;
+        _entries = const [];
+        _error = null;
+      });
+    }
     final res = await widget.listTodayAgenda(careRecipientId: widget.careRecipientId);
-    if (!mounted) return;
+    if (!mounted || version != _loadVersion) return;
     setState(() {
       res.when(
         ok: (entries) {
