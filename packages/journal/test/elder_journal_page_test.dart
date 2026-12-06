@@ -7,14 +7,12 @@ import 'package:vca_shared/vca_shared.dart';
 
 JournalEntry _entry({
   required String id,
-  String? title,
   required String content,
   required DateTime date,
   required DateTime createdAt,
 }) => JournalEntry(
   id: id,
   careRecipientId: 'cr-1',
-  title: title,
   content: content,
   entryDate: date,
   createdAt: createdAt,
@@ -26,7 +24,6 @@ void main() {
   ) async {
     final entry = _entry(
       id: 'e1',
-      title: 'Atelier poterie',
       content: 'Éliane a réalisé un très joli bol.',
       date: DateTime(2026, 12, 6),
       createdAt: DateTime.utc(2026, 12, 6, 11, 30),
@@ -53,16 +50,15 @@ void main() {
 
     expect(find.text('Les nouvelles'), findsOneWidget);
     expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
-    expect(find.text('Atelier poterie'), findsOneWidget);
+    expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
     expect(find.text('Éliane a réalisé un très joli bol.'), findsOneWidget);
     expect(find.text('Publiée le 6 décembre 2026'), findsOneWidget);
     expect(find.text('1 sur 1'), findsOneWidget);
   });
 
-  testWidgets('titre absent affiche Nouvelle du <jour>', (tester) async {
+  testWidgets('une nouvelle se présente par sa date : Nouvelle du <jour>', (tester) async {
     final entry = _entry(
       id: 'e1',
-      title: null,
       content: 'Promenade au parc ensoleillé.',
       date: DateTime(2026, 12, 5),
       createdAt: DateTime.utc(2026, 12, 5, 14),
@@ -144,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text("Aucun établissement n'est relié à ta fiche."),
+      find.text("Aucun établissement n'est relié à votre fiche."),
       findsOneWidget,
     );
     expect(
@@ -175,7 +171,6 @@ void main() {
           entries: [
             _entry(
               id: 'e1',
-              title: 'Nouvelle',
               content: 'Corps',
               date: DateTime(2026, 12, 6),
               createdAt: DateTime.utc(2026, 12, 6, 10),
@@ -205,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls, 2);
-    expect(find.text('Nouvelle'), findsOneWidget);
+    expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
     expect(find.text('Corps'), findsOneWidget);
   });
 
@@ -214,14 +209,12 @@ void main() {
     (tester) async {
       final e1 = _entry(
         id: 'e1',
-        title: 'Première nouvelle',
         content: 'Premier texte très long.',
         date: DateTime(2026, 12, 6),
         createdAt: DateTime.utc(2026, 12, 6, 12),
       );
       final e2 = _entry(
         id: 'e2',
-        title: 'Seconde nouvelle',
         content: 'Deuxième texte très long.',
         date: DateTime(2026, 12, 5),
         createdAt: DateTime.utc(2026, 12, 5, 12),
@@ -244,7 +237,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Première nouvelle affichée
-      expect(find.text('Première nouvelle'), findsOneWidget);
+      expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
       expect(find.text('Premier texte très long.'), findsOneWidget);
       expect(find.text('Deuxième texte très long.'), findsNothing);
       expect(find.text('1 sur 2'), findsOneWidget);
@@ -259,7 +252,7 @@ void main() {
       await tester.tap(nextBtnFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Seconde nouvelle'), findsOneWidget);
+      expect(find.text('Nouvelle du 5 décembre 2026'), findsOneWidget);
       expect(find.text('Deuxième texte très long.'), findsOneWidget);
       expect(find.text('Premier texte très long.'), findsNothing);
       expect(find.text('2 sur 2'), findsOneWidget);
@@ -270,7 +263,7 @@ void main() {
       await tester.tap(prevBtnFinder);
       await tester.pumpAndSettle();
 
-      expect(find.text('Première nouvelle'), findsOneWidget);
+      expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
       expect(find.text('1 sur 2'), findsOneWidget);
     },
   );
@@ -280,7 +273,6 @@ void main() {
     (tester) async {
       final entry = _entry(
         id: 'e1',
-        title: 'Titre',
         content: 'Grand corps de texte pour personne aidée.',
         date: DateTime(2026, 12, 6),
         createdAt: DateTime.utc(2026, 12, 6, 10),
@@ -324,7 +316,6 @@ void main() {
   ) async {
     final entry = _entry(
       id: 'e1',
-      title: 'Titre',
       content: 'Corps',
       date: DateTime(2026, 12, 6),
       createdAt: DateTime.utc(2026, 12, 6, 10),
@@ -366,7 +357,6 @@ void main() {
     final entries = [
       _entry(
         id: 'e1',
-        title: 'Une nouvelle avec un titre assez long',
         content:
             'Un corps de texte assez long pour occuper la page et vérifier '
             'que rien ne déborde horizontalement.',
@@ -375,7 +365,6 @@ void main() {
       ),
       _entry(
         id: 'e2',
-        title: 'Seconde nouvelle',
         content: 'Un autre corps.',
         date: DateTime(2026, 12, 5),
         createdAt: DateTime.utc(2026, 12, 5, 10),

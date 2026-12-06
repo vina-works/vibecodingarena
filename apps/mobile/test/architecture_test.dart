@@ -81,6 +81,16 @@ void main() {
     );
   });
 
+  test('dsm : le design system ne connaît aucune feature', () {
+    forbid(
+      importsIn('${packagesDir.path}/dsm/lib'),
+      (i) => i.startsWith('package:vca_') || i.startsWith('package:supabase'),
+      'packages/dsm ne porte que le thème (couleurs, tailles, styles). Un '
+      'écran avec des données va dans sa feature, qui lit le thème par '
+      'Theme.of(context).',
+    );
+  });
+
   for (final feature in features) {
     final base = '${packagesDir.path}/$feature/lib';
     final self = 'vca_$feature';

@@ -7,6 +7,7 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
+import 'package:vca_recap/vca_recap.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'app.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
     composeNotifications(supabaseClient),
   );
   final journal = EhpadJournalController(composeJournal(supabaseClient));
+  final recap = RecapController(composeRecap(supabaseClient));
   final ocr = Env.isOcrConfigured
       ? OcrController(
           composeOcr(
@@ -53,6 +55,7 @@ Future<void> main() async {
       activities: activities,
       notifications: notifications,
       journal: journal,
+      recap: recap,
       ocr: ocr,
     ),
   );

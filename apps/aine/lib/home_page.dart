@@ -3,10 +3,15 @@ import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 
+import 'document_picker.dart';
+import 'document_reader_page.dart';
+import 'recap_player.dart';
 import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
+import 'speech.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -15,27 +20,38 @@ const noLinkedCareRecipientMessage =
     'son application.';
 
 /// Accueil de la personne aidée, en une colonne : la salutation, la proposition
-/// d'activité en cours, l'accès aux nouvelles, le bouton d'appel de l'aidant
-/// toujours en bas, puis de quoi se déconnecter.
+/// d'activité en cours, l'accès aux nouvelles et à la lecture d'un document (si
+/// le service OCR est configuré), le bouton d'appel de l'aidant toujours en
+/// bas, puis de quoi se déconnecter.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.controller,
     required this.getLinkedCareRecipient,
+    required this.getDailyRecap,
+    required this.speech,
     required this.loadProposal,
     required this.answerProposal,
     required this.loadElderJournal,
     required this.getSosContact,
     required this.placeSosCall,
+    this.extractDocumentText,
+    this.pickDocument,
   });
 
   final AuthController controller;
   final GetLinkedCareRecipient getLinkedCareRecipient;
+  final GetDailyRecap getDailyRecap;
+  final SpeechSynthesizer speech;
   final LoadProposal loadProposal;
   final AnswerProposal answerProposal;
   final LoadElderJournal loadElderJournal;
   final GetSosContact getSosContact;
   final PlaceSosCall placeSosCall;
+
+  /// Les deux ensemble, ou aucun : sans eux, pas de bouton « Lire un document ».
+  final ExtractTextFromImage? extractDocumentText;
+  final PickDocumentImage? pickDocument;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -169,28 +185,44 @@ class _HomePageState extends State<HomePage> {
       // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
       // que de couper. Au plancher de 130 %, rien ne défile.
       final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
-      final content = ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: _linkedContent(
-            theme,
-            controller,
-            name,
-            bounded: bounded,
-          ),
-        ),
-      );
+      final stack = _stack(theme, name);
+      final bottom = _bottom(theme, controller);
       return Scaffold(
         body: SafeArea(
           child: Center(
-            child: bounded
-                ? Padding(padding: const EdgeInsets.all(24), child: content)
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: content,
-                  ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              // Le SOS reste en bas, toujours visible (AIN-03) ; la proposition,
+              // le récap et les nouvelles s'empilent au-dessus et défilent si
+              // l'écran est trop petit. Au-delà de 160 % de taille de texte,
+              // tout défile ensemble plutôt que de couper.
+              child: bounded
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: stack,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ...bottom,
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [...stack, const SizedBox(height: 16), ...bottom],
+                      ),
+                    ),
+            ),
           ),
         ),
       );
@@ -230,21 +262,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Le contenu de l'accueil quand la fiche est liée : la proposition en cours,
-  /// l'appel de l'aidant et la déconnexion. [bounded] laisse la proposition
-  /// prendre la hauteur restante ; sinon elle garde une hauteur fixe et la page
-  /// défile, pour ne jamais couper un texte système très agrandi.
-  List<Widget> _linkedContent(
-    ThemeData theme,
-    AuthController controller,
-    String name, {
-    required bool bounded,
-  }) {
-    final panel = ProposalPanel(
-      careRecipientId: _careRecipient!.id,
-      loadProposal: widget.loadProposal,
-      answerProposal: widget.answerProposal,
-    );
+  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
+  /// la proposition d'activité, le récap vocal puis l'accès aux nouvelles.
+  List<Widget> _stack(ThemeData theme, String name) {
     return [
       Semantics(
         header: true,
@@ -257,11 +277,23 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       const SizedBox(height: 16),
-      if (bounded)
-        Expanded(child: panel)
-      else
-        SizedBox(height: 340, child: panel),
-      const SizedBox(height: 8),
+      // La proposition occupe une hauteur fixe dans la zone qui défile : ses
+      // deux boutons Oui et Non gardent leur taille sur tous les écrans.
+      SizedBox(
+        height: 340,
+        child: ProposalPanel(
+          careRecipientId: _careRecipient!.id,
+          loadProposal: widget.loadProposal,
+          answerProposal: widget.answerProposal,
+        ),
+      ),
+      const SizedBox(height: 16),
+      RecapPlayer(
+        careRecipientId: _careRecipient!.id,
+        getDailyRecap: widget.getDailyRecap,
+        speech: widget.speech,
+      ),
+      const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: () {
           Navigator.of(context).push(
@@ -276,23 +308,44 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.newspaper, size: 32),
         label: const Text('Les nouvelles'),
       ),
-      const SizedBox(height: 8),
-      ..._sos(theme),
-      // L'appel reste joignable même si la proposition ne se charge pas ;
-      // seul le numéro est relu ici.
-      if (_sosError != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: FilledButton.icon(
-            onPressed: _loadSos,
-            icon: const Icon(Icons.refresh, size: 32),
-            label: const Text('Réessayer'),
-          ),
+      if (widget.extractDocumentText != null && widget.pickDocument != null) ...[
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => DocumentReaderPage(
+                  extractText: widget.extractDocumentText!,
+                  pickImage: widget.pickDocument!,
+                  speech: widget.speech,
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.document_scanner, size: 32),
+          label: const Text('Lire un document'),
         ),
-      const SizedBox(height: 16),
-      ..._signOut(theme, controller),
+      ],
     ];
   }
+
+  /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
+  List<Widget> _bottom(ThemeData theme, AuthController controller) => [
+        ..._sos(theme),
+        // L'appel reste joignable même si la proposition ne se charge pas ;
+        // seul le numéro est relu ici.
+        if (_sosError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: FilledButton.icon(
+              onPressed: _loadSos,
+              icon: const Icon(Icons.refresh, size: 32),
+              label: const Text('Réessayer'),
+            ),
+          ),
+        const SizedBox(height: 16),
+        ..._signOut(theme, controller),
+      ];
 
   /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,
   /// l'absence de numéro partagé, les deux erreurs possibles.

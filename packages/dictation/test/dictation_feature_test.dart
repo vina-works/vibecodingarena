@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_dictation/vca_dictation.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
@@ -54,6 +55,12 @@ class _FakeExtractor implements ItemExtractor {
       ),
     );
   }
+}
+
+class _FakeOcrRepo implements OcrRepository {
+  @override
+  Future<Result<OcrResult>> extractText(OcrImageInput input) async =>
+      const Result.ok(OcrResult(text: ''));
 }
 
 // Le client n'appelle jamais le réseau ici : l'extraction est remplacée, ou
@@ -110,5 +117,28 @@ void main() {
     await _startDictation(tester, feature);
 
     expect(find.text(_unavailable), findsOneWidget);
+  });
+
+  test("sans ocrController ni pickDocument, canScanDocument est faux et documentPage rend null", () {
+    final client = _client();
+    final feature = DictationFeature(client, createTask: _createTask(client));
+
+    expect(feature.canScanDocument, isFalse);
+    expect(feature.documentPage(careRecipientId: 'proche-1'), isNull);
+  });
+
+  test("avec ocrController et un picker, canScanDocument est vrai et documentPage rend un DocumentScanPage", () {
+    final client = _client();
+    final repo = _FakeOcrRepo();
+    final ctrl = OcrController(OcrUseCases.fromRepository(repo));
+    final feature = DictationFeature(
+      client,
+      createTask: _createTask(client),
+      ocrController: ctrl,
+      pickDocument: (source) async => null,
+    );
+
+    expect(feature.canScanDocument, isTrue);
+    expect(feature.documentPage(careRecipientId: 'proche-1'), isA<DocumentScanPage>());
   });
 }

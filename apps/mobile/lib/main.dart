@@ -6,10 +6,12 @@ import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
 import 'app.dart';
+import 'document_picker.dart';
 import 'shell.dart';
 
 Future<void> main() async {
@@ -29,6 +31,11 @@ Future<void> main() async {
   final auth = AuthController(composeAuth(client, redirectTo: _redirectUrl()));
   await auth.init();
   final tasks = TasksFeature(client);
+  final ocr = Env.isOcrConfigured
+      ? OcrController(
+          composeOcr(baseUrl: Env.ocrApiUrl, supabaseClient: client),
+        )
+      : null;
   runApp(App(
     auth: auth,
     features: FamilyFeatures(
@@ -36,7 +43,12 @@ Future<void> main() async {
       tasks: tasks,
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),
-      dictation: DictationFeature(client, createTask: tasks.createTask),
+      dictation: DictationFeature(
+        client,
+        createTask: tasks.createTask,
+        ocrController: ocr,
+        pickDocument: ocr == null ? null : (source) => pickDocumentImage(source),
+      ),
     ),
   ));
 }

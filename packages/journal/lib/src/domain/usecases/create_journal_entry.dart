@@ -7,7 +7,6 @@ typedef CreateJournalEntry = Future<Result<JournalEntry>> Function({
   required String ehpadId,
   required String careRecipientId,
   required String content,
-  String? title,
   String? mood,
   String? meal,
   DateTime? entryDate,
@@ -21,8 +20,7 @@ CreateJournalEntry makeCreateJournalEntry({
     required String ehpadId,
     required String careRecipientId,
     required String content,
-    String? title,
-    String? mood,
+      String? mood,
     String? meal,
     DateTime? entryDate,
   }) async {
@@ -34,16 +32,6 @@ CreateJournalEntry makeCreateJournalEntry({
     if (careRecipientId.trim().isEmpty) {
       return const Result.err(
         AppError(AppErrorCode.validation, "Choisis d'abord un résident."),
-      );
-    }
-
-    final cleanTitle = title?.trim() ?? '';
-    if (cleanTitle.length > 120) {
-      return const Result.err(
-        AppError(
-          AppErrorCode.validation,
-          'Le titre doit faire 120 caractères au plus.',
-        ),
       );
     }
 
@@ -64,7 +52,6 @@ CreateJournalEntry makeCreateJournalEntry({
     return repository.createJournalEntry(
       ehpadId: ehpadId.trim(),
       careRecipientId: careRecipientId.trim(),
-      title: cleanTitle.isEmpty ? null : cleanTitle,
       content: cleanContent,
       mood: cleanMood.isEmpty ? null : cleanMood,
       meal: cleanMeal.isEmpty ? null : cleanMeal,

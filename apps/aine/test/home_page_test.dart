@@ -4,15 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_aine/app.dart';
+import 'package:vca_aine/document_picker.dart';
 import 'package:vca_aine/home_page.dart';
 import 'package:vca_aine/sos/call_platform.dart';
 import 'package:vca_aine/sos/place_sos_call.dart';
 import 'package:vca_aine/sos/sos_button.dart';
 import 'package:vca_aine/sos/sos_contact.dart';
+import 'package:vca_aine/speech.dart';
 import 'package:vca_aine/theme.dart';
 import 'package:vca_auth/vca_auth.dart';
 import 'package:vca_circle/vca_circle.dart';
 import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 /// Faux backend en mémoire : un compte connecté ou non, sans réseau.
@@ -133,6 +136,33 @@ class _FakeProposalRepository implements ProposalRepository {
   }
 }
 
+class _FakeGetDailyRecap {
+  _FakeGetDailyRecap(this.result);
+
+  Result<DailyRecap> result;
+  int calls = 0;
+  String? lastCareRecipientId;
+  DateTime? lastDay;
+
+  Future<Result<DailyRecap>> call({
+    required String careRecipientId,
+    required DateTime day,
+  }) async {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDay = day;
+    return result;
+  }
+}
+
+class _FakeSpeech implements SpeechSynthesizer {
+  @override
+  Future<Result<void>> speak(String text) async => const Result.ok(null);
+
+  @override
+  Future<Result<void>> stop() async => const Result.ok(null);
+}
+
 class _FakeCallPlatform implements CallPlatform {
   _FakeCallPlatform({
     this.hasPermission = false,
@@ -206,6 +236,26 @@ final _sampleProposal = ActivityProposal(
   status: RegistrationStatus.proposee,
 );
 
+DailyRecap _recap() {
+  final now = DateTime.now();
+  final day = DateTime(now.year, now.month, now.day);
+  return DailyRecap(
+    careRecipientId: _jeanne.id,
+    day: day,
+    entries: [
+      JournalEntry(
+        id: 'entree-1',
+        careRecipientId: _jeanne.id,
+        content: 'Promenade au jardin',
+        mood: 'Contente',
+        meal: 'Soupe',
+        entryDate: day,
+        createdAt: now,
+      ),
+    ],
+  );
+}
+
 Future<Result<ElderJournal>> _defaultElderJournalLoader({
   required String careRecipientId,
 }) async => Result.ok(
@@ -215,7 +265,6 @@ Future<Result<ElderJournal>> _defaultElderJournalLoader({
       JournalEntry(
         id: 'e1',
         careRecipientId: careRecipientId,
-        title: 'Atelier poterie',
         content: 'Jeanne a façonné un joli vase ce matin.',
         entryDate: DateTime(2026, 12, 6),
         createdAt: DateTime.utc(2026, 12, 6, 11),
@@ -239,27 +288,35 @@ Future<_FakeBackend> _launch(
   bool signedIn = true,
   _FakeLinkedCareRecipient? linked,
   _FakeProposalRepository? proposalRepo,
+  _FakeGetDailyRecap? recap,
   LoadElderJournal? loadElderJournal,
   SosContact? contact = _defaultSosContact,
   _FakeCallPlatform? platform,
   GetSosContact? getSosContact,
+  ExtractTextFromImage? extractDocumentText,
+  PickDocumentImage? pickDocument,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(AuthUseCases.fromRepository(backend));
   await controller.init();
   final loader = linked ?? _FakeLinkedCareRecipient(const Result.ok(_jeanne));
   final repo = proposalRepo ?? _FakeProposalRepository();
+  final getDailyRecap = recap ?? _FakeGetDailyRecap(Result.ok(_recap()));
   final proposalUseCases = ProposalUseCases.fromRepository(repo);
   final fake = platform ?? _FakeCallPlatform();
   await tester.pumpWidget(
     App(
       auth: controller,
       getLinkedCareRecipient: loader.call,
+      getDailyRecap: getDailyRecap.call,
+      speech: _FakeSpeech(),
       loadProposal: proposalUseCases.loadProposal,
       answerProposal: proposalUseCases.answerProposal,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
+      extractDocumentText: extractDocumentText,
+      pickDocument: pickDocument,
     ),
   );
   await tester.pumpAndSettle();
@@ -279,10 +336,13 @@ void main() {
   testWidgets('connectée, la personne aidée est saluée par son nom', (
     tester,
   ) async {
-    await _launch(tester, displayName: 'Mamie');
+    final recap = _FakeGetDailyRecap(Result.ok(_recap()));
+    await _launch(tester, displayName: 'Mamie', recap: recap);
     expect(find.text('Bonjour Jeanne Martin'), findsOneWidget);
     expect(find.text('Bonjour Mamie'), findsNothing);
     expect(find.text(noLinkedCareRecipientMessage), findsNothing);
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(recap.lastCareRecipientId, _jeanne.id);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -298,6 +358,7 @@ void main() {
     expect(find.text(noLinkedCareRecipientMessage), findsOneWidget);
     expect(find.textContaining('example.test'), findsNothing);
     expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Écouter'), findsNothing);
     expect(find.text('Se déconnecter'), findsOneWidget);
   });
 
@@ -335,6 +396,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: proposalUseCases.loadProposal,
         answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,
@@ -430,6 +493,7 @@ void main() {
         _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
     await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
     await tester.pumpAndSettle();
 
@@ -456,13 +520,14 @@ void main() {
     final button = find.text('Les nouvelles');
     expect(button, findsOneWidget);
 
+    await tester.ensureVisible(button);
     await tester.tap(button);
     await tester.pumpAndSettle();
 
     expect(receivedId, 'proche-1');
     expect(find.text('Les nouvelles'), findsOneWidget);
     expect(find.text('EHPAD des Tilleuls'), findsOneWidget);
-    expect(find.text('Atelier poterie'), findsOneWidget);
+    expect(find.text('Nouvelle du 6 décembre 2026'), findsOneWidget);
     expect(
       find.text('Jeanne a façonné un joli vase ce matin.'),
       findsOneWidget,
@@ -476,6 +541,7 @@ void main() {
         _FakeProposalRepository(pendingResult: Result.ok(_sampleProposal));
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
     await tester.pumpAndSettle();
 
@@ -499,6 +565,7 @@ void main() {
       );
     await _launch(tester, proposalRepo: repo);
 
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
     await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
     await tester.pumpAndSettle();
 
@@ -571,6 +638,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () => pending.future,
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: ProposalUseCases.fromRepository(
           _FakeProposalRepository(),
         ).loadProposal,
@@ -589,6 +658,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Les nouvelles'), findsOneWidget);
   });
+
+  testWidgets(
+    'sur un petit écran, le SOS reste en bas et visible, le reste défile',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(tester);
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.top, greaterThanOrEqualTo(0));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      // Le récap est dans la zone qui défile : il se rejoint en faisant défiler.
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      await tester.ensureVisible(find.text('Écouter'));
+      await tester.pump();
+      final sosAfter = tester.getRect(
+        find.widgetWithText(FilledButton, 'Appeler'),
+      );
+      expect(sosAfter, sos);
+    },
+  );
+
+  testWidgets('sans service de lecture configuré, aucun bouton de lecture', (
+    tester,
+  ) async {
+    await _launch(tester);
+    expect(find.text('Lire un document'), findsNothing);
+  });
+
+  testWidgets('service configuré : Lire un document mène à la lecture', (
+    tester,
+  ) async {
+    await _launch(
+      tester,
+      extractDocumentText: (_) async =>
+          const Result.ok(OcrResult(text: 'Repas du jeudi : pot-au-feu')),
+      pickDocument: (_) async => const OcrImageInput(
+        bytes: [1],
+        fileName: 'menu.jpg',
+        contentType: 'image/jpeg',
+      ),
+    );
+    await tester.ensureVisible(find.text('Lire un document'));
+    await tester.tap(find.text('Lire un document'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prendre une photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repas du jeudi : pot-au-feu'), findsOneWidget);
+  });
+
+  testWidgets(
+    'petit écran avec lecture de document : le SOS reste en bas et visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(
+        tester,
+        extractDocumentText: (_) async => const Result.ok(OcrResult(text: 'x')),
+        pickDocument: (_) async => null,
+      );
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      await tester.ensureVisible(find.text('Lire un document'));
+      await tester.pump();
+      expect(
+        tester.getRect(find.widgetWithText(FilledButton, 'Appeler')),
+        sos,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('le bouton Appeler est visible, rouge et grand dès l\'accueil',
       (tester) async {
@@ -726,6 +869,8 @@ void main() {
       App(
         auth: controller,
         getLinkedCareRecipient: () async => const Result.ok(_jeanne),
+        getDailyRecap: _FakeGetDailyRecap(Result.ok(_recap())).call,
+        speech: _FakeSpeech(),
         loadProposal: proposalUseCases.loadProposal,
         answerProposal: proposalUseCases.answerProposal,
         loadElderJournal: _defaultElderJournalLoader,

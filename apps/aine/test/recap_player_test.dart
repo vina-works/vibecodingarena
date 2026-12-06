@@ -1,0 +1,327 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_aine/recap_player.dart';
+import 'package:vca_aine/speech.dart';
+import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_shared/vca_shared.dart';
+
+class _FakeGetDailyRecap {
+  _FakeGetDailyRecap(this.result, {this.nextResult});
+
+  Result<DailyRecap> result;
+  final Result<DailyRecap>? nextResult;
+  Completer<Result<DailyRecap>>? pending;
+  int calls = 0;
+  String? lastCareRecipientId;
+  DateTime? lastDay;
+
+  Future<Result<DailyRecap>> call({
+    required String careRecipientId,
+    required DateTime day,
+  }) {
+    calls++;
+    lastCareRecipientId = careRecipientId;
+    lastDay = day;
+    final nextResult = this.nextResult;
+    return pending?.future ??
+        Future.value(calls > 1 && nextResult != null ? nextResult : result);
+  }
+}
+
+class _FakeSpeech implements SpeechSynthesizer {
+  int speakCalls = 0;
+  int stopCalls = 0;
+  String? spokenText;
+  AppError? speakError;
+  AppError? stopError;
+  final completers = <Completer<Result<void>>>[];
+
+  @override
+  Future<Result<void>> speak(String text) {
+    speakCalls++;
+    spokenText = text;
+    final error = speakError;
+    if (error != null) return Future.value(Result.err(error));
+    final completer = Completer<Result<void>>();
+    completers.add(completer);
+    return completer.future;
+  }
+
+  @override
+  Future<Result<void>> stop() {
+    stopCalls++;
+    final error = stopError;
+    return Future.value(
+      error == null ? const Result.ok(null) : Result.err(error),
+    );
+  }
+}
+
+DateTime _today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
+
+JournalEntry _entry({
+  String content = 'Promenade au jardin',
+  String? mood,
+  String? meal,
+  DateTime? day,
+}) {
+  final entryDay = day ?? _today();
+  return JournalEntry(
+    id: 'entree-1',
+    careRecipientId: 'proche-1',
+    content: content,
+    mood: mood,
+    meal: meal,
+    entryDate: entryDay,
+    createdAt: entryDay.add(const Duration(hours: 12)),
+  );
+}
+
+DailyRecap _recap([List<JournalEntry>? entries, DateTime? day]) {
+  final recapDay = day ?? _today();
+  return DailyRecap(
+    careRecipientId: 'proche-1',
+    day: recapDay,
+    entries: entries ?? [_entry(mood: 'Contente', meal: 'Soupe', day: recapDay)],
+  );
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeGetDailyRecap getDailyRecap,
+  _FakeSpeech speech, {
+  bool settle = true,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(24),
+          child: RecapPlayer(
+            careRecipientId: 'proche-1',
+            getDailyRecap: getDailyRecap.call,
+            speech: speech,
+          ),
+        ),
+      ),
+    ),
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
+void main() {
+  testWidgets('un seul très gros bouton, sans liste ni champ', (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
+    await _pump(tester, getDailyRecap, _FakeSpeech());
+
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+    final button = find.widgetWithText(FilledButton, 'Écouter');
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(160));
+    expect(tester.getSize(button).width, greaterThanOrEqualTo(400));
+    expect(find.byType(ListView), findsNothing);
+    expect(find.byType(ListTile), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.widget<Icon>(find.byIcon(Icons.volume_up)).size, 64);
+    final label = tester.widget<Text>(find.text('Écouter'));
+    expect(label.style?.fontSize, 34);
+    expect(label.style?.fontWeight, FontWeight.bold);
+    expect(getDailyRecap.calls, 1);
+    expect(getDailyRecap.lastCareRecipientId, 'proche-1');
+  });
+
+  testWidgets('Écouter prononce le récap puis propose Réécouter', (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.speakCalls, 1);
+    expect(
+      speech.spokenText,
+      'Voici ta journée. Promenade au jardin. Ton humeur : Contente. '
+      'Ton repas : Soupe.',
+    );
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.byIcon(Icons.stop), findsOneWidget);
+
+    speech.completers.single.complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+    expect(find.text('Réécouter'), findsOneWidget);
+    expect(find.byIcon(Icons.replay), findsOneWidget);
+  });
+
+  testWidgets('un récap de la veille est rechargé avant la lecture',
+      (tester) async {
+    final today = _today();
+    final yesterday = today.subtract(const Duration(days: 1));
+    final getDailyRecap = _FakeGetDailyRecap(
+      Result.ok(
+        _recap(
+          [_entry(content: 'Nouvelle de la veille', day: yesterday)],
+          yesterday,
+        ),
+      ),
+      nextResult: Result.ok(
+        _recap([_entry(content: 'Nouvelle du jour', day: today)], today),
+      ),
+    );
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.speakCalls, 1);
+    expect(speech.spokenText, 'Voici ta journée. Nouvelle du jour.');
+  });
+
+  testWidgets('chaque tap relit le récap et prononce une nouvelle ajoutée',
+      (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(
+      Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
+    );
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+
+    getDailyRecap.result = Result.ok(
+      _recap([
+        _entry(content: 'Promenade au jardin'),
+        _entry(content: 'Nouvelle publiée à 15 h'),
+      ]),
+    );
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.spokenText, contains('Nouvelle publiée à 15 h'));
+  });
+
+  testWidgets('pendant le chargement, le bouton est désactivé', (tester) async {
+    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
+    getDailyRecap.pending = Completer<Result<DailyRecap>>();
+    await _pump(tester, getDailyRecap, _FakeSpeech(), settle: false);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('Chargement'), findsOneWidget);
+    expect(find.text('Préparation'), findsOneWidget);
+    expect(find.text('Écouter'), findsNothing);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Préparation'),
+    );
+    expect(button.onPressed, isNull);
+
+    getDailyRecap.pending!.complete(Result.ok(_recap()));
+    await tester.pumpAndSettle();
+    expect(find.text('Écouter'), findsOneWidget);
+  });
+
+  testWidgets('une erreur de chargement est en français et Réessayer relance',
+      (tester) async {
+    const message = "Le récap n'a pas pu se charger. Réessaie.";
+    final getDailyRecap = _FakeGetDailyRecap(
+      const Result.err(AppError(AppErrorCode.unexpected, message)),
+    );
+    await _pump(tester, getDailyRecap, _FakeSpeech());
+
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.text('Écouter'), findsNothing);
+
+    getDailyRecap.result = Result.ok(_recap());
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(find.text(message), findsNothing);
+    expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Écouter'), findsOneWidget);
+  });
+
+  testWidgets("Arrêter puis Réécouter ignore la fin de l'ancienne lecture",
+      (tester) async {
+    final speech = _FakeSpeech();
+    await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    await tester.tap(find.text('Arrêter'));
+    await tester.pumpAndSettle();
+
+    expect(speech.stopCalls, 1);
+    expect(find.text('Réécouter'), findsOneWidget);
+
+    await tester.tap(find.text('Réécouter'));
+    await tester.pump();
+    expect(speech.speakCalls, 2);
+    expect(find.text('Arrêter'), findsOneWidget);
+
+    speech.completers[0].complete(const Result.ok(null));
+    await tester.pump();
+    expect(find.text('Arrêter'), findsOneWidget);
+    expect(find.text('Réécouter'), findsNothing);
+
+    speech.completers[1].complete(const Result.ok(null));
+    await tester.pumpAndSettle();
+    expect(find.text('Réécouter'), findsOneWidget);
+  });
+
+  testWidgets('quitter pendant une lecture arrête la voix', (tester) async {
+    final speech = _FakeSpeech();
+    await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    expect(find.text('Arrêter'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+
+    expect(speech.stopCalls, 1);
+  });
+
+  testWidgets('une erreur de synthèse est expliquée sans perdre le bouton',
+      (tester) async {
+    const message = "La voix n'est pas disponible. Réessaie.";
+    final speech = _FakeSpeech()
+      ..speakError = const AppError(AppErrorCode.unexpected, message);
+    await _pump(tester, _FakeGetDailyRecap(Result.ok(_recap())), speech);
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Écouter'), findsOneWidget);
+    expect(find.text('Arrêter'), findsNothing);
+  });
+
+  testWidgets("un récap vide prononce qu'il n'y a rien de nouveau",
+      (tester) async {
+    final speech = _FakeSpeech();
+    await _pump(
+      tester,
+      _FakeGetDailyRecap(Result.ok(_recap(const []))),
+      speech,
+    );
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+
+    expect(
+      speech.spokenText,
+      "Aujourd'hui, rien de nouveau n'a été publié. Repose-toi bien.",
+    );
+  });
+}

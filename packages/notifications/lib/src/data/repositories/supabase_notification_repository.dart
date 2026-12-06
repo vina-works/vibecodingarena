@@ -116,10 +116,12 @@ class SupabaseNotificationRepository implements NotificationRepository {
 
   Future<List<String>> _myCareRecipientIds(String userId) async {
     final ids = <String>{};
+    // Une invitation en attente ne compte pas comme adhésion au cercle.
     final memberRows = await _client
         .from('circle_members')
         .select('care_recipient_id')
-        .eq('profile_id', userId);
+        .eq('profile_id', userId)
+        .not('joined_at', 'is', null);
     for (final r in memberRows) {
       final id = r['care_recipient_id'] as String?;
       if (id != null) ids.add(id);

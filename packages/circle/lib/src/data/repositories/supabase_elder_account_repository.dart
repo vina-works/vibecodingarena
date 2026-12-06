@@ -28,7 +28,9 @@ class SupabaseElderAccountRepository implements ElderAccountRepository {
           body: {'care_recipient_id': careRecipientId, 'email': email, 'password': password});
       return elderAccountResult(status: response.status, body: response.data);
     } on FunctionException catch (e) {
-      return elderAccountResult(status: e.status, body: e.details);
+      // Le relais de Supabase répond aussi par une FunctionException, avec un message
+      // technique, parfois en anglais : seule la fonction parle à l'utilisateur.
+      return elderAccountResult(status: e.status, body: e is FunctionsHttpException ? e.details : null);
     } catch (_) {
       // Ni l'exception ni le corps envoyé ne partent dans un message : le mot de passe y est.
       return const Result.err(_unexpected);
