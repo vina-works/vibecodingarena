@@ -1,6 +1,6 @@
 # Suite e2e de l'app mobile
 
-Ces tests pilotent la vraie app dans Chrome, branchée sur la pile Supabase distante (`https://vca.tenkko.fr`). Ils se connectent avec des comptes de test et lisent ou écrivent de vraies données.
+Ces tests pilotent la vraie app dans Chrome, branchée sur la pile Supabase distante (`https://famille.tenkko.fr`). Ils se connectent avec des comptes de test et lisent ou écrivent de vraies données.
 
 Un fichier par feature : `integration_test/<feature>_test.dart`, chacun avec son `main()`. Le dossier `support/` regroupe le démarrage de l'app (`boot.dart`), la configuration (`e2e_config.dart`) et la connexion (`session.dart`).
 
