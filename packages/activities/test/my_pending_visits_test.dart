@@ -218,7 +218,7 @@ void main() {
       expect(find.text('Mes visites proposées'), findsOneWidget);
     });
 
-    testWidgets('le bouton Retirer dit de quelle visite il s'agit', (tester) async {
+    testWidgets("le bouton Retirer dit de quelle visite il s'agit", (tester) async {
       final repo = FakeVisitRepository()
         ..pending.add(_visit('a', DateTime(2026, 12, 10, 15)));
       await tester.pumpWidget(harness(repo));
