@@ -140,6 +140,19 @@ ThemeData buildSimoneTheme({
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: cs.surfaceContainerLowest,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      labelStyle: TextStyle(color: cs.onSurfaceVariant),
+      floatingLabelStyle: TextStyle(
+        color: cs.primary,
+        fontWeight: FontWeight.w700,
+      ),
+      hintStyle: TextStyle(color: cs.onSurfaceVariant),
+      prefixIconColor: cs.onSurfaceVariant,
+      suffixIconColor: cs.onSurfaceVariant,
+      border: OutlineInputBorder(
+        borderRadius: r8,
+        borderSide: BorderSide(color: cs.outline, width: 2),
+      ),
       enabledBorder: OutlineInputBorder(
         borderRadius: r8,
         borderSide: BorderSide(color: cs.outline, width: 2),
@@ -147,6 +160,14 @@ ThemeData buildSimoneTheme({
       focusedBorder: OutlineInputBorder(
         borderRadius: r8,
         borderSide: BorderSide(color: cs.onSurface, width: 3),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: r8,
+        borderSide: BorderSide(color: cs.error, width: 2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: r8,
+        borderSide: BorderSide(color: cs.error, width: 3),
       ),
     ),
     dialogTheme: DialogThemeData(
