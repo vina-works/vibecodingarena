@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_dsm/vca_dsm.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vca_activities/vca_activities.dart';
+import 'package:vca_circle/vca_circle.dart';
+import 'package:vca_dictation/vca_dictation.dart';
+import 'package:vca_journal/vca_journal.dart';
+import 'package:vca_tasks/vca_tasks.dart';
 import 'package:vca_mobile/shell.dart';
 import 'package:vca_shared/vca_shared.dart';
 import 'package:vca_subscription/vca_subscription.dart';
@@ -231,5 +237,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('planning'), findsOneWidget);
     expect(mounts, hasLength(2));
+  });
+
+  test('fromFeatures branche Accueil et Équité sur les écrans de TasksFeature', () {
+    // Pas de pumpWidget : les pages chargeraient leurs données par le réseau.
+    final client = SupabaseClient('https://example.test', 'cle-publishable-de-test');
+    addTearDown(client.dispose);
+    final tasks = TasksFeature(client);
+    final shell = FamilyShell.fromFeatures(
+      FamilyFeatures(
+        circle: CircleFeature(client),
+        tasks: tasks,
+        activities: ActivitiesFeature(client),
+        journal: JournalFeature(client),
+        subscription: SubscriptionFeature(client),
+        dictation: DictationFeature(client, createTask: tasks.createTask),
+      ),
+      onSignOut: null,
+    );
+
+    expect(shell.weekPage('proche-1').runtimeType.toString(), 'WeekPage');
+    expect(shell.equityPage('proche-1').runtimeType.toString(), 'EquityPage');
   });
 }
