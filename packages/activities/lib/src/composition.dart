@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/repositories/supabase_activity_management_repository.dart';
 import 'data/repositories/supabase_activity_repository.dart';
+import 'data/repositories/supabase_agenda_repository.dart';
 import 'data/repositories/supabase_proposal_repository.dart';
 import 'data/repositories/supabase_registration_repository.dart';
 import 'data/repositories/supabase_upcoming_visits_repository.dart';
@@ -25,6 +26,7 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_my_registrations.dart';
 import 'domain/usecases/list_organization_activities.dart';
 import 'domain/usecases/list_past_activities.dart';
+import 'domain/usecases/list_today_agenda.dart';
 import 'domain/usecases/list_upcoming_visits.dart';
 import 'domain/usecases/load_proposal.dart';
 import 'domain/usecases/load_suggestion_criteria.dart';
@@ -159,3 +161,8 @@ ProposalUseCases composeProposal(SupabaseClient client) =>
 /// Câblage de la carte « Prochaines visites » de l'app Aîné (AIN-06, #36).
 ListUpcomingVisits composeListUpcomingVisits(SupabaseClient client) =>
     makeListUpcomingVisits(repository: SupabaseUpcomingVisitsRepository(client));
+
+/// Câblage de ce qui est prévu aujourd'hui pour la personne aidée, activités et
+/// visites acceptées : le récap vocal de la journée le lit (#36).
+ListTodayAgenda composeListTodayAgenda(SupabaseClient client) =>
+    makeListTodayAgenda(repository: SupabaseAgendaRepository(client));
