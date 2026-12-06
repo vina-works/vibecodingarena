@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/src/domain/usecases/create_journal_entry.dart';
 import 'package:vca_journal/src/domain/usecases/list_ehpad_residents.dart';
 import 'package:vca_journal/src/presentation/journal_dates.dart';
@@ -7,6 +11,45 @@ import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'fake_journal_repository.dart';
+
+class _FakeJournalRecorder implements AudioRecorder {
+  Result<void> startResult = const Result.ok(null);
+  StreamController<Uint8List>? _controller;
+
+  @override
+  Stream<Uint8List> get audio => _controller?.stream ?? const Stream.empty();
+
+  @override
+  Future<Result<void>> start() async {
+    if (startResult is Ok<void>) {
+      _controller = StreamController<Uint8List>.broadcast();
+    }
+    return startResult;
+  }
+
+  @override
+  Future<void> stop() async {
+    await _controller?.close();
+    _controller = null;
+  }
+}
+
+class _FakeJournalTranscriber implements Transcriber {
+  Completer<Result<String>>? pending;
+  void Function(String text)? onPartialCallback;
+
+  @override
+  Future<Result<String>> transcribeStream({
+    required Stream<Uint8List> audio,
+    void Function(String text)? onPartial,
+    DictationCancellation? cancellation,
+  }) async {
+    onPartialCallback = onPartial;
+    if (pending != null) return pending!.future;
+    await audio.drain<void>();
+    return const Result.ok('');
+  }
+}
 
 void main() {
   test('createJournalEntry refuse un contenu vide ou un résident absent',
@@ -82,5 +125,102 @@ void main() {
     // Une nouvelle se présente par sa date, sans second libellé de date.
     expect(find.text(entryDateLabel(DateTime.now())), findsOneWidget);
     expect(find.text('Humeur : Joyeux'), findsOneWidget);
+    expect(find.text('Dicter'), findsNothing);
+  });
+
+  testWidgets('EhpadJournalPage permet de dicter une nouvelle sans publier automatiquement',
+      (tester) async {
+    final repo = FakeJournalRepository(
+      const Result.ok([]),
+      residents: const [EhpadResident(id: 'cr-1', fullName: 'Robert')],
+    );
+    final controller =
+        EhpadJournalController(JournalUseCases.fromRepository(repo));
+    final recorder = _FakeJournalRecorder();
+    final transcriber = _FakeJournalTranscriber()
+      ..pending = Completer<Result<String>>();
+    final dictation = TextDictationController(
+      recorder: recorder,
+      transcribe: makeTranscribeText(transcriber: transcriber),
+    );
+    addTearDown(dictation.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EhpadJournalPage(
+            ehpadId: 'ehpad-1',
+            ehpadName: 'EHPAD des Ormes',
+            controller: controller,
+            dictation: dictation,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dicter'), findsOneWidget);
+    await tester.tap(find.text('Dicter'));
+    await tester.pump();
+
+    transcriber.onPartialCallback?.call('Promenade au parc');
+    await tester.pump();
+    expect(find.text('Promenade au parc'), findsOneWidget);
+
+    await tester.tap(find.text('Arrêter la dictée'));
+    await tester.pump();
+    transcriber.pending!.complete(const Result.ok('Promenade au parc ce matin.'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Nouvelle du jour'),
+    );
+    expect(field.controller?.text, 'Promenade au parc ce matin.');
+    expect(controller.entries, isEmpty);
+  });
+
+  testWidgets('EhpadJournalPage affiche une erreur micro sans bloquer la saisie',
+      (tester) async {
+    final repo = FakeJournalRepository(
+      const Result.ok([]),
+      residents: const [EhpadResident(id: 'cr-1', fullName: 'Robert')],
+    );
+    final controller =
+        EhpadJournalController(JournalUseCases.fromRepository(repo));
+    final recorder = _FakeJournalRecorder()
+      ..startResult = const Result.err(
+        AppError(AppErrorCode.forbidden, 'Micro refusé.'),
+      );
+    final dictation = TextDictationController(
+      recorder: recorder,
+      transcribe: makeTranscribeText(transcriber: _FakeJournalTranscriber()),
+    );
+    addTearDown(dictation.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EhpadJournalPage(
+            ehpadId: 'ehpad-1',
+            ehpadName: 'EHPAD des Ormes',
+            controller: controller,
+            dictation: dictation,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Dicter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Micro refusé.'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nouvelle du jour'),
+      'Saisie manuelle possible',
+    );
+    await tester.tap(find.text('Publier dans le journal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saisie manuelle possible'), findsOneWidget);
   });
 }

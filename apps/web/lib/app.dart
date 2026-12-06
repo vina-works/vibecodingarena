@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:vca_activities/vca_activities.dart';
 import 'package:vca_auth/vca_auth.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_notifications/vca_notifications.dart';
 import 'package:vca_ocr/vca_ocr.dart';
@@ -19,6 +20,7 @@ class WebApp extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
   });
 
   final AuthController auth;
@@ -28,6 +30,7 @@ class WebApp extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
 
   @override
   State<WebApp> createState() => _WebAppState();
@@ -60,6 +63,7 @@ class _WebAppState extends State<WebApp> {
             journal: widget.journal,
             recap: widget.recap,
             ocr: widget.ocr,
+            dictation: widget.dictation,
             themeMode: _themeMode,
             onThemeModeChanged: (next) => setState(() => _themeMode = next),
           );
@@ -79,6 +83,7 @@ class WebHomeShell extends StatefulWidget {
     required this.journal,
     this.recap,
     this.ocr,
+    this.dictation,
     required this.themeMode,
     required this.onThemeModeChanged,
   });
@@ -90,6 +95,7 @@ class WebHomeShell extends StatefulWidget {
   final EhpadJournalController journal;
   final RecapController? recap;
   final OcrController? ocr;
+  final TextDictationController? dictation;
   final SimoneThemeMode themeMode;
   final ValueChanged<SimoneThemeMode> onThemeModeChanged;
 
@@ -184,6 +190,7 @@ class _WebHomeShellState extends State<WebHomeShell> {
               ehpadId: org.id,
               ehpadName: org.name,
               controller: widget.journal,
+              dictation: widget.dictation,
             ),
           if (showRecaps)
             EhpadRecapsPage(

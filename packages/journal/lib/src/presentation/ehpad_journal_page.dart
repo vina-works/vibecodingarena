@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vca_dictation/vca_dictation.dart';
 
 import 'ehpad_journal_controller.dart';
 import 'journal_dates.dart';
@@ -10,11 +11,13 @@ class EhpadJournalPage extends StatefulWidget {
     required this.ehpadId,
     required this.ehpadName,
     required this.controller,
+    this.dictation,
   });
 
   final String ehpadId;
   final String ehpadName;
   final EhpadJournalController controller;
+  final TextDictationController? dictation;
 
   @override
   State<EhpadJournalPage> createState() => _EhpadJournalPageState();
@@ -71,9 +74,13 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([
+        widget.controller,
+        if (widget.dictation != null) widget.dictation!,
+      ]),
       builder: (context, _) {
         final ctrl = widget.controller;
+        final dictating = widget.dictation?.isActive ?? false;
         if (ctrl.loadingResidents) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -149,13 +156,21 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                           const SizedBox(height: 12),
                           TextField(
                             controller: _contentCtrl,
-                            enabled: !ctrl.busy,
+                            enabled: !ctrl.busy && !dictating,
                             maxLines: 3,
                             decoration: const InputDecoration(
                               labelText: 'Nouvelle du jour',
                               hintText: 'Ex. Atelier jardinage ce matin...',
                             ),
                           ),
+                          if (widget.dictation != null) ...[
+                            const SizedBox(height: 8),
+                            TextDictationBar(
+                              controller: widget.dictation!,
+                              targetController: _contentCtrl,
+                              enabled: !ctrl.busy,
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           Row(
                             children: [
@@ -207,7 +222,8 @@ class _EhpadJournalPageState extends State<EhpadJournalPage> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: FilledButton.icon(
-                              onPressed: ctrl.busy ? null : _submit,
+                              onPressed:
+                                  (ctrl.busy || dictating) ? null : _submit,
                               icon: const Icon(Icons.send),
                               label: Text(
                                 ctrl.busy
