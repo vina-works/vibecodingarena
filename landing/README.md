@@ -24,7 +24,7 @@ Reste à fournir avant la mise en ligne : une adresse de contact pour les struct
 
 ## Mise en ligne sur tenkko
 
-Aujourd'hui `https://vca.tenkko.fr/` sert l'app Flutter (`apps/mobile`, voir `docs/deploiement.md`). La landing n'y est pas encore. Le choix de l'adresse est à trancher avant la mise en ligne.
+La landing sera servie sur `https://simone.tenkko.fr/`. Les apps ont leurs propres domaines (voir `docs/deploiement.md`). Elle n'est pas encore en ligne.
 
 Fichiers à servir : tout le dossier `landing/`, tel quel. Dans un bloc Caddy, avec un dossier copié sur le serveur :
 

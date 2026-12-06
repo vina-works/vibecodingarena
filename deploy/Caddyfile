@@ -1,6 +1,10 @@
 # Copie de /opt/vibecodingarena/Caddyfile sur tenkko.
-# Un seul domaine : l'API Supabase et l'app passent par le meme nom.
-vca.tenkko.fr {
+# Trois apps, trois noms. Chaque nom sert aussi l'API Supabase sur ses propres
+# chemins : l'app et l'API ont la même origine, aucun CORS à régler.
+# Ports locaux : 8084 famille, 8085 aine, 8086 partenaire (8080 à 8083 sont pris).
+
+# App Famille (apps/mobile compilée en web)
+famille.tenkko.fr {
     encode zstd gzip
     header {
         Strict-Transport-Security "max-age=31536000"
@@ -14,8 +18,50 @@ vca.tenkko.fr {
         reverse_proxy 127.0.0.1:8000
     }
 
-    # Application Flutter web
+    # App Famille (apps/mobile compilée en web)
     handle {
         reverse_proxy 127.0.0.1:8084
+    }
+}
+
+# App Aîné (apps/aine compilée en web)
+aine.tenkko.fr {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    # API Supabase (passerelle Envoy). Studio n'est jamais exposé.
+    @supabase path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/* /graphql/v1/*
+    handle @supabase {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    # App Aîné (apps/aine compilée en web)
+    handle {
+        reverse_proxy 127.0.0.1:8085
+    }
+}
+
+# Espace partenaire (apps/web)
+partenaire.tenkko.fr {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+
+    # API Supabase (passerelle Envoy). Studio n'est jamais exposé.
+    @supabase path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/* /functions/v1/* /graphql/v1/*
+    handle @supabase {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    # Espace partenaire (apps/web)
+    handle {
+        reverse_proxy 127.0.0.1:8086
     }
 }
