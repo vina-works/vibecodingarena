@@ -145,9 +145,9 @@ void main() {
     await _pump(tester, getDailyRecap, speech);
 
     await tester.tap(find.text('Écouter'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(getDailyRecap.calls, 1);
+    expect(getDailyRecap.calls, 2);
     expect(speech.speakCalls, 1);
     expect(
       speech.spokenText,
@@ -161,6 +161,70 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Réécouter'), findsOneWidget);
     expect(find.byIcon(Icons.replay), findsOneWidget);
+  });
+
+  testWidgets(
+    'Écouter relit le récap : une nouvelle publiée dans la journée est lue',
+    (tester) async {
+      final getDailyRecap = _FakeGetDailyRecap(
+        Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
+        nextResult: Result.ok(
+          _recap([
+            _entry(content: 'Promenade au jardin'),
+            _entry(content: 'Goûter avec les enfants'),
+          ]),
+        ),
+      );
+      final speech = _FakeSpeech();
+      await _pump(tester, getDailyRecap, speech);
+
+      await tester.tap(find.text('Écouter'));
+      await tester.pumpAndSettle();
+
+      expect(getDailyRecap.calls, 2);
+      expect(speech.spokenText, contains('Goûter avec les enfants'));
+    },
+  );
+
+  testWidgets(
+    'si la relecture échoue, le récap du jour déjà chargé est lu quand même',
+    (tester) async {
+      final getDailyRecap = _FakeGetDailyRecap(
+        Result.ok(_recap([_entry(content: 'Promenade au jardin')])),
+        nextResult: const Result.err(
+          AppError(AppErrorCode.unexpected, 'Pas de réseau.'),
+        ),
+      );
+      final speech = _FakeSpeech();
+      await _pump(tester, getDailyRecap, speech);
+
+      await tester.tap(find.text('Écouter'));
+      await tester.pumpAndSettle();
+
+      expect(getDailyRecap.calls, 2);
+      expect(speech.speakCalls, 1);
+      expect(speech.spokenText, contains('Promenade au jardin'));
+      expect(find.text('Pas de réseau.'), findsNothing);
+    },
+  );
+
+  testWidgets("un second appui pendant la relecture ne lance qu'une lecture", (
+    tester,
+  ) async {
+    final getDailyRecap = _FakeGetDailyRecap(Result.ok(_recap()));
+    final speech = _FakeSpeech();
+    await _pump(tester, getDailyRecap, speech);
+    getDailyRecap.pending = Completer<Result<DailyRecap>>();
+
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    await tester.tap(find.text('Écouter'));
+    await tester.pump();
+    getDailyRecap.pending!.complete(Result.ok(_recap()));
+    await tester.pumpAndSettle();
+
+    expect(getDailyRecap.calls, 2);
+    expect(speech.speakCalls, 1);
   });
 
   testWidgets('un récap de la veille est rechargé avant la lecture',

@@ -26,6 +26,7 @@ class RecapPlayer extends StatefulWidget {
 class _RecapPlayerState extends State<RecapPlayer> {
   bool _loading = true;
   bool _playing = false;
+  bool _refreshing = false;
   bool _hasPlayed = false;
   DailyRecap? _recap;
   String? _loadError;
@@ -62,21 +63,36 @@ class _RecapPlayerState extends State<RecapPlayer> {
   }
 
   Future<void> _play() async {
-    if (_playing) return;
+    if (_playing || _refreshing) return;
+    // Relu à chaque appui : le personnel a pu publier une nouvelle depuis le
+    // chargement de l'accueil. Si la relecture échoue, le récap du jour déjà
+    // chargé vaut mieux que le silence.
+    setState(() => _refreshing = true);
+    final fetched = await widget.getDailyRecap(
+      careRecipientId: widget.careRecipientId,
+      day: DateTime.now(),
+    );
+    if (!mounted) return;
     var recap = _recap;
-    if (recap == null || !_isToday(recap.day)) {
-      await _load();
-      if (!mounted) return;
-      recap = _recap;
-    }
-    if (recap == null || !_isToday(recap.day)) return;
+    fetched.when(
+      ok: (fresh) => recap = fresh,
+      err: (error) {
+        if (recap == null || !_isToday(recap!.day)) {
+          recap = null;
+          _loadError = error.message;
+        }
+      },
+    );
+    _recap = recap;
+    setState(() => _refreshing = false);
+    if (recap == null || !_isToday(recap!.day)) return;
     final generation = ++_generation;
     setState(() {
       _playing = true;
       _hasPlayed = false;
       _speechError = null;
     });
-    final res = await widget.speech.speak(buildRecapSpeech(recap));
+    final res = await widget.speech.speak(buildRecapSpeech(recap!));
     if (!mounted || generation != _generation) return;
     setState(() {
       _playing = false;
