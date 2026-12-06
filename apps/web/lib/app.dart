@@ -7,7 +7,7 @@ import 'package:vca_ocr/vca_ocr.dart';
 import 'package:vca_organizations/vca_organizations.dart';
 import 'package:vca_recap/vca_recap.dart';
 
-import 'theme.dart';
+import 'package:vca_dsm/vca_dsm.dart';
 
 class WebApp extends StatefulWidget {
   const WebApp({
@@ -40,7 +40,10 @@ class _WebAppState extends State<WebApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Simone - Espace partenaire',
-      theme: buildSimoneWebTheme(_themeMode),
+      theme: buildSimoneTheme(
+        mode: _themeMode,
+        taille: SimoneTaille.partenaire,
+      ),
       home: ListenableBuilder(
         listenable: widget.auth,
         builder: (context, _) {
