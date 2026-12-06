@@ -5,9 +5,33 @@ import 'package:vca_dictation/vca_dictation.dart';
 import 'package:vca_dsm/vca_dsm.dart';
 import 'package:vca_journal/vca_journal.dart';
 import 'package:vca_recap/vca_recap.dart';
+import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 import 'package:vca_tasks/vca_tasks.dart';
 
 import 'family_recaps_page.dart';
+
+/// Ce dont le cadre a besoin pour vérifier l'abonnement de la personne aidée choisie.
+/// Des fonctions plutôt que la feature, pour se tester sans client Supabase.
+class SubscriptionGate {
+  const SubscriptionGate({
+    required this.getSubscription,
+    required this.isPrincipal,
+    required this.paywallPage,
+    this.now = DateTime.now,
+  });
+
+  final GetSubscription getSubscription;
+
+  /// Vrai quand l'utilisateur est l'aidant principal du cercle de cette personne aidée.
+  final Future<Result<bool>> Function(String careRecipientId) isPrincipal;
+
+  /// L'écran de l'abonnement, qui remplace Planning, Activités et Journal sans accès actif.
+  final Widget Function(String careRecipientId, PaywallAudience audience) paywallPage;
+
+  /// L'heure courante, injectable pour les tests.
+  final DateTime Function() now;
+}
 
 /// Les features branchées dans l'app Famille. Chaque feature est tenue par son package.
 class FamilyFeatures {
@@ -17,6 +41,7 @@ class FamilyFeatures {
     required this.activities,
     required this.journal,
     required this.dictation,
+    required this.subscription,
     this.recap,
     this.openRecapUrl,
   });
@@ -26,6 +51,7 @@ class FamilyFeatures {
   final ActivitiesFeature activities;
   final JournalFeature journal;
   final DictationFeature dictation;
+  final SubscriptionFeature subscription;
   final RecapUseCases? recap;
   final RecapUrlOpener? openRecapUrl;
 }
@@ -44,6 +70,7 @@ class FamilyShell extends StatefulWidget {
     required this.dictationPage,
     this.documentPage,
     this.recapsPage,
+    required this.subscriptionGate,
     required this.onSignOut,
   });
 
@@ -65,6 +92,12 @@ class FamilyShell extends StatefulWidget {
                     useCases: features.recap!,
                     onOpenUrl: features.openRecapUrl,
                   ),
+          subscriptionGate: SubscriptionGate(
+            getSubscription: features.subscription.getSubscription,
+            isPrincipal: features.circle.isPrincipal,
+            paywallPage: (id, audience) =>
+                features.subscription.paywallPage(careRecipientId: id, audience: audience),
+          ),
           onSignOut: onSignOut,
         );
 
@@ -82,6 +115,8 @@ class FamilyShell extends StatefulWidget {
   /// Écran plein affichant les Carnets du mois du proche choisi.
   final Widget Function(String careRecipientId)? recapsPage;
 
+  final SubscriptionGate subscriptionGate;
+
   /// Null pendant une opération en cours : le bouton est alors désactivé.
   final VoidCallback? onSignOut;
 
@@ -89,9 +124,33 @@ class FamilyShell extends StatefulWidget {
   State<FamilyShell> createState() => _FamilyShellState();
 }
 
-class _FamilyShellState extends State<FamilyShell> {
+/// Ce que le cadre sait de l'abonnement de la personne aidée choisie.
+sealed class _Access {
+  const _Access();
+}
+
+/// Planning et Activités (avec le Journal) sont ouverts. [daysLeft] n'est posé que pendant l'essai.
+final class _Open extends _Access {
+  const _Open({this.daysLeft});
+  final int? daysLeft;
+}
+
+/// Pas d'accès actif, ou abonnement illisible : l'écran d'abonnement prend la place de Planning et d'Activités.
+final class _Blocked extends _Access {
+  const _Blocked(this.audience);
+  final PaywallAudience audience;
+}
+
+/// L'accès est fermé mais le rôle de l'utilisateur ne s'est pas lu : on ne devine pas qui peut payer.
+final class _RoleUnknown extends _Access {
+  const _RoleUnknown(this.error);
+  final AppError error;
+}
+
+class _FamilyShellState extends State<FamilyShell> with WidgetsBindingObserver {
   static const _planningTab = 0;
   static const _cercleTab = 1;
+  static const _activitiesTab = 2;
 
   // On arrive sur Cercle : Planning et Activités attendent qu'un proche y soit choisi.
   int _tab = _cercleTab;
@@ -99,9 +158,80 @@ class _FamilyShellState extends State<FamilyShell> {
   /// La personne aidée choisie dans l'onglet Cercle. Planning, Activités et Journal en dépendent.
   String? _careRecipientId;
 
+  /// Null tant que la première lecture de [_careRecipientId] n'est pas revenue : rien de protégé ne s'affiche.
+  _Access? _access;
+
+  /// Numéro de la dernière lecture lancée : une réponse plus ancienne que lui est ignorée.
+  int _accessLoadId = 0;
+
   /// Change au retour de la dictée : le planning se recharge et montre les
   /// tâches que l'aidant vient d'enregistrer.
   int _planningVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Au retour du navigateur, le paiement a peut-être abouti : on relit l'abonnement sans
+  /// vider l'écran, pour que les onglets reviennent d'eux-mêmes.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final id = _careRecipientId;
+    if (state == AppLifecycleState.resumed && id != null) _loadAccess(id);
+  }
+
+  void _selectCareRecipient(String? id) {
+    if (id == _careRecipientId) return;
+    setState(() {
+      _careRecipientId = id;
+      _access = null;
+    });
+    if (id == null) {
+      _accessLoadId++;
+    } else {
+      _loadAccess(id);
+    }
+  }
+
+  Future<void> _loadAccess(String id) async {
+    final loadId = ++_accessLoadId;
+    final gate = widget.subscriptionGate;
+    final subscription = await gate.getSubscription(careRecipientId: id);
+    // Lu une fois : si l'essai finit pendant la lecture du rôle, l'état et le texte restent d'accord.
+    final state = switch (subscription) {
+      Ok(:final value) => value.stateAt(gate.now()),
+      Err() => null,
+    };
+    // Le rôle ne sert qu'à choisir le texte de l'écran d'abonnement.
+    final needsRole = state == null || state is SubscriptionExpired;
+    final role = needsRole ? await gate.isPrincipal(id) : const Result<bool>.ok(false);
+    // Deux lectures peuvent se croiser (changement de personne, retour dans l'app) : seule la dernière compte.
+    if (!mounted || loadId != _accessLoadId) return;
+    // Une relecture en erreur garde l'état affiché : elle ne ferme pas des écrans ouverts (leurs saisies
+    // seraient perdues) et ne remplace pas l'écran d'abonnement par une erreur. La première lecture,
+    // elle, ne les ouvre jamais sur une erreur. La base reste la barrière (RLS).
+    if (state == null && _access != null) return;
+    setState(() {
+      _access = switch (state) {
+        SubscriptionActive() => const _Open(),
+        TrialInProgress(:final daysLeft) => _Open(daysLeft: daysLeft),
+        SubscriptionExpired() || null => _blockedFor(role),
+      };
+    });
+  }
+
+  _Access _blockedFor(Result<bool> role) => switch (role) {
+        Ok(:final value) => _Blocked(value ? PaywallAudience.principal : PaywallAudience.member),
+        Err(:final error) => _RoleUnknown(error),
+      };
 
   Future<void> _openDictation(String id) =>
       _openFullScreen((id) => widget.dictationPage(id), id);
@@ -123,36 +253,69 @@ class _FamilyShellState extends State<FamilyShell> {
     if (mounted) setState(() => _planningVersion++);
   }
 
+  /// Planning ou Activités : [content] seulement quand l'accès est ouvert. L'écran d'abonnement
+  /// ne se construit que sur l'onglet [tab] affiché : un seul à la fois, relu à chaque visite.
+  Widget _gated(String id, int tab, Widget Function(String id) content) => switch (_access) {
+        null => const Center(child: CircularProgressIndicator(semanticsLabel: "Chargement de l'abonnement")),
+        _Open(:final daysLeft) => Column(
+            children: [
+              if (daysLeft != null)
+                Padding(padding: const EdgeInsets.all(8), child: TrialBanner(daysLeft: daysLeft)),
+              Expanded(child: content(id)),
+            ],
+          ),
+        _Blocked(:final audience) =>
+          _tab == tab ? widget.subscriptionGate.paywallPage(id, audience) : const SizedBox.shrink(),
+        _RoleUnknown(:final error) => _RoleError(
+            error: error,
+            onRetry: () {
+              setState(() => _access = null);
+              _loadAccess(id);
+            },
+          ),
+      };
+
+  /// Le paiement se fait hors de l'app et l'écran d'abonnement se relit seul : le cadre ne le voit
+  /// pas. Toucher un onglet fermé relit donc l'abonnement, pour que les écrans s'ouvrent dès l'accès actif.
+  void _selectTab(int tab) {
+    setState(() => _tab = tab);
+    final id = _careRecipientId;
+    if (id != null && tab != _cercleTab && _access != null && _access is! _Open) _loadAccess(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final id = _careRecipientId;
+    final hasAccess = _access is _Open;
     final pages = [
       id == null
           ? const _NoCareRecipient()
-          : KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id)),
-      widget.circlePage((id) => setState(() => _careRecipientId = id)),
+          : _gated(id, _planningTab,
+              (id) => KeyedSubtree(key: ValueKey(_planningVersion), child: widget.tasksPage(id))),
+      widget.circlePage(_selectCareRecipient),
+      // Les deux onglets d'Activités sont gardés chacun : la barre À venir / Journal garde son état.
       _ActivitiesTabs(
-        upcoming: id == null ? const _NoCareRecipient() : widget.activitiesPage(id),
-        journal: id == null ? const _NoCareRecipient() : widget.journalPage(id),
+        upcoming: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.activitiesPage),
+        journal: id == null ? const _NoCareRecipient() : _gated(id, _activitiesTab, widget.journalPage),
       ),
     ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Vibe Coding Arena'),
         actions: [
-          if (id != null && widget.recapsPage != null)
+          if (id != null && hasAccess && widget.recapsPage != null)
             IconButton(
               tooltip: 'Carnets du mois',
               onPressed: () => _openRecaps(id),
               icon: const Icon(Icons.auto_stories_outlined),
             ),
-          if (_tab == _planningTab && id != null && widget.documentPage != null)
+          if (_tab == _planningTab && id != null && hasAccess && widget.documentPage != null)
             IconButton(
               tooltip: 'Lire un document',
               onPressed: () => _openDocument(id),
               icon: const Icon(Icons.document_scanner_outlined),
             ),
-          if (_tab == _planningTab && id != null)
+          if (_tab == _planningTab && id != null && hasAccess)
             IconButton(
               tooltip: 'Dicter',
               onPressed: () => _openDictation(id),
@@ -169,7 +332,7 @@ class _FamilyShellState extends State<FamilyShell> {
       bottomNavigationBar: SimoneBarre(
         selectedIndex: _tab,
         centre: _cercleTab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _selectTab,
         destinations: const [
           SimoneDestination(
             icon: Icons.calendar_month_outlined,
@@ -209,6 +372,36 @@ class _ActivitiesTabs extends StatelessWidget {
           ),
           Expanded(child: TabBarView(children: [upcoming, journal])),
         ],
+      ),
+    );
+  }
+}
+
+class _RoleError extends StatelessWidget {
+  const _RoleError({required this.error, required this.onRetry});
+
+  final AppError error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error.message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+          ],
+        ),
       ),
     );
   }

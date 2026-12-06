@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_aine/elder_auth_texts.dart';
+import 'package:vca_auth/vca_auth.dart';
 
 // Un texte que lit un aîné se dit à « vous » (AGENTS.md). Ce garde-fou lit les
 // littéraux de texte du code de l'app Aîné et des fichiers de packages que
@@ -109,5 +111,44 @@ void main() {
       }
     }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+
+  group("les phrases de connexion de l'app Aîné", () {
+    // Chaque champ listé est comparé à son tutoiement : un champ copié tel quel
+    // saute ici. Un champ que le package ajoute plus tard ne figure pas dans
+    // cette liste : c'est le constructeur de `AuthTexts` (tous les champs sont
+    // obligatoires) qui casse la compilation de `elderAuthTexts`.
+    const tutoiement = AuthTexts.tutoiement;
+    final pairs = <String, (String, String)>{
+      'passwordRequired': (elderAuthTexts.passwordRequired, tutoiement.passwordRequired),
+      'confirmEmailFirst': (elderAuthTexts.confirmEmailFirst, tutoiement.confirmEmailFirst),
+      'signInFailed': (elderAuthTexts.signInFailed, tutoiement.signInFailed),
+      'unexpectedError': (elderAuthTexts.unexpectedError, tutoiement.unexpectedError),
+      'tooManyRequests': (elderAuthTexts.tooManyRequests, tutoiement.tooManyRequests),
+      'samePassword': (elderAuthTexts.samePassword, tutoiement.samePassword),
+      'recoverySessionExpired': (
+        elderAuthTexts.recoverySessionExpired,
+        tutoiement.recoverySessionExpired,
+      ),
+      'linkFailed': (elderAuthTexts.linkFailed, tutoiement.linkFailed),
+      'forgotPrompt': (elderAuthTexts.forgotPrompt, tutoiement.forgotPrompt),
+      'accountCreated': (elderAuthTexts.accountCreated, tutoiement.accountCreated),
+    };
+
+    test('aucune ne reprend le tutoiement et aucune ne le contient', () {
+      for (final MapEntry(key: field, value: (elder, tu)) in pairs.entries) {
+        expect(elder, isNot(tu), reason: '$field est resté au tutoiement');
+        expect(
+          _tutoiement.hasMatch(elder),
+          isFalse,
+          reason: '$field tutoie encore : $elder',
+        );
+      }
+    });
+
+    test('main.dart branche ce jeu de phrases sur la composition', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      expect(main, matches(RegExp(r'composeAuth\([^;]*texts:\s*elderAuthTexts', dotAll: true)));
+    });
   });
 }
