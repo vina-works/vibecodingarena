@@ -21,7 +21,8 @@ COPY . .
 RUN cd $APP_DIR && flutter pub get
 ARG SUPABASE_URL
 ARG SUPABASE_PUBLISHABLE_KEY
-# Facultatifs : vides, la fonction qui en dépend (lecture de document, dictée) reste désactivée.
+# Facultatifs : vides, la fonction qui en dépend reste désactivée (lecture de document, dictée) ou prend sa valeur par défaut (SITE_URL, base des liens d'invitation).
+ARG SITE_URL=
 ARG OCR_API_URL=
 ARG STT_API_URL=
 RUN test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" \
@@ -29,7 +30,7 @@ RUN test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" \
 RUN cd $APP_DIR && flutter build web --release \
     --dart-define=SUPABASE_URL=$SUPABASE_URL \
     --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY \
-    --dart-define=OCR_API_URL=$OCR_API_URL \
+    --dart-define=SITE_URL=$SITE_URL \n    --dart-define=OCR_API_URL=$OCR_API_URL \
     --dart-define=STT_API_URL=$STT_API_URL
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS run
