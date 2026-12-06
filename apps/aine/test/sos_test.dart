@@ -131,24 +131,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('dialableSosNumber', () {
-    test('nettoie les espaces, points, tirets et parenthèses en gardant le +', () {
-      expect(dialableSosNumber('06 12 34 56 78'), '0612345678');
-      expect(dialableSosNumber('+33 6.12.34.56.78'), '+33612345678');
-      expect(dialableSosNumber('(06) 12-34-56-78'), '0612345678');
-    });
+    test(
+      'nettoie les espaces, points, tirets et parenthèses en gardant le +',
+      () {
+        expect(dialableSosNumber('06 12 34 56 78'), '0612345678');
+        expect(dialableSosNumber('+33 6.12.34.56.78'), '+33612345678');
+        expect(dialableSosNumber('(06) 12-34-56-78'), '0612345678');
+      },
+    );
   });
 
-  test('sans session, le numéro SOS demande de se reconnecter, à vous', () async {
-    final client = SupabaseClient('https://example.test', 'cle-publishable-de-test');
-    addTearDown(client.dispose);
+  test(
+    'sans session, le numéro SOS demande de se reconnecter, à vous',
+    () async {
+      final client = SupabaseClient(
+        'https://example.test',
+        'cle-publishable-de-test',
+      );
+      addTearDown(client.dispose);
 
-    final result = await fetchSosContact(client);
+      final result = await fetchSosContact(client);
 
-    expect(result, isA<Err<SosContact?>>());
-    final error = (result as Err<SosContact?>).error;
-    expect(error.code, AppErrorCode.unauthenticated);
-    expect(error.message, 'Votre session a expiré. Reconnectez-vous.');
-  });
+      expect(result, isA<Err<SosContact?>>());
+      final error = (result as Err<SosContact?>).error;
+      expect(error.code, AppErrorCode.unauthenticated);
+      expect(error.message, 'Votre session a expiré. Reconnectez-vous.');
+    },
+  );
 
   group('sosContactFromRows', () {
     test('rend null quand la liste de lignes est vide', () {
@@ -207,34 +216,40 @@ void main() {
   group('makePlaceSosCall', () {
     const contact = SosContact(name: 'Jeanne', phone: '06 12 34 56 78');
 
-    test('autorisation déjà accordée : appel direct sans ouvrir le clavier', () async {
-      final platform = _FakeCallPlatform(hasPermission: true);
-      final placeCall = makePlaceSosCall(platform: platform);
+    test(
+      'autorisation déjà accordée : appel direct sans ouvrir le clavier',
+      () async {
+        final platform = _FakeCallPlatform(hasPermission: true);
+        final placeCall = makePlaceSosCall(platform: platform);
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Ok<SosCallOutcome>>());
-      expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.called);
-      expect(platform.directCalls, ['0612345678']);
-      expect(platform.dialerCalls, isEmpty);
-      expect(platform.requestPermissionCalls, 0);
-    });
+        expect(result, isA<Ok<SosCallOutcome>>());
+        expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.called);
+        expect(platform.directCalls, ['0612345678']);
+        expect(platform.dialerCalls, isEmpty);
+        expect(platform.requestPermissionCalls, 0);
+      },
+    );
 
-    test('refusée puis accordée à la demande : appel direct après demande', () async {
-      final platform = _FakeCallPlatform(
-        hasPermission: false,
-        permissionGrantedOnRequest: true,
-      );
-      final placeCall = makePlaceSosCall(platform: platform);
+    test(
+      'refusée puis accordée à la demande : appel direct après demande',
+      () async {
+        final platform = _FakeCallPlatform(
+          hasPermission: false,
+          permissionGrantedOnRequest: true,
+        );
+        final placeCall = makePlaceSosCall(platform: platform);
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Ok<SosCallOutcome>>());
-      expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.called);
-      expect(platform.requestPermissionCalls, 1);
-      expect(platform.directCalls, ['0612345678']);
-      expect(platform.dialerCalls, isEmpty);
-    });
+        expect(result, isA<Ok<SosCallOutcome>>());
+        expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.called);
+        expect(platform.requestPermissionCalls, 1);
+        expect(platform.directCalls, ['0612345678']);
+        expect(platform.dialerCalls, isEmpty);
+      },
+    );
 
     test('refusée deux fois : ouvre le composeur sans appel direct', () async {
       final platform = _FakeCallPlatform(
@@ -252,29 +267,34 @@ void main() {
       expect(platform.directCalls, isEmpty);
     });
 
-    test('le canal échoue partout : le message dit quel numéro composer', () async {
-      final platform = _FakeCallPlatform(
-        hasPermission: true,
-        shouldFailWith: const SosCallException("L'appel a échoué."),
-      );
-      final placeCall = makePlaceSosCall(platform: platform);
+    test(
+      'le canal échoue partout : le message dit quel numéro composer',
+      () async {
+        final platform = _FakeCallPlatform(
+          hasPermission: true,
+          shouldFailWith: const SosCallException("L'appel a échoué."),
+        );
+        final placeCall = makePlaceSosCall(platform: platform);
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Err<SosCallOutcome>>());
-      // Le message du canal est technique : on garde une phrase unique, avec le
-      // numéro, pour que l'appel reste possible en le composant à la main.
-      expect(
-        (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
-      );
-    });
+        expect(result, isA<Err<SosCallOutcome>>());
+        // Le message du canal est technique : on garde une phrase unique, avec le
+        // numéro, pour que l'appel reste possible en le composant à la main.
+        expect(
+          (result as Err<SosCallOutcome>).error.message,
+          "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
+        );
+      },
+    );
 
     test('numéro vide : rend Result.err sans toucher à la plateforme', () async {
       final platform = _FakeCallPlatform(hasPermission: true);
       final placeCall = makePlaceSosCall(platform: platform);
 
-      final result = await placeCall(const SosContact(name: 'Jeanne', phone: ' '));
+      final result = await placeCall(
+        const SosContact(name: 'Jeanne', phone: ' '),
+      );
 
       expect(result, isA<Err<SosCallOutcome>>());
       expect(
@@ -287,96 +307,112 @@ void main() {
       expect(platform.dialerCalls, isEmpty);
     });
 
-    test('appel direct ne répond pas dans le délai : repli vers le composeur', () async {
-      final platform = _HangingDirectCallPlatform();
-      final placeCall = makePlaceSosCall(
-        platform: platform,
-        timeout: const Duration(milliseconds: 50),
-      );
+    test(
+      'appel direct ne répond pas dans le délai : repli vers le composeur',
+      () async {
+        final platform = _HangingDirectCallPlatform();
+        final placeCall = makePlaceSosCall(
+          platform: platform,
+          timeout: const Duration(milliseconds: 50),
+        );
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Ok<SosCallOutcome>>());
-      expect((result as Ok<SosCallOutcome>).value, SosCallOutcome.dialerOpened);
-      expect(platform.dialerCalls, ['0612345678']);
-    });
-
-    test('les deux méthodes échouent : invite à composer à la main avec le bon numéro', () async {
-      final platform = _FailingMethodsCallPlatform();
-      final placeCall = makePlaceSosCall(
-        platform: platform,
-        timeout: const Duration(milliseconds: 50),
-      );
-
-      final result = await placeCall(contact);
-
-      expect(result, isA<Err<SosCallOutcome>>());
-      expect(
-        (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
-      );
-    });
+        expect(result, isA<Ok<SosCallOutcome>>());
+        expect(
+          (result as Ok<SosCallOutcome>).value,
+          SosCallOutcome.dialerOpened,
+        );
+        expect(platform.dialerCalls, ['0612345678']);
+      },
+    );
 
     test(
-        'canal absent sur web et tablettes : message contient le numéro et invite à composer',
-        () async {
-      final platform = _MissingPluginCallPlatform();
-      final placeCall = makePlaceSosCall(platform: platform);
+      'les deux méthodes échouent : invite à composer à la main avec le bon numéro',
+      () async {
+        final platform = _FailingMethodsCallPlatform();
+        final placeCall = makePlaceSosCall(
+          platform: platform,
+          timeout: const Duration(milliseconds: 50),
+        );
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Err<SosCallOutcome>>());
-      final message = (result as Err<SosCallOutcome>).error.message;
-      expect(message, contains('0612345678'));
-      expect(message, contains('Composez le 0612345678 à la main.'));
-      expect(message, isNot(contains('Réessay')));
-    });
+        expect(result, isA<Err<SosCallOutcome>>());
+        expect(
+          (result as Err<SosCallOutcome>).error.message,
+          "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
+        );
+      },
+    );
 
-    test('le canal natif absent ou muet : phrase de repli au vouvoiement', () async {
-      const absent = MethodChannelCallPlatform(MethodChannel('test/absent'));
-      await expectLater(
-        absent.openDialer('0612345678'),
-        throwsA(
-          isA<SosCallException>().having(
-            (e) => e.message,
-            'message',
-            "L'appel n'a pas pu se lancer. Réessayez.",
+    test(
+      'canal absent sur web et tablettes : message contient le numéro et invite à composer',
+      () async {
+        final platform = _MissingPluginCallPlatform();
+        final placeCall = makePlaceSosCall(platform: platform);
+
+        final result = await placeCall(contact);
+
+        expect(result, isA<Err<SosCallOutcome>>());
+        final message = (result as Err<SosCallOutcome>).error.message;
+        expect(message, contains('0612345678'));
+        expect(message, contains('Composez le 0612345678 à la main.'));
+        expect(message, isNot(contains('Réessay')));
+      },
+    );
+
+    test(
+      'le canal natif absent ou muet : phrase de repli au vouvoiement',
+      () async {
+        const absent = MethodChannelCallPlatform(MethodChannel('test/absent'));
+        await expectLater(
+          absent.openDialer('0612345678'),
+          throwsA(
+            isA<SosCallException>().having(
+              (e) => e.message,
+              'message',
+              "L'appel n'a pas pu se lancer. Réessayez.",
+            ),
           ),
-        ),
-      );
+        );
 
-      // Un échec natif sans texte : la phrase de repli prend le relais.
-      const channel = MethodChannel('test/muet');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(
-        channel,
-        (_) async => throw PlatformException(code: 'call_failed'),
-      );
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await expectLater(
-        const MethodChannelCallPlatform(channel).openDialer('0612345678'),
-        throwsA(
-          isA<SosCallException>().having(
-            (e) => e.message,
-            'message',
-            "L'appel n'a pas pu se lancer. Réessayez.",
+        // Un échec natif sans texte : la phrase de repli prend le relais.
+        const channel = MethodChannel('test/muet');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => throw PlatformException(code: 'call_failed'),
+        );
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await expectLater(
+          const MethodChannelCallPlatform(channel).openDialer('0612345678'),
+          throwsA(
+            isA<SosCallException>().having(
+              (e) => e.message,
+              'message',
+              "L'appel n'a pas pu se lancer. Réessayez.",
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
-    test('canal absent dès la permission : le message donne quand même le numéro', () async {
-      final platform = _AbsentChannelCallPlatform();
-      final placeCall = makePlaceSosCall(platform: platform);
+    test(
+      'canal absent dès la permission : le message donne quand même le numéro',
+      () async {
+        final platform = _AbsentChannelCallPlatform();
+        final placeCall = makePlaceSosCall(platform: platform);
 
-      final result = await placeCall(contact);
+        final result = await placeCall(contact);
 
-      expect(result, isA<Err<SosCallOutcome>>());
-      expect(
-        (result as Err<SosCallOutcome>).error.message,
-        "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
-      );
-    });
+        expect(result, isA<Err<SosCallOutcome>>());
+        expect(
+          (result as Err<SosCallOutcome>).error.message,
+          "L'appel n'a pas pu se lancer. Composez le 0612345678 à la main.",
+        );
+      },
+    );
   });
 }

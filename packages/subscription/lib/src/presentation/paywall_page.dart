@@ -24,6 +24,7 @@ class PaywallPage extends StatefulWidget {
     required this.openBillingPortal,
     this.now = DateTime.now,
     this.careRecipientName,
+    this.onSubscriptionRead,
   });
 
   final String careRecipientId;
@@ -37,6 +38,12 @@ class PaywallPage extends StatefulWidget {
 
   /// Le prénom ou le nom de la personne aidée, pour les phrases qui la citent.
   final String? careRecipientName;
+
+  /// Appelé avec l'état de l'abonnement à chaque lecture réussie : au chargement, à « Actualiser »,
+  /// à « Réessayer », au retour dans l'app. Jamais sur une lecture en erreur, ni sur une réponse
+  /// dépassée par une lecture plus récente. L'écran ne voit que lui-même : c'est ce rappel qui
+  /// permet au cadre de l'app de rouvrir ses onglets dès que l'accès est actif.
+  final ValueChanged<SubscriptionState>? onSubscriptionRead;
 
   @override
   State<PaywallPage> createState() => _PaywallPageState();
@@ -103,6 +110,8 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
         _info = null;
       }
     });
+    // Après le setState : le cadre peut remplacer cet écran dans la foulée.
+    if (result case Ok(:final value)) widget.onSubscriptionRead?.call(value.stateAt(widget.now()));
   }
 
   void _retry() {

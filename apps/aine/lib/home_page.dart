@@ -87,6 +87,10 @@ class _HomePageState extends State<HomePage> {
 
   /// Monte à chaque relecture de l'abonnement : le paywall se relit avec elle.
   int _accessChecks = 0;
+
+  /// Monte quand l'écran d'abonnement rouvre l'accueil : une lecture de l'accueil lancée avant
+  /// (retour dans l'app) répondrait « arrêté » trop tard, et ne doit pas refermer l'accueil.
+  int _reopened = 0;
   String? _accessError;
 
   bool _loadingSos = true;
@@ -102,9 +106,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _lifecycleListener = AppLifecycleListener(
-      onResume: _reloadSosOnResume,
-    );
+    _lifecycleListener = AppLifecycleListener(onResume: _reloadSosOnResume);
     _load();
     _loadSos();
   }
@@ -122,12 +124,15 @@ class _HomePageState extends State<HomePage> {
     });
     final res = await widget.getLinkedCareRecipient();
     final careRecipient = res.when(ok: (c) => c, err: (_) => null);
-    final stopped = careRecipient == null ? null : await _accessStopped(careRecipient.id);
+    final reopened = _reopened;
+    final stopped = careRecipient == null
+        ? null
+        : await _accessStopped(careRecipient.id);
     if (!mounted) return;
     setState(() {
       _loading = false;
       _accessError = null;
-      if (stopped != null) _noAccess = stopped;
+      if (stopped != null && reopened == _reopened) _noAccess = stopped;
       res.when(
         ok: (careRecipient) => _careRecipient = careRecipient,
         err: (error) => _loadError = elderErrorMessage(
@@ -142,9 +147,12 @@ class _HomePageState extends State<HomePage> {
   /// lecture échoue : l'accueil ne se coupe pas sur un souci de réseau, ses écrans disent leurs
   /// propres erreurs, et la base refuse de toute façon les données sans accès actif (RLS).
   Future<bool?> _accessStopped(String careRecipientId) async {
-    final res = await widget.subscription.getSubscription(careRecipientId: careRecipientId);
+    final res = await widget.subscription.getSubscription(
+      careRecipientId: careRecipientId,
+    );
     return res.when(
-      ok: (subscription) => subscription.stateAt(DateTime.now()) is SubscriptionExpired,
+      ok: (subscription) =>
+          subscription.stateAt(DateTime.now()) is SubscriptionExpired,
       err: (_) => null,
     );
   }
@@ -154,8 +162,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshAccess({bool asked = false}) async {
     final id = _careRecipient?.id;
     if (id == null) return;
+    final reopened = _reopened;
     final stopped = await _accessStopped(id);
-    if (!mounted) return;
+    if (!mounted || reopened != _reopened) return;
     setState(() {
       // Le paywall n'est recréé (donc relu) que si l'abonnement vient de se lire : sans réseau,
       // il échouerait à son tour et remplacerait le message principal par son erreur. Au retour
@@ -163,6 +172,17 @@ class _HomePageState extends State<HomePage> {
       if (asked && stopped != null) _accessChecks++;
       if (stopped != null) _noAccess = stopped;
       _accessError = stopped == null && asked ? _accessCheckFailed : null;
+    });
+  }
+
+  /// L'écran d'abonnement vient de lire l'abonnement (au chargement, à « Réessayer ») : si l'accès
+  /// est actif, l'accueil revient sans que la personne ait à appuyer sur « Vérifier à nouveau ».
+  void _openIfActive(SubscriptionState state) {
+    if (!_noAccess || state is SubscriptionExpired) return;
+    _reopened++;
+    setState(() {
+      _noAccess = false;
+      _accessError = null;
     });
   }
 
@@ -241,7 +261,10 @@ class _HomePageState extends State<HomePage> {
     final theme = Theme.of(context);
     final controller = widget.controller;
 
-    if (!_loading && _loadError == null && _careRecipient != null && _noAccess) {
+    if (!_loading &&
+        _loadError == null &&
+        _careRecipient != null &&
+        _noAccess) {
       return _paywall(theme, controller);
     }
 
@@ -285,7 +308,11 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [...stack, const SizedBox(height: 16), ...bottom],
+                        children: [
+                          ...stack,
+                          const SizedBox(height: 16),
+                          ...bottom,
+                        ],
                       ),
                     ),
             ),
@@ -342,6 +369,7 @@ class _HomePageState extends State<HomePage> {
         careRecipientId: _careRecipient!.id,
         audience: PaywallAudience.elder,
         careRecipientName: _careRecipient!.fullName.trim(),
+        onSubscriptionRead: _openIfActive,
       ),
     );
     final scrolling = [
@@ -401,7 +429,11 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [...scrolling, const SizedBox(height: 16), ...sos],
+                      children: [
+                        ...scrolling,
+                        const SizedBox(height: 16),
+                        ...sos,
+                      ],
                     ),
                   ),
           ),
@@ -463,7 +495,8 @@ class _HomePageState extends State<HomePage> {
         getRecapDownloadUrl: widget.getRecapDownloadUrl,
         openUrl: widget.openPdf,
       ),
-      if (widget.extractDocumentText != null && widget.pickDocument != null) ...[
+      if (widget.extractDocumentText != null &&
+          widget.pickDocument != null) ...[
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: () {
@@ -486,118 +519,118 @@ class _HomePageState extends State<HomePage> {
 
   /// Le bas fixe de l'accueil : l'appel de l'aidant et la déconnexion.
   List<Widget> _bottom(ThemeData theme, AuthController controller) => [
-        ..._sosBlock(theme),
-        const SizedBox(height: 16),
-        ..._signOut(theme, controller),
-      ];
+    ..._sosBlock(theme),
+    const SizedBox(height: 16),
+    ..._signOut(theme, controller),
+  ];
 
   /// L'appel de l'aidant, avec de quoi relire son numéro s'il ne se charge pas.
   /// L'appel reste joignable même si la proposition ne se charge pas ;
   /// seul le numéro est relu ici.
   List<Widget> _sosBlock(ThemeData theme) => [
-        ..._sos(theme),
-        if (_sosError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: FilledButton.icon(
-              onPressed: _loadSos,
-              icon: const Icon(Icons.refresh, size: 32),
-              label: const Text('Réessayer'),
-            ),
-          ),
-      ];
+    ..._sos(theme),
+    if (_sosError != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: FilledButton.icon(
+          onPressed: _loadSos,
+          icon: const Icon(Icons.refresh, size: 32),
+          label: const Text('Réessayer'),
+        ),
+      ),
+  ];
 
   /// Le grand bouton d'appel et ce qu'il faut lire autour : le nom appelé,
   /// l'absence de numéro partagé, les deux erreurs possibles.
   List<Widget> _sos(ThemeData theme) => [
-        SosButton(
-          contact: _sosContact,
-          onPressed: (!_loadingSos && _sosContact != null && !_calling)
-              ? _callSos
-              : null,
+    SosButton(
+      contact: _sosContact,
+      onPressed: (!_loadingSos && _sosContact != null && !_calling)
+          ? _callSos
+          : null,
+    ),
+    if (_sosContact != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(
+          'Vous appelez ${_sosContact!.name}',
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium,
         ),
-        if (_sosContact != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              'Vous appelez ${_sosContact!.name}',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium,
+      ),
+    if (_careRecipient != null &&
+        !_loadingSos &&
+        _sosContact == null &&
+        _sosError == null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            sosNoSharedNumberMessage,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+      ),
+    if (_sosError case final error?)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-        if (_careRecipient != null &&
-            !_loadingSos &&
-            _sosContact == null &&
-            _sosError == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                sosNoSharedNumberMessage,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
+        ),
+      ),
+    if (_callError case final error?)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-        if (_sosError case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          ),
-        if (_callError case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-          ),
-      ];
+        ),
+      ),
+  ];
 
   /// Le bouton de déconnexion et son message d'échec. Les deux écrans de
   /// l'accueil le portent : sans lui, la personne aidée resterait bloquée.
   List<Widget> _signOut(ThemeData theme, AuthController controller) => [
-        OutlinedButton.icon(
-          onPressed: controller.busy ? null : controller.signOut,
-          icon: const Icon(Icons.logout, size: 32),
-          label: const Text('Se déconnecter'),
-        ),
-        // Sans réseau, la déconnexion échoue : sans ce message, le bouton
-        // semblerait ne rien faire.
-        if (controller.error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                // Le message d'auth est écrit pour les aidants (tutoiement).
-                "La déconnexion n'a pas abouti. Réessayez.",
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
+    OutlinedButton.icon(
+      onPressed: controller.busy ? null : controller.signOut,
+      icon: const Icon(Icons.logout, size: 32),
+      label: const Text('Se déconnecter'),
+    ),
+    // Sans réseau, la déconnexion échoue : sans ce message, le bouton
+    // semblerait ne rien faire.
+    if (controller.error != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            // Le message d'auth est écrit pour les aidants (tutoiement).
+            "La déconnexion n'a pas abouti. Réessayez.",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.error,
             ),
           ),
-      ];
+        ),
+      ),
+  ];
 
   List<Widget> _greeting(ThemeData theme) {
     if (_loading) {
@@ -609,7 +642,9 @@ class _HomePageState extends State<HomePage> {
       ];
     }
     final name = _careRecipient?.fullName.trim() ?? '';
-    final message = _loadError ?? (_careRecipient == null ? noLinkedCareRecipientMessage : null);
+    final message =
+        _loadError ??
+        (_careRecipient == null ? noLinkedCareRecipientMessage : null);
     return [
       Semantics(
         header: true,
@@ -630,7 +665,9 @@ class _HomePageState extends State<HomePage> {
             message,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge?.copyWith(
-              color: _loadError == null ? theme.colorScheme.onSurface : theme.colorScheme.error,
+              color: _loadError == null
+                  ? theme.colorScheme.onSurface
+                  : theme.colorScheme.error,
             ),
           ),
         ),

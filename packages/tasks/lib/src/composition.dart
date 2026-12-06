@@ -9,9 +9,11 @@ import 'domain/usecases/get_equity_counter.dart';
 import 'domain/usecases/list_payers.dart';
 import 'domain/usecases/list_tasks.dart';
 import 'domain/usecases/list_tasks_of_type.dart';
+import 'domain/usecases/list_week_tasks.dart';
 import 'domain/usecases/take_task.dart';
 import 'presentation/equity_page.dart';
 import 'presentation/tasks_page.dart';
+import 'presentation/week_page.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 /// L'app ne voit que cette classe : sa signature ne change pas sans accord de l'orchestrateur.
@@ -22,6 +24,7 @@ class TasksFeature {
 
   late final _repository = SupabaseTaskRepository(client);
   late final ListTasks _listTasks = makeListTasks(repository: _repository);
+  late final ListWeekTasks _listWeekTasks = makeListWeekTasks(repository: _repository);
   late final ListTasksOfType _listTasksOfType = makeListTasksOfType(repository: _repository);
 
   /// Le profil connecté se lit ici, au moment de l'action : ni le domain ni
@@ -41,6 +44,14 @@ class TasksFeature {
   /// « Ajouter une tâche », pour les features qui ajoutent au planning sans
   /// passer par l'écran des tâches (la dictée, FAM-10).
   CreateTask get createTask => _createTask;
+
+  /// L'onglet Accueil de l'app Famille : la semaine de la personne aidée.
+  Widget weekPage({required String careRecipientId}) => WeekPage(
+        careRecipientId: careRecipientId,
+        listWeekTasks: _listWeekTasks,
+        takeTask: _takeTask,
+        currentUserId: () => client.auth.currentUser?.id,
+      );
 
   Widget page({required String? careRecipientId}) => TasksPage(
         careRecipientId: careRecipientId,

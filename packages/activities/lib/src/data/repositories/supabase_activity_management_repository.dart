@@ -7,6 +7,7 @@ import '../../domain/entities/care_recipient_summary.dart';
 import '../../domain/entities/managed_activity.dart';
 import '../../domain/entities/registration_record.dart';
 import '../../domain/repositories/activity_management_repository.dart';
+import 'supabase_activity_repository.dart' show ordinaryActivityType;
 
 class SupabaseActivityManagementRepository
     implements ActivityManagementRepository {
@@ -37,7 +38,10 @@ class SupabaseActivityManagementRepository
   }) {
     return _guard(() async {
       _requireUser();
-      var query = _client.from('activities').select(_activitySelect);
+      var query = _client
+          .from('activities')
+          .select(_activitySelect)
+          .eq('type', ordinaryActivityType);
       if (theme != null && theme.isNotEmpty) {
         query = query.eq('theme', theme);
       }
@@ -68,6 +72,7 @@ class SupabaseActivityManagementRepository
           .from('activities')
           .select(_activitySelect)
           .eq('organization_id', organizationId)
+          .eq('type', ordinaryActivityType)
           .order('starts_at', ascending: true);
       return rows.map(_mapActivity).toList();
     });

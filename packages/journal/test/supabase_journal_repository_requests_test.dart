@@ -103,44 +103,50 @@ void main() {
   });
 
   // Ces phrases sont lues par la personne aidée : elles se disent à « vous ».
-  test('les nouvelles de l\'aîné sans fiche visible : phrase au vouvoiement',
-      () async {
-    // La RLS cache la fiche : la base ne rend aucune ligne.
-    final fake = _RecordingHttp([(200, null)]);
-    final result = await SupabaseElderJournalRepository(_client(fake))
-        .loadElderJournal(careRecipientId: 'proche-1');
+  test(
+    'les nouvelles de l\'aîné sans fiche visible : phrase au vouvoiement',
+    () async {
+      // La RLS cache la fiche : la base ne rend aucune ligne.
+      final fake = _RecordingHttp([(200, null)]);
+      final result = await SupabaseElderJournalRepository(
+        _client(fake),
+      ).loadElderJournal(careRecipientId: 'proche-1');
 
-    result.when(
-      ok: (_) => fail('une erreur était attendue'),
-      err: (error) {
-        expect(error.code, AppErrorCode.forbidden);
-        expect(
-          error.message,
-          "Vous n'avez pas accès aux nouvelles de cet établissement.",
-        );
-      },
-    );
-  });
+      result.when(
+        ok: (_) => fail('une erreur était attendue'),
+        err: (error) {
+          expect(error.code, AppErrorCode.forbidden);
+          expect(
+            error.message,
+            "Vous n'avez pas accès aux nouvelles de cet établissement.",
+          );
+        },
+      );
+    },
+  );
 
-  test('les nouvelles de l\'aîné qui ne chargent pas : phrase au vouvoiement',
-      () async {
-    final fake = _RecordingHttp([
-      (500, {'code': 'XX000', 'message': 'boom'}),
-    ]);
-    final result = await SupabaseElderJournalRepository(_client(fake))
-        .loadElderJournal(careRecipientId: 'proche-1');
+  test(
+    'les nouvelles de l\'aîné qui ne chargent pas : phrase au vouvoiement',
+    () async {
+      final fake = _RecordingHttp([
+        (500, {'code': 'XX000', 'message': 'boom'}),
+      ]);
+      final result = await SupabaseElderJournalRepository(
+        _client(fake),
+      ).loadElderJournal(careRecipientId: 'proche-1');
 
-    result.when(
-      ok: (_) => fail('une erreur était attendue'),
-      err: (error) {
-        expect(error.code, AppErrorCode.unexpected);
-        expect(
-          error.message,
-          "Les nouvelles n'ont pas pu se charger. Réessayez.",
-        );
-      },
-    );
-  });
+      result.when(
+        ok: (_) => fail('une erreur était attendue'),
+        err: (error) {
+          expect(error.code, AppErrorCode.unexpected);
+          expect(
+            error.message,
+            "Les nouvelles n'ont pas pu se charger. Réessayez.",
+          );
+        },
+      );
+    },
+  );
 
   test('publier une nouvelle n\'envoie ni ne relit de colonne title', () async {
     final fake = _RecordingHttp([(200, _sessionPayload), (201, _row)]);
