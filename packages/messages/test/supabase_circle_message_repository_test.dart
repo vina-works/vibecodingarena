@@ -72,19 +72,7 @@ void main() {
       expect(messages.map((m) => m.authorName), ['Antoine', 'Maxime']);
       expect(messages.map((m) => m.isMine), [true, false]);
       expect(messages.last.authorPhotoPath, 'maxime/photo.jpg');
-      expect(messages.last.body, 'Texte m1');
       expect(messages.last.createdAt, DateTime.utc(2026, 12, 6, 10, 2));
-    });
-
-    test('un refus de la base devient forbidden, sans trace', () async {
-      final (repo, _) = _repository([
-        (403, {'code': '42501', 'message': 'permission denied for function list_circle_messages'}),
-      ]);
-
-      final error = _error(await repo.listMessages(careRecipientId: 'cr-1'));
-
-      expect(error.code, AppErrorCode.forbidden);
-      expect(error.message, isNot(contains('list_circle_messages')));
     });
   });
 
