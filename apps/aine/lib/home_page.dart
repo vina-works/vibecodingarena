@@ -18,6 +18,7 @@ import 'sos/place_sos_call.dart';
 import 'sos/sos_button.dart';
 import 'sos/sos_contact.dart';
 import 'speech.dart';
+import 'today_date_header.dart';
 
 /// Phrase montrée quand aucune fiche n'est liée au compte : c'est la famille qui
 /// crée le compte Aîné et le relie à la personne aidée, depuis l'app Famille.
@@ -29,7 +30,7 @@ const noLinkedCareRecipientMessage =
 const _accessCheckFailed =
     "Nous n'avons pas pu vérifier votre accès. Réessayez dans un instant.";
 
-/// Accueil de la personne aidée, en une colonne : la salutation, la proposition
+/// Accueil de la personne aidée, en une colonne : la date du jour, la proposition
 /// d'activité en cours, l'accès aux nouvelles, les prochaines visites, le
 /// dernier Carnet du mois et la lecture d'un document (si le service OCR est
 /// configuré), le bouton d'appel de l'aidant toujours en bas, puis de quoi se
@@ -281,12 +282,11 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (!_loading && _loadError == null && _careRecipient != null) {
-      final name = _careRecipient!.fullName.trim();
-      // Au-delà de 160 % de taille de texte, la salutation, l'appel et les deux
+      // Au-delà de 160 % de taille de texte, la date, l'appel et les deux
       // boutons de réponse ne tiennent plus ensemble : l'accueil défile plutôt
       // que de couper. Au plancher de 130 %, rien ne défile.
       final bounded = MediaQuery.textScalerOf(context).scale(1) <= 1.6;
-      final stack = _stack(theme, name);
+      final stack = _stack(theme);
       final bottom = _bottom(theme, controller);
       return Scaffold(
         body: SafeArea(
@@ -466,21 +466,13 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la salutation,
+  /// Ce qui s'empile au-dessus du SOS quand la fiche est liée : la date du jour,
   /// la proposition d'activité, le récap vocal, l'accès aux nouvelles puis les
   /// prochaines visites.
-  List<Widget> _stack(ThemeData theme, String name) {
+  List<Widget> _stack(ThemeData theme) {
     return [
-      Semantics(
-        header: true,
-        child: Text(
-          name.isEmpty ? 'Bonjour' : 'Bonjour $name',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      // Comme la maquette « Ma journée » : la date du jour ouvre l'accueil, sans salutation.
+      const TodayDateHeader(),
       const SizedBox(height: 16),
       // Avec une proposition, le panneau garde une hauteur fixe : Oui et Non
       // gardent leur taille. Sans proposition, il prend la hauteur de sa phrase.
