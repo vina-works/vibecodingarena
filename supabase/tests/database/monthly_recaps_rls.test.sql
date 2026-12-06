@@ -402,5 +402,5 @@ select ok(
   'Aucune politique d''écriture n''est ouverte sur le bucket monthly-recaps'
 );
 
-select * from finish();
+select finish();
 rollback;

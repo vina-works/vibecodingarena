@@ -287,10 +287,10 @@ select is(
 
 set local role anon;
 select throws_ok(
-  $$select * from public.registrations$$,
+  $$select 1 from public.registrations$$,
   '42501', null,
   'anon ne lit rien'
 );
 
-select * from finish();
+select finish();
 rollback;

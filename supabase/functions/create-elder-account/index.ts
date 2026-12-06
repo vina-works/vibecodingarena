@@ -333,10 +333,16 @@ async function authErrorCode(res: Response): Promise<string> {
   return "inconnu";
 }
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
 /** Implémentation par l'API de l'Auth et de PostgREST, appelées en HTTP. */
 export function supabaseDeps(config: Config): Deps {
   const doFetch = config.fetch ?? fetch;
-  const base = config.supabaseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(config.supabaseUrl);
   const service = {
     apikey: config.serviceKey,
     authorization: `Bearer ${config.serviceKey}`,

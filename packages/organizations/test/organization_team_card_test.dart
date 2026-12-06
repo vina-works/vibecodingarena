@@ -20,6 +20,16 @@ void main() {
           profileId: 'u-1',
           displayName: 'Alice',
           email: 'alice@mairie.fr',
+          photoPath: 'u-1/photo.jpg',
+          photoUrl: 'https://storage.test/alice.jpg',
+          createdAt: DateTime.utc(2026, 12, 5),
+        ),
+      )
+      ..staff.add(
+        OrganizationMember(
+          profileId: 'u-2',
+          displayName: 'Bob Martin',
+          email: 'bob@mairie.fr',
           createdAt: DateTime.utc(2026, 12, 5),
         ),
       );
@@ -43,6 +53,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Alice'), findsOneWidget);
+    expect(find.text('Bob Martin'), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsNWidgets(2));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('BM'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'E-mail du collègue'),

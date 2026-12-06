@@ -89,10 +89,11 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
 
       final raw = await _client.rpc('list_organization_staff');
       if (raw is! List) return const [];
-      return raw
-          .whereType<Map<String, dynamic>>()
-          .map(_mapMember)
-          .toList();
+      final members = <OrganizationMember>[];
+      for (final row in raw.whereType<Map<String, dynamic>>()) {
+        members.add(await _mapMember(row));
+      }
+      return members;
     });
   }
 
@@ -111,10 +112,10 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
         params: {'p_email': email},
       );
       if (raw is List && raw.isNotEmpty) {
-        return _mapMember(raw.first as Map<String, dynamic>);
+        return await _mapMember(raw.first as Map<String, dynamic>);
       }
       if (raw is Map<String, dynamic>) {
-        return _mapMember(raw);
+        return await _mapMember(raw);
       }
       throw StateError('Empty response from add_organization_staff_by_email');
     });
@@ -143,13 +144,32 @@ class SupabaseOrganizationRepository implements OrganizationRepository {
     );
   }
 
-  OrganizationMember _mapMember(Map<String, dynamic> row) {
+  Future<OrganizationMember> _mapMember(Map<String, dynamic> row) async {
+    final photoPath = row['photo_path'] as String?;
+    final photoUrl = await _signProfilePhoto(photoPath);
     return OrganizationMember(
       profileId: row['profile_id'] as String,
       displayName: row['display_name'] as String?,
       email: row['email'] as String,
+      photoPath: photoPath,
+      photoUrl: photoUrl,
       createdAt: DateTime.parse(row['created_at'] as String).toLocal(),
     );
+  }
+
+  Future<String?> _signProfilePhoto(String? path) async {
+    final clean = path?.trim() ?? '';
+    if (clean.isEmpty) return null;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    try {
+      return await _client.storage
+          .from('profile-photos')
+          .createSignedUrl(clean, 3600);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<String?> _myOrganizationId(String userId) async {

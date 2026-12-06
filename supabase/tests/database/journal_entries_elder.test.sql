@@ -209,5 +209,5 @@ select is_empty(
   'Oscar ne voit aucune nouvelle'
 );
 
-select * from finish();
+select finish();
 rollback;

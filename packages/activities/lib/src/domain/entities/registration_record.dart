@@ -47,7 +47,8 @@ class RegistrationRecord {
     required this.activityPhotos,
     required this.careRecipientId,
     required this.careRecipientName,
-    required this.registeredBy,
+    this.careRecipientPhotoUrl,
+    this.registeredBy,
     required this.status,
     required this.createdAt,
     this.taskId,
@@ -64,6 +65,7 @@ class RegistrationRecord {
   final List<String> activityPhotos;
   final String careRecipientId;
   final String careRecipientName;
+  final String? careRecipientPhotoUrl;
   /// La colonne est nulle quand le compte qui a proposé l'inscription a été supprimé (#83).
   final String? registeredBy;
   final String? taskId;
@@ -89,6 +91,7 @@ class RegistrationRecord {
       activityPhotos: activityPhotos,
       careRecipientId: careRecipientId,
       careRecipientName: careRecipientName,
+      careRecipientPhotoUrl: careRecipientPhotoUrl,
       registeredBy: registeredBy,
       taskId: taskId ?? this.taskId,
       status: status ?? this.status,

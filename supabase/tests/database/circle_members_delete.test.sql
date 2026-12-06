@@ -220,5 +220,5 @@ set local request.jwt.claims = '';
 select is(pg_temp.rows_of('10600000-0000-0000-0000-0000000000d4'), 0,
   'l''aidant principal quitte le cercle');
 
-select * from finish();
+select finish();
 rollback;

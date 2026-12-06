@@ -68,12 +68,12 @@ insert into storage.objects (bucket_id, name) values
 -- 1. Anonyme refuse sur les deux RPC.
 set local role anon;
 select throws_ok(
-  $$select * from public.list_organization_staff()$$,
+  $$select 1 from public.list_organization_staff()$$,
   '42501', null,
   'anon n''appelle pas list_organization_staff'
 );
 select throws_ok(
-  $$select * from public.registered_care_recipient_names()$$,
+  $$select 1 from public.registered_care_recipient_names()$$,
   '42501', null,
   'anon n''appelle pas registered_care_recipient_names'
 );
@@ -169,5 +169,5 @@ select is(
   'Dave ne lit pas le portrait de Simone (residente d''un autre EHPAD)'
 );
 
-select * from finish();
+select finish();
 rollback;

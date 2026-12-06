@@ -49,17 +49,17 @@ select ok(not has_function_privilege('anon', 'public.circle_invitation_preview(t
   'anon n''a pas le droit d''exécuter circle_invitation_preview');
 
 set local role anon;
-select throws_ok($$select * from public.accept_circle_invitation('tok-ana')$$, '42501', null,
+select throws_ok($$select 1 from public.accept_circle_invitation('tok-ana')$$, '42501', null,
   'un visiteur non connecté ne rejoint pas de cercle');
-select throws_ok($$select * from public.circle_invitation_preview('tok-ana')$$, '42501', null,
+select throws_ok($$select 1 from public.circle_invitation_preview('tok-ana')$$, '42501', null,
   'un visiteur non connecté ne voit pas l''aperçu');
 
 -- Rôle authenticated sans compte : le refus vient des fonctions, pas du privilège.
 set local role authenticated;
 set local request.jwt.claims = '{"role":"authenticated"}';
-select throws_ok($$select * from public.accept_circle_invitation('tok-ana')$$, '42501',
+select throws_ok($$select 1 from public.accept_circle_invitation('tok-ana')$$, '42501',
   'sign in to join a circle', 'sans compte, accept_circle_invitation lève 42501');
-select throws_ok($$select * from public.circle_invitation_preview('tok-ana')$$, '42501',
+select throws_ok($$select 1 from public.circle_invitation_preview('tok-ana')$$, '42501',
   'sign in to open an invitation', 'sans compte, circle_invitation_preview lève 42501');
 
 -- Ana, invitée par le lien tok-ana.
@@ -257,5 +257,5 @@ select is(
      from public.circle_invitation_preview('tok-ana')),
   'used|-|-', 'l''aperçu d''un lien consommé par qui a quitté le cercle ne rend aucun nom');
 
-select * from finish();
+select finish();
 rollback;

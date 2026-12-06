@@ -483,4 +483,62 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Oui'), findsOneWidget);
     });
   });
+
+  for (final (accepted, status, message) in [
+    (
+      true,
+      RegistrationStatus.acceptee,
+      "C'est noté. Vous recevrez la visite de Marie.",
+    ),
+    (
+      false,
+      RegistrationStatus.refusee,
+      "C'est noté. Vous ne recevrez pas la visite de Marie.",
+    ),
+  ]) {
+    testWidgets(
+      'une visite répondue (${status.name}) : on parle de la visite, '
+      'pas de participer à « Visite de Marie »',
+      (tester) async {
+        final visit = ActivityProposal(
+          registrationId: 'reg-v',
+          activityTitle: 'Visite de Marie',
+          startsAt: DateTime(2026, 12, 10, 15),
+          endsAt: DateTime(2026, 12, 10, 16),
+          location: '',
+          status: RegistrationStatus.proposee,
+          isVisit: true,
+        );
+        await tester.pumpWidget(
+          _testHarness(
+            loadProposal: ({required careRecipientId}) async => Result.ok(visit),
+            answerProposal:
+                ({required registrationId, required accepted}) async =>
+                    Result.ok(
+                      ActivityProposal(
+                        registrationId: registrationId,
+                        activityTitle: visit.activityTitle,
+                        startsAt: visit.startsAt,
+                        endsAt: visit.endsAt,
+                        location: visit.location,
+                        status: status,
+                        isVisit: true,
+                      ),
+                    ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          accepted
+              ? find.widgetWithText(FilledButton, 'Oui')
+              : find.widgetWithText(OutlinedButton, 'Non'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsOneWidget);
+        expect(find.textContaining('participerez'), findsNothing);
+      },
+    );
+  }
 }

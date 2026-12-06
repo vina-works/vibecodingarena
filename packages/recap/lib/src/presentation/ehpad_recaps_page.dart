@@ -93,7 +93,22 @@ class _EhpadRecapsPageState extends State<EhpadRecapsPage> {
                         for (final resident in residents)
                           DropdownMenuItem(
                             value: resident.id,
-                            child: Text(resident.fullName),
+                            child: Row(
+                              children: [
+                                _PersonAvatar(
+                                  name: resident.fullName,
+                                  photoUrl: resident.photoUrl,
+                                  radius: 14,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    resident.fullName,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                       ],
                       onChanged: (value) {
@@ -117,6 +132,57 @@ class _EhpadRecapsPageState extends State<EhpadRecapsPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _PersonAvatar extends StatelessWidget {
+  const _PersonAvatar({
+    required this.name,
+    this.photoUrl,
+    this.radius = 16,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final double radius;
+
+  static String _initials(String raw) {
+    final parts = raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = _initials(name);
+    final url = photoUrl?.trim();
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: radius,
+        child: (url != null && url.isNotEmpty)
+            ? ClipOval(
+                child: Image.network(
+                  url,
+                  width: radius * 2,
+                  height: radius * 2,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Text(
+                    initials,
+                    style: TextStyle(fontSize: radius * 0.78),
+                  ),
+                ),
+              )
+            : Text(
+                initials,
+                style: TextStyle(fontSize: radius * 0.78),
+              ),
+      ),
     );
   }
 }

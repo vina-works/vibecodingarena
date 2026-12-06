@@ -282,5 +282,5 @@ select is(
   'Lucienne a en tout deux tâches accompagnement : atelier chant et concert'
 );
 
-select * from finish();
+select finish();
 rollback;

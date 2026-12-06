@@ -19,8 +19,10 @@ import 'domain/repositories/transcriber.dart';
 import 'domain/usecases/add_proposals.dart';
 import 'domain/usecases/dictate_and_extract.dart';
 import 'domain/usecases/extract_proposals_from_text.dart';
+import 'domain/usecases/transcribe_text.dart';
 import 'presentation/dictation_page.dart';
 import 'presentation/document_scan_page.dart';
+import 'presentation/text_dictation_controller.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 ///
@@ -85,6 +87,20 @@ class DictationFeature {
         addProposals: addProposals,
       );
 }
+
+/// Compose un contrôleur de dictée texte en streaming (sans extraction),
+/// sécurisé par le jeton court terme `media-token`.
+TextDictationController composeTextDictation(
+  SupabaseClient client, {
+  AudioRecorder? recorder,
+  Transcriber? transcriber,
+}) =>
+    TextDictationController(
+      recorder: recorder ?? _defaultRecorder(),
+      transcribe: makeTranscribeText(
+        transcriber: transcriber ?? _defaultTranscriber(client),
+      ),
+    );
 
 AudioRecorder _defaultRecorder() => sttEnabled(
       configured: Env.isSttConfigured,

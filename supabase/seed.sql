@@ -71,3 +71,15 @@ on conflict (id) do nothing;
 insert into public.organization_staff (profile_id, organization_id)
 values ('d0000000-0000-4000-8000-0000000000a7', 'd0000000-0000-4000-8000-0000000000e1')
 on conflict (profile_id) do nothing;
+
+-- 6. Quelques messages du cercle de Robert (fil de l'onglet Cercle).
+insert into public.circle_messages (id, care_recipient_id, author_id, body, created_at) values
+  ('d0000000-0000-4000-8000-0000000000f1', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a3',
+   'Il a planté les tulipes, il était ravi.', date_trunc('day', now()) - interval '3 days' + interval '16 hours 20 minutes'),
+  ('d0000000-0000-4000-8000-0000000000f2', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a2',
+   'Papa, tu as aimé le jardin ?', date_trunc('day', now()) + interval '10 hours 2 minutes'),
+  ('d0000000-0000-4000-8000-0000000000f3', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a3',
+   'Je l''emmène jeudi prochain aussi !', date_trunc('day', now()) + interval '10 hours 40 minutes'),
+  ('d0000000-0000-4000-8000-0000000000f4', 'd0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000a1',
+   'Super. Je prends les courses mardi.', date_trunc('day', now()) + interval '10 hours 41 minutes')
+on conflict (id) do nothing;
