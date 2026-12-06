@@ -263,6 +263,19 @@ Future<Result<List<MonthlyRecap>>> _noRecaps({
   required String careRecipientId,
 }) async => const Result.ok([]);
 
+Future<Result<List<UpcomingVisit>>> _noVisits({
+  required String careRecipientId,
+}) async => const Result.ok([]);
+
+UpcomingVisit _visit(String id, String title, DateTime startsAt) =>
+    UpcomingVisit(
+      registrationId: id,
+      title: title,
+      startsAt: startsAt,
+      endsAt: startsAt.add(const Duration(hours: 1)),
+      location: '',
+    );
+
 Future<Result<String>> _noDownloadUrl({required String storagePath}) async =>
     const Result.err(AppError(AppErrorCode.unexpected, 'Inutile ici.'));
 
@@ -418,6 +431,7 @@ Future<_FakeBackend> _launch(
   _FakeRecaps? recaps,
   _FakeSubscriptionServer? subscriptionServer,
   _FakeOpener? opener,
+  ListUpcomingVisits? upcomingVisits,
 }) async {
   final backend = _FakeBackend(displayName: displayName, signedIn: signedIn);
   final controller = AuthController(
@@ -440,6 +454,7 @@ Future<_FakeBackend> _launch(
       speech: _FakeSpeech(),
       loadProposal: proposalUseCases.loadProposal,
       answerProposal: proposalUseCases.answerProposal,
+      listUpcomingVisits: upcomingVisits ?? _noVisits,
       loadElderJournal: loadElderJournal ?? _defaultElderJournalLoader,
       getSosContact: getSosContact ?? () async => Result.ok(contact),
       placeSosCall: makePlaceSosCall(platform: fake),
@@ -491,6 +506,7 @@ Future<void> _pumpHomeWithRealFont(
         speech: _FakeSpeech(),
         loadProposal: proposals.loadProposal,
         answerProposal: proposals.answerProposal,
+        listUpcomingVisits: _noVisits,
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
@@ -642,6 +658,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(
@@ -927,6 +944,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () async => const Result.ok(_defaultSosContact),
         placeSosCall: makePlaceSosCall(platform: _FakeCallPlatform()),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(
@@ -941,6 +959,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Les nouvelles'), findsOneWidget);
   });
+
+  testWidgets(
+    'les prochaines visites : sous les nouvelles, avec jour, heure et prénom',
+    (tester) async {
+      _tallScreen(tester);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => Result.ok([
+          // jeudi 10 décembre 2026
+          _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+        ]),
+      );
+
+      expect(find.text('Prochaines visites'), findsOneWidget);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+      expect(find.text('jeudi 10 décembre à 15 h'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Prochaines visites')).dy,
+        greaterThan(tester.getTopLeft(find.text('Les nouvelles')).dy),
+      );
+    },
+  );
+
+  testWidgets(
+    'après un Oui, la carte relit les visites et montre la visite acceptée',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return Result.ok([
+            // La visite n'existe dans l'agenda qu'une fois la proposition acceptée.
+            if (repo.answerCalls > 0)
+              _visit('r1', 'Visite de Bob', DateTime(2026, 12, 10, 15)),
+          ]);
+        },
+      );
+      expect(find.text('Prochaines visites'), findsNothing);
+      expect(reads, 1);
+
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+      await tester.pumpAndSettle();
+
+      expect(reads, 2);
+      expect(find.text('Prochaines visites'), findsOneWidget);
+      expect(find.text('Visite de Bob'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'un Non ne relit pas les visites',
+    (tester) async {
+      _tallScreen(tester);
+      final repo = _FakeProposalRepository(
+        pendingResult: Result.ok(_sampleProposal),
+      );
+      var reads = 0;
+      await _launch(
+        tester,
+        proposalRepo: repo,
+        upcomingVisits: ({required careRecipientId}) async {
+          reads++;
+          return const Result.ok([]);
+        },
+      );
+
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Non'));
+      await tester.pumpAndSettle();
+
+      expect(repo.answerCalls, 1);
+      expect(reads, 1);
+    },
+  );
+
+  testWidgets(
+    'des visites qui ne se chargent pas ne cachent ni le SOS ni le reste',
+    (tester) async {
+      _tallScreen(tester);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => const Result.err(
+          AppError(
+            AppErrorCode.unexpected,
+            "Vos visites n'ont pas pu se charger. Réessayez.",
+          ),
+        ),
+      );
+
+      expect(
+        find.text("Vos visites n'ont pas pu se charger. Réessayez."),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Appeler'), findsOneWidget);
+      expect(find.text('Les nouvelles'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'avec trois visites sur 320 x 568, le SOS reste en bas et visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _launch(
+        tester,
+        upcomingVisits: ({required careRecipientId}) async => Result.ok([
+          _visit('r1', 'Visite de Ada', DateTime(2026, 12, 7, 10)),
+          _visit('r2', 'Visite de Bob', DateTime(2026, 12, 8, 10)),
+          _visit('r3', 'Visite de Cléo', DateTime(2026, 12, 9, 10)),
+        ]),
+      );
+
+      final sos = tester.getRect(find.widgetWithText(FilledButton, 'Appeler'));
+      expect(sos.bottom, lessThanOrEqualTo(568));
+      await tester.ensureVisible(find.text('Visite de Cléo'));
+      await tester.pump();
+      expect(tester.getRect(find.widgetWithText(FilledButton, 'Appeler')), sos);
+    },
+  );
 
   testWidgets(
     'sur un petit écran, le SOS reste en bas et visible, le reste défile',
@@ -1378,6 +1523,7 @@ void main() {
         loadElderJournal: _defaultElderJournalLoader,
         getSosContact: () => pending.future,
         placeSosCall: makePlaceSosCall(platform: fake),
+        listUpcomingVisits: _noVisits,
         listMonthlyRecaps: _noRecaps,
         getRecapDownloadUrl: _noDownloadUrl,
         subscription: _subscriptionFeature(

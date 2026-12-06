@@ -20,6 +20,7 @@ Widget _testHarness({
   required AnswerProposal answerProposal,
   double width = 400,
   double height = 700,
+  ValueChanged<ActivityProposal>? onAnswered,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -30,6 +31,7 @@ Widget _testHarness({
           careRecipientId: 'cr-1',
           loadProposal: loadProposal,
           answerProposal: answerProposal,
+          onAnswered: onAnswered,
         ),
       ),
     ),
@@ -83,6 +85,61 @@ void main() {
       expect(find.byType(Scrollable), findsNothing);
     },
   );
+
+  testWidgets('une réponse enregistrée est annoncée une seule fois', (
+    tester,
+  ) async {
+    final answered = <ActivityProposal>[];
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) async =>
+            Result.ok(_testProposal),
+        answerProposal: ({required registrationId, required accepted}) async =>
+            Result.ok(
+              ActivityProposal(
+                registrationId: registrationId,
+                activityTitle: 'Atelier poterie',
+                startsAt: _testProposal.startsAt,
+                endsAt: _testProposal.endsAt,
+                location: 'Maison de quartier',
+                status: RegistrationStatus.acceptee,
+              ),
+            ),
+        onAnswered: answered.add,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(answered, hasLength(1));
+    expect(answered.single.status, RegistrationStatus.acceptee);
+  });
+
+  testWidgets('une réponse qui échoue reste sans annonce', (tester) async {
+    final answered = <ActivityProposal>[];
+    await tester.pumpWidget(
+      _testHarness(
+        loadProposal: ({required careRecipientId}) async =>
+            Result.ok(_testProposal),
+        answerProposal: ({required registrationId, required accepted}) async =>
+            const Result.err(
+              AppError(
+                AppErrorCode.unexpected,
+                "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+              ),
+            ),
+        onAnswered: answered.add,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Oui'));
+    await tester.pumpAndSettle();
+
+    expect(answered, isEmpty);
+  });
 
   testWidgets(
     'petit téléphone (320x568) et texte à 130 % : aucun débordement, gros boutons',
