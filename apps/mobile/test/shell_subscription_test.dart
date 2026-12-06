@@ -1,0 +1,282 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vca_mobile/shell.dart';
+import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
+
+/// Faux backend en mémoire : l'abonnement de chaque personne aidée et le rôle de l'utilisateur.
+/// Une réponse peut être retenue (`hold`) pour jouer deux lectures qui se croisent.
+class _FakeBackend {
+  final subscriptions = <String, Result<Subscription>>{};
+  final principalOf = <String>{};
+  final reads = <String>[];
+  final roleReads = <String>[];
+  final held = <String, Completer<void>>{};
+  Result<bool>? roleResult;
+
+  void put(String id, {String? status, DateTime? trialEndsAt}) =>
+      subscriptions[id] = Result.ok(Subscription(careRecipientId: id, status: status, trialEndsAt: trialEndsAt));
+
+  void hold(String id) => held[id] = Completer<void>();
+
+  Future<Result<Subscription>> getSubscription({required String careRecipientId}) async {
+    reads.add(careRecipientId);
+    final wait = held[careRecipientId];
+    final answer = subscriptions[careRecipientId] ?? const Result.err(AppError(AppErrorCode.notFound, 'Introuvable.'));
+    if (wait != null) await wait.future;
+    return answer;
+  }
+
+  Future<Result<bool>> isPrincipal(String careRecipientId) async {
+    roleReads.add(careRecipientId);
+    return roleResult ?? Result.ok(principalOf.contains(careRecipientId));
+  }
+}
+
+final _now = DateTime.utc(2026, 12, 6, 12);
+
+Widget _app(_FakeBackend backend) => MaterialApp(
+      home: FamilyShell(
+        circlePage: (onSelected) => Column(
+          children: [
+            TextButton(onPressed: () => onSelected('mamie'), child: const Text('Choisir Mamie')),
+            TextButton(onPressed: () => onSelected('papi'), child: const Text('Choisir Papi')),
+          ],
+        ),
+        tasksPage: (id) => Text('planning de $id'),
+        activitiesPage: (id) => Text('activités de $id'),
+        journalPage: (id) => Text('journal de $id'),
+        dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
+        subscriptionGate: SubscriptionGate(
+          getSubscription: backend.getSubscription,
+          isPrincipal: backend.isPrincipal,
+          paywallPage: (id, audience) => Text('paywall de $id pour ${audience.name}'),
+          now: () => _now,
+        ),
+        onSignOut: () {},
+      ),
+    );
+
+Future<void> _choose(WidgetTester tester, String who) async {
+  await tester.tap(find.text('Choisir $who'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openTab(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late _FakeBackend backend;
+  setUp(() => backend = _FakeBackend());
+
+  testWidgets('avec un abonnement actif, rien ne change : les trois onglets s\'affichent', (tester) async {
+    backend.put('mamie', status: 'active');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+
+    await _openTab(tester, 'Planning');
+    expect(find.text('planning de mamie'), findsOneWidget);
+    await _openTab(tester, 'Activités');
+    expect(find.text('activités de mamie'), findsOneWidget);
+    await _openTab(tester, 'Journal');
+    expect(find.text('journal de mamie'), findsOneWidget);
+    expect(find.textContaining('paywall'), findsNothing);
+    expect(find.textContaining("d'essai"), findsNothing);
+  });
+
+  testWidgets('pendant l\'essai, le bandeau annonce les jours restants au-dessus des onglets', (tester) async {
+    backend.put('mamie', trialEndsAt: _now.add(const Duration(days: 9, hours: 3)));
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+
+    for (final tab in ['Planning', 'Activités', 'Journal']) {
+      await _openTab(tester, tab);
+      expect(find.text("Il te reste 10 jours d'essai"), findsOneWidget, reason: tab);
+    }
+    expect(find.text('journal de mamie'), findsOneWidget);
+  });
+
+  testWidgets('sans accès actif, l\'aidant principal voit le paywall à la place des trois onglets', (tester) async {
+    backend
+      ..put('mamie', trialEndsAt: _now.subtract(const Duration(days: 1)))
+      ..principalOf.add('mamie');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+
+    for (final tab in ['Planning', 'Activités', 'Journal']) {
+      await _openTab(tester, tab);
+      expect(find.text('paywall de mamie pour principal'), findsOneWidget, reason: tab);
+    }
+    expect(find.text('planning de mamie'), findsNothing);
+    expect(find.text('activités de mamie'), findsNothing);
+    expect(find.text('journal de mamie'), findsNothing);
+  });
+
+  testWidgets('sans accès actif, un membre voit le paywall de membre', (tester) async {
+    backend.put('mamie', status: 'canceled');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('paywall de mamie pour member'), findsOneWidget);
+  });
+
+  testWidgets('sans accès actif, l\'onglet Cercle et son sélecteur restent accessibles', (tester) async {
+    backend.put('mamie', status: 'canceled');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    await _openTab(tester, 'Cercle');
+
+    expect(find.text('Choisir Papi'), findsOneWidget);
+    expect(find.text('Choisir Mamie'), findsOneWidget);
+  });
+
+  testWidgets('sans accès actif, ni Dicter ni Lire un document ne sont proposés', (tester) async {
+    backend.put('mamie', status: 'canceled');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.byTooltip('Dicter'), findsNothing);
+    expect(find.byTooltip('Lire un document'), findsNothing);
+  });
+
+  testWidgets('changer de personne aidée recharge l\'état d\'abonnement', (tester) async {
+    backend
+      ..put('mamie', status: 'active')
+      ..put('papi', status: 'canceled')
+      ..principalOf.add('papi');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    expect(find.text('planning de mamie'), findsOneWidget);
+
+    await _openTab(tester, 'Cercle');
+    await _choose(tester, 'Papi');
+    await _openTab(tester, 'Planning');
+
+    expect(backend.reads, ['mamie', 'papi']);
+    expect(find.text('paywall de papi pour principal'), findsOneWidget);
+    expect(find.text('planning de mamie'), findsNothing);
+
+    await _openTab(tester, 'Cercle');
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    expect(find.text('planning de mamie'), findsOneWidget);
+    expect(find.textContaining('paywall'), findsNothing);
+  });
+
+  testWidgets('choisir deux fois la même personne ne relit pas l\'abonnement', (tester) async {
+    backend.put('mamie', status: 'active');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _choose(tester, 'Mamie');
+
+    expect(backend.reads, ['mamie']);
+  });
+
+  testWidgets('une réponse tardive pour l\'ancienne personne ne remplace pas l\'état de la nouvelle', (tester) async {
+    backend
+      ..put('mamie', status: 'canceled')
+      ..put('papi', status: 'active')
+      ..hold('mamie');
+    await tester.pumpWidget(_app(backend));
+    // Le rond de chargement tourne tant qu'une lecture est retenue : pas de pumpAndSettle ici.
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pump();
+    await _choose(tester, 'Papi');
+    backend.held['mamie']!.complete();
+    await tester.pumpAndSettle();
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('planning de papi'), findsOneWidget);
+    expect(find.textContaining('paywall'), findsNothing);
+  });
+
+  testWidgets('avant la première réponse, aucun onglet protégé ne s\'affiche', (tester) async {
+    backend
+      ..put('mamie', status: 'active')
+      ..hold('mamie');
+    await tester.pumpWidget(_app(backend));
+    await tester.tap(find.text('Choisir Mamie'));
+    await tester.pump();
+    await tester.tap(find.text('Planning'));
+    await tester.pump();
+
+    expect(find.text('planning de mamie'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    backend.held['mamie']!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('planning de mamie'), findsOneWidget);
+  });
+
+  testWidgets('une lecture en erreur ne donne pas l\'accès : l\'écran d\'abonnement s\'affiche', (tester) async {
+    // Aucun abonnement connu pour « mamie » : la lecture répond « introuvable ».
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('planning de mamie'), findsNothing);
+    expect(find.text('paywall de mamie pour member'), findsOneWidget);
+  });
+
+  testWidgets('quand le rôle ne se lit pas, le cadre propose de réessayer au lieu de deviner', (tester) async {
+    backend
+      ..put('mamie', status: 'canceled')
+      ..roleResult = const Result.err(AppError(AppErrorCode.unexpected, 'Le rôle est illisible.'));
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('Le rôle est illisible.'), findsOneWidget);
+    expect(find.textContaining('paywall'), findsNothing);
+
+    backend
+      ..roleResult = null
+      ..principalOf.add('mamie');
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+  });
+
+  testWidgets('au retour dans l\'app après le paiement, les onglets reviennent', (tester) async {
+    backend
+      ..put('mamie', status: 'canceled')
+      ..principalOf.add('mamie');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+    expect(find.text('paywall de mamie pour principal'), findsOneWidget);
+
+    backend.put('mamie', status: 'active');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('planning de mamie'), findsOneWidget);
+    expect(find.textContaining('paywall'), findsNothing);
+  });
+
+  testWidgets('sans personne aidée choisie, rien n\'est lu', (tester) async {
+    await tester.pumpWidget(_app(backend));
+    await _openTab(tester, 'Planning');
+
+    expect(find.text('Crée ou choisis d\'abord un proche dans l\'onglet Cercle.'), findsOneWidget);
+    expect(backend.reads, isEmpty);
+  });
+
+  testWidgets('avec accès, Dicter reste proposé sur Planning', (tester) async {
+    backend.put('mamie', status: 'active');
+    await tester.pumpWidget(_app(backend));
+    await _choose(tester, 'Mamie');
+    await _openTab(tester, 'Planning');
+
+    expect(find.byTooltip('Dicter'), findsOneWidget);
+  });
+}

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vca_mobile/shell.dart';
+import 'package:vca_shared/vca_shared.dart';
+import 'package:vca_subscription/vca_subscription.dart';
 
 /// Compte ses montages : un nouveau montage, c'est un planning rechargé.
 class _CountingPlanning extends StatefulWidget {
@@ -22,6 +24,14 @@ class _CountingPlanningState extends State<_CountingPlanning> {
   Widget build(BuildContext context) => const Text('planning');
 }
 
+/// Un abonnement actif : ces tests regardent le cadre, pas le paywall (voir shell_subscription_test.dart).
+final _activeGate = SubscriptionGate(
+  getSubscription: ({required careRecipientId}) async =>
+      Result.ok(Subscription(careRecipientId: careRecipientId, status: 'active')),
+  isPrincipal: (_) async => const Result.ok(true),
+  paywallPage: (id, audience) => Text('paywall de $id'),
+);
+
 Widget _shell() => MaterialApp(
       home: FamilyShell(
         circlePage: (onSelected) => TextButton(
@@ -32,6 +42,7 @@ Widget _shell() => MaterialApp(
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(body: Text('dictée pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     );
@@ -110,6 +121,7 @@ void main() {
         activitiesPage: (id) => Text('activités de $id'),
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     ));
@@ -150,6 +162,7 @@ void main() {
         journalPage: (id) => Text('journal de $id'),
         dictationPage: (id) => Scaffold(appBar: AppBar(), body: Text('dictée pour $id')),
         documentPage: (id) => Scaffold(appBar: AppBar(), body: Text('document pour $id')),
+        subscriptionGate: _activeGate,
         onSignOut: () {},
       ),
     ));
