@@ -3,8 +3,9 @@ import 'package:vca_shared/vca_shared.dart';
 import '../entities/equity_counter.dart';
 import '../repositories/task_repository.dart';
 
-/// Rend `Ok(null)` hors connexion.
-typedef GetEquityCounter = Future<Result<EquityCounter?>> Function(String careRecipientId);
+/// Rend `Ok(null)` hors connexion. Sans [period], compte toutes les tâches faites.
+typedef GetEquityCounter = Future<Result<EquityCounter?>> Function(String careRecipientId,
+    {EquityPeriod? period});
 
 /// Le compteur d'équité du cercle de la personne aidée, pour tout membre du
 /// cercle (choix d'Antoine, 6 décembre 2026 : l'équité se voit à plusieurs).
@@ -16,12 +17,13 @@ GetEquityCounter makeGetEquityCounter({
   required TaskRepository repository,
   required String? Function() currentUserId,
 }) =>
-    (String careRecipientId) async {
+    (String careRecipientId, {EquityPeriod? period}) async {
       final userId = currentUserId();
       if (userId == null || userId.isEmpty) return const Result.ok(null);
       final (members, tasks) = await (
         repository.listPayers(careRecipientId: careRecipientId),
-        repository.listTasks(careRecipientId: careRecipientId),
+        repository.listDoneTasks(
+            careRecipientId: careRecipientId, from: period?.start, to: period?.end),
       ).wait;
       return switch ((members, tasks)) {
         (Err(:final error), _) || (_, Err(:final error)) => Result.err(error),

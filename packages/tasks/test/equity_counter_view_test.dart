@@ -74,7 +74,7 @@ void main() {
         .widgetList<ListTile>(find.byType(ListTile))
         .map((tile) => (tile.title! as Text).data)
         .toList();
-    expect(names, ['Mia', 'Toi', 'Un membre du cercle']);
+    expect(names, ['Toi', 'Mia', 'Un membre du cercle']);
     expect(find.text('Tâches faites : 3'), findsOneWidget);
     expect(find.text('Dépenses payées : 1${_nbsp}234,50$_nbsp€'), findsOneWidget);
   });
@@ -189,7 +189,7 @@ void main() {
     final gate = Completer<Result<EquityCounter?>>();
     await tester.pumpWidget(_app(_repo(),
         canSeeEquityCounter: (_) async => const Result.ok(true),
-        getEquityCounter: (_) => gate.future));
+        getEquityCounter: (_, {period}) => gate.future));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Équité'));
     await tester.pump();

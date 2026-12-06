@@ -1,5 +1,6 @@
 import 'package:vca_shared/vca_shared.dart';
 
+import '../entities/equity_counter.dart';
 import '../entities/payer.dart';
 import '../entities/task.dart';
 import '../entities/task_week.dart';
@@ -29,8 +30,14 @@ abstract interface class TaskRepository {
   Future<Result<Task>> completeTask(
       {required String taskId, String? note, String? paidBy, String? assigneeId});
 
+  /// Tâches `fait` de la personne aidée, pour le compteur d'équité. Avec
+  /// [from] et [to], seulement celles passées en `fait` dans cet intervalle
+  /// ([from] compris, [to] non).
+  Future<Result<List<DoneTask>>> listDoneTasks(
+      {required String careRecipientId, DateTime? from, DateTime? to});
+
   /// Membres du cercle de la personne aidée qui peuvent être désignés payeur :
-  /// ceux qui ont accepté leur invitation.
+  /// ceux qui ont accepté leur invitation, dans l'ordre d'arrivée.
   Future<Result<List<Payer>>> listPayers({required String careRecipientId});
 
   /// Vrai quand [profileId] est l'aidant principal (rôle `principal`) du cercle
