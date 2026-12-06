@@ -40,8 +40,8 @@ create policy "registrations_update_own_account"
 --    l'obtenir, sinon sa famille voit une inscription acceptée sans
 --    accompagnement à préparer. Même corps que la version en vigueur, deux cas
 --    de plus : le compte lié, pour sa propre fiche uniquement, et la tâche
---    laissée au nom du membre qui a proposé, puisque le compte lié n'est pas
---    dans le cercle.
+--    créée au nom du compte qui accepte, y compris le compte lié, qui n'est
+--    pas dans le cercle.
 create or replace function public.create_accompaniment_task()
 returns trigger
 language plpgsql
@@ -76,10 +76,9 @@ begin
     from public.activities a
     where a.id = new.activity_id;
 
-  -- Le créateur est le membre du cercle qui accepte (décision de Terence,
-  -- 5 décembre). Le compte Aîné lié n'est pas dans le cercle : la tâche reste
-  -- alors au nom du membre qui a proposé l'activité, comme pour un appel
-  -- serveur sans compte, pour que la famille garde l'accompagnement.
+  -- Le créateur est le compte qui accepte : un membre du cercle, ou le compte
+  -- Aîné lié (décision de Terence, 6 décembre). Sans compte (appel serveur),
+  -- la tâche reste au nom du membre qui a proposé l'activité.
   insert into public.tasks (care_recipient_id, title, type, due_at, note, created_by)
   values (
     new.care_recipient_id,
@@ -87,10 +86,7 @@ begin
     'accompagnement',
     activity_starts,
     'Lieu : ' || activity_location,
-    case
-      when public.is_in_circle(new.care_recipient_id) then (select auth.uid())
-      else new.registered_by
-    end
+    coalesce((select auth.uid()), new.registered_by)
   )
   returning id into new_task_id;
 

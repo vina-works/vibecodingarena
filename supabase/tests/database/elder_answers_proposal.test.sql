@@ -1,5 +1,5 @@
 -- Tests pgTAP de la réponse de la personne aidée à une proposition d'activité
--- (migration 20261206122000_elder_answers_activity_proposal.sql, AIN-04, #34).
+-- (migration 20261206132000_elder_answers_activity_proposal.sql, AIN-04, #34).
 -- Le compte Aîné lié lit les inscriptions de sa fiche et répond à une proposition
 -- en attente (statut `proposee`), ce qui déclenche la création de la tâche
 -- d'accompagnement pour sa famille.
@@ -115,8 +115,8 @@ select is(
 
 select is(
   (select t.created_by from public.registrations r join public.tasks t on t.id = r.task_id where r.id = '66000000-0000-0000-0000-000000000001'),
-  '16000000-0000-0000-0000-0000000000a1'::uuid,
-  'La tâche créée a pour created_by Paula'
+  '16000000-0000-0000-0000-0000000000d4'::uuid,
+  'La tâche créée a pour created_by Éliane, le compte Aîné qui a accepté (décision de Terence, 6 décembre)'
 );
 
 -- 5. Éliane ne réécrit pas 66...01 et répond une fois à 66...04 en refusee
