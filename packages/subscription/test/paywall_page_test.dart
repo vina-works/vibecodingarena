@@ -122,7 +122,10 @@ void main() {
     testWidgets("dit de demander à l'aidant principal, sans aucun bouton d'achat", (tester) async {
       await _open(tester, PaywallAudience.member, _expired);
 
-      expect(find.textContaining("Demande à l'aidant principal"), findsOneWidget);
+      expect(
+        find.text("Demande à l'aidant principal de s'abonner pour continuer à utiliser le cercle de Simone."),
+        findsOneWidget,
+      );
       expect(find.text("S'abonner"), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
     });
@@ -132,7 +135,12 @@ void main() {
     testWidgets('vouvoie, sans prix ni bouton', (tester) async {
       await _open(tester, PaywallAudience.elder, _expired);
 
-      expect(find.textContaining('Vous n'), findsOneWidget);
+      expect(
+        find.text(
+          "Vous n'avez rien à faire pour l'instant. La personne de votre famille qui s'occupe de vous doit s'abonner.",
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(FilledButton), findsNothing);
       expect(find.byType(ElevatedButton), findsNothing);
       expect(find.byType(OutlinedButton), findsNothing);
@@ -265,8 +273,25 @@ void main() {
 
     testWidgets("un membre est renvoyé à l'aidant principal, sans bouton", (tester) async {
       await _open(tester, PaywallAudience.member, _pastDue);
-      expect(find.textContaining("Demande à l'aidant principal"), findsOneWidget);
+      expect(
+        find.text("Demande à l'aidant principal de régler l'abonnement pour continuer à utiliser le cercle de Simone."),
+        findsOneWidget,
+      );
       expect(find.byType(FilledButton), findsNothing);
+    });
+  });
+
+  group('déjà abonné (409)', () {
+    testWidgets("relit l'abonnement d'office : le webhook a peut-être écrit entre-temps", (tester) async {
+      final h = await _open(tester, PaywallAudience.principal, _expired);
+      h.checkout = const Result.err(AppError(AppErrorCode.conflict, 'Un abonnement est déjà en cours.'));
+      h.subscription = Result.ok(_active);
+
+      await tester.tap(find.text("S'abonner"));
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['get:proche-1', 'checkout:proche-1', 'get:proche-1']);
+      expect(find.text('Ton abonnement est actif.'), findsOneWidget);
     });
   });
 
@@ -298,10 +323,10 @@ void main() {
       await tester.tap(find.text("S'abonner"));
       await tester.pumpAndSettle();
       expect(find.textContaining('navigateur'), findsOneWidget);
-      h.checkout = const Result.err(AppError(AppErrorCode.conflict, 'Déjà abonné.'));
+      h.checkout = const Result.err(AppError(AppErrorCode.unexpected, 'Le paiement a échoué.'));
       await tester.tap(find.text("S'abonner"));
       await tester.pumpAndSettle();
-      expect(find.text('Déjà abonné.'), findsOneWidget);
+      expect(find.text('Le paiement a échoué.'), findsOneWidget);
       h.subscription = Result.ok(_active);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -310,7 +335,7 @@ void main() {
 
       expect(find.text('Ton abonnement est actif.'), findsOneWidget);
       expect(find.textContaining('navigateur'), findsNothing);
-      expect(find.text('Déjà abonné.'), findsNothing);
+      expect(find.text('Le paiement a échoué.'), findsNothing);
     });
   });
 
@@ -353,7 +378,7 @@ void main() {
 
   group('mobile 375 px, texte agrandi', () {
     for (final audience in PaywallAudience.values) {
-      for (final subscription in [_expired, _trialLeft5, _active]) {
+      for (final subscription in [_expired, _trialLeft5, _active, _pastDue]) {
         testWidgets('$audience sans débordement', (tester) async {
           tester.view.physicalSize = const Size(375 * 2, 667 * 2);
           tester.view.devicePixelRatio = 2;

@@ -112,6 +112,9 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
       _busy = false;
       result.when(ok: (_) => _info = info, err: (e) => _error = e.message);
     });
+    // « Déjà abonné » veut dire que le webhook n'a peut-être pas encore écrit l'abonnement que
+    // l'écran affiche : on le relit, pour proposer le portail plutôt qu'un second paiement.
+    if (result case Err(error: AppError(code: AppErrorCode.conflict))) _load();
   }
 
   @override
@@ -154,14 +157,8 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     return [
       switch (state) {
         TrialInProgress(:final daysLeft) => TrialBanner(daysLeft: daysLeft, elder: elder),
-        SubscriptionActive() => Text(
-          _isPrincipal ? 'Ton abonnement est actif.' : "L'abonnement est actif.",
-          style: theme.textTheme.titleLarge,
-        ),
-        SubscriptionExpired() => Text(
-          toSettle ? "L'abonnement n'est plus actif" : "L'essai est terminé",
-          style: theme.textTheme.titleLarge,
-        ),
+        SubscriptionActive() => _title(theme, _isPrincipal ? 'Ton abonnement est actif.' : "L'abonnement est actif."),
+        SubscriptionExpired() => _title(theme, toSettle ? "L'abonnement n'est plus actif" : "L'essai est terminé"),
       },
       const SizedBox(height: 12),
       if (state is SubscriptionExpired) Text(_expiredText(name, toSettle: toSettle)),
@@ -173,14 +170,18 @@ class _PaywallPageState extends State<PaywallPage> with WidgetsBindingObserver {
     ];
   }
 
+  /// Le titre de l'état, annoncé comme un titre par un lecteur d'écran.
+  Widget _title(ThemeData theme, String text) =>
+      Semantics(header: true, child: Text(text, style: theme.textTheme.titleLarge));
+
   String _expiredText(String name, {required bool toSettle}) => switch (widget.audience) {
     PaywallAudience.principal when toSettle =>
       "Le dernier paiement n'a pas abouti. Pour continuer à utiliser le cercle de $name, mets à jour ton paiement.",
     PaywallAudience.principal =>
       "Pour continuer à utiliser le cercle de $name, abonne-toi. Le paiement se fait en ligne.",
-    PaywallAudience.member =>
-      "Demande à l'aidant principal de ${toSettle ? 'régler' : "s'abonner pour continuer"} l'abonnement"
-          "${toSettle ? ' pour continuer' : ''} à utiliser le cercle de $name.",
+    PaywallAudience.member when toSettle =>
+      "Demande à l'aidant principal de régler l'abonnement pour continuer à utiliser le cercle de $name.",
+    PaywallAudience.member => "Demande à l'aidant principal de s'abonner pour continuer à utiliser le cercle de $name.",
     PaywallAudience.elder =>
       "Vous n'avez rien à faire pour l'instant. La personne de votre famille qui s'occupe de vous doit "
           "${toSettle ? "régler l'abonnement" : "s'abonner"}.",
