@@ -81,7 +81,8 @@ DateTime? _date(Object? value) => value is String ? DateTime.tryParse(value)?.to
 
 /// Lit la réponse d'une fonction Stripe : `200 { url }`, ou une erreur avec `{ error }`.
 /// La phrase de la fonction n'est montrée que pour les codes du contrat (4xx) : une erreur
-/// 5xx peut porter une trace.
+/// 5xx peut porter une trace. Un 404 sans phrase vient du relais Supabase (fonction non
+/// déployée), pas de la fonction : dire « personne aidée introuvable » serait faux.
 Result<Uri> hostedPageResult({required int status, Object? body}) {
   if (status >= 200 && status < 300) {
     final url = body is Map ? body['url'] : null;
@@ -91,7 +92,7 @@ Result<Uri> hostedPageResult({required int status, Object? body}) {
   final fallback = _defaults[status];
   if (fallback == null) return const Result.err(_pageFailed);
   final message = body is Map ? body['error'] : null;
-  return Result.err(
-    message is String && message.trim().isNotEmpty ? AppError(fallback.code, message.trim()) : fallback,
-  );
+  final hasMessage = message is String && message.trim().isNotEmpty;
+  if (status == 404 && !hasMessage) return const Result.err(_pageFailed);
+  return Result.err(hasMessage ? AppError(fallback.code, message.trim()) : fallback);
 }

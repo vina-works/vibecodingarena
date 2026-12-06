@@ -18,6 +18,11 @@ void main() {
       expect(sub.stateAt(_now), const TrialInProgress(daysLeft: 1));
     });
 
+    test('un essai qui finit dans 30 secondes laisse encore 1 jour, jamais 0', () {
+      final sub = _sub(trialEndsAt: _now.add(const Duration(seconds: 30)));
+      expect(sub.stateAt(_now), const TrialInProgress(daysLeft: 1));
+    });
+
     test('un essai pile à 14 jours en laisse 14', () {
       final sub = _sub(trialEndsAt: _now.add(const Duration(days: 14)));
       expect(sub.stateAt(_now), const TrialInProgress(daysLeft: 14));
@@ -55,8 +60,17 @@ void main() {
       expect(_sub().stateAt(_now), const SubscriptionExpired());
     });
 
-    for (final status in ['past_due', 'canceled', 'unpaid', 'incomplete', 'incomplete_expired', 'paused']) {
-      test('$status ne donne pas accès, essai passé', () {
+    // Les statuts qui gardent un abonnement Stripe en vie sans donner l'accès actif : le
+    // paiement se règle dans le portail, Checkout refuse d'en ouvrir un second (409).
+    for (final status in ['past_due', 'unpaid', 'paused']) {
+      test('$status ne donne pas accès mais garde un abonnement à régler', () {
+        final sub = _sub(status: status, trialEndsAt: _now.subtract(const Duration(days: 1)));
+        expect(sub.stateAt(_now), const SubscriptionExpired(hasLiveSubscription: true));
+      });
+    }
+
+    for (final status in ['canceled', 'incomplete', 'incomplete_expired']) {
+      test('$status ne donne pas accès et ne laisse rien à régler', () {
         final sub = _sub(status: status, trialEndsAt: _now.subtract(const Duration(days: 1)));
         expect(sub.stateAt(_now), const SubscriptionExpired());
       });

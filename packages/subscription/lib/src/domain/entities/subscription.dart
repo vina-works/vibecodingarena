@@ -2,6 +2,10 @@
 /// dans la migration `20261206160000_subscriptions.sql` : les deux changent ensemble.
 const _statusesWithAccess = {'active', 'trialing'};
 
+/// Les statuts où l'abonnement Stripe est en vie sans donner l'accès actif. Même liste que
+/// `LIVE_STATUSES` de `create-checkout-session` (#258), moins `active` et `trialing`.
+const _statusesToSettle = {'past_due', 'unpaid', 'paused'};
+
 /// L'abonnement d'une personne aidée (voir « Abonnement » dans le glossaire).
 class Subscription {
   const Subscription({required this.careRecipientId, this.status, this.trialEndsAt, this.currentPeriodEnd});
@@ -23,10 +27,10 @@ class Subscription {
     if (_statusesWithAccess.contains(status)) return const SubscriptionActive();
     final end = trialEndsAt;
     if (end != null && end.isAfter(now)) {
-      // Le jour entamé compte : à 1 minute de la fin, il reste encore « 1 jour ».
-      return TrialInProgress(daysLeft: (end.difference(now).inMinutes / Duration.minutesPerDay).ceil());
+      // Le jour entamé compte : à 30 secondes de la fin, il reste encore « 1 jour », jamais 0.
+      return TrialInProgress(daysLeft: (end.difference(now).inMicroseconds / Duration.microsecondsPerDay).ceil());
     }
-    return const SubscriptionExpired();
+    return SubscriptionExpired(hasLiveSubscription: _statusesToSettle.contains(status));
   }
 }
 
@@ -61,11 +65,16 @@ final class SubscriptionActive extends SubscriptionState {
 
 /// L'essai est fini et aucun abonnement ne donne l'accès actif.
 final class SubscriptionExpired extends SubscriptionState {
-  const SubscriptionExpired();
+  const SubscriptionExpired({this.hasLiveSubscription = false});
+
+  /// Vrai quand un abonnement Stripe existe encore sans donner l'accès actif (`past_due`,
+  /// `unpaid`, `paused`) : l'aidant principal le règle dans le portail, car Checkout refuse
+  /// d'en ouvrir un second. Faux pour un essai fini ou un abonnement résilié : il s'abonne.
+  final bool hasLiveSubscription;
 
   @override
-  bool operator ==(Object other) => other is SubscriptionExpired;
+  bool operator ==(Object other) => other is SubscriptionExpired && other.hasLiveSubscription == hasLiveSubscription;
 
   @override
-  int get hashCode => 2;
+  int get hashCode => Object.hash(2, hasLiveSubscription);
 }
