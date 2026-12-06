@@ -39,4 +39,19 @@ void main() {
   test('refuse un rôle inconnu', () {
     expect(() => _row('invite', null), throwsFormatException);
   });
+
+  test('lit phone_shared_with_elder ; sans la clé, vaut false par défaut', () {
+    final shared = circleMemberFromRow({
+      'id': 'm1',
+      'profile_id': 'p1',
+      'role': 'principal',
+      'joined_at': '2026-12-01T10:00:00+00:00',
+      'profiles': null,
+      'phone_shared_with_elder': true,
+    });
+    expect(shared.phoneSharedWithElder, isTrue);
+
+    final notShared = _row('principal', null);
+    expect(notShared.phoneSharedWithElder, isFalse);
+  });
 }

@@ -28,4 +28,8 @@ abstract interface class CareRecipientRepository {
 
   /// Les membres du cercle familial de la personne aidée [careRecipientId], dans n'importe quel ordre.
   Future<Result<List<CircleMember>>> listCircleMembers({required String careRecipientId});
+
+  /// Enregistre le choix de partage du compte connecté pour ce cercle.
+  /// La base refuse de modifier la ligne d'un autre membre (trigger, 42501).
+  Future<Result<CircleMember>> setPhoneShared({required String careRecipientId, required bool shared});
 }

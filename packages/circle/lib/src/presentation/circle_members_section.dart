@@ -7,7 +7,9 @@ import '../domain/usecases/create_elder_account.dart';
 import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_pending_invitations.dart';
 import '../domain/usecases/revoke_circle_invitation.dart';
+import '../domain/usecases/set_phone_shared.dart';
 import 'elder_account_page.dart';
+import 'my_phone_section.dart';
 
 /// Libellé montré quand la base ne laisse pas lire le nom d'un membre.
 const circleMemberFallbackName = 'Membre du cercle';
@@ -25,6 +27,9 @@ class CircleMembersSection extends StatefulWidget {
     this.createElderAccount,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
+    this.readMyPhone,
+    this.saveMyPhone,
+    this.setPhoneShared,
   });
 
   final String careRecipientId;
@@ -40,6 +45,11 @@ class CircleMembersSection extends StatefulWidget {
 
   /// Sans elle, personne ne voit le bouton « Annuler l'invitation ».
   final RevokeCircleInvitation? revokeCircleInvitation;
+
+  /// Pour l'aidant principal : lire et enregistrer son téléphone, et régler le partage.
+  final ReadMyPhone? readMyPhone;
+  final SaveMyPhone? saveMyPhone;
+  final SetPhoneShared? setPhoneShared;
 
   @override
   State<CircleMembersSection> createState() => _CircleMembersSectionState();
@@ -110,6 +120,20 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
         const SizedBox(height: 8),
         ..._content(),
         ..._invitationRows(),
+        if (_isPrincipal() &&
+            widget.readMyPhone != null &&
+            widget.saveMyPhone != null &&
+            widget.setPhoneShared != null) ...[
+          const SizedBox(height: 16),
+          MyPhoneSection(
+            careRecipientId: widget.careRecipientId,
+            phoneShared: _phoneShared(),
+            readMyPhone: widget.readMyPhone!,
+            saveMyPhone: widget.saveMyPhone!,
+            setPhoneShared: widget.setPhoneShared!,
+          ),
+          const SizedBox(height: 16),
+        ],
         // Caché aux autres membres ; la fonction serveur les refuse de toute façon (403).
         if ((widget.createElderAccount, _isPrincipal()) case (final create?, true))
           Align(
@@ -135,6 +159,18 @@ class _CircleMembersSectionState extends State<CircleMembersSection> {
         // Comme la base : un principal encore invité n'a pas les droits du principal.
         ok: (list) => list.any((m) =>
             m.profileId == widget.currentProfileId && m.role == CircleMemberRole.principal && !m.isPending),
+        err: (_) => false,
+      ) ??
+      false;
+
+  bool _phoneShared() =>
+      _members?.when(
+        ok: (list) =>
+            list
+                .where((m) => m.profileId == widget.currentProfileId)
+                .firstOrNull
+                ?.phoneSharedWithElder ??
+            false,
         err: (_) => false,
       ) ??
       false;

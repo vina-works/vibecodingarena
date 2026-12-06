@@ -4,9 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vca_shared/vca_shared.dart';
 
 import 'data/repositories/supabase_auth_repository.dart';
+import 'data/repositories/supabase_phone_repository.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/usecases/get_current_profile.dart';
+import 'domain/usecases/read_my_phone.dart';
 import 'domain/usecases/request_password_reset.dart';
+import 'domain/usecases/save_my_phone.dart';
 import 'domain/usecases/sign_in.dart';
 import 'domain/usecases/sign_out.dart';
 import 'domain/usecases/sign_up.dart';
@@ -57,5 +60,20 @@ AuthUseCases composeAuth(SupabaseClient client, {String? redirectTo}) {
   return AuthUseCases.fromRepository(
     repository,
     linkFailed: repository.linkFailed,
+  );
+}
+
+/// Les use cases du téléphone, à part d'[AuthUseCases] pour ne pas changer sa signature.
+class MyPhoneUseCases {
+  const MyPhoneUseCases({required this.read, required this.save});
+  final ReadMyPhone read;
+  final SaveMyPhone save;
+}
+
+MyPhoneUseCases composeMyPhone(SupabaseClient client) {
+  final repository = SupabasePhoneRepository(client);
+  return MyPhoneUseCases(
+    read: makeReadMyPhone(repository: repository),
+    save: makeSaveMyPhone(repository: repository),
   );
 }

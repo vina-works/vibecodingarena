@@ -16,11 +16,15 @@ class CircleMember {
     required this.joinedAt,
     this.fullName,
     this.displayName,
+    this.phoneSharedWithElder = false,
   });
 
   final String id;
   final String profileId;
   final CircleMemberRole role;
+
+  /// Choix du membre lui-même, pour ce cercle, décoché par défaut.
+  final bool phoneSharedWithElder;
 
   /// Le moment où la personne a rejoint le cercle. Null pour une ligne en attente,
   /// l'ancienne façon d'inviter (voir D-05 dans le glossaire).

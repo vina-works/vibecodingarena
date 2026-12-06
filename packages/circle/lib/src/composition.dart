@@ -14,17 +14,21 @@ import 'domain/usecases/list_my_care_recipients.dart';
 import 'domain/usecases/list_pending_invitations.dart';
 import 'domain/usecases/preview_circle_invitation.dart';
 import 'domain/usecases/revoke_circle_invitation.dart';
+import 'domain/usecases/set_phone_shared.dart';
 import 'domain/usecases/update_care_recipient_city.dart';
 import 'domain/usecases/update_care_recipient_interests.dart';
 import 'presentation/accept_invitation_page.dart';
 import 'presentation/circle_page.dart';
+import 'presentation/my_phone_section.dart';
 
 /// Point d'entrée de la feature, seul fichier qui connaît use cases ET data.
 /// L'app ne voit que cette classe : sa signature ne change pas sans accord de l'orchestrateur.
 class CircleFeature {
-  CircleFeature(this.client);
+  CircleFeature(this.client, {this.readMyPhone, this.saveMyPhone});
 
   final SupabaseClient client;
+  final ReadMyPhone? readMyPhone;
+  final SaveMyPhone? saveMyPhone;
 
   late final _repository = SupabaseCareRecipientRepository(client);
   late final ListMyCareRecipients _listMyCareRecipients = makeListMyCareRecipients(repository: _repository);
@@ -40,6 +44,7 @@ class CircleFeature {
   late final _invitations = SupabaseCircleInvitationRepository(client);
   late final ListPendingInvitations _listPendingInvitations = makeListPendingInvitations(repository: _invitations);
   late final RevokeCircleInvitation _revokeCircleInvitation = makeRevokeCircleInvitation(repository: _invitations);
+  late final SetPhoneShared _setPhoneShared = makeSetPhoneShared(repository: _repository);
 
   Widget page({required ValueChanged<String?> onCareRecipientSelected}) => CirclePage(
         onCareRecipientSelected: onCareRecipientSelected,
@@ -52,6 +57,9 @@ class CircleFeature {
         updateCareRecipientInterests: _updateCareRecipientInterests,
         listPendingInvitations: _listPendingInvitations,
         revokeCircleInvitation: _revokeCircleInvitation,
+        setPhoneShared: _setPhoneShared,
+        readMyPhone: readMyPhone,
+        saveMyPhone: saveMyPhone,
       );
 }
 

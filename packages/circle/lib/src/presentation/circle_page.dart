@@ -9,12 +9,14 @@ import '../domain/usecases/list_circle_members.dart';
 import '../domain/usecases/list_my_care_recipients.dart';
 import '../domain/usecases/list_pending_invitations.dart';
 import '../domain/usecases/revoke_circle_invitation.dart';
+import '../domain/usecases/set_phone_shared.dart';
 import '../domain/usecases/update_care_recipient_city.dart';
 import '../domain/usecases/update_care_recipient_interests.dart';
 import 'care_recipient_city_section.dart';
 import 'care_recipient_interests_field.dart';
 import 'care_recipient_interests_section.dart';
 import 'circle_members_section.dart';
+import 'my_phone_section.dart';
 
 /// Accueil du cercle : la liste de mes proches, les membres du cercle du proche
 /// choisi et le formulaire pour en créer un.
@@ -31,6 +33,9 @@ class CirclePage extends StatefulWidget {
     this.updateCareRecipientInterests,
     this.listPendingInvitations,
     this.revokeCircleInvitation,
+    this.readMyPhone,
+    this.saveMyPhone,
+    this.setPhoneShared,
   });
 
   /// Prévient l'app quand une personne aidée est choisie, pour les onglets Planning et Activités.
@@ -53,6 +58,11 @@ class CirclePage extends StatefulWidget {
   /// Transmises à la section des membres : voir [CircleMembersSection].
   final ListPendingInvitations? listPendingInvitations;
   final RevokeCircleInvitation? revokeCircleInvitation;
+
+  /// Pour l'aidant principal : voir [MyPhoneSection].
+  final ReadMyPhone? readMyPhone;
+  final SaveMyPhone? saveMyPhone;
+  final SetPhoneShared? setPhoneShared;
 
   @override
   State<CirclePage> createState() => _CirclePageState();
@@ -194,6 +204,9 @@ class _CirclePageState extends State<CirclePage> {
             createElderAccount: widget.createElderAccount,
             listPendingInvitations: widget.listPendingInvitations,
             revokeCircleInvitation: widget.revokeCircleInvitation,
+            readMyPhone: widget.readMyPhone,
+            saveMyPhone: widget.saveMyPhone,
+            setPhoneShared: widget.setPhoneShared,
           ),
         ],
         const SizedBox(height: 24),

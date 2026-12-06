@@ -29,10 +29,11 @@ Future<void> main() async {
   final auth = AuthController(composeAuth(client, redirectTo: _redirectUrl()));
   await auth.init();
   final tasks = TasksFeature(client);
+  final phone = composeMyPhone(client);
   runApp(App(
     auth: auth,
     features: FamilyFeatures(
-      circle: CircleFeature(client),
+      circle: CircleFeature(client, readMyPhone: phone.read, saveMyPhone: phone.save),
       tasks: tasks,
       activities: ActivitiesFeature(client),
       journal: JournalFeature(client),

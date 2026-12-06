@@ -33,6 +33,11 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
   AppError? membersError;
   String? lastMembersCareRecipientId;
 
+  int setPhoneSharedCalls = 0;
+  String? lastSharedCareRecipientId;
+  bool? lastShared;
+  AppError? setPhoneSharedError;
+
   /// La fiche liée au compte connecté, comme le compte Aîné la voit.
   CareRecipient? linked;
   AppError? linkedError;
@@ -100,5 +105,39 @@ class FakeCareRecipientRepository implements CareRecipientRepository {
     lastMembersCareRecipientId = careRecipientId;
     final error = membersError;
     return error == null ? Result.ok([...?circleMembers[careRecipientId]]) : Result.err(error);
+  }
+
+  @override
+  Future<Result<CircleMember>> setPhoneShared({required String careRecipientId, required bool shared}) async {
+    setPhoneSharedCalls++;
+    lastSharedCareRecipientId = careRecipientId;
+    lastShared = shared;
+    final error = setPhoneSharedError;
+    if (error != null) return Result.err(error);
+    final members = circleMembers[careRecipientId];
+    if (members != null && members.isNotEmpty) {
+      final index = members.indexWhere((m) => m.role == CircleMemberRole.principal);
+      final targetIndex = index >= 0 ? index : 0;
+      final current = members[targetIndex];
+      final updated = CircleMember(
+        id: current.id,
+        profileId: current.profileId,
+        role: current.role,
+        joinedAt: current.joinedAt,
+        fullName: current.fullName,
+        displayName: current.displayName,
+        phoneSharedWithElder: shared,
+      );
+      members[targetIndex] = updated;
+      return Result.ok(updated);
+    }
+    final member = CircleMember(
+      id: 'm1',
+      profileId: 'p1',
+      role: CircleMemberRole.principal,
+      joinedAt: DateTime.utc(2026),
+      phoneSharedWithElder: shared,
+    );
+    return Result.ok(member);
   }
 }

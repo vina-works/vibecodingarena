@@ -101,9 +101,23 @@ class SupabaseCareRecipientRepository implements CareRecipientRepository {
       _guard(_membersError, (_) async {
         final rows = await _client
             .from('circle_members')
-            .select('id, profile_id, role, joined_at, profiles(full_name, display_name)')
+            .select(_circleMemberColumns)
             .eq('care_recipient_id', careRecipientId);
         return [for (final row in rows) circleMemberFromRow(row)];
+      });
+
+  @override
+  Future<Result<CircleMember>> setPhoneShared({required String careRecipientId, required bool shared}) =>
+      _guard(_setPhoneSharedError, (uid) async {
+        final row = await _client
+            .from('circle_members')
+            .update({'phone_shared_with_elder': shared})
+            .eq('care_recipient_id', careRecipientId)
+            .eq('profile_id', uid)
+            .select(_circleMemberColumns)
+            .maybeSingle();
+        if (row == null) throw const _Hidden();
+        return circleMemberFromRow(row);
       });
 
   Future<Result<T>> _guard<T>(AppError fallback, Future<T> Function(String uid) run) async {
@@ -147,6 +161,10 @@ const _updateInterestsError = AppError(
     AppErrorCode.unexpected, "Les centres d'intérêt de ton proche n'ont pas pu être enregistrés. Réessaie.");
 const _membersError =
     AppError(AppErrorCode.unexpected, "Les membres du cercle n'ont pas pu se charger. Réessaie.");
+const _setPhoneSharedError =
+    AppError(AppErrorCode.unexpected, "Ton choix de partage n'a pas pu être enregistré. Réessaie.");
+const _circleMemberColumns =
+    'id, profile_id, role, joined_at, phone_shared_with_elder, profiles(full_name, display_name)';
 const _partialError = AppError(
   AppErrorCode.unexpected,
   "Ton proche est créé, mais ton rôle de principal n'a pas été enregistré. Il est dans ta liste : ne le recrée pas.",
@@ -189,6 +207,7 @@ CircleMember circleMemberFromRow(Map<String, dynamic> row) {
     joinedAt: switch (row['joined_at']) { final String at => DateTime.parse(at), _ => null },
     fullName: _nonBlank(profile?['full_name'] as String?),
     displayName: _nonBlank(profile?['display_name'] as String?),
+    phoneSharedWithElder: row['phone_shared_with_elder'] as bool? ?? false,
   );
 }
 
