@@ -7,9 +7,11 @@ import '../domain/usecases/list_activities.dart';
 import '../domain/usecases/list_past_activities.dart';
 import '../domain/usecases/load_suggestion_criteria.dart';
 import '../domain/usecases/propose_activity.dart';
+import '../domain/usecases/propose_visit.dart';
 import '../domain/usecases/suggest_activities.dart';
 import 'activity_labels.dart';
 import 'activity_photos_page.dart';
+import 'propose_visit_dialog.dart';
 
 /// Écran Activités : les activités à venir des structures, avec une recherche par mot,
 /// des suggestions selon les centres d'intérêt et la ville du proche, et un bouton
@@ -21,6 +23,7 @@ class ActivitiesPage extends StatefulWidget {
     required this.listActivities,
     required this.listPastActivities,
     required this.proposeActivity,
+    this.proposeVisit,
     this.loadSuggestionCriteria,
     this.photoBuilder = networkPhoto,
     this.now = DateTime.now,
@@ -33,6 +36,9 @@ class ActivitiesPage extends StatefulWidget {
   final ListActivities listActivities;
   final ListPastActivities listPastActivities;
   final ProposeActivity proposeActivity;
+
+  /// Null : l'écran ne propose pas de visite.
+  final ProposeVisit? proposeVisit;
 
   /// Null : l'écran ne montre pas de suggestions.
   final LoadSuggestionCriteria? loadSuggestionCriteria;
@@ -115,6 +121,24 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
     ));
   }
 
+  Future<void> _proposeVisit() async {
+    final careRecipientId = widget.careRecipientId;
+    final proposeVisit = widget.proposeVisit;
+    if (careRecipientId == null || proposeVisit == null) return;
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (_) => ProposeVisitDialog(
+        careRecipientId: careRecipientId,
+        proposeVisit: proposeVisit,
+        now: widget.now,
+      ),
+    );
+    if (sent != true || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('Proposition de visite envoyée.')),
+    );
+  }
+
   void _show(_Period period) {
     setState(() => _period = period);
     if (!_results.containsKey(period)) _fetch(period);
@@ -144,6 +168,18 @@ class _ActivitiesPageState extends State<ActivitiesPage> {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        if (widget.proposeVisit != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: widget.careRecipientId == null ? null : _proposeVisit,
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Proposer une visite'),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: SegmentedButton<_Period>(
