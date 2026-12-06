@@ -75,6 +75,8 @@ class _WeekPageState extends State<WeekPage> {
     });
     if (result case Err(:final error)) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(error.message)));
+      // Refusée, la tâche a souvent été prise par un autre entre-temps : on relit la semaine.
+      await _load();
     }
   }
 

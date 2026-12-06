@@ -105,6 +105,8 @@ void main() {
 
     expect(find.text(alreadyTakenError.message), findsOneWidget);
     expect(find.text('Pharmacie'), findsOneWidget);
+    // La semaine se recharge : une tâche prise par un autre quitte « Personne ».
+    expect(repo.calls, 2);
   });
 
   testWidgets('dit quand rien n\'est prévu', (tester) async {
