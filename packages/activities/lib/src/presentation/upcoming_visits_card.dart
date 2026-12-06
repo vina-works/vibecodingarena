@@ -78,6 +78,11 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
   /// Le refus de la base à la dernière annulation, montré sous la carte.
   String? _cancelError;
 
+  /// La phrase qui confirme la dernière annulation réussie. Elle reste
+  /// affichée même quand il n'y a plus aucune visite, pour qu'un geste ne se
+  /// termine pas sur une carte qui disparaît sans un mot.
+  String? _notice;
+
   /// Pendant l'envoi, aucun second bouton ne part.
   bool _cancelling = false;
 
@@ -102,9 +107,17 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  /// Relit la liste. Avec [quiet], la carte reste affichée pendant la lecture
+  /// et un échec garde la liste actuelle : utile après une annulation réussie,
+  /// où la liste locale est déjà juste.
+  Future<void> _load({bool quiet = false}) async {
     final generation = ++_generation;
-    setState(() => _phase = _Phase.loading);
+    if (!quiet) {
+      setState(() {
+        _phase = _Phase.loading;
+        _notice = null;
+      });
+    }
     final res = await widget.listUpcomingVisits(
       careRecipientId: widget.careRecipientId,
     );
@@ -115,6 +128,7 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
           _visits = value;
           _phase = _Phase.ready;
         case Err(:final error):
+          if (quiet) return;
           _error = error.message;
           _phase = _Phase.failed;
       }
@@ -163,6 +177,7 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     setState(() {
       _cancelling = true;
       _cancelError = null;
+      _notice = null;
     });
     final res = await cancelVisit(registrationId: visit.registrationId);
     if (!mounted) return;
@@ -174,8 +189,18 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
     }
     switch (res) {
       case Ok():
-        setState(() => _cancelling = false);
-        await _load();
+        // La visite part de la liste tout de suite : la relecture qui suit ne
+        // fait que confirmer, et son échec ne dit pas « vos visites n'ont pas
+        // pu se charger » alors que l'annulation a réussi.
+        setState(() {
+          _cancelling = false;
+          _visits = [
+            for (final v in _visits)
+              if (v.registrationId != visit.registrationId) v,
+          ];
+          _notice = 'La visite est annulée.';
+        });
+        await _load(quiet: true);
       case Err(:final error):
         setState(() {
           _cancelling = false;
@@ -189,6 +214,16 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
         }
     }
   }
+
+  /// La phrase de confirmation, annoncée par le lecteur d'écran.
+  Widget _noticeText(String notice, TextStyle? body) => Semantics(
+    liveRegion: true,
+    child: Text(
+      notice,
+      textAlign: TextAlign.center,
+      style: body?.copyWith(fontWeight: FontWeight.bold),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -229,7 +264,11 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
         );
       case _Phase.ready:
         // Rien de prévu : la carte disparaît, comme celle du Carnet du mois.
-        if (_visits.isEmpty) return const SizedBox.shrink();
+        if (_visits.isEmpty) {
+          final notice = _notice;
+          if (notice == null) return const SizedBox.shrink();
+          return Padding(padding: _gap, child: _noticeText(notice, body));
+        }
         return Padding(
           padding: _gap,
           child: Column(
@@ -288,6 +327,23 @@ class _UpcomingVisitsCardState extends State<UpcomingVisitsCard> {
                       ],
                     ),
                   ),
+                ),
+              if (_cancelling)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Annulation en cours…',
+                      textAlign: TextAlign.center,
+                      style: body,
+                    ),
+                  ),
+                ),
+              if (_notice != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _noticeText(_notice!, body),
                 ),
               if (_cancelError != null)
                 Padding(
